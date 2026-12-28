@@ -1,6 +1,6 @@
 // The app in frames of any size, side by side. Only on a preview.
 //   ?s=402x874,667x375        sizes, or c=402x874!steps~667x375!steps to give each its own steps
-//   &do=click:%23start|wait:900   steps: click, game, wait, scroll, open, show, set, text, box
+//   &do=click:%23start|wait:900   steps: click, game, done, wait, scroll, open, show, set, text, box
 //   &check=1                  run the layout check first       &st=62   pretend there's a clock at the top, as on an iPhone
 //   &ls.who="knut"            what the phone remembers         &theme=dark  &scale=.5  &css=…  &page=?check
 const q = new URLSearchParams(location.search), out = document.getElementById('out'), wait = (ms) => new Promise((r) => setTimeout(r, ms)), lines = [], k = +(q.get('scale') ?? 1)
@@ -25,6 +25,7 @@ await Promise.all(cases.map(async ([size, steps = '']) => {
     try {
       if (kind === 'click') one().click()
       else if (kind === 'game') W.openGame(...v.split(','))
+      else if (kind === 'done') { for (const id of ['menu', 'paused', 'done']) D.getElementById(id).hidden = id !== 'done'; D.getElementById('stage').dataset.state = 'done'; for (const [id, t] of [['result', 'You made it round'], ['line', '4:12, against 3:40 to beat.'], ['next', 'Next: trim on every point of sail']]) D.getElementById(id).textContent = t; for (const id of ['next', 'again']) D.getElementById(id).hidden = false }
       else if (kind === 'wait') await wait(+v)
       else if (kind === 'scroll') W.scrollTo(0, +v || one().getBoundingClientRect().top + W.scrollY)
       else if (kind === 'open') one().open = true
