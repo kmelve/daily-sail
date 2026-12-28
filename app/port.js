@@ -127,7 +127,7 @@ if (sw) {
   sw.addEventListener('controllerchange', () => { if (hadOne) { owed = true; swap() } hadOne = true })
   sw.register('/sw.js', { updateViaCache: 'none' }).then((r) => {
     reg = r; swap(); look()
-    r.addEventListener('updatefound', () => r.installing?.addEventListener('statechange', swap))
+    r.addEventListener('updatefound', () => { const next = r.installing; next?.addEventListener('statechange', () => { swap(); if (next.state === 'redundant' && $('upSay').textContent) upSay('That didn’t go through. Try again in a minute.') }) })
   }).catch(() => {})
   const back = () => { if (!document.hidden) { swap(); look() } }
   document.addEventListener('visibilitychange', back)
