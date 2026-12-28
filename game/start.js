@@ -59,7 +59,8 @@ export function tideDay({ now, hours, at, width, time }) {
   const lo = Math.min(...line.map((p) => p[1])), hi = Math.max(...line.map((p) => p[1])), y = (h) => foot - 6 - (h - lo) / (hi - lo || 1) * (foot - 6 - top)
   const d = (list) => list.map(([t, h], i) => `${i ? 'L' : 'M'}${x(t).toFixed(1)} ${y(h).toFixed(1)}`).join('')
   const out = [make('path', { class: 'body', d: `${d(line)}L${width} ${foot}L0 ${foot}Z` })]
-  for (const h of hours) if (h.dark) out.push(make('rect', { class: 'night', x: x(Math.max(h.t - HOUR / 2, now)).toFixed(1), y: top - 8, width: Math.max(0, x(h.t + HOUR / 2) - x(Math.max(h.t - HOUR / 2, now)) + 0.6).toFixed(1), height: foot - top + 8 }))
+  const nights = []; for (const h of hours) if (h.dark) { const a = Math.max(h.t - HOUR / 2, now), b = Math.min(to, h.t + HOUR / 2), last = nights.at(-1); if (last && a - last[1] < HOUR / 2) last[1] = b; else if (b > a) nights.push([a, b]) }
+  for (const [a, b] of nights) out.push(make('rect', { class: 'night', x: x(a).toFixed(1), y: top - 8, width: (x(b) - x(a)).toFixed(1), height: foot - top + 8 }))
   out.push(make('path', { class: 'curve', d: d(line) }), make('rect', { class: 'gone', x: 0, y: top - 8, width: x(now).toFixed(1), height: foot - top + 8 }), make('path', { class: 'base', d: `M0 ${foot}H${width}` }))
   // Hours along the foot, every third one.
   const pick = hours[at], px = Math.max(1, Math.min(width - 1, x(at ? pick.t : now))), first = new Date(from); first.setMinutes(0, 0, 0)
@@ -68,13 +69,15 @@ export function tideDay({ now, hours, at, width, time }) {
     const at = x(t); if (at > 14 && at < width - 14) out.push(make('text', { class: 'tick', x: at.toFixed(1), y: tall - 5 }, word))
   }
   const near = at ? x(pick.t) : x(now)
+  // Below the curve at high water, above it at low, also where the label had to move aside.
+  const under = (at, half, kind) => { const ys = [-half, 0, half].map((d) => y(height(from + (at + d) / width * (to - from)))); return kind === 'high' ? Math.min(foot - 5, Math.max(...ys) + 16) : Math.max(top + 4, Math.min(...ys) - 8) }
   // High and low water, away from the marker's own label.
   for (let t = from, n = 0; n < 5; n++) {
     const next = nextTide(t); if (!next || next.t > to) break
-    const word = `${next.kind === 'high' ? 'High' : 'Low'} ${next.v.toFixed(1)} ft`, half = word.length * 3.1 + 2, clear = half + 9
+    const word = `${next.kind === 'high' ? 'High' : 'Low'} ${(Math.round(next.v * 10) / 10 || 0).toFixed(1)} ft`, half = word.length * 3.1 + 2, clear = half + 9
     let at = Math.max(half, Math.min(width - half, x(next.t)))
     if (Math.abs(at - near) < clear) at = near + clear + half < width && x(next.t) >= near || near - clear < half ? near + clear : near - clear
-    if (next.t > from + HOUR / 2) out.push(make('text', { class: 'turn', x: at.toFixed(1), y: (next.kind === 'high' ? y(next.v) + 17 : y(next.v) - 8).toFixed(1) }, word))
+    if (next.t > from + HOUR / 2) out.push(make('text', { class: 'turn', x: at.toFixed(1), y: under(at, half, next.kind).toFixed(1) }, word))
     t = next.t + HOUR
   }
   const word = at ? time(pick.t) : 'Now', half = word.length * 4 + 9, mid = Math.max(half, Math.min(width - half, px)), h = height(at ? pick.t : now)
