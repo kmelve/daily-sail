@@ -11,14 +11,19 @@ Live at https://daily-sail.vercel.app. Not for navigation.
 - `agent/`: the server, on [eve](https://vercel.com/docs): the log, the wind, sign-in and the MCP tools.
 - `scripts/build.mjs`: the whole build. Vercel runs it, and so can you.
 - `bench/`: a page that shows the app in frames of any size and runs the layout check. Only previews have it.
-- `test/`, `tools/`: tests, two simulated phones, a robot that sails every lesson, and pictures of the 3D view.
+- `test/`: the tests. They cover the log, two phones saving at once, sign-in, opening with no signal, and the sound.
+- `tools/`: a walk through every screen in Chrome, a robot that sails every lesson, two simulated phones, the sound as numbers, and pictures of the 3D view.
+- `.github/`: the checks that run on every pull request.
 - `DESIGN.md`: the design rules. Read it before you change how anything looks.
 
 ## How a change goes live
 
 1. Make a branch and open a pull request. Vercel builds a preview, open only to the owner's Vercel account.
-2. Look at the changed screens on `/bench.html` of that preview, for example `/bench.html?s=402x874,375x667&check=1&ls.who="knut"`.
-3. Merge to `main`. That goes live, and phones pick up the new version the next time their menu shows.
+2. Wait for the two checks. `tests` runs the tests, the types and the whole build. `walk` opens every panel, answers every question at 11 screen sizes and again with larger letters, and fails when something is cut off or covered. It can't draw the 3D view, and it isn't an iPhone.
+3. Look at the changed screens on `/bench.html` of that preview, for example `/bench.html?s=402x874,375x667&check=1&ls.who="knut"`.
+4. Merge to `main`. That goes live, and phones pick up the new version the next time their menu shows.
+
+If something breaks, open the last good deployment in Vercel and choose Instant Rollback, then fix it in a new pull request.
 
 A preview keeps its own log, under `preview/` in the store, so it never touches the real one. Its first codes are `PREVIEW-KNUT` and `PREVIEW-OLGA`, and they work nowhere else.
 
@@ -27,9 +32,12 @@ A preview keeps its own log, under `preview/` in the store, so it never touches 
 ```sh
 npm ci
 npm test && npm run typecheck
-npm run build
-sh scripts/two-phones.sh
+npm run web && npm run local   # the app on http://localhost:3000, without the server
+npm run walk                   # every screen in Chrome, a few minutes
+npm run build                  # the whole build, as Vercel runs it
 ```
+
+You need Node 24. `scripts/two-phones.sh` plays two phones against the real server on your computer. It also needs `jsdom` and `@napi-rs/canvas` in a folder that `LAB` names, because the app itself uses neither.
 
 ## Settings
 
