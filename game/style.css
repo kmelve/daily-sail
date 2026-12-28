@@ -246,6 +246,7 @@ ol,ul{list-style:none;margin:0;padding:0}
 #saving{margin-top:8px;max-width:64ch}.share{margin-top:10px}
 #groups{display:grid;gap:28px 36px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
 main details{border-top:1px solid var(--rule)}#rest>details:last-child{border-bottom:1px solid var(--rule)}
+#rest>#soundRow::after{display:none}#soundIs{font-size:17px;font-weight:600;text-decoration:underline;text-underline-offset:4px}#soundWhy{margin:-6px 0 14px;max-width:64ch}
 #rest>details>summary,#rest>button{font-size:20px;min-height:60px}#rest>button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;border:0;border-top:1px solid var(--rule);border-radius:0;padding:0;text-align:start}#rest>button::after{content:"";width:9px;height:9px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg);margin-inline-end:8px;flex:none}#rest>details>:not(summary){margin-bottom:14px;max-width:70ch}#rest #groups,#rest #trips{max-width:none}
 summary::after{content:"";width:9px;height:9px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 6px 4px;flex:none}details[open]>summary::after{transform:rotate(-135deg);margin-bottom:-4px}
 .sheet details>:not(summary){margin-top:10px}#hello,#ready{display:grid;gap:12px}#ready[hidden]{display:none}
@@ -287,7 +288,7 @@ footer{border-top:1px solid var(--rule);padding:18px max(16px,5vw,var(--sr)) cal
 #play,#book,#crewBox{width:min(100vw - var(--sl) - var(--sr),860px)}
 #play[open]:not(:has(#playArt:empty)){display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr);gap:8px 20px}
 #play:not(:has(#playArt:empty)) header{grid-column:1/-1}#play:not(:has(#playArt:empty)) #playArt{grid-area:2/1/-1/2;height:calc(100dvh - 88px);position:sticky;top:64px;min-height:0}
-#play #playArt:has(.pictures,.sum){height:auto;position:static}
+#play:not(:has(#playArt:empty)) #playArt:has(.pictures,.sum){height:auto;position:static;align-self:start}.sum{height:auto}
 #play:not(:has(#playArt:empty)) :is(#playAsk,#playSay,#playKeys){grid-column:2}#play #playKeys{align-self:start}#play h2{font-size:22px}
 .knot,.knot.tie,#playArt:has(.tie){min-height:0;max-height:none}#playArt svg{max-height:none}.pictures .knot{height:calc(50dvh - 64px)}.pictures.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 }

@@ -39,7 +39,7 @@ Every panel uses the one glass style: `--glass`, a 1 px `--edge` line and the sa
 ## The 3D picture
 - It loads behind the start screen, so a lesson can open in it. A wait shows on the button, never as a tip, and after 12 seconds you can start on the chart.
 - Sharpness comes first. It never draws less than half of the screen's real pixels, it doesn't judge speed while it warms up, and it goes back up when there's room.
-- "How 3D runs here", under Pause, shows what the phone does. Ask for a picture of it before you guess.
+- "How it runs here", under Pause, shows what the phone does. Ask for a picture of it before you guess.
 - Before every merge, walk through it all: `bench.html?walk=1&app=1` at each size, and once more with `&text=1.3`. `game/walk.js` opens every panel, answers every question wrongly and then rightly, reads every step and tip on the water, and fails when words or buttons are cut off, covered, lie on each other or can't be scrolled to and pressed. A new panel or question goes into the walk in the same change.
 - `app=1` matters. The app on the Home Screen has its own rules (`display-mode: standalone`), and an ordinary window never shows them. A fixed height there once hid the last answers.
 - What the walk can't tell: Safari's own drawing, the real 3D, the iPhone keyboard, and whether it looks good. Those need a phone and eyes.
@@ -67,3 +67,12 @@ How a change goes live is in the README.
 - The question “Would you take the boat out in this?” comes before the button. The sentences and the buttons for the wind are under “More about this water”, unless the wind is a guess.
 - “Not for navigation” and where the wind comes from are always in sight.
 - Signing in has a screen of its own.
+
+## Sound
+
+- `game/sound.js` makes every sound from noise and tones, so there are no files, no licences and nothing to load.
+- The sound teaches. Wind follows the wind over the deck, water follows the boat's speed, and the sail flutters at the front edge, flogs when it's far out, and goes quiet when it's trimmed. The winch clicks while you haul in.
+- Sound never tells anything alone. What it signals also stands on the screen.
+- It starts after a tap, plays only while you sail or answer, and sleeps under Pause, in the background and ashore. One switch, under Pause and on the page, is remembered.
+- It asks iOS for the `ambient` kind: Silent Mode mutes it, and the person's own music plays on. A web page can't see that switch, so the page says so in words. [What WebKit says](https://bugs.webkit.org/show_bug.cgi?id=237322).
+- After a change, run `tools/sound-check.mjs`. It plays every sound into numbers: a trimmed boat shows no beats, a fluttering edge shows about ten a second, and nothing goes over 0 dB. It can't say whether it sounds good. That takes ears.

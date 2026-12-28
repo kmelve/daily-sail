@@ -9,6 +9,7 @@ import { heightWord, SEA } from './sea.js'
 import { createMini } from './mini.js'
 import { createGames, GAMES, gameOfDay, knotOfDay, TIES } from './games.js'
 import { KNOTS } from './knots.js'
+import { createSound } from './sound.js'
 import { IDEAS, KINDS, LONGER, QUESTIONS } from './ideas.js'
 
 const $ = (id) => document.getElementById(id)
@@ -63,7 +64,8 @@ function setCourse() {
   stage.dataset.shows = (course.shows ?? ['call', 'sheet', ...(course.real && course.wind.speed + (course.wind.puff?.add ?? 0) > 12 ? ['reef'] : [])]).join(' ')
   par = course.lesson ? 0 : S.parFor(course)
 }
-const options = { wheel: false, spot: true, mini: true, ...store.get('options', {}) }
+const options = { wheel: false, spot: true, mini: true, sound: true, ...store.get('options', {}) }
+const sound = createSound({ on: options.sound, able: !asks })
 let water = [72, 170], free = null   // the open water above and below, as the layout leaves it
 let state = 'menu', boat, helm, input, trail, ghost, record, last = 0, clock = 100, pal, deck = null, deckLoading = false
 
@@ -218,7 +220,7 @@ const games = createGames({
     const before = gameLog(key, who)
     if (who && (!before || score / of > before.score / before.of)) save(`${today}-game-${key}-${who}`, { date: today, kind: 'game', who, game: key, score, of, ms })
   },
-  closed: () => { renderGames() },
+  closed: () => { renderGames() }, hear: (name) => sound.play(name),
 })
 function renderGames() {
   const g = gameOfDay(today), said = (key) => ['knut', 'olga', 'both'].filter((n) => gameLog(key, n)).map((n) => key === 'tie' ? `${NAMES[n]} tied one` : `${NAMES[n]} ${gameLog(key, n).score} of ${gameLog(key, n).of}`).join(', ')
@@ -455,7 +457,7 @@ function setState(next) {
   $('paused').hidden = next !== 'paused'
   $('done').hidden = next !== 'done'
   renderScene()
-  if (next === 'race') looked = 0
+  if (next === 'race') looked = 0; else sound.sail(null)
   if (next === 'menu') { dispatchEvent(new Event('ashore')); if (!deck && !deckLoading && wants3d() && shown) loadWater() }
   document.documentElement.style.overflow = next === 'race' || next === 'paused' ? 'hidden' : ''
 }
@@ -586,6 +588,7 @@ function press(id, act, ready = () => state === 'race') {
 press('call', callTack); press('act', act)
 
 function finish() {
+  sound.play('done')
   const n = S.stars(boat, par), trim = S.trimScore(boat), ms = Math.round(boat.t * 1000)
   setState('done')
   scrollTo(0, 0)
@@ -653,6 +656,7 @@ function ask() {
     const b = el('button', { type: 'button', id: 'answer-' + n, textContent: text })
     if (walks && i === 0) b.dataset.right = ''
     b.onclick = () => {
+      sound.play(i ? 'wrong' : 'right')
       if (i !== 0) { b.className = 'wrong'; b.disabled = true; $('why').textContent = 'Not that one. Try again.'; return }
       b.className = 'right'
       for (const other of $('answers').children) other.disabled = true
@@ -684,6 +688,12 @@ function applyOptions() {
   $('helmName').textContent = options.wheel ? 'Wheel' : 'Tiller'
   $('helmHint').textContent = options.wheel ? 'Right turns right' : 'Push right, bow goes left'
 }
+// One switch for all sound, under Pause and on the page. It works at once and is remembered.
+function showSound() { $('opt-sound').checked = options.sound; $('soundIs').textContent = options.sound ? 'On' : 'Off' }
+function turnSound(on) { options.sound = on; store.set('options', options); showSound(); sound.turn(on); if ($('runs').open) renderStats() }
+$('opt-sound').onchange = () => turnSound($('opt-sound').checked)
+$('soundRow').onclick = () => turnSound(!options.sound)
+showSound()
 $('opt-wheel').checked = options.wheel; $('opt-spot').checked = options.spot; $('opt-mini').checked = options.mini
 const keys = new Set()
 let steerTo = 0, held = false
@@ -730,6 +740,7 @@ for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'])
 const playing = (e) => (state === 'race' && stage.contains(e.target)) || !!e.target.closest?.('.knot.tie')
 for (const type of ['touchstart', 'touchmove', 'touchend', 'selectstart', 'contextmenu', 'dragstart', 'gesturestart', 'dblclick'])
   document.addEventListener(type, (e) => { if (playing(e) && e.cancelable) e.preventDefault() }, { passive: false })
+const HEARD = { tack: 'swing', 'called-tack': 'swing', jibe: 'swing', 'crash-jibe': 'slam', mark: 'mark', aground: 'ground', step: 'step', again: 'wrong' }
 const buzz = (ms) => { try { if (small && !calm) navigator.vibrate?.(ms) } catch { /* not here */ } }
 const KEY = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'out', KeyW: 'out', ArrowDown: 'in', KeyS: 'in' }
 addEventListener('keydown', (e) => {
@@ -837,7 +848,8 @@ function calmCast() { if (casting) { clearTimeout(casting); casting = 0; delete 
 /* How the 3D view runs on this phone, to look at and to take a picture of. It stays on the phone. */
 function renderStats() {
   const s = deck?.stats()
-  const rows = !s ? [['3D view', deckLoading ? 'Still loading' : 'Off']] : [
+  const rows = !s ? [['Sound', sound.state()], ['3D view', deckLoading ? 'Still loading' : 'Off']] : [
+    ['Sound', sound.state()],
     ['Lines drawn', `${s.lines} of ${s.screen}`], ['Pace', `${s.mean ? Math.round(1000 / s.mean) : '–'} of ${s.fps} frames a second`],
     ['Ready after', `${(loaded / 1000).toFixed(1)} seconds`], ['Screen', `${innerWidth} × ${innerHeight}, ${devicePixelRatio}×`],
     ...(s.tuned ? [['Test frames', `${s.tuned.low.toFixed(0)} and ${s.tuned.high.toFixed(0)} ms`]] : []),
@@ -904,10 +916,21 @@ function advance(dt) {
   if (!p || Math.hypot(p.x - boat.x, p.z - boat.z) > 1.5) trail.push({ x: boat.x, z: boat.z })
   if (trail.length > 260) trail.shift()
   for (const e of boat.events.splice(0)) if (!helm && EVENTS[e]) {
-    flash(EVENTS[e]); buzz(e === 'aground' || e === 'crash-jibe' ? [40, 60, 40] : 18); if (e !== 'mark' && e !== 'step') resetCall()
+    flash(EVENTS[e]); if (HEARD[e]) sound.play(HEARD[e]); buzz(e === 'aground' || e === 'crash-jibe' ? [40, 60, 40] : 18); if (e !== 'mark' && e !== 'step') resetCall()
     if (e === 'again') { scold = boat.t + 5; coached = ''; trail = []; renderAct() }
   }
   if (boat.done) { if (helm) demo(); else finish() }
+}
+// The boat as you'd hear it: the wind over the deck, the water, the sail, and the winch while you haul in.
+let sheetWas = 0, hauled = 0
+function hear(dt) {
+  if (state !== 'race') { sheetWas = input.sheet; hauled = 0; return sound.sail(null) }
+  sound.sail({ wind: S.apparent(boat.wind.speed, boat.twa, boat.v).speed, speed: boat.v, luff: boat.hove ? 0 : boat.luff, chop: stageCourse.sea ? stageCourse.sea.H / 0.6 : 0.2 }, dt)
+  if (shows('sheet')) {
+    hauled += sheetWas - input.sheet
+    if (hauled > 0.045) { hauled = 0; sound.play('click') } else if (hauled < -0.12) { hauled = 0; sound.play('rope') }
+  }
+  sheetWas = input.sheet
 }
 let shown = 0, smooth = 0, looked = 0, seen = true, drew = 0, since = 0
 const resetPace = () => { drew = 0; deck?.settle() }
@@ -941,6 +964,7 @@ function frame(now) {
   if (!seen && state === 'menu') { requestAnimationFrame(frame); return }
   const dt = Math.min(0.25, ms / 1000)
   if (state !== 'paused' && state !== 'done' && !(calm && state === 'menu' && shown > 2)) advance(dt)
+  hear(dt)
   shown++
   const tall = stage.clientHeight, wide = stage.clientWidth
   // Ease towards the free water the layout leaves, so a tip that comes or goes doesn't make the chart jump.

@@ -106,6 +106,7 @@
   <div id="paused" class="sheet" hidden>
     <h2>Paused</h2>
     <div class="row"><button id="resume" type="button" class="main">Keep sailing</button><button id="quit" type="button">Back to the dock</button></div>
+    <label class="check"><input type="checkbox" id="opt-sound"><span>Sound</span></label>
     <details>
       <summary>Change how it sails</summary>
       <label class="check"><input type="checkbox" id="opt-wheel"><span>Steer like a car instead of with a tiller</span></label>
@@ -114,9 +115,9 @@
       <p class="small">Keys: left and right move the tiller, up lets the sheet out, down hauls it in, space calls the tack, R does what the second button says, V switches between the chart and 3D, C takes you into the cockpit and out again, M changes the small map.</p>
     </details>
     <details id="runs">
-      <summary>How 3D runs here</summary>
+      <summary>How it runs here</summary>
       <dl id="stats"></dl>
-      <p class="small">This stays on your phone. A picture of it helps with fixing the view.</p>
+      <p class="small">This stays on your phone. A picture of it helps with fixing things.</p>
     </details>
   </div>
 
@@ -150,6 +151,8 @@
   </section>
 
   <section id="rest">
+    <button id="soundRow" type="button">Sound <span id="soundIs"></span></button>
+    <p id="soundWhy" class="small">Wind, water and the sail while you sail, and short signals in the games. On an iPhone in Silent Mode you hear nothing. Your own music plays on.</p>
     <details id="log">
       <summary><span id="streak">Your log</span></summary>
       <p id="streakNote"></p>
