@@ -13,7 +13,7 @@ self.addEventListener('fetch', (e) => {
   // The log, the wind and Claude's sign-in always go to the server.
   if (e.request.method !== 'GET' || u.origin !== location.origin || /^\/(api|oauth|mcp|eve|\.well-known)(\/|$)/.test(u.pathname)) return
   e.respondWith((async () => {
-    const cache = await caches.open(VERSION), path = e.request.mode === 'navigate' ? '/' : u.pathname
+    const cache = await caches.open(VERSION), path = u.pathname === '/index.html' ? '/' : u.pathname
     return await cache.match(path) ?? fetch(e.request)
   })())
 })
