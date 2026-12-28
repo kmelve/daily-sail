@@ -117,17 +117,17 @@ renderCrew()
 const sw = navigator.serviceWorker, idle = () => $('stage').dataset.state === 'menu' && !document.querySelector('dialog[open]') && !document.activeElement?.matches('input, select')
 const upSay = (text) => { $('upSay').textContent = text }
 if (sw) {
-  const hadOne = !!sw.controller
+  let hadOne = !!sw.controller   // the first one to take over a new visitor brings the version already on screen
   let reg = null, owed = false, going = false, last = Date.now()
   const swap = () => {
     if (going || !idle()) return
     if (owed) { going = true; location.reload() } else if (reg?.waiting && sw.controller) reg.waiting.postMessage('take over')
   }
   const look = () => { last = Date.now(); return reg?.update().catch(() => {}) }
-  sw.addEventListener('controllerchange', () => { if (hadOne) { owed = true; swap() } })
+  sw.addEventListener('controllerchange', () => { if (hadOne) { owed = true; swap() } hadOne = true })
   sw.register('/sw.js', { updateViaCache: 'none' }).then((r) => {
     reg = r; swap(); look()
-    r.addEventListener('updatefound', () => r.installing?.addEventListener('statechange', swap))
+    r.addEventListener('updatefound', () => { const next = r.installing; next?.addEventListener('statechange', () => { swap(); if (next.state === 'redundant' && $('upSay').textContent) upSay('That didn’t go through. Try again in a minute.') }) })
   }).catch(() => {})
   const back = () => { if (!document.hidden) { swap(); look() } }
   document.addEventListener('visibilitychange', back)
