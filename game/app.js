@@ -1,0 +1,940 @@
+import * as S from './sim.js'
+import { createChart, createDial, palette } from './chart.js'
+import { LESSONS, GROUPS, lessonOf, makeLesson } from './lessons.js'
+import * as C from './conditions.js'
+import { layoutCheck, viewCheck } from './layout-check.js'
+import { spotFor, blocked, compassWord, MAINLAND, BROOKS, FLATS, WALL, PIER, CHANNEL, NAMES as PLACES } from './geo.js'
+import { heightWord } from './sea.js'
+import { createMini } from './mini.js'
+import { createGames, GAMES, gameOfDay, knotOfDay, TIES } from './games.js'
+import { KNOTS } from './knots.js'
+import { IDEAS, KINDS, LONGER, QUESTIONS } from './ideas.js'
+
+const $ = (id) => document.getElementById(id)
+const el = (tag, props = {}, ...kids) => {
+  const node = Object.assign(document.createElement(tag), props)
+  node.append(...kids)
+  return node
+}
+const store = {
+  get(key, or) { try { return JSON.parse(localStorage.getItem('daily-sail-' + key)) ?? or } catch { return or } },
+  set(key, value) { try { localStorage.setItem('daily-sail-' + key, JSON.stringify(value)) } catch { /* private window */ } },
+}
+// The same files run as a page in Claude and as an app of their own. The app brings its own log and wind.
+const app = window.dailySail ?? null, bridge = app ?? window.claude
+const NAMES = { both: 'Together', knut: 'Knut', olga: 'Olga' }
+const small = matchMedia('(pointer: coarse)').matches || innerWidth < 720, born = performance.now()
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+
+const pad = (n) => String(n).padStart(2, '0')
+const dayOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+const shift = (date, n) => {
+  const [y, m, d] = date.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10)
+}
+const clockText = (t) => `${Math.floor(t / 60)}:${pad(Math.floor(t % 60))}`
+
+let who = store.get('who', null), place = store.get('place', null), course, par
+let today = dayOf(new Date())
+let mode = store.get('mode', null), lessonKey = null, forecast = store.get('forecast', null), hourAt = 0, call = null, getting = false, windNote = '', mcp = null
+/* What to sail: a lesson, today's course, or today's real wind and water. */
+const doneLessons = () => new Set(entries().filter((e) => e.kind === 'lesson' && (e.who === who || e.who === 'both')).map((e) => e.lesson ?? ['steer', 'trim', 'tack'][e.level - 2]))
+const nextLesson = (after) => {
+  const done = doneLessons(), from = after ? LESSONS.findIndex((l) => l.key === after) + 1 : 0
+  return ([...LESSONS.slice(from), ...LESSONS].find((l) => !done.has(l.key)) ?? LESSONS[from % LESSONS.length]).key
+}
+const modeNow = () => mode ?? 'learn'
+const shows = (what) => stage.dataset.shows.split(' ').includes(what)
+const wind0 = () => C.fresh(forecast, Date.now()) ? forecast : C.usual(Date.now(), S.windFrom(today, S.seeded(today + 'wind')))
+const hours = () => { const f = wind0(), left = C.ahead(f, Date.now()); return left.length ? left : [f.hours.at(-1)] }
+function setCourse() {
+  const what = who ? modeNow() : 'daily'
+  if (what === 'learn') course = makeLesson(lessonKey ??= nextLesson(), spotFor)
+  else if (what === 'real') course = C.makeReal(hours()[Math.min(hourAt, hours().length - 1)], today)
+  else course = S.makeCourse(today)
+  course.spot ??= spotFor(course.key, course.from)
+  const { spot } = course
+  course.blocked = (x, z) => blocked(spot, x, z)
+  course.green = [12, 1, 2, 3, 4, 5].includes(+today.slice(5, 7))
+  if (course.steps && course.group === 0) stage.dataset.first = ''; else delete stage.dataset.first
+  stage.dataset.shows = (course.shows ?? ['call', 'sheet', ...(course.real && course.wind.speed + (course.wind.puff?.add ?? 0) > 12 ? ['reef'] : [])]).join(' ')
+  par = course.lesson ? 0 : S.parFor(course)
+}
+const options = { wheel: false, spot: true, mini: true, ...store.get('options', {}) }
+let water = [72, 170], free = null   // the open water above and below, as the layout leaves it
+let state = 'menu', boat, helm, input, trail, ghost, record, last = 0, clock = 100, pal, deck = null, deckLoading = false
+
+const stage = $('stage'), chart = createChart($('chart')), dial = createDial($('dial')), mini = createMini($('mini').querySelector('canvas'))
+let glass   // the colors on the dark instruments
+const repaint = () => { pal = palette(stage); glass = { ...palette($('open')), dark: true, hull: '#fffaf0', chartland: '#a89d7e', line: '#12303f', shoal: '#1a4760', deep: '#113248', flats: '#5d7467' } }
+new MutationObserver(repaint).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', repaint)
+repaint()
+
+/* The log. Each entry is its own document, so two devices never overwrite each other. */
+const log = new Map(store.get('log', []))
+let queue = new Map(store.get('queue', [])), db = null, canSave = 'waiting', flushing = false
+const entries = () => [...log.values()]
+const doneBy = (date, name) => entries().some((e) => e.date === date && (e.who === name || e.who === 'both'))
+
+function save(id, entry) {
+  if (entry) log.set(id, entry); else log.delete(id)
+  queue.set(id, entry)
+  keep()
+  renderLog(); renderPicks()
+  flush()
+}
+function keep() { store.set('log', [...log]); store.set('queue', [...queue]) }
+async function flush() {
+  if (!db || flushing || !queue.size) return
+  flushing = true
+  try {
+    for (const [id, entry] of [...queue]) {
+      const ref = db.doc('log/' + id)
+      if (entry) await ref.set(entry); else await ref.delete()
+      if (queue.get(id) === entry) queue.delete(id)
+      canSave = 'yes'
+    }
+  } catch (e) {
+    canSave = e?.code === 'invalid_argument' ? 'no' : 'later'
+  }
+  flushing = false
+  keep(); renderSaving()
+}
+async function connect() {
+  let found = null
+  try { found = await bridge?.use?.('db') } catch { /* stays on this device */ }
+  if (!found) { canSave = 'device'; renderSaving(); return }
+  db = found
+  // Say so before the first lap if this account can only look.
+  bridge.use('user').then((u) => u?.can?.('data.write')).then((ok) => { if (ok === false) { canSave = 'no'; renderSaving() } }).catch(() => {})
+  db.collection('log').onSnapshot((snap) => {
+    if (!snap.metadata.fromCache) log.clear()
+    for (const d of snap.docs) { const e = d.data(); if (e && typeof e.date === 'string') log.set(d.id, e) }
+    for (const [id, entry] of queue) if (entry) log.set(id, entry); else log.delete(id)
+    if (['waiting', 'later'].includes(canSave) && !snap.metadata.fromCache) { canSave = 'yes'; flush() }
+    keep(); renderLog(); renderPicks()
+    if (state === 'menu' && modeNow() === 'learn' && !picked && nextLesson() !== lessonKey) { lessonKey = null; setCourse(); demo() }
+    renderMenu()
+  }, () => { canSave = 'later'; renderSaving() })
+  flush()
+  // The forecast one phone fetched serves the other too.
+  db.collection('conditions').onSnapshot((snap) => {
+    for (const d of snap.docs) { const f = cleanForecast(d.data()); if (d.id === 'latest' && f && f.at > (forecast?.at ?? 0)) { forecast = f; store.set('forecast', f); if (state === 'menu' && modeNow() === 'real') { setCourse(); renderMenu() } } }
+  }, () => {})
+}
+addEventListener('online', flush)
+setInterval(flush, 45000)
+
+function renderSaving() {
+  $('saving').textContent = {
+    waiting: 'Connecting to your shared log…',
+    yes: queue.size ? 'Saving…' : 'Saved to your shared log.',
+    later: 'No connection right now. New entries wait on this device and save when you’re back online.',
+    no: 'You can sail here, but this phone can’t save to the shared log yet. The page’s owner can add you as an editor under Share. Until then, entries stay on this device.',
+    device: 'Entries stay in this browser. Open the page from your Claude account to use the shared log.',
+    ...app?.saving,
+  }[canSave]
+}
+
+/* A streak forgives one missed day in any seven. */
+function streak() {
+  let n = 0, missed = 99, day = today
+  const has = (d) => doneBy(d, 'knut') || doneBy(d, 'olga')
+  if (!has(day)) day = shift(day, -1)
+  for (let i = 0; i < 1000; i++, day = shift(day, -1)) {
+    missed++
+    if (has(day)) n++
+    else if (missed >= 7 && has(shift(day, -1))) missed = 0
+    else break
+  }
+  return n
+}
+function renderLog() {
+  const n = streak(), k = doneBy(today, 'knut'), o = doneBy(today, 'olga')
+  $('streak').textContent = n === 0 ? 'Day one is waiting' : n === 1 ? 'One day on the log' : `${n} days on the log`
+  $('streakNote').textContent = k && o ? 'You’ve both sailed today.' : k ? 'Knut’s done for today. Olga’s dot is open.' : o ? 'Olga’s done for today. Knut’s dot is open.'
+    : 'Anything counts: a lap, a knot, a call on the wind. One missed day a week is shore leave and keeps the run alive.'
+  const box = $('days'), said = []
+  box.replaceChildren(...Array.from({ length: 14 }, (_, i) => {
+    const date = shift(today, i - 13), a = doneBy(date, 'knut'), b = doneBy(date, 'olga')
+    if (a || b) said.push(`${date}: ${a && b ? 'both' : a ? 'Knut' : 'Olga'}`)
+    return el('div', { className: date === today ? 'now' : '' }, 'SMTWTFS'[S.weekday(date)], el('i', { className: 'k' + (a ? ' on' : '') }), el('i', { className: 'o' + (b ? ' on' : '') }), String(+date.slice(8)))
+  }))
+  box.setAttribute('aria-label', 'Last 14 days. ' + (said.join(', ') || 'Nothing logged yet.'))
+  renderSaving(); renderGames()
+}
+
+/* One thing off the screen, picked by the date. The kind changes from day to day. */
+const onRoad = () => place === 'road'
+let skipped = 0
+function pick() {
+  const kinds = Object.keys(KINDS), day = Math.round(Date.parse(today + 'T00:00Z') / 864e5) + skipped
+  const list = IDEAS.filter((i) => i.kind === kinds[day % kinds.length] && (!onRoad() || i.road))
+  return list[Math.floor(day / kinds.length) % list.length]
+}
+function renderPicks() {
+  $('road').checked = onRoad()
+  $('placeNote').textContent = onRoad()
+    ? 'Pack 6 feet of cord each, about 2 meters. ' + (app ? 'The app works without a signal once you’ve opened it on wifi.' : 'Open the game once on wifi and leave the tab open. The chart keeps working if the signal goes.')
+    : 'Keep 6 feet of cord each by the sofa, about 2 meters.'
+  const held = document.activeElement?.id, idea = pick(), ticks = el('div', { className: 'ticks' })
+  const alone = who === 'knut' || who === 'olga', mate = who === 'knut' ? 'olga' : who === 'olga' ? 'knut' : null
+  for (const name of alone ? [who] : ['knut', 'olga']) {
+    const id = `${today}-${idea.id}-${name}`, on = log.has(id)
+    const b = el('button', { type: 'button', id: 'tick-' + name, textContent: alone ? (on ? 'Done' : 'I did it') : on ? `${NAMES[name]} did it` : NAMES[name] })
+    b.setAttribute('aria-pressed', String(on))
+    b.setAttribute('aria-label', `${NAMES[name]} did ${idea.name}`)
+    b.onclick = () => save(id, on ? null : { date: today, kind: idea.kind, who: name, idea: idea.id })
+    ticks.append(b)
+  }
+  if (mate && log.has(`${today}-${idea.id}-${mate}`)) ticks.append(el('span', { textContent: `${NAMES[mate]} did it` }))
+  const swap = el('button', { type: 'button', className: 'link', id: 'swap', textContent: 'Another one' })
+  swap.onclick = () => { skipped++; renderPicks() }
+  ticks.append(swap)
+  $('pick').replaceChildren(el('span', { className: 'kind', textContent: `${KINDS[idea.kind]}, ${idea.min} min` }), el('h3', { textContent: idea.name }), el('p', { textContent: idea.how }), ticks)
+  if (held) $(held)?.focus({ preventScroll: true })
+}
+function renderIdeas() {
+  $('groups').replaceChildren(...Object.entries(KINDS).map(([kind, title]) => el('div', {}, el('h3', { textContent: title }),
+    ...IDEAS.filter((i) => i.kind === kind && (!onRoad() || i.road)).map((i) => el('details', {}, el('summary', {}, i.name, el('small', { textContent: `${i.min} min` })), el('p', { textContent: i.how }))))))
+  $('trips').replaceChildren(...LONGER.map((t) => el('li', {}, el('h3', { textContent: t.name }), el('p', {}, t.how + ' ', ...(t.url ? [el('a', { href: t.url, textContent: 'Check dates and rules' })] : [])))))
+}
+$('road').onchange = () => { place = $('road').checked ? 'road' : 'home'; store.set('place', place); skipped = 0; renderPicks(); renderIdeas() }
+
+/* Small games. The best round of the day is logged for each of you. */
+const gameLog = (key, name) => log.get(`${today}-game-${key}-${name}`)
+const games = createGames({
+  today: () => today, who: () => who, seeded: S.seeded, load: (k, or) => store.get(`${k}-${who}`, or), store: (k, v) => store.set(`${k}-${who}`, v),
+  played: (key) => !!gameLog(key, who),
+  rival(key) {
+    const mate = who === 'knut' ? 'olga' : who === 'olga' ? 'knut' : null, e = mate && gameLog(key, mate)
+    return e ? { name: NAMES[mate], score: e.score, of: e.of } : null
+  },
+  save(key, score, of, ms) {
+    const before = gameLog(key, who)
+    if (who && (!before || score / of > before.score / before.of)) save(`${today}-game-${key}-${who}`, { date: today, kind: 'game', who, game: key, score, of, ms })
+  },
+  closed: () => { renderGames() },
+})
+function renderGames() {
+  const g = gameOfDay(today), said = (key) => ['knut', 'olga', 'both'].filter((n) => gameLog(key, n)).map((n) => key === 'tie' ? `${NAMES[n]} tied one` : `${NAMES[n]} ${gameLog(key, n).score} of ${gameLog(key, n).of}`).join(', ')
+  $('smallName').textContent = (g.key === 'tie' ? `Tie a ${KNOTS[knotOfDay(today)].name.toLowerCase()}` : g.name.replace(/\?$/, '')) + '.'
+  $('smallLine').textContent = said(g.key) ? `Today: ${said(g.key)}.` : g.line
+  $('smallGo').textContent = gameLog(g.key, who) ? 'Play again' : 'Play'
+  $('smallGo').onclick = () => games.open(g.key)
+  $('gameList').replaceChildren(...GAMES.map((q) => {
+    const b = el('button', { type: 'button', textContent: 'Play', onclick: () => games.open(q.key) })
+    b.setAttribute('aria-label', `Play ${q.name}`)
+    return el('li', {}, el('div', {}, el('h3', { textContent: q.name }), el('p', { textContent: said(q.key) ? `Today: ${said(q.key)}.` : q.line })), b)
+  }))
+}
+
+/* The small map, north up */
+function drawMap() {
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg')
+  const add = (tag, attrs, text) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text) n.textContent = text; svg.append(n); return n }
+  const path = (points, close) => 'M' + points.map(([e, n]) => `${e.toFixed(0)} ${(-n).toFixed(0)}`).join('L') + (close ? 'Z' : '')
+  svg.setAttribute('viewBox', '-2700 -1900 6100 4300'); svg.setAttribute('role', 'img')
+  svg.setAttribute('aria-label', `Map of the water off Richmond. Today’s course is ${course.spot.name}. Wind from the ${compassWord(course.from)}.`)
+  add('rect', { x: -2700, y: -1900, width: 6100, height: 4300, style: 'fill:var(--shoal)' })
+  add('path', { d: path(CHANNEL), style: 'fill:none;stroke:var(--deep);stroke-width:190;stroke-linejoin:round' })
+  add('path', { d: path(FLATS, true), style: 'fill:var(--flats)' })
+  for (const p of [MAINLAND, BROOKS]) add('path', { d: path(p, true), style: 'fill:var(--chartland);stroke:var(--line);stroke-width:14' })
+  add('path', { d: path(WALL), style: 'fill:none;stroke:var(--soft);stroke-width:34;stroke-dasharray:90 60' })
+  add('path', { d: path(PIER), style: 'fill:none;stroke:var(--soft);stroke-width:34' })
+  for (const [name, dx, dy] of [['Point Richmond', 480, 0], ['Marina Bay', 10, 20], ['Brooks Island', 60, 420], ['Potrero Reach', 100, 760], ['Long Wharf', 300, 480]]) {
+    const [e, n] = PLACES.find((q) => q.name === name).at
+    add('text', { x: e + dx, y: -n + dy, 'text-anchor': 'middle', style: 'font:600 235px Barlow,sans-serif;fill:var(--ink)' }, name)
+  }
+  const [e, n] = course.spot.at, a = (course.from * Math.PI) / 180
+  const tip = [e + 330 * Math.sin(a), -n - 330 * Math.cos(a)], tail = [e + 1050 * Math.sin(a), -n - 1050 * Math.cos(a)], side = [Math.cos(a) * 120, Math.sin(a) * 120], neck = [e + 560 * Math.sin(a), -n - 560 * Math.cos(a)]
+  add('path', { d: `M${tail}L${neck}`, style: 'stroke:var(--wind);stroke-width:75;fill:none' })
+  add('path', { d: `M${tip}L${neck[0] + side[0]} ${neck[1] + side[1]}L${neck[0] - side[0]} ${neck[1] - side[1]}Z`, style: 'fill:var(--wind)' })
+  add('circle', { cx: e, cy: -n, r: 190, style: 'fill:var(--mark);stroke:var(--panel);stroke-width:50' })
+  $('map').replaceChildren(svg)
+}
+
+/* Realistic: the day's wind, tide and current */
+const bayTime = (t, more = {}) => new Date(t).toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit', ...more })
+const feet = (v) => (Math.round(v * 10) / 10 || 0).toFixed(1)
+const COMPASS = Array.from({ length: 16 }, (_, i) => i * 22.5)
+function cleanForecast(f) {
+  const n = (v) => typeof v === 'number' && Number.isFinite(v)
+  if (!f || !n(f.at) || !['AccuWeather', 'NWS', 'hand'].includes(f.source) || !Array.isArray(f.hours)) return null
+  const list = f.hours.filter((h) => h && n(h.t) && n(h.kn) && n(h.from)).slice(0, 14).map((h) => ({ t: h.t, kn: S.clamp(h.kn, 0, 99), gust: n(h.gust) ? S.clamp(h.gust, h.kn, 150) : h.kn, from: ((h.from % 360) + 360) % 360, miles: n(h.miles) ? h.miles : null, rain: n(h.rain) ? h.rain : null, words: String(h.words ?? '').slice(0, 40), dark: h.dark === true }))
+  const alerts = (Array.isArray(f.alerts) ? f.alerts : []).filter((a) => a && n(a.start) && n(a.end)).slice(0, 8).map((a) => ({ name: String(a.name).slice(0, 60), start: a.start, end: a.end }))
+  return list.length ? { source: f.source, at: f.at, hours: list, alerts } : null
+}
+function useForecast(f) {
+  forecast = f; hourAt = 0; call = null
+  store.set('forecast', f)
+  db?.doc('conditions/latest').set(f).catch(() => { /* the other phone can fetch its own */ })
+  if (state === 'menu') { setCourse(); demo(); renderMenu() }
+}
+const WHY = {
+  needs_reauth: 'AccuWeather needs you to sign in again in Claude’s settings.', server_not_connected: 'This account has no AccuWeather connector.',
+  approval_required: 'AccuWeather wasn’t allowed for this page.', consent_required: 'AccuWeather wasn’t allowed for this page.', not_in_manifest: 'AccuWeather wasn’t allowed for this page.',
+  blocked_by_policy: 'AccuWeather isn’t available to this page.', selection_required: 'Pick which AccuWeather connector to use in Claude, then try again.', rate_limited: 'Too many requests just now. Try again in a minute.',
+}
+const canAsk = () => !!(mcp || app?.wind)
+async function getWind() {
+  if (getting || !canAsk()) return
+  getting = true; windNote = ''; renderReal()
+  try {
+    const f = app ? cleanForecast(await app.wind())
+      : C.readForecast((await mcp.callTool('AccuWeather®', 'widgets-hourly-claude', { queryParams: { locationKey: C.RICHMOND, unit: 'imperial' } })).payload, Date.now())
+    if (!f) throw { code: 'empty' }
+    getting = false
+    useForecast(f)
+  } catch (e) { console.warn(e); windNote = (app ? e?.code === 'offline' || navigator.onLine === false ? 'No signal right now, so the wind couldn’t load.' : 'The weather service didn’t answer.' : WHY[e?.code] ?? 'AccuWeather didn’t answer.') }
+  getting = false; renderReal()
+}
+function renderReal() {
+  if (modeNow() !== 'real' || !course.real) return
+  const f = wind0(), list = hours(), h = course.hour, w = course.water
+  $('hour').replaceChildren(...list.map((q, i) => el('option', { value: i, textContent: i === 0 ? `Now, ${bayTime(Date.now())}` : bayTime(q.t) + (q.dark ? ', dark' : '') })))
+  $('hour').value = Math.min(hourAt, list.length - 1)
+  const row = (name, text) => el('div', {}, el('dt', { textContent: name }), el('dd', { textContent: text }))
+  const knots = Math.abs(w.v).toFixed(1), next = w.peak
+  $('water').replaceChildren(
+    row('Wind', `${f.source === 'usual' ? 'A guess: ' : ''}${C.windWord(h)}${h.gust > h.kn + 1 ? `, gusts to ${h.gust}` : ''}`),
+    row('Tide', `${feet(w.height)} feet and ${w.tide?.kind === 'high' ? 'rising' : 'falling'}. ${w.tide?.kind === 'high' ? 'High' : 'Low'} water ${bayTime(w.tide.t)}, ${feet(w.tide.v)} feet.`),
+    row('Current', (w.slack ? 'Slack, hardly moving.' : `${knots} knots, ${C.wayWord(w)} to the ${w.way === 'flood' ? 'north-northwest' : 'southeast'}.`) + (next ? ` Strongest ${bayTime(next.t)}, ${Math.abs(next.v).toFixed(1)} knots.` : '') + (w.slackAt && !w.slack ? ` Slack ${bayTime(w.slackAt.t)}.` : '')),
+    row('Waves', C.seaWord(course.sea)),
+    ...(h.words ? [row('Sky', `${h.words}${h.miles != null ? `, you can see ${h.miles} miles` : ''}.`)] : []),
+  )
+  $('source').textContent = getting ? 'Getting today’s wind…' : windNote ? `${windNote} Try again, or enter the wind yourself.` : { AccuWeather: `Wind from AccuWeather, ${bayTime(f.at)}.`, NWS: `Wind from the National Weather Service, ${bayTime(f.at)}.`, hand: `Wind entered by hand, ${bayTime(f.at)}.`, usual: 'No forecast yet, so this wind is a guess from the season.' }[f.source] + ' Tide, current and waves are worked out for Richmond. Not for navigation.'
+  $('getWind').hidden = !canAsk(); $('getWind').disabled = getting
+  $('getWind').textContent = ['AccuWeather', 'NWS'].includes(f.source) ? 'Refresh the wind' : 'Get today’s wind'
+  // They make the call first, then hear what a careful skipper would say.
+  const j = C.judge(h, w, f.alerts), known = f.source !== 'usual'
+  $('wouldYou').hidden = !known || call !== null
+  $('verdict').textContent = call === null || !known ? '' : `${call === j.go ? (j.go ? 'Agreed, go.' : 'Good call, stay in.') : j.go ? 'You could go.' : 'Better to stay in.'} ${j.why}${j.go ? '' : ' Sail it here instead.'}${course.capped ? ` The game stops at ${C.TOP} knots.` : ''}`
+}
+$('hour').onchange = () => { hourAt = +$('hour').value; call = null; setCourse(); demo(); renderMenu() }
+$('getWind').onclick = getWind
+$('byHand').onclick = () => { $('hand').hidden = !$('hand').hidden; if (!$('hand').hidden) $('handKn').focus() }
+$('handFrom').replaceChildren(...COMPASS.map((d) => el('option', { value: d, textContent: compassWord(d) })))
+$('handFrom').value = '247.5'
+$('hand').onsubmit = (e) => { e.preventDefault(); const kn = Math.round(+$('handKn').value); if (!(kn >= 0 && kn <= 60)) return; $('hand').hidden = true; windNote = ''; useForecast(C.byHand(kn, Math.round(+$('handFrom').value) % 360, Date.now())) }
+for (const [id, go] of [['wouldGo', true], ['wouldStay', false]]) $(id).onclick = () => { call = go; renderReal(); $('start').focus({ preventScroll: true }) }
+
+/* The menu */
+const lapId = (name) => `${today}-lap-${name}`
+const lap = (name) => log.get(lapId(name))
+function renderMenu() {
+  if (state !== 'menu') return
+  $('hello').hidden = !!who
+  $('ready').hidden = !who
+  if (!who) return
+  const what = modeNow(), done = doneLessons()
+  $('mode-' + what).checked = true
+  const [name, line] = $('drill').children
+  name.textContent = (course.lesson ? `${course.lesson}. ${course.title}` : course.title) + '.'
+  line.textContent = course.lesson ? course.idea : course.goal
+  $('drill').hidden = what === 'real'
+  $('doing').textContent = course.lesson ? course.how : ''
+  const missing = (course.needs ?? []).filter((k) => !done.has(k))
+  $('needs').hidden = !missing.length
+  $('needs').replaceChildren('Easier after ', ...missing.flatMap((k, i) => [i ? ' and ' : '', el('button', { type: 'button', className: 'link', textContent: `“${lessonOf(k).title}”`, onclick: () => pickLesson(k) })]), '.')
+  $('stakes').hidden = !course.wager
+  $('stakes').textContent = course.wager ?? ''
+  const race = what === 'daily' ? rival() : null
+  $('rival').hidden = !race
+  $('rival').textContent = race ? `${race.name} sailed it in ${clockText(race.ms / 1000)}. Race that lap.` : ''
+  $('real').hidden = what !== 'real'
+  if (what === 'real') renderReal()
+  const go = course.lesson ? (done.has(course.key) ? 'Sail it again' : 'Start this lesson') : what === 'real' ? 'Sail it in the game' : 'Cast off'
+  if (casting) $('start').dataset.word = go; else $('start').textContent = go
+  $('openBook').hidden = !course.lesson
+  $('openBook').textContent = `All ${LESSONS.length} lessons`
+  $('change').textContent = who === 'both' ? 'Not sharing any more' : `Not ${NAMES[who]}?`
+  const best = ['both', 'knut', 'olga'].filter((n) => lap(n)?.ms).map((n) => `${NAMES[n]} ${clockText(lap(n).ms / 1000)}`)
+  $('target').textContent = `You sail ${course.spot.name}. Wind ${course.wind.speed} knots from the ${compassWord(course.from)}${course.shifty ? ', shifty' : ''}. ${C.seaWord(course.sea)}`
+    + (par ? ` Beat ${clockText(par)}.` : '') + (who === 'both' ? ' One of you steers, the other trims.' : '') + (what === 'daily' && best.length ? ` Today: ${best.join(', ')}.` : '')
+  drawMap()
+}
+function show(what) { calmCast(); mode = what; store.set('mode', what); call = null; setCourse(); demo(); renderMenu() }
+// Realistic gets its own wind when it opens. The button is only for a newer one.
+const windNow = () => { if (who && modeNow() === 'real' && state === 'menu' && canAsk() && !C.fresh(forecast, Date.now())) getWind() }
+for (const m of ['learn', 'daily', 'real']) $('mode-' + m).onchange = () => { show(m); windNow() }
+addEventListener('online', windNow)
+for (const n of ['both', 'knut', 'olga']) $('who-' + n).onchange = () => { who = n; store.set('who', n); lessonKey = null; setCourse(); demo(); renderMenu(); renderPicks(); $('start').focus({ preventScroll: true }) }
+$('change').onclick = () => { who = null; store.set('who', null); for (const n of ['both', 'knut', 'olga']) $('who-' + n).checked = false; setCourse(); demo(); renderMenu(); renderPicks() }
+
+/* All the lessons, open in any order */
+let picked = false
+function pickLesson(key) { lessonKey = key; picked = true; if (state !== 'menu') setState('menu'); show('learn'); scrollTo(0, 0); $('start').focus({ preventScroll: true }) }
+function openBook() {
+  const done = doneLessons(), n = LESSONS.filter((l) => done.has(l.key)).length
+  $('bookCount').textContent = `${n} of ${LESSONS.length} done`
+  $('bookList').replaceChildren(...GROUPS.map((group, g) => el('section', {}, el('h3', { textContent: group }), el('ol', {}, ...LESSONS.map((l, i) => {
+    if (l.group !== g) return ''
+    const b = el('button', { type: 'button', id: 'lesson-' + l.key }, tickMark(done.has(l.key)), el('span', { textContent: `${i + 1}. ${l.title}` }), el('small', { textContent: l.idea }))
+    b.setAttribute('aria-label', `${l.title}${done.has(l.key) ? ', done' : ''}`)
+    b.onclick = () => { $('book').close(); pickLesson(l.key) }
+    return el('li', {}, b)
+  }).filter(Boolean)))))
+  $('book').showModal()
+}
+function tickMark(on) {
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), c = document.createElementNS(NS, 'circle'), p = document.createElementNS(NS, 'path')
+  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true')
+  for (const [k, v] of [['cx', 12], ['cy', 12], ['r', 10]]) c.setAttribute(k, v)
+  c.setAttribute('style', `fill:${on ? 'var(--good)' : 'none'};stroke:var(${on ? '--good' : '--soft'});stroke-width:1.8`)
+  p.setAttribute('d', 'M7 12.5l3.4 3.4L17 9'); p.setAttribute('style', `fill:none;stroke:${on ? 'var(--panel)' : 'none'};stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round`)
+  svg.append(c, p)
+  return svg
+}
+$('openBook').onclick = $('book2').onclick = openBook
+$('bookClose').onclick = () => $('book').close()
+
+/* Sailing */
+function setState(next) {
+  state = next; free = null; since = performance.now(); resetPace()
+  stage.dataset.state = next
+  $('menu').hidden = next !== 'menu'
+  $('paused').hidden = next !== 'paused'
+  $('done').hidden = next !== 'done'
+  document.documentElement.style.overflow = next === 'race' || next === 'paused' ? 'hidden' : ''
+}
+function place0() { boat = S.newBoat(course); trail = []; record = []; input = { tiller: 0, sheet: course.start.stopped ? 0.12 : 0.62 }; chart.reset(); deck?.restart(); clock += 20 }
+// Behind the menu a steady helmsman sails today's course, or the realistic one.
+function demo() {
+  const keep = course
+  if (course.lesson) {
+    const sea = S.makeCourse(today)
+    sea.spot = spotFor(sea.key, sea.from); sea.blocked = (x, z) => blocked(sea.spot, x, z); sea.green = keep.green
+    course = sea
+  }
+  stageCourse = course
+  place0(); helm = S.autopilot(); ghost = null; boat.reef = !!course.reefed
+  course = keep
+}
+let stageCourse = null
+function dock() { setState('menu'); if (course.lesson) lessonKey = doneLessons().has(course.key) ? nextLesson(course.key) : course.key; setCourse(); demo(); renderMenu(); $('note').textContent = '' }
+
+// The lap the other one has sailed today.
+function rival() {
+  const mate = who === 'knut' ? 'olga' : who === 'olga' ? 'knut' : null
+  return mate && lap(mate)?.ms ? { name: NAMES[mate], ms: lap(mate).ms } : null
+}
+function start() {
+  if (!who) return
+  const now = dayOf(new Date())
+  if (now !== today) refreshDay(now)
+  setCourse(); stageCourse = course; place0(); helm = null; stick = 0
+  // Race the best lap somebody else has sailed today, or your own.
+  const rivals = (course.lesson || course.real ? [] : ['knut', 'olga', 'both']).filter((n) => Array.isArray(lap(n)?.track)).sort((a, b) => (a === who) - (b === who) || lap(a).ms - lap(b).ms)
+  ghost = rivals[0] ? { name: rivals[0] === 'both' ? 'Last lap' : NAMES[rivals[0]], track: lap(rivals[0]).track } : null
+  applyOptions(); showInput(); resetCall(); renderAct(); renderTask()
+  coached = ''; coachAt = 0; scold = 0
+  window.getSelection?.()?.removeAllRanges(); fingers.clear(); held = false; steerTo = 0
+  setState('race')
+  flash(course.start.stopped ? 'In irons' : course.lesson ? course.title : 'Cast off')
+}
+function refreshDay(date) { today = date; setCourse(); renderLog(); renderPicks() }
+
+// Touch the page only when the words change. Rewriting them 60 times a second costs battery.
+const put = (id, text) => { const n = $(id); if (n.textContent !== text) n.textContent = text }
+let flashTimer
+function flash(text) {
+  $('flash').textContent = text
+  $('flash').classList.add('on')
+  clearTimeout(flashTimer)
+  flashTimer = setTimeout(() => $('flash').classList.remove('on'), 1300)
+}
+const EVENTS = {
+  tack: 'Tacked', 'called-tack': 'Helm’s a-lee! Clean tack', jibe: 'Jibe-ho! Under control', 'crash-jibe': 'Duck! Haul in before you jibe', mark: 'Mark rounded', aground: 'Aground! Five seconds lost', step: 'Good', again: 'Once more',
+}
+// In the first lesson there is only one thing to think about: where the mark is.
+function lookout() {
+  if (S.inIrons(boat)) return ['irons', 'You’re pointing at the wind and stopped. Hold the tiller over to one side until the bow swings away.']
+  if (boat.pinch > 0.15) return ['pinch', 'Too close to the wind. Turn away from the shaded zone.']
+  const off = S.norm(S.bearingTo(boat, course.marks[boat.next]) - boat.h)
+  if (Math.abs(off) < 12) return ['on', 'Right at it. Let the tiller come back to the middle.']
+  const push = (off > 0) === options.wheel ? 'right' : 'left'
+  return ['turn-' + push, `The mark is off to the ${off > 0 ? 'right' : 'left'}. ${options.wheel ? 'Turn' : 'Push the tiller'} ${push}.`]
+}
+let coached = '', coachAt = 0, scold = 0
+// A lesson says one thing at a time, with a bar for the ones you have to hold.
+function renderTask() {
+  const step = course.steps?.[boat.stage]
+  $('task').hidden = !step
+  if (step) stage.dataset.task = ''; else delete stage.dataset.task
+  if (step) put('taskText', step.say)
+  $('taskBar').style.setProperty('--done', `${Math.round((boat.progress ?? 0) * 100)}%`)
+}
+function hud() {
+  put('leg', course.steps ? `Step ${Math.min(boat.stage + 1, course.steps.length)} of ${course.steps.length}` : `Mark ${Math.min(boat.next + 1, course.marks.length)} of ${course.marks.length}`)
+  renderTask()
+  put('clock', clockText(boat.t))
+  put('speed', `${Math.max(0, boat.v).toFixed(1)} kn`)
+  put('how2', course.strong ? `heel ${Math.round(Math.abs(boat.heel))}°` : S.pointOfSail(boat.a).toLowerCase())
+  let [key, line] = S.coach(boat, course)
+  if (!shows('sheet')) [key, line] = lookout()
+  const step = course.steps?.[boat.stage], hint = step?.tip?.(boat, boat.memo ?? {}, course)
+  if (hint) [key, line] = ['hint', hint]
+  if (course.quiet) [key, line] = ['quiet', '']
+  if (boat.note && boat.t < scold) [key, line] = ['note', boat.note]
+  const h = (boat.h * Math.PI) / 180
+  if ([40, 75].some((d) => course.blocked(boat.x + d * Math.sin(h), boat.z + d * Math.cos(h)))) [key, line] = ['shore', 'Shallow water ahead. Turn away from the shore.']
+  if (key !== coached && boat.t - coachAt > (key === 'irons' || key === 'shore' || key === 'note' || key === 'hint' || key === 'good' ? 0.8 : 1.6)) {
+    coached = key; coachAt = boat.t
+    $('coach').textContent = course.blind && ['luff', 'tight', 'good', 'groove'].includes(key) ? '' : line
+  } else if (key === coached && $('coach').textContent && $('coach').textContent !== line) $('coach').textContent = line
+  // On a phone, advice you have had time to read makes room for the view.
+  $('coach').classList.toggle('gone', tight.matches && !course.steps && boat.t - coachAt > 5 && !['irons', 'shore', 'heel'].includes(coached))
+  const spot = options.spot && !course.blind
+  $('spot').hidden = !spot || boat.a < 40
+  $('spot').style.setProperty('--at', (1 - S.sheetFor(boat.ideal)) * 100 + '%')
+  const ready = boat.t < boat.calledUntil
+  if (!ready && $('call').dataset.on === 'ready') resetCall()
+}
+function resetCall() { delete $('call').dataset.on; $('callWord').textContent = 'Ready about?'; $('callWhy').textContent = 'Warn the crew before you tack' }
+function callTack() {
+  if (state !== 'race' || !shows('call')) return
+  if (who === 'both' && !$('call').dataset.on) {
+    $('call').dataset.on = 'asked'; $('callWord').textContent = 'Crew: “Ready!”'; $('callWhy').textContent = 'Tap again, then turn'
+    return
+  }
+  $('call').dataset.on = 'ready'; $('callWord').textContent = 'Helm’s a-lee'; $('callWhy').textContent = 'Now turn through the wind'
+  boat.calledUntil = boat.t + 9
+}
+// The second button: a reef, or a jib left cleated for heaving to.
+function renderAct() {
+  const jib = shows('jib'), on = jib ? boat.jib === 'held' : boat.reef
+  $('actWord').textContent = jib ? (on ? 'Let the jib go' : 'Leave the jib') : on ? 'Shake out the reef' : 'Reef'
+  $('actWhy').textContent = jib ? (on ? 'Back to normal' : 'Keep it cleated in the tack') : on ? 'Full sail again' : 'Make the mainsail smaller'
+  $('act').setAttribute('aria-pressed', String(on))
+}
+function act() {
+  if (state !== 'race' || !(shows('jib') || shows('reef'))) return
+  if (shows('jib')) { boat.jib = boat.jib === 'held' ? 'free' : 'held'; boat.jibSide = boat.side }
+  else if (boat.drive > 0.45) return flash('Let the sheet out first')
+  else boat.reef = !boat.reef
+  renderAct()
+}
+// In a race a touch never turns into a click, so buttons answer the finger itself.
+// Mouse, keyboard and screen readers still click.
+let touched = 0
+function press(id, act, ready = () => state === 'race') {
+  $(id).addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' && ready()) { touched = e.timeStamp; act() } })
+  $(id).addEventListener('click', (e) => { if (e.timeStamp - touched > 700 || !touched) act() })
+}
+press('call', callTack); press('act', act)
+
+function finish() {
+  const n = S.stars(boat, par), trim = S.trimScore(boat), ms = Math.round(boat.t * 1000)
+  setState('done')
+  scrollTo(0, 0)
+  $('done').scrollTop = 0
+  $('how').open = $('quiz').open = false
+  const lesson = course.lesson
+  for (const id of ['score', 'how']) $(id).hidden = !!lesson
+  $('book2').hidden = !lesson
+  $('next').hidden = !lesson
+  $('again').className = lesson ? '' : 'main'
+  $('ashore').hidden = !!lesson
+  if (lesson) {
+    $('versus').hidden = true
+    $('result').textContent = course.learned
+    $('line').textContent = `On the real boat: ${course.real}`
+    save(`${today}-lesson-${course.key}-${who}`, { date: today, kind: 'lesson', who, lesson: course.key, ms })
+    const left = LESSONS.filter((l) => !doneLessons().has(l.key)).length, key = nextLesson(course.key)
+    $('next').textContent = left ? `Next: ${lessonOf(key).title.toLowerCase()}` : 'Sail in realistic conditions'
+    ask()
+    return
+  }
+  $('result').textContent = n === 3 ? 'Shipshape' : par && boat.t <= par ? 'Beat the clock' : 'You made it round'
+  $('score').replaceChildren(...[1, 2, 3].map((i) => pennant(i <= n)))
+  $('score').setAttribute('aria-label', `${n} of 3 pennants`)
+  $('line').textContent = par ? `${clockText(boat.t)}, against ${clockText(par)} to beat.` : `${clockText(boat.t)}, in conditions that beat our own helmsman.`
+  const bits = [`Sail in trim ${trim}% of the time.`]
+  if (boat.tacks) bits.push(boat.called ? `${boat.called} of ${boat.tacks} tacks called.` : `${boat.tacks} ${boat.tacks === 1 ? 'tack' : 'tacks'}, none called. Tap “Ready about?” first and you keep more speed.`)
+  if (boat.crashes) bits.push('One jibe got away from you.')
+  if (boat.aground) bits.push(`Aground ${boat.aground === 1 ? 'once' : boat.aground + ' times'}.`)
+  if (n < 3) bits.push(trim < 75 ? 'For the third pennant, keep the sail in trim 75% of the time and beat the clock.' : boat.t > par ? 'For more pennants, beat the clock.' : '')
+  $('detail').textContent = bits.filter(Boolean).join(' ')
+  if (course.real) {
+    const w = course.water, set = Math.abs(w.v).toFixed(1)
+    bits.push(`Wind ${C.windWord(course.hour)}, current ${w.slack ? 'slack' : `${set} knots`}, waves about ${heightWord(course.sea.H)}.${course.hour.kn > 13 && !boat.reef ? ' A reef would have made this easier.' : ''}`)
+  }
+  const race = course.real ? null : rival(), gap = race ? Math.round((ms - race.ms) / 1000) : 0
+  $('versus').hidden = !race
+  $('versus').textContent = !race ? '' : gap === 0 ? `Dead heat with ${race.name}.` : `${Math.abs(gap)} ${Math.abs(gap) === 1 ? 'second' : 'seconds'} ${gap < 0 ? 'ahead of' : 'behind'} ${race.name}.${course.wager ? ' ' + course.wager : ''}`
+  if (course.real) {
+    save(`${today}-real-${who}`, { date: today, kind: 'real', who, ms, par, pennants: n, trim, kn: course.hour.kn, from: course.from, flow: Math.round(course.water.v * 10) / 10 })
+    $('detail').textContent = bits.filter(Boolean).join(' '); ask(); $('copy').textContent = 'Copy result'
+    return
+  }
+  const before = lap(who)
+  if (!before || ms < before.ms) save(lapId(who), { date: today, kind: 'lap', who, ms, par, pennants: n, trim, tacks: boat.tacks, called: boat.called, track: record })
+  ask()
+  $('copy').textContent = 'Copy result'
+}
+function pennant(on) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  svg.setAttribute('viewBox', '0 0 40 40')
+  for (const [d, fill] of [['M6 3v34', 'none'], ['M6 5 37 15 6 25Z', on ? 'var(--mark)' : 'none']]) {
+    const p = document.createElementNS(svg.namespaceURI, 'path')
+    p.setAttribute('d', d); p.setAttribute('style', `fill:${fill};stroke:var(${on ? '--ink' : '--soft'});stroke-width:2.5;stroke-linejoin:round`)
+    svg.append(p)
+  }
+  return svg
+}
+let asked = 0
+function ask() {
+  const [q, choices, why] = QUESTIONS[course.key][asked++ % QUESTIONS[course.key].length]
+  $('ask').textContent = q; $('why').textContent = ''
+  const order = choices.map((c, i) => [c, i]).sort((a, b) => S.seeded(today + a[0])() - S.seeded(today + b[0])())
+  $('answers').replaceChildren(...order.map(([text, i], n) => {
+    const b = el('button', { type: 'button', id: 'answer-' + n, textContent: text })
+    b.onclick = () => {
+      if (i !== 0) { b.className = 'wrong'; b.disabled = true; $('why').textContent = 'Not that one. Try again.'; return }
+      b.className = 'right'
+      for (const other of $('answers').children) other.disabled = true
+      $('why').textContent = why
+    }
+    return b
+  }))
+}
+$('copy').onclick = () => {
+  const n = S.stars(boat, par)
+  const text = `Daily sail, ${course.title.toLowerCase()}: ${clockText(boat.t)} in ${course.wind.speed} knots, ${n} of 3 pennants, sail in trim ${S.trimScore(boat)}%. Your turn.`
+  navigator.clipboard.writeText(text).then(() => { $('copy').textContent = 'Copied' }, () => { $('copy').textContent = 'Couldn’t copy' })
+}
+$('start').onclick = $('again').onclick = () => cast()
+$('next').onclick = () => {
+  if (doneLessons().size >= LESSONS.length) { setState('menu'); return show('real') }
+  pickLesson(nextLesson(course.key))
+}
+$('ashore').onclick = $('quit').onclick = dock
+press('pause', () => { if (state === 'race') { setState('paused'); $('resume').focus({ preventScroll: true }) } })
+$('resume').onclick = () => { applyOptions(); setState('race') }
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'race') setState('paused'); else if (!document.hidden) { since = performance.now(); resetPace() } })
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { since = performance.now() }, true)
+
+/* Controls: two pointers at once, or the keyboard */
+function applyOptions() {
+  options.wheel = $('opt-wheel').checked; options.spot = $('opt-spot').checked; options.mini = $('opt-mini').checked
+  store.set('options', options); showMini()
+  $('helmName').textContent = options.wheel ? 'Wheel' : 'Tiller'
+  $('helmHint').textContent = options.wheel ? 'Right turns right' : 'Push right, bow goes left'
+}
+$('opt-wheel').checked = options.wheel; $('opt-spot').checked = options.spot; $('opt-mini').checked = options.mini
+const keys = new Set()
+let steerTo = 0, held = false
+const setSheet = (v) => { input.sheet = S.clamp(v, 0, 1) }
+function drag(node, move, end) {
+  let active = null
+  node.addEventListener('pointerdown', (e) => {
+    if (active !== null) return
+    active = e.pointerId
+    try { node.setPointerCapture(active) } catch { /* moved away already */ }
+    e.preventDefault(); node.focus({ preventScroll: true }); move(e, true)
+  })
+  node.addEventListener('pointermove', (e) => { if (e.pointerId === active) move(e, false) })
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    node.addEventListener(type, (e) => { if (e.pointerId === active) { active = null; end?.() } })
+}
+drag($('tiller'), (e) => {
+  const r = $('tiller').getBoundingClientRect()
+  held = true; steerTo = S.clamp((e.clientX - r.left - r.width / 2) / (r.width * 0.36), -1, 1)
+}, () => { held = false; steerTo = 0 })
+// The sheet moves as far as your thumb does, wherever you grab it. A mouse can click a spot.
+let from = null
+drag($('sheet'), (e, first) => {
+  const r = $('sheet').querySelector('.rope').getBoundingClientRect(), at = 1 - (e.clientY - r.top) / r.height
+  if (first) from = e.pointerType === 'mouse' && Math.abs(at - input.sheet) > 0.22 ? 0 : at - input.sheet
+  setSheet(at - from)
+})
+// Thumbs drift off the controls, so the open water works too: left half steers, right half trims.
+const fingers = new Map()
+for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) stage.addEventListener(type, (e) => {
+  if (type === 'pointerdown') {
+    if (state !== 'race' || e.pointerType === 'mouse' || !(e.target.tagName === 'CANVAS' || e.target === stage || e.target.id === 'hud')) return
+    const steer = !shows('sheet') || e.clientX < stage.clientWidth / 2
+    if ([...fingers.values()].some((f) => f.steer === steer)) return
+    fingers.set(e.pointerId, { steer, x: e.clientX, y: e.clientY, sheet: input.sheet })
+    if (steer) { held = true; steerTo = 0 }
+  }
+  const f = fingers.get(e.pointerId)
+  if (!f) return
+  if (type === 'pointermove') { if (f.steer) steerTo = S.clamp((e.clientX - f.x) / 62, -1, 1); else setSheet(f.sheet + (f.y - e.clientY) / 150) }
+  else if (type !== 'pointerdown') { fingers.delete(e.pointerId); if (f.steer) { held = false; steerTo = 0 } }
+})
+// While sailing or tying, a touch must never select text, open the magnifier, zoom or scroll.
+const playing = (e) => (state === 'race' && stage.contains(e.target)) || !!e.target.closest?.('.knot.tie')
+for (const type of ['touchstart', 'touchmove', 'touchend', 'selectstart', 'contextmenu', 'dragstart', 'gesturestart', 'dblclick'])
+  document.addEventListener(type, (e) => { if (playing(e) && e.cancelable) e.preventDefault() }, { passive: false })
+const buzz = (ms) => { try { if (small && !calm) navigator.vibrate?.(ms) } catch { /* not here */ } }
+const KEY = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'out', KeyW: 'out', ArrowDown: 'in', KeyS: 'in' }
+addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return
+  if (e.code === 'Escape') { if (state === 'race') setState('paused'); else if (state === 'paused') setState('race'); return }
+  if (e.code === 'KeyV' && !e.repeat && (state === 'race' || state === 'menu') && !e.target.closest?.('input, select, textarea, dialog') && !document.querySelector('dialog[open]')) return switchView()
+  if (e.code === 'KeyC' && !e.repeat && state === 'race') return switchSeat()
+  if (state !== 'race') return
+  if (e.code === 'KeyM' && !e.repeat) return turnMap(true)
+  if (e.code === 'KeyR') return act()
+  if (KEY[e.code]) { keys.add(KEY[e.code]); e.preventDefault() }
+  else if (e.code === 'Space' && !e.target.closest?.('#tools')) { e.preventDefault(); if (!e.repeat) callTack() }
+})
+addEventListener('keyup', (e) => { if (KEY[e.code]) keys.delete(KEY[e.code]) })
+addEventListener('blur', () => keys.clear())
+let stick = 0
+function readInput(dt) {
+  const k = (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0)
+  const want = held ? steerTo : k
+  stick += S.clamp(want - stick, -4.5 * dt, 4.5 * dt)
+  input.tiller = options.wheel ? -stick : stick
+  if (!shows('sheet')) { // the crew has the sheet
+    const goal = S.sheetFor(S.inIrons(boat) ? 80 : boat.ideal)
+    return setSheet(input.sheet + S.clamp(goal - input.sheet, -0.6 * dt, 0.6 * dt))
+  }
+  if (keys.has('out')) setSheet(input.sheet + 0.55 * dt)
+  if (keys.has('in')) setSheet(input.sheet - 0.55 * dt)
+}
+function showInput() {
+  $('tiller').style.setProperty('--turn', stick * 34 + 'deg')
+  $('tiller').setAttribute('aria-valuenow', Math.round(stick * 100))
+  $('grip').style.setProperty('--at', (1 - input.sheet) * 100 + '%')
+  $('sheet').setAttribute('aria-valuenow', Math.round(input.sheet * 100))
+}
+
+/* The two views */
+let noteTimer
+function note(text, seconds = 5) { $('note').textContent = text; clearTimeout(noteTimer); if (seconds) noteTimer = setTimeout(() => { $('note').textContent = '' }, seconds * 1000) }
+// On a phone one button goes round the views: chart, from behind, cockpit. It names the next one.
+const tight = matchMedia('(max-width: 719px), (max-height: 560px) and (min-aspect-ratio: 1/1)')
+const reason = (e) => String(e?.message || e).slice(0, 140).replace(/\.?$/, '.')
+// The person's own pick is remembered. A failure is only counted, so one bad load never hides the 3D view for good.
+function setView() {
+  const water = stage.dataset.view === 'water'
+  if (deckLoading && !water) { $('view').textContent = 'Loading'; $('view').disabled = true; return }
+  $('view').disabled = false
+  const next = !water ? ['3D', 'the 3D view'] : tight.matches && !atHelm ? ['Cockpit', 'the cockpit'] : ['Chart', 'the chart']
+  $('view').textContent = tight.matches || next[0] === 'Cockpit' ? next[0] : next[0] + ' view'
+  $('view').setAttribute('aria-label', 'Switch to ' + next[1])
+}
+tight.addEventListener?.('change', () => setView())
+function showChart() { stage.dataset.view = 'chart'; setView() }
+function dropDeck(why) {
+  try { deck?.dispose() } catch { /* already gone */ }
+  deck = null; showChart(); if (state !== 'menu') note(why, 15)
+  water3d = why; cast(true)
+  // A canvas keeps its first context for good, so give a later try a new one.
+  const fresh = $('sea').cloneNode(); $('sea').replaceWith(fresh)
+}
+/* The 3D water is made ready behind the start screen, so a lesson opens in it at once. */
+let water3d = '', loaded = 0, scene = null
+const wants3d = () => store.get('opens', '3d') === '3d' && store.get('tries3d', 0) < 3
+function showWater() {
+  if (deck) { stage.dataset.view = 'water'; deck.settle(); setView(); return }
+  loadWater()
+}
+async function loadWater() {
+  if (deck || deckLoading) return
+  deckLoading = true; water3d = ''; setView()
+  store.set('tries3d', store.get('tries3d', 0) + 1)   // back to nought once it has sailed a while
+  try {
+    const { createDeck } = await import('./deck.js')
+    await new Promise((r) => setTimeout(r, 30))
+    const sea = $('sea'), made = await createDeck(sea, { small, kept: store.get('sharp', null), keep: (s) => store.set('sharp', s) })
+    sea.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (deck) dropDeck('The 3D view stopped, so you’re back on the chart.') })
+    while (!scene || document.hidden) await new Promise((r) => setTimeout(r, 200))
+    await made.tune(() => scene, [innerWidth, innerHeight])
+    loaded = Math.round(performance.now() - born)
+    deck = made; deckLoading = false
+    if (wants3d() && state !== 'race' && state !== 'paused') showWater()
+    showSeat(); cast(true)
+  } catch (e) {
+    console.error(e); deckLoading = false
+    dropDeck(/WebGL 2/.test(e?.message) ? 'This browser can’t draw the 3D water, so you’re on the chart.' : `The 3D view didn’t start: ${reason(e)} You’re on the chart.`)
+  }
+  setView()
+}
+/* Cast off, or say on the button itself that the water isn't ready yet. */
+let casting = 0
+function cast(now = false) {
+  if (now && !casting) return
+  clearTimeout(casting); casting = 0
+  const wait = !now && deckLoading && wants3d()
+  if (wait) casting = setTimeout(() => cast(true), 12000)
+  for (const id of ['start', 'again']) {
+    $(id).disabled = wait
+    if (wait) $(id).dataset.word = $(id).textContent, $(id).textContent = 'Getting the water ready…'
+    else if ($(id).dataset.word) { $(id).textContent = $(id).dataset.word; delete $(id).dataset.word }
+  }
+  $('onChart').hidden = !wait
+  if (!wait) { start(); if (water3d && state === 'race') { note(water3d, 8); water3d = '' } }
+}
+$('onChart').onclick = () => cast(true)
+function calmCast() { if (casting) { clearTimeout(casting); casting = 0; delete $('start').dataset.word; $('start').disabled = false; $('onChart').hidden = true } }
+/* How the 3D view runs on this phone, to look at and to take a picture of. It stays on the phone. */
+function renderStats() {
+  const s = deck?.stats()
+  const rows = !s ? [['3D view', deckLoading ? 'Still loading' : 'Off']] : [
+    ['Lines drawn', `${s.lines} of ${s.screen}`], ['Pace', `${s.mean ? Math.round(1000 / s.mean) : '–'} of ${s.fps} frames a second`],
+    ['Ready after', `${(loaded / 1000).toFixed(1)} seconds`], ['Screen', `${innerWidth} × ${innerHeight}, ${devicePixelRatio}×`],
+    ...(s.tuned ? [['Test frames', `${s.tuned.low.toFixed(0)} and ${s.tuned.high.toFixed(0)} ms`]] : []),
+    ...s.steps.slice(-5).map((c) => [`After ${c.s} s`, `${c.lines} lines, ${c.fps} a second: ${c.why}`]),
+  ]
+  $('stats').replaceChildren(...rows.map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v }))))
+}
+$('runs').addEventListener('toggle', () => { if ($('runs').open) renderStats() })
+/* The small map: the whole Bay, or close up. The M key also hides it. */
+let atHelm = store.get('helm', false) === true   // looking from the helm in 3D, or from behind the boat
+let miniMode = store.get('mini', 'bay') === 'near' ? 'near' : 'bay'
+function showMini() {
+  $('mini').hidden = !options.mini
+  $('miniWord').textContent = miniMode === 'bay' ? 'The Bay' : 'Close up'
+  $('mini').setAttribute('aria-label', miniMode === 'bay' ? 'Small map of the Bay with your boat. Switch to close up.' : 'Small map around your boat. Switch to the whole Bay.')
+}
+function turnMap(hides = false) {
+  if (state !== 'race') return
+  if (!options.mini) { options.mini = true; miniMode = 'bay' }
+  else if (miniMode === 'bay') miniMode = 'near'
+  else { miniMode = 'bay'; if (hides) options.mini = false }
+  $('opt-mini').checked = options.mini
+  store.set('options', options); store.set('mini', miniMode); showMini()
+}
+press('mini', () => turnMap())
+showMini()
+function switchView() {
+  if (deckLoading) return
+  resetPace()
+  if (stage.dataset.view === 'water') { showChart(); store.set('opens', 'chart') } else { store.set('opens', '3d'); store.set('tries3d', 0); note(''); showWater() }
+}
+press('view', () => {
+  if (!tight.matches) return switchView()
+  if (stage.dataset.view === 'water' && !atHelm) return switchSeat()
+  atHelm = false; store.set('helm', false); showSeat(); switchView()
+}, () => state === 'race')
+/* In 3D you look from behind the boat, or from the helm. */
+function showSeat() { if (deck) { deck.helm = atHelm; deck.settle() } setView(); $('look').textContent = atHelm ? 'From behind' : 'Cockpit'; $('look').setAttribute('aria-label', atHelm ? 'Look from behind the boat' : 'Look from the cockpit') }
+function switchSeat() {
+  if (stage.dataset.view !== 'water') { atHelm = true; switchView() } else atHelm = !atHelm
+  store.set('helm', atHelm); showSeat()
+}
+press('look', switchSeat)
+showSeat()
+
+/* One loop for everything */
+function ghostNow() {
+  if (!ghost) return null
+  const i = Math.min(boat.t * 2, ghost.track.length / 3 - 1.001), n = Math.max(0, Math.floor(i)) * 3, k = i - Math.floor(i), t = ghost.track
+  if (t.length < n + 6) return null
+  return { x: (t[n] + (t[n + 3] - t[n]) * k) / 10, z: (t[n + 1] + (t[n + 4] - t[n + 1]) * k) / 10, h: t[n + 2] + S.norm(t[n + 5] - t[n + 2]) * k, name: ghost.name }
+}
+function advance(dt) {
+  const course = stageCourse
+  for (let left = dt; left > 1e-4 && !boat.done; left -= 1 / 30) {
+    const s = Math.min(left, 1 / 30)
+    if (helm) input = helm(boat, course, s); else readInput(s)
+    boat.tiller = input.tiller
+    S.step(boat, course, input, s)
+    clock += s
+    if (!helm && record.length / 3 <= boat.t * 2) record.push(Math.round(boat.x * 10), Math.round(boat.z * 10), Math.round(boat.h))
+  }
+  const p = trail.at(-1)
+  if (!p || Math.hypot(p.x - boat.x, p.z - boat.z) > 1.5) trail.push({ x: boat.x, z: boat.z })
+  if (trail.length > 260) trail.shift()
+  for (const e of boat.events.splice(0)) if (!helm && EVENTS[e]) {
+    flash(EVENTS[e]); buzz(e === 'aground' || e === 'crash-jibe' ? [40, 60, 40] : 18); if (e !== 'mark' && e !== 'step') resetCall()
+    if (e === 'again') { scold = boat.t + 5; coached = ''; trail = []; renderAct() }
+  }
+  if (boat.done) { if (helm) demo(); else finish() }
+}
+let shown = 0, smooth = 0, seen = true, drew = 0, since = 0
+const resetPace = () => { drew = 0; deck?.settle() }
+// A ring round the button only for people who use a keyboard.
+addEventListener('keydown', (e) => { if (['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) document.documentElement.dataset.keys = '' }, true)
+addEventListener('pointerdown', () => { delete document.documentElement.dataset.keys }, true)
+addEventListener('scroll', () => { document.documentElement.toggleAttribute('data-down', scrollY > 40) }, { passive: true })
+// No drawing while the game is scrolled out of sight.
+if (typeof IntersectionObserver === 'function') new IntersectionObserver((list) => { seen = list.at(-1).isIntersecting }).observe(stage)
+// The layout says where the open water is. Nothing here guesses at the size of the instruments.
+let left = 0
+const sideways = matchMedia('(max-height: 560px) and (min-aspect-ratio: 1/1)')
+const measure = () => {
+  const o = $('open'), bar = $('bar')
+  if (state !== 'race') {
+    // Ashore the sheet covers one side: the bottom, or the left on a wide screen.
+    const sheet = [$('menu'), $('paused'), $('done')].find((s) => s.offsetHeight), tools = $('tools').offsetHeight ? 62 : parseFloat(getComputedStyle($('hud')).paddingTop) || 12
+    const tall = $('chart').clientHeight, beside = sheet && sheet.offsetWidth < stage.clientWidth * 0.7 && stage.clientWidth > stage.clientHeight
+    left = beside ? sheet.offsetLeft + sheet.offsetWidth : 0
+    return void (water = [Math.min(tools, tall * 0.4), sheet && !beside ? Math.max(8, Math.min(tall * 0.75, tall - sheet.offsetTop + 4)) : 20])
+  }
+  left = 0
+  // Sideways the water lies between the controls, from the bar down to the buttons.
+  if (sideways.matches && bar.offsetHeight) water = [bar.offsetTop + bar.offsetHeight, $('acts').offsetHeight ? Math.max(14, stage.clientHeight - $('acts').offsetTop) : 14]
+  else if (o.offsetHeight) water = [o.offsetTop, Math.max(0, stage.clientHeight - o.offsetTop - o.offsetHeight)]
+}
+if (typeof ResizeObserver === 'function') { const watch = new ResizeObserver(measure); for (const box of [stage, $('open'), $('bar'), $('acts'), $('task'), $('menu'), $('paused'), $('done')]) watch.observe(box) }
+function frame(now) {
+  const ms = last ? now - last : 16
+  last = now
+  if (!seen && state === 'menu') { requestAnimationFrame(frame); return }
+  const dt = Math.min(0.25, ms / 1000)
+  if (state !== 'paused' && state !== 'done' && !(calm && state === 'menu' && shown > 2)) advance(dt)
+  shown++
+  const tall = stage.clientHeight, wide = stage.clientWidth
+  // Ease towards the free water the layout leaves, so a tip that comes or goes doesn't make the chart jump.
+  if (!free) measure()
+  const [top, bottom] = water
+  free = free && dt < 0.2 ? [free[0] + (top - free[0]) * Math.min(1, dt * 5), free[1] + (bottom - free[1]) * Math.min(1, dt * 5)] : [top, bottom]
+  scene = { boat, course: stageCourse, still: calm, trail, ghost: state === 'race' ? ghostNow() : null, clock, pal, dt, dial: state === 'race' || wide >= 720,
+    insetTop: free[0], insetBottom: free[1], insetLeft: left }
+  if (stage.dataset.view === 'water' && deck) {
+    // Ashore half the frames are enough, and a picture nobody has touched for a while stands still.
+    const race = state === 'race'
+    if (deck.due(now, race ? 60 : 30) && (race || now - since < 25000)) try {
+      deck.helm = atHelm && (race || state === 'paused')   // ashore you see the whole boat
+      deck.draw({ ...scene, dt: Math.min(0.25, drew ? (now - drew) / 1000 : dt) })
+      if (++smooth === 240) store.set('tries3d', 0)
+      if (race && drew && !deck.pace(now - drew)) dropDeck('The 3D view is running too slowly here, so you’re back on the chart.')
+      drew = now
+    } catch (e) { console.error(e); dropDeck(`The 3D view stopped: ${reason(e)} You’re back on the chart.`) }
+    if (state === 'race') dial({ ...scene, pal: glass })
+  }
+  if (state === 'race' && options.mini) mini.draw({ ...scene, pal: glass }, miniMode)
+  if (stage.dataset.view === 'chart') chart.draw(scene)
+  if (state === 'race') { hud(); showInput() }
+  requestAnimationFrame(frame)
+}
+
+setCourse(); renderIdeas(); renderPicks(); renderLog(); setState('menu'); demo(); renderMenu()
+connect()
+if (!app) window.claude?.use?.('mcp').then((m) => { mcp = m; if (state === 'menu') renderMenu(); windNow() }, () => {})
+else windNow()
+window.claude?.hot?.snapshot?.(() => ({ who, place }))
+requestAnimationFrame(frame)
+// Each phone measures its own screen once, for every kind of lesson, and saves what it found. Nothing of it shows.
+const LOOK = 4
+let sized = 0
+async function checkLayout() {
+  if (state !== 'menu' || document.hidden) return
+  const id = `layout-${LOOK}-${innerWidth}x${innerHeight}`
+  if (store.get(id, false)) return
+  try {
+    await document.fonts?.ready
+    const from = performance.now(), found = layoutCheck()
+    if (!db) return
+    await db.doc('checks/' + id).set({ ...found, failures: found.failures.slice(0, 60), count: found.failures.length, dpr: devicePixelRatio, ms: Math.round(performance.now() - from), at: new Date().toISOString() })
+    store.set(id, true)
+  } catch (e) { console.warn('Layout check', e) }
+}
+setTimeout(checkLayout, 4000)
+addEventListener('resize', () => { clearTimeout(sized); sized = setTimeout(checkLayout, 1200) })
+document.addEventListener('visibilitychange', () => { if (!document.hidden && state === 'menu') { const now = dayOf(new Date()); if (now !== today) { refreshDay(now); demo(); renderMenu() } } })
+// Everything opens in 3D until you pick the chart. After three failed starts in a row it waits for a press.
+if (wants3d()) loadWater()
+// ?check on the address: measure this window now, open every view, and write what was found on the page.
+if (new URLSearchParams(location.search).has('check')) setTimeout(async () => {
+  const found = layoutCheck(), views = await viewCheck([['lesson book', openBook], ...TIES.map((k) => ['tie ' + k, () => games.open('tie', k)]), ...GAMES.filter((g) => g.key !== 'tie').map((g) => [g.key, () => games.open(g.key)])])
+  const report = { ...found, ropes: views.ropes, failures: [...found.failures, ...views.failures], stats: deck?.stats() ?? null }
+  document.body.append(el('pre', { id: 'report', textContent: JSON.stringify(report, null, 1), style: 'white-space:pre-wrap;padding:16px' }))
+}, 1500)

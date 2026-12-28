@@ -1,0 +1,265 @@
+// The course, from a first sail to the ship channel. Any lesson can be opened at any time.
+// Each one adds a single new thing, and its steps come one at a time.
+// Sailing facts were checked against the ASA 101 study notes and are in our own words.
+import { norm, clamp, inIrons, bearingTo, putBoat, overGround, ROUND } from './sim.js'
+import { at, CHANNEL_PX } from './geo.js'
+import { seaFor } from './sea.js'
+const rad = Math.PI / 180
+
+/* Pieces that steps are made of */
+const between = (lo, hi) => (b) => b.a >= lo && b.a <= hi
+const trimmed = (b) => b.drive > 0.85 && b.luff < 0.15
+const sail = (say, lo, hi, hold, more = {}) => ({ say, hold, ok: (b) => between(lo, hi)(b) && trimmed(b), ...more })
+const far = (b, p) => Math.hypot(p.x - b.x, p.z - b.z)
+const round = (mark, say, more = {}) => ({ say, mark, ok: (b, m, c) => far(b, c.marks[mark]) < ROUND, ...more })
+const tack = (say, more = {}) => ({ say, ok: (b, m) => b.tacks > m.tacks && b.a > 40 && b.a < 80, ...more })
+const toMark = (b, m) => norm(bearingTo(b, m) - b.h)
+
+const slam = (b, m) => b.crashes > m.crashes && 'The boom slammed across. Haul the sheet in before you turn.'
+const jibe = (say) => ({ say, ok: (b, m) => b.jibes > m.jibes && b.a > 110 && b.a < 170, fail: slam,
+  tip: (b) => b.limit > 34 ? 'Haul in more before the stern crosses the wind.' : b.a < 150 ? 'Bear away slowly, away from the wind.' : 'Keep turning, slowly. The wind is about to cross the stern.' })
+
+// Comes back for another try once the boat has gone well past.
+const missed = (p, room, say) => (b, m, c) => { const d = far(b, p(b, c)); m.near = Math.min(m.near, d); return d > m.near + room && m.near < 60 && say }
+
+/* Other boats. They sail straight, so you can judge them. */
+const meet = (b, me, other) => {
+  putBoat(b, { x: 0, z: 0, v: 4.6, ...me })
+  const s = other.when ?? 15, k = 0.514444 * 1.7
+  const hit = [Math.sin(me.h * rad) * 4.6 * k * s, Math.cos(me.h * rad) * 4.6 * k * s]   // where you would meet
+  b.others = [{ kind: 'sloop', ...other, x: hit[0] - Math.sin(other.h * rad) * other.v * k * s, z: hit[1] - Math.cos(other.h * rad) * other.v * k * s }]
+}
+const clearOf = (say) => ({
+  ok: (b, m) => { const d = far(b, b.others[0]); m.near = Math.min(m.near, d); return m.t > 5 && d > m.near + 14 },
+  fail: (b, m) => far(b, b.others[0]) < 20 && say,
+})
+const standOn = (turnTo) => ({
+  each: (b, m) => { const o = b.others[0]; m.course ??= b.h; if (m.t > 6) o.h += clamp(norm(turnTo - o.h), -0.5, 0.5) },
+  ok: (b, m) => { const d = far(b, b.others[0]); m.near = Math.min(m.near, d); return m.t > 8 && d > m.near + 10 },
+  fail: (b, m) => Math.abs(norm(b.h - (m.course ?? b.h))) > 18 ? 'You had right of way. Hold your course, so the other boat can plan around you.' : far(b, b.others[0]) < 9 && 'Too close. Try once more.',
+})
+
+/* The lessons. needs: what helps to know first. shows: the controls on screen. */
+const ALL = ['call', 'sheet']
+export const GROUPS = ['First sail', 'Getting around', 'Good seamanship', 'When it gets harder']
+export const LESSONS = [
+  { key: 'steer', group: 0, title: 'Just steer', shows: [], from: 247,
+    idea: 'A tiller works backwards. Push it right and the bow goes left.',
+    how: 'The crew looks after the sail. Find the orange marks.',
+    marks: [[135, 25], [235, -55]], head: 80, learned: 'You can steer', real: 'Pick something on the shore and steer for it. Small, slow moves.',
+    steps: [round(0, 'Steer to the orange mark.'), round(1, 'Now the next one.')] },
+
+  { key: 'trim', group: 0, title: 'Trim the sail', shows: ['sheet'],
+    idea: 'The mainsheet sets the sail. Too loose and its front edge flutters. Too tight and it only looks right.',
+    how: 'Let the sheet out until the front edge flutters, then haul in until it just stops.',
+    marks: [[125, 85], [245, 65], [320, -45]], head: 55, learned: 'You can trim', real: 'When in doubt, let it out.',
+    steps: [round(0, 'Sail to the mark. Let out until it flutters, then haul in until it stops.'), round(1, 'A little further from the wind now, so let out a little.'), round(2, 'Further still. Let out more.')] },
+
+  { key: 'points', group: 0, title: 'Points of sail', shows: ['sheet'], needs: ['trim'],
+    idea: 'Every angle to the wind has a name, and its own place for the sail. The closer to the wind, the tighter the sheet.',
+    how: 'Sail each one for a few seconds with the sail in trim.', head: 85, learned: 'You know your points of sail',
+    real: 'Think of a clock with the wind at 12. Close-hauled is half past 1, a beam reach is 3, a run is 6.',
+    steps: [
+      sail('Beam reach: the wind square on your side.', 80, 101, 4),
+      sail('Head up to a close reach, and haul in as you turn.', 56, 77, 4),
+      sail('Closest of all: close-hauled, about 45° off the wind.', 43, 54, 4),
+      sail('Bear away to a broad reach, letting out as you turn.', 112, 158, 4),
+      sail('Now almost straight downwind. That’s a run.', 163, 179, 3),
+    ] },
+
+  { key: 'tack', group: 0, title: 'Tack', shows: ALL, needs: ['trim'],
+    idea: 'You can’t sail straight at the wind, so you zigzag. A tack turns the bow through the wind and the sail swaps sides.',
+    how: '“Ready about?” warns the crew that you’re about to tack. They answer “Ready!”, and you say “Helm’s a-lee” as you turn.',
+    marks: [[0, 175]], head: 52, learned: 'You can tack', real: 'Never start the turn before you hear “Ready!”. The boom comes across at head height.',
+    steps: [
+      sail('Haul in and sail close-hauled, about 45° off the wind.', 42, 56, 3),
+      { say: 'Tap “Ready about?”. That warns the crew.', ok: (b) => b.t < b.calledUntil },
+      tack('Push the tiller towards the boom, and hold it until the sail fills on the other side.'),
+      round(0, 'The mark is straight upwind. Zigzag up to it.'),
+    ] },
+
+  { key: 'irons', group: 1, title: 'Out of irons', shows: ['sheet'], needs: ['tack'],
+    idea: 'Turn too slowly and the boat stops, pointing at the wind. The rudder needs moving water, so steering does nothing.',
+    how: 'Let the sail go, drift backwards, and let the wind push the bow aside.', head: 0, stopped: true, learned: 'You can get out of irons',
+    real: 'Holding the jib out on one side by hand helps the bow swing.',
+    steps: [
+      { say: 'You’re stopped, facing the wind. Let the sheet right out.', ok: (b, m, c, i) => i.sheet > 0.8 },
+      { say: 'Hold the tiller hard over to one side and drift back.', ok: (b) => b.a > 52, tip: () => 'Keep it there. The bow swings slowly at first.' },
+      { say: 'Center the tiller, haul in slowly and get moving.', ok: (b) => b.v > 3 && b.drive > 0.7, tip: (b) => b.a < 46 ? 'Turn a little further from the wind first.' : null },
+      { say: 'And once more. Come out on the other side this time.', start: (b, m) => { m.side = b.side; putBoat(b, { h: b.wind.from, v: 0 }) }, ok: (b, m) => b.side !== m.side && b.v > 3 && b.drive > 0.7,
+        fail: (b, m) => b.a > 60 && b.side === m.side && 'That’s the same side again. Put the tiller the other way.', tip: () => null },
+    ] },
+
+  { key: 'groove', group: 1, title: 'Upwind in the groove', shows: ALL, needs: ['tack'],
+    idea: 'Close-hauled, the sheet stays in and you steer to the sail. Too close and it flutters. Too far and you give away height.',
+    how: 'Head up until the front edge just shivers, then turn away a hair.', marks: [[20, 235]], head: 58, learned: 'You found the groove',
+    real: 'The telltales on the jib show it best. Steer so both stream back.',
+    steps: [
+      sail('Close-hauled, with the sail quiet. Hold it for 8 seconds.', 43, 53, 8),
+      tack('Tack.'),
+      sail('Find the groove again on this side.', 43, 53, 8),
+      round(0, 'Climb to the mark. Tack when it’s square off your side.'),
+    ] },
+
+  { key: 'run', group: 1, title: 'Sail downwind', shows: ['sheet'], needs: ['points'],
+    idea: 'On a run the boat feels calm, but the sail is right out and a small slip can swing the boom across.',
+    how: 'Bear away until the jib goes limp behind the mainsail, then head up a touch. Never let the wind get round behind the sail.', head: 120, learned: 'You can run safely',
+    real: 'If the back edge of the mainsail starts to curl, head up at once.',
+    steps: [
+      sail('A broad reach first, sheet well out.', 125, 155, 4),
+      sail('Bear away to a run and stay there for 7 seconds. Not past it.', 160, 176, 7, { fail: (b, m) => b.jibes > m.jibes && 'The wind got behind the sail and the boom came over. Head up sooner.', tip: (b) => b.a > 174 ? 'Careful. Head up a little.' : null }),
+      sail('Head up to a broad reach again. In strong wind, sail this instead of a run.', 125, 155, 3),
+    ] },
+
+  { key: 'jibe', group: 1, title: 'Jibe under control', shows: ['sheet'], needs: ['run'],
+    idea: 'A jibe turns the stern through the wind. The boom crosses fast, so you bring it in first.',
+    how: 'Haul in. Say “Prepare to jibe”, then “Jibe-ho” as you turn slowly. Let the sheet run out on the new side.', head: 130, learned: 'You can jibe',
+    real: 'In strong wind, tack round instead. It takes longer and nobody gets hurt.',
+    steps: [
+      sail('Sail a broad reach.', 122, 160, 3),
+      { say: 'Haul in until the boom is close to the middle.', ok: (b) => b.limit < 32 && b.a > 110, hold: 0.5 },
+      jibe('Turn the stern slowly through the wind.'),
+      sail('Let the sheet out on the new side.', 118, 165, 2),
+      jibe('Now jibe back, all by yourself: haul in, turn, let out.'),
+    ] },
+
+  { key: 'eye', group: 1, title: 'Trim by eye', shows: ALL, needs: ['groove'], blind: true, shifty: true,
+    idea: 'No green mark and no advice on the sail this time. The wind shifts too, so check your trim often.',
+    how: 'Every so often, ease until it flutters and haul in again.', marks: [[110, 140], [230, 30], [60, -40]], head: 50, learned: 'You trim by eye',
+    real: 'Look at the sail, not at the sheet.',
+    steps: [round(0, 'Sail round the marks. Watch the front edge of the sail.'), round(1, 'New angle, new trim.'), round(2, 'And home.')] },
+
+  { key: 'stop', group: 2, title: 'Slow down and stop', shows: ALL, needs: ['points'],
+    idea: 'A boat has no brakes. On a close reach you can let the sail go, coast, and haul in for a little more if you fall short.',
+    how: 'Come from downwind of the buoy, slower than you think.', marks: [[0, 0]], ring: 13, head: 66, learned: 'You can stop at a buoy',
+    real: 'Too fast? Let the buoy go, smile, and come round again.',
+    steps: [
+      sail('Sail a close reach.', 54, 78, 3),
+      { say: 'Let the sheet right out, keep your course, and see how far you coast.', start: (b, m) => { m.from = { x: b.x, z: b.z } }, ok: (b, m) => { b.coast = Math.round(far(b, m.from)); return Math.abs(b.v) < 1 }, tip: (b, m) => `Coasting: ${b.coast ?? 0} meters so far.` },
+      { say: 'Haul in and get moving again.', ok: (b) => b.v > 3.2, tip: () => null },
+      { say: 'Now stop with your bow at the orange buoy, under 1 knot.', mark: 0,
+        start: (b, m, c) => { const h = b.wind.from + (b.twa > 0 ? -64 : 64); c.marks[0] = { x: b.x + 120 * Math.sin(h * rad), z: b.z + 120 * Math.cos(h * rad) } },
+        ok: (b, m, c) => far(b, c.marks[0]) < 13 && Math.abs(b.v) < 1, fail: missed((b, c) => c.marks[0], 26, 'Past it. That happens on every real boat too. Here’s another go.'),
+        tip: (b, m, c) => { const d = far(b, c.marks[0]); return d > 45 ? `${Math.round(d)} meters to go. Let the sheet out about 25 meters before the buoy.` : b.v > 2.2 ? 'Sheet right out now. Coast.' : d > 13 && b.v < 1.2 ? 'Falling short. Haul in for a moment.' : 'Nearly there. Steer for it.' } },
+    ] },
+
+  { key: 'rules', group: 2, title: 'Who gives way', shows: ALL, needs: ['tack'],
+    idea: 'When two boats meet, one gives way early and clearly, and the other holds its course.',
+    how: 'Port tack gives way to starboard. On the same tack, the windward boat gives way. Overtaking, you keep clear.', head: 80, learned: 'You know who gives way',
+    real: 'If the other boat doesn’t move, get out of the way whatever the rule says.',
+    steps: [
+      { say: 'You’re on port tack, they’re on starboard. Give way: turn early and pass behind.', start: (b) => meet(b, { h: 78 }, { h: -62, v: 4.6 }), ...clearOf('Too close. You’re on port tack, so turn early and make it obvious.'), tip: () => 'Turn so you pass behind their stern.' },
+      { say: 'Now you’re on starboard tack. Hold your course and let them turn.', ...standOn(100), start: (b) => meet(b, { h: -78 }, { h: 62, v: 4.6 }), tip: () => 'Steady as you go. They’ve seen you.' },
+      { say: 'Same tack, and you’re the windward boat. Keep clear.', start: (b) => meet(b, { h: 100 }, { h: 64, v: 4.6 }), ...clearOf('Too close. The windward boat gives way.'), tip: () => 'Head up, or slow down and pass behind.' },
+      { say: 'You’re catching a slower boat. Overtake without getting close.', start: (b) => { putBoat(b, { x: 0, z: 0, h: 88, v: 5 }); b.others = [{ kind: 'sloop', x: 70, z: 2, h: 88, v: 2.4 }] }, ok: (b, m) => b.x > b.others[0].x + 22, fail: (b) => far(b, b.others[0]) < 20 ? 'Too close. The overtaking boat keeps clear.' : (b.a < 30 || far(b, b.others[0]) > 190) && 'You lost them. Try again, a little closer.', tip: () => 'Give them at least two boat lengths.' },
+    ] },
+
+  { key: 'mob', group: 2, title: 'Man overboard', shows: ALL, needs: ['stop', 'tack'],
+    idea: 'You sail away first, to get room to come back slowly. It feels wrong, and it works.',
+    how: 'Beam reach away, tack, broad reach back, then a close reach to stop beside them. A figure eight, with no jibe.', head: 88, learned: 'You got them back',
+    real: 'One person does nothing but point at them. The Bay is cold all year, so every minute counts.',
+    steps: [
+      sail('Sail along on a beam reach.', 78, 104, 3),
+      { say: 'Man overboard! Shout, throw something that floats, and sail away on a beam reach.', start: (b) => { b.others = [{ kind: 'person', x: b.x - 4 * Math.sin(b.h * rad), z: b.z - 4 * Math.cos(b.h * rad), h: 0, v: 0, floats: true }] }, ok: (b) => far(b, b.others[0]) > 48, tip: () => 'Four to six boat lengths. Keep someone pointing at them.' },
+      tack('Tack. A jibe would put the boom in play.', { fail: (b, m) => b.jibes > m.jibes && 'That was a jibe. Turn the other way, through the wind.' }),
+      { say: 'Broad reach back, to a spot downwind of them.', ok: (b) => { const p = b.others[0], r = Math.abs(norm(bearingTo(b, p) - b.wind.from)); return b.z < p.z - 12 && r < 72 && far(b, p) < 95 }, tip: (b) => b.a < 100 ? 'Bear away. You need to get below them.' : 'Good. Wait until you can turn up towards them.',
+        fail: (b) => far(b, b.others[0]) > 170 && 'That’s too far away. Back to the tack.' },
+      { say: 'Head up to a close reach, let the sheet out, and stop beside them.', target: 0, ok: (b) => far(b, b.others[0]) < 12 && Math.abs(b.v) < 1.1, fail: missed((b) => b.others[0], 28, 'Too fast, or too far off. From downwind again.'),
+        tip: (b) => { const d = far(b, b.others[0]); return b.v > 2.2 && d < 38 ? 'Let the sheet right out. Coast.' : d > 12 && b.v < 1.2 ? 'Falling short. Haul in for a moment.' : 'Aim just upwind of them.' } },
+    ] },
+
+  { key: 'hove', group: 2, title: 'Heave to', shows: ['call', 'sheet', 'jib'], needs: ['tack'],
+    idea: 'This is the pause button. The jib pushes one way, the rudder the other, and the boat sits almost still.',
+    how: 'Tack, but leave the jib sheet cleated. Then let the main out and hold the tiller to leeward, on the same side as the boom.', head: 52, learned: 'You can take a break at sea',
+    real: 'Keep a lookout. You’re still under way, and boats still expect you to follow the rules.',
+    steps: [
+      sail('Sail close-hauled.', 42, 56, 3),
+      { say: 'Tap “Leave the jib”, so nobody lets it go in the tack.', ok: (b) => b.jib === 'held' },
+      { say: 'Tack. The jib stays on the wrong side.', ok: (b) => b.backed, tip: (b) => b.jib !== 'held' ? 'Tap “Leave the jib” first.' : null },
+      { say: 'Let the mainsheet right out.', ok: (b, m, c, i) => b.backed && i.sheet > 0.75, tip: () => 'The boat slows as the mainsail empties.' },
+      { say: 'Push the tiller to the boom side and hold it there.', ok: (b) => b.hove && b.v < 2, hold: 6, tip: (b) => b.hove ? 'That’s it. Time for a sandwich.' : 'Tiller to leeward, all the way.' },
+    ] },
+
+  { key: 'gusts', group: 3, title: 'Ease in the gusts', shows: ALL, needs: ['groove'], strong: true, wind: { speed: 11, puff: { first: 7, every: 13, length: 6, add: 8 } },
+    idea: 'Twice the wind is four times the push. Past about 20° of heel the boat fights you and turns up into the wind.',
+    how: 'When a puff hits, let the sheet out until the boat stands up. Haul in again as it passes.', head: 50, learned: 'You can handle a puff',
+    real: 'Dark ripples coming at you are a puff. Call it: “Puff in five.”',
+    steps: [
+      sail('Sail close-hauled and watch the heel.', 42, 62, 3),
+      { say: 'Take three puffs and keep the heel under 25°.', part: (b, m) => (m.good ?? 0) / 3,
+        each: (b, m, c) => {
+          const p = c.wind.puff, into = (b.t - p.first) % p.every
+          if (b.t > p.first && into > 2.2 && into < p.length - 0.6) { m.in = true; m.sum = (m.sum ?? 0) + Math.abs(b.heel); m.n = (m.n ?? 0) + 1; if (b.a > 80) m.off = true }
+          else if (m.in && into > p.length) { if (m.sum / m.n < 25 && !m.off) m.good = (m.good ?? 0) + 1; m.in = m.off = false; m.sum = m.n = 0 }
+        },
+        ok: (b, m) => (m.good ?? 0) >= 3, tip: (b, m, c) => { const p = c.wind.puff, into = (b.t - p.first) % p.every; return into > p.every - 2.5 ? 'Puff coming.' : into < p.length ? (Math.abs(b.heel) > 23 ? 'Ease! Let it out.' : 'Good. Hold it there.') : 'Haul in again.' } },
+    ] },
+
+  { key: 'reef', group: 3, title: 'Reef early', shows: ['call', 'sheet', 'reef'], needs: ['gusts'], strong: true, wind: { speed: 17, gust: 0.08 },
+    idea: 'Too much sail makes the boat slower, not faster. A reef lowers the mainsail part way.',
+    how: 'Take the power out first, then reef. The time to reef is when you first think of it.', marks: [[150, 130]], head: 58, learned: 'You know when to reef',
+    real: 'Whitecaps mean it’s time. New sailors stay ashore above 15 knots.',
+    steps: [
+      { say: '17 knots of wind. Feel how hard this is to steer.', hold: 5, ok: (b) => b.a > 40 && b.a < 100 && b.drive > 0.4, tip: () => null },
+      { say: 'Let the sheet out until the mainsail flaps, then tap “Reef”.', ok: (b) => b.reef, tip: (b) => b.drive > 0.45 ? 'More. The sail has to be empty first.' : 'Now tap “Reef”.' },
+      { say: 'Haul in. Same wind, and the boat stands up.', hold: 6, ok: (b) => Math.abs(b.heel) < 24 && b.v > 3.6 && b.a > 42 && b.a < 80 },
+      round(0, 'Sail to the mark.'),
+    ] },
+
+  { key: 'current', group: 3, title: 'Sail across a current', shows: ALL, needs: ['points'], flow: [0, -1.5],
+    idea: 'The water itself moves, and carries you with it. Off Richmond it runs up to about 1.5 knots, and changes direction about four times a day.',
+    how: 'Aim upstream of where you want to go, so the mark stays still against the land behind it.', marks: [[260, 0]], head: 90, learned: 'You can cross a current',
+    real: 'Line the mark up with something behind it. If they slide apart, so do you.',
+    steps: [
+      { say: 'Point straight at the mark and don’t correct. Watch where you really go.', mark: 0, hold: 6, ok: (b, m, c) => Math.abs(toMark(b, c.marks[0])) < 12, tip: () => 'The dotted line is your real path.' },
+      { say: 'Now aim upstream until the dotted line points at the mark.', mark: 0, hold: 5, ok: (b, m, c) => Math.abs(norm(overGround(b).h - bearingTo(b, c.marks[0]))) < 7 && b.v > 2, tip: (b, m, c) => norm(overGround(b).h - bearingTo(b, c.marks[0])) > 0 ? 'Turn left a little.' : 'Turn right a little.' },
+      round(0, 'Keep that angle all the way in.'),
+    ] },
+
+  { key: 'channel', group: 3, title: 'Cross the ship channel', shows: ALL, needs: ['stop', 'rules'], from: 300, channel: true,
+    idea: 'Ships in the channel off Richmond can’t turn or stop for you. Here a sailboat is the one that gives way.',
+    how: 'Let the ship pass first. Then cross behind it, straight over, as quickly as you can.', learned: 'You crossed behind a ship',
+    real: 'Look both ways, and again. A ship does a mile in about 6 minutes.',
+    steps: [
+      { say: 'Cross to the mark. Pass behind the ship, never in front.', mark: 0, target: 0,
+        start: (b, m, c) => { b.others = [{ ...c.ship }] },
+        ok: (b, m, c) => far(b, c.marks[0]) < ROUND, tip: (b, m, c) => { const s = ahead(b); return s > 30 ? 'Slow down or turn back until it has gone by.' : s > -110 ? 'Wait until the stern is past.' : 'Clear. Cross now, straight over.' },
+        fail: (b, m, c) => { const o = b.others[0], s = ahead(b), side = Math.abs(across(b)); return ((side < 26 && Math.abs(s) < 100) || (side < 95 && s > 0 && s < 330)) && `Too close in front of a ship. ${o.v} knots, and it can’t stop or turn for you.` } },
+    ] },
+
+  { key: 'check', group: 3, title: 'Skipper’s check', shows: ALL, needs: ['groove', 'jibe', 'stop'], quiet: true, blind: true, shifty: true,
+    idea: 'Everything together, without advice: upwind, a reach, a jibe, and a stop at the buoy.',
+    how: 'No green mark and no coach. Say your calls out loud.', marks: [[15, 180], [150, 70], [-20, -55], [70, -20]], ring: 13, head: 55, learned: 'Skipper',
+    real: 'Next stop: the real thing. Swap roles, and let the other one be skipper.',
+    steps: [
+      round(0, 'Upwind to the first mark.'), round(1, 'Reach to the second.'),
+      round(2, 'Downwind to the third. You’ll need a jibe.', { fail: slam }),
+      { say: 'Stop at the last buoy, under 1 knot.', mark: 3, ok: (b, m, c) => far(b, c.marks[3]) < 13 && Math.abs(b.v) < 1, fail: missed((b, c) => c.marks[3], 26, 'Past it. Come round again.') },
+    ] },
+]
+// How far the ship still has to come before it passes you, and how far you are to its side. Metres.
+function ahead(b) { const o = b.others[0], a = o.h * rad; return (b.x - o.x) * Math.sin(a) + (b.z - o.z) * Math.cos(a) }
+function across(b) { const o = b.others[0], a = o.h * rad; return (b.x - o.x) * Math.cos(a) - (b.z - o.z) * Math.sin(a) }
+
+export const lessonOf = (key) => LESSONS.find((l) => l.key === key)
+export function makeLesson(key, spotFor) {
+  const l = lessonOf(key), from = l.from ?? 247
+  const course = {
+    ...l, date: 'lesson', lesson: LESSONS.indexOf(l) + 1, goal: l.how, wager: null, from, steps: l.steps,
+    start: { x: 0, z: 0, h: l.head ?? 60, stopped: !!l.stopped }, marks: (l.marks ?? []).map(([x, z]) => ({ x, z })),
+    wind: { speed: 9, shift: l.shifty ? 7 : 2, gust: l.shifty ? 0.12 : 0.04, a: 1, b: 2, ...l.wind }, shifty: !!l.shifty, blind: !!l.blind, strong: !!l.strong,
+  }
+  if (l.flow) course.current = () => l.flow
+  course.sea = seaFor(course.wind.speed, from, l.flow)
+  course.spot = spotFor(key, from)
+  if (l.channel) {
+    // Straight across the channel where it bends towards Ferry Point, with a ship coming in.
+    const [p, q] = CHANNEL_PX, a = course.spot.turn(at(p)), z = course.spot.turn(at(q))
+    const d = Math.hypot(z[0] - a[0], z[1] - a[1]), u = [(z[0] - a[0]) / d, (z[1] - a[1]) / d], mid = [(a[0] + z[0]) / 2, (a[1] + z[1]) / 2]
+    const n = [u[1], -u[0]], side = Math.sign((0 - mid[0]) * n[0] + (0 - mid[1]) * n[1]) || 1, put = (k) => ({ x: mid[0] + n[0] * side * k, z: mid[1] + n[1] * side * k })
+    const start = put(165), end = put(-165), h = Math.atan2(end.x - start.x, end.z - start.z) / rad
+    course.start = { ...start, h, stopped: false }; course.marks = [end]
+    course.ship = { kind: 'ship', x: mid[0] - u[0] * 330, z: mid[1] - u[1] * 330, h: Math.atan2(u[0], u[1]) / rad, v: 9 }
+  }
+  return course
+}

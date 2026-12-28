@@ -1,0 +1,15 @@
+const FRAMEWORK_TOOL = Symbol.for(`eve.framework-tool`);
+function frameworkTool(e) {
+	return Object.defineProperty(e, FRAMEWORK_TOOL, {
+		enumerable: !0,
+		value: !0
+	}), e;
+}
+function isFrameworkTool(e) {
+	return Reflect.get(e, FRAMEWORK_TOOL) === !0;
+}
+const INTERACTION_ONLY = Symbol.for(`eve.interaction-only`);
+function isInteractionOnly(e) {
+	return (typeof e == `function` || typeof e == `object` && !!e) && Reflect.get(e, INTERACTION_ONLY) === !0;
+}
+export { frameworkTool, isFrameworkTool, isInteractionOnly };

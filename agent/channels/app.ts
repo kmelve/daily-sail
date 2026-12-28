@@ -1,0 +1,58 @@
+import { defineChannel, GET, POST } from "eve/channels";
+import { originOf } from "../lib/config";
+import { newCode, phoneCookie, phonePerson, ready, useCode } from "../lib/crew";
+import { since, write } from "../lib/log";
+import { authorize, metadata, register, token } from "../lib/oauth";
+import { store } from "../lib/store";
+import { wind } from "../lib/wind";
+
+// What the game on the phone talks to, and the sign-in page for Claude.
+const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => Response.json(body, { status, headers: { "cache-control": "no-store", ...headers } });
+/** Only our own page may write: the cookie is SameSite=Strict, and the Origin has to match too. */
+const ours = (request: Request) => request.headers.get("origin") === originOf(request);
+async function body(request: Request, most: number) {
+  const text = await request.text();
+  if (text.length > most) return null;
+  try { return JSON.parse(text); } catch { return null; }
+}
+const guard = (run: (request: Request) => Promise<Response>) => async (request: Request) => {
+  try { await ready(store()); return await run(request); } catch (e) { console.error(e); return json({ error: "unavailable" }, 503); }
+};
+
+export default defineChannel({
+  routes: [
+    GET("/api/me", guard(async (r) => json({ who: phonePerson(r, originOf(r)) }))),
+    POST("/api/join", guard(async (r) => {
+      if (!ours(r)) return json({ error: "forbidden" }, 403);
+      const who = await useCode(store(), (await body(r, 500))?.code);
+      if (!who) { await new Promise((done) => setTimeout(done, 400)); return json({ error: "wrong_code" }, 401); }
+      return json({ who }, 200, { "set-cookie": phoneCookie(originOf(r), who) });
+    })),
+    POST("/api/code", guard(async (r) => {
+      if (!ours(r)) return json({ error: "forbidden" }, 403);
+      const me = phonePerson(r, originOf(r));
+      return me ? json({ ...(await newCode(store(), me)), connector: `${originOf(r)}/mcp` }) : json({ error: "join" }, 401);
+    })),
+    POST("/api/leave", guard(async (r) => ours(r) ? json({ who: null }, 200, { "set-cookie": phoneCookie(originOf(r), null) }) : json({ error: "forbidden" }, 403))),
+    GET("/api/log", guard(async (r) => {
+      if (!phonePerson(r, originOf(r))) return json({ error: "join" }, 401);
+      const rev = Number(new URL(r.url).searchParams.get("since") ?? 0);
+      return json(await since(store(), Number.isSafeInteger(rev) && rev > 0 ? rev : 0));
+    })),
+    POST("/api/log", guard(async (r) => {
+      if (!ours(r)) return json({ error: "forbidden" }, 403);
+      const me = phonePerson(r, originOf(r));
+      if (!me) return json({ error: "join" }, 401);
+      const changes = (await body(r, 500_000))?.changes;
+      if (!Array.isArray(changes) || changes.length > 200) return json({ error: "bad_request" }, 400);
+      return json(await write(store(), changes, me));
+    })),
+    // The free forecast is for anyone who opens the game. Vercel keeps the answer for five minutes, so most calls never get here.
+    GET("/api/wind", guard(async (r) => json(await wind(store(), phonePerson(r, originOf(r)) ? "game" : "open"), 200, process.env.ACCUWEATHER_API_KEY ? {} : { "vercel-cdn-cache-control": "public, s-maxage=300" }))),
+    GET("/.well-known/oauth-authorization-server", async (r) => metadata(originOf(r))),
+    POST("/oauth/register", guard((r) => register(r))),
+    GET("/oauth/authorize", guard((r) => authorize(r, originOf(r), store()))),
+    POST("/oauth/authorize", guard((r) => authorize(r, originOf(r), store()))),
+    POST("/oauth/token", guard(async (r) => token(r, originOf(r), store()))),
+  ],
+});

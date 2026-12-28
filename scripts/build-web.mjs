@@ -1,0 +1,81 @@
+// Turns the game in game/ into the app in web/: same files, plus the app's own head, crew code and service worker.
+import { createHash } from 'node:crypto'
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+const root = join(dirname(fileURLToPath(import.meta.url)), '..'), src = join(root, 'app'), out = join(root, 'web')
+const site = join(root, 'game'), icons = join(root, 'icon')
+rmSync(out, { recursive: true, force: true }); mkdirSync(out)
+cpSync(site, out, { recursive: true })
+cpSync(join(src, 'fonts'), join(out, 'fonts'), { recursive: true })
+cpSync(join(src, 'port.js'), join(out, 'port.js'))
+cpSync(join(icons, 'icon-512.png'), join(out, 'icon-512.png'))
+
+const swap = (text, from, to) => { if (text.split(from).length !== 2) throw new Error('Not found once: ' + from.slice(0, 80)); return text.replace(from, () => to) }
+let html = readFileSync(join(out, 'index.html'), 'utf8')
+html = html.replace(/<meta name="claude:search"[^>]*>\n/, '').replace(/<link rel="stylesheet" href="https:\/\/fonts[^>]*>\n/, '')
+html = swap(html, '<link rel="stylesheet" href="style.css">', `<meta name="description" content="A daily sailing game for two.">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Daily sail">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="app.css">`)
+html = swap(html, '      <div class="row share"><claude-share></claude-share></div>\n', '')
+html = swap(html, 'Realistic uses AccuWeather’s hourly wind for Richmond, or wind you enter yourself.', 'Realistic uses the National Weather Service’s hourly wind for Richmond, or wind you enter yourself.')
+html = swap(html, '<main>\n', `<main>
+  <section id="crewBox">
+    <form id="crew" hidden>
+      <h2>Share one log</h2>
+      <p>Enter your code to race each other and keep the streak together. It works once, and this phone stays signed in.</p>
+      <label for="crewCode">Code</label>
+      <div class="row"><input id="crewCode" autocomplete="off" autocapitalize="characters" spellcheck="false" required maxlength="40"><button id="crewGo" class="main">Join</button></div>
+      <p id="crewSay" role="alert"></p>
+    </form>
+    <div id="install" hidden>
+      <h2>Put it on your Home Screen</h2>
+      <p>Tap Share, then <strong>Add to Home Screen</strong>, and open Daily sail from there. It fills the screen and sails with no signal. Enter your code there, not here, because it works once.</p>
+      <button id="crewHere" type="button" class="link">I want to use it in this browser</button>
+    </div>
+  </section>
+`)
+html = swap(html, '    <details id="about">\n', `    <details id="crewIs" hidden>
+      <summary>Phones and Claude</summary>
+      <p id="crewWho"></p>
+      <p>To add another phone, or to let Claude read your stats and scores, make a code.</p>
+      <div class="row"><button id="crewMore" type="button">Make a code</button><button id="crewLeave" type="button" class="link">Sign out of this phone</button></div>
+      <div id="crewNew" role="status"></div>
+    </details>
+    <details id="about">
+`)
+html = swap(html, '<script type="module" src="app.js"></script>', '<script type="module" src="port.js"></script>\n<script type="module" src="app.js"></script>')
+writeFileSync(join(out, 'index.html'), html)
+
+const face = (family, weight, style, file) => `@font-face{font-family:"${family}";font-weight:${weight};font-style:${style};font-display:swap;src:url(${file}.woff2) format("woff2")}`
+writeFileSync(join(out, 'fonts/fonts.css'), [
+  face('Barlow', 400, 'normal', 'barlow-latin-400-normal'), face('Barlow', 400, 'italic', 'barlow-latin-400-italic'), face('Barlow', 500, 'normal', 'barlow-latin-500-normal'), face('Barlow', 600, 'normal', 'barlow-latin-600-normal'),
+  face('Barlow Semi Condensed', 600, 'normal', 'barlow-semi-condensed-latin-600-normal'), face('Barlow Semi Condensed', 700, 'normal', 'barlow-semi-condensed-latin-700-normal'),
+].join('\n') + '\n')
+writeFileSync(join(out, 'app.css'), `/* Only in the app: the crew code, and room for the clock when it fills the screen. */
+#crew{display:grid;gap:10px;max-width:460px}#crew .row{flex-wrap:nowrap}#crew label{font-weight:600}
+#crew input{flex:1;font:600 18px/1 ui-monospace,Menlo,monospace;letter-spacing:.05em;text-transform:uppercase;padding:12px;border-radius:8px;border:1.5px solid var(--landsoft);background:var(--panel);color:var(--ink)}
+#crewSay:empty{display:none}#crewSay{font-weight:600;color:var(--wind)}
+#install{display:grid;gap:10px;max-width:460px;justify-items:start}#install[hidden]{display:none}#crewNew:empty{display:none}#crewNew{display:grid;gap:8px;max-width:460px;overflow-wrap:anywhere}#crewNew strong{font:600 26px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.06em}
+#crewBox:not(:has(>:not([hidden]))){display:none}
+@media(display-mode:standalone){#stage:not([data-state=race]):not([data-state=paused]){height:max(600px,92dvh)}}
+`)
+writeFileSync(join(out, 'manifest.webmanifest'), JSON.stringify({
+  id: '/', name: 'Daily sail', short_name: 'Daily sail', description: 'A daily sailing game for two.', start_url: '/', scope: '/', display: 'standalone', orientation: 'any', background_color: '#0f3a58', theme_color: '#0f3a58',
+  icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }],
+}, null, 2))
+writeFileSync(join(out, 'robots.txt'), 'User-agent: *\nDisallow: /\n')
+
+const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p] })
+const files = walk(out).map((p) => relative(out, p)).filter((f) => !/(\.md|\.txt)$/.test(f)).sort()
+const hash = createHash('sha256'); for (const f of files) hash.update(f).update(readFileSync(join(out, f)))
+const version = 'daily-sail-' + hash.digest('hex').slice(0, 12)
+writeFileSync(join(out, 'sw.js'), readFileSync(join(src, 'sw.js'), 'utf8').replace('__VERSION__', version).replace('__FILES__', JSON.stringify(['/', ...files.filter((f) => f !== 'index.html').map((f) => '/' + f)])))
+console.log(version, files.length, 'files,', Math.round(files.reduce((n, f) => n + statSync(join(out, f)).size, 0) / 1024), 'KB')

@@ -1,0 +1,38 @@
+// The app in frames of any size, side by side. Only on a preview.
+//   ?s=402x874,667x375        sizes, or c=402x874!steps~667x375!steps to give each its own steps
+//   &do=click:%23start|wait:900   steps: click, wait, scroll, open, show, set, text, box
+//   &check=1                  run the layout check first       &st=62   pretend there's a clock at the top, as on an iPhone
+//   &ls.who="knut"            what the phone remembers         &theme=dark  &scale=.5  &css=…  &page=?check
+const q = new URLSearchParams(location.search), out = document.getElementById('out'), wait = (ms) => new Promise((r) => setTimeout(r, ms)), lines = [], k = +(q.get('scale') ?? 1)
+const say = (t) => { lines.push(t); out.textContent = lines.join('\n') }
+if (!q.has('keep')) localStorage.clear()
+for (const [n, v] of q) if (n.startsWith('ls.')) localStorage.setItem('daily-sail-' + n.slice(3), v)
+const cases = q.get('c') ? q.get('c').split('~').map((x) => x.split('!')) : (q.get('s') ?? '402x874').split(',').map((x) => [x, q.get('do') ?? ''])
+await Promise.all(cases.map(async ([size, steps = '']) => {
+  const [w, h] = size.split('x').map(Number), box = document.createElement('div'), f = document.createElement('iframe'); f.inert = true
+  box.style.cssText = `width:${w * k}px;height:${h * k}px;overflow:hidden`; f.style.cssText = `width:${w}px;height:${h}px;transform:scale(${k});transform-origin:0 0`
+  f.src = '/' + (q.get('page') ?? ''); box.append(f); document.getElementById('w').append(box); await new Promise((r) => { f.onload = r })
+  const W = f.contentWindow, D = f.contentDocument, R = D.documentElement, up = h > w
+  W.addEventListener('error', (e) => say(size + ' error ' + e.message))
+  const s = D.createElement('style')
+  s.textContent = 'html{scrollbar-width:none}' + (q.get('css') ?? '') + (q.get('st') ? up ? `:root{--st:${q.get('st')}px!important;--sb:34px!important;--air:43px!important}` : ':root{--sl:62px!important;--sr:62px!important;--sb:21px!important}' : '')
+  D.head.append(s)
+  if (q.get('theme')) R.dataset.theme = q.get('theme')
+  await wait(900); await D.fonts.ready
+  if (q.get('check')) { const r = W.layoutCheck(); say(`${r.size}: ${r.states} states, ${r.failures.length} failures`); for (const x of r.failures.slice(0, +(q.get('n') ?? 12))) say('   ' + x) }
+  for (const step of steps.split('|').filter(Boolean)) {
+    const [kind, ...r] = step.split(':'), v = r.join(':'), one = () => D.querySelector(v)
+    try {
+      if (kind === 'click') one().click()
+      else if (kind === 'wait') await wait(+v)
+      else if (kind === 'scroll') W.scrollTo(0, +v || one().getBoundingClientRect().top + W.scrollY)
+      else if (kind === 'open') one().open = true
+      else if (kind === 'show') one().hidden = false
+      else if (kind === 'set') { const [sel, val] = v.split('='), e = D.querySelector(sel); e.value = val; e.dispatchEvent(new W.Event('input', { bubbles: true })); e.dispatchEvent(new W.Event('change', { bubbles: true })) }
+      else if (kind === 'text') say(size + ' ' + [...D.querySelectorAll(v)].map((e) => e.textContent.trim()).join(' | '))
+      else if (kind === 'box') say(size + ' ' + [...D.querySelectorAll(v)].map((e) => { const b = e.getBoundingClientRect(); return `${e.id || e.className}: ${[b.left, b.top, b.right, b.bottom].map(Math.round)}` }).join(' | '))
+    } catch (e) { say(size + ' ' + step + ' ' + e.message) }
+    await wait(150)
+  }
+}))
+say('done')

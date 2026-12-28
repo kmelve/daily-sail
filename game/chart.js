@@ -1,0 +1,340 @@
+// The view from above, drawn like a nautical chart. The wind always comes from the
+// top, so the picture is the clock face from the course: no-sail zone at 12.
+import { colorsOf } from './colors.js'
+import { ROUND, PACE, bearingTo, clamp, overGround } from './sim.js'
+const rad = Math.PI / 180, TAU = Math.PI * 2
+
+const hash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s) }
+
+export function palette(el) {
+  // Light water or dark water? The background is the one color the browser has already worked out.
+  const [red = 255, green = 255, blue = 255] = (getComputedStyle(el).backgroundColor ?? '').match(/[\d.]+/g)?.map(Number) ?? []
+  return { dark: red * 0.3 + green * 0.59 + blue * 0.11 < 110, ...colorsOf(el, ['water', 'shoal', 'deep', 'flats', 'chartland', 'line', 'ink', 'soft', 'wind', 'mark', 'good', 'sail', 'hull', 'ghost', 'flow']) }
+}
+
+export function createChart(canvas) {
+  const g = canvas.getContext('2d')
+  let scale = 0, w = 0, h = 0, ratio = 0
+  function fit() {
+    const r = Math.min(2, devicePixelRatio || 1), cw = canvas.clientWidth, ch = canvas.clientHeight
+    if (cw !== w || ch !== h || r !== ratio) {
+      w = cw; h = ch; ratio = r
+      canvas.width = Math.max(1, Math.round(w * r)); canvas.height = Math.max(1, Math.round(h * r))
+    }
+    g.setTransform(ratio, 0, 0, ratio, 0, 0)
+  }
+
+  // The waves, seen from above. They are the same ones that push the boat, drawn at the size of
+  // the boat on the chart, so a crest reaches the bow when you feel it.
+  const CELL = 5, WIDE = 8.5          // pixels in a cell, pixels in a metre of sea
+  let low = null, lg = null, bits = null, field = null
+  function waves(b, sea, cx, cy, pal, still) {
+    const cols = Math.ceil(w / CELL) + 1, rows = Math.ceil(h / CELL) + 1
+    if (!low || low.width !== cols || low.height !== rows) {
+      low = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(cols, rows) : Object.assign(document.createElement('canvas'), { width: cols, height: rows })
+      lg = low.getContext('2d'); bits = lg.createImageData(cols, rows); field = new Float32Array(cols * rows)
+    }
+    field.fill(0)
+    const d = CELL / WIDE, x0 = b.x - cx / WIDE, z0 = b.z + cy / WIDE, t = b.t * PACE, sigma = sea.H / 4
+    for (const m of sea.parts) {
+      // Turn by a fixed angle from cell to cell, which costs far less than a cosine for each.
+      const cs = Math.cos(m.kx * d), sn = Math.sin(m.kx * d)
+      for (let j = 0, n = 0; j < rows; j++) {
+        const q = m.kx * x0 + m.kz * (z0 - j * d) - m.w * t + m.p
+        let c = m.a * Math.cos(q), e = m.a * Math.sin(q)
+        for (let i = 0; i < cols; i++, n++) { field[n] += c; const c2 = c * cs - e * sn; e = c * sn + e * cs; c = c2 }
+      }
+    }
+    const dark = pal.dark, up = dark ? [150, 200, 222] : [255, 255, 255], down = dark ? [2, 14, 26] : [30, 96, 130]
+    const strength = clamp(0.22 + sea.H * 1.1, 0.22, 0.8) * clamp(sea.H / 0.06, 0, 1) * (still ? 0.6 : 1), px = bits.data
+    for (let n = 0, p = 0; n < field.length; n++, p += 4) {
+      const v = clamp(field[n] / sigma, -2.2, 2.2), top = v > 0, c = top ? up : down
+      px[p] = c[0]; px[p + 1] = c[1]; px[p + 2] = c[2]
+      px[p + 3] = 255 * strength * (top ? 0.62 * (v / 2.2) ** 1.5 : 0.3 * (-v / 2.2))
+    }
+    lg.putImageData(bits, 0, 0)
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'
+    g.drawImage(low, 0, 0, cols * CELL, rows * CELL)
+    // The highest crests break where the sea is steep or the wind is strong.
+    if (sea.caps > 0.02) {
+      const limit = 2.55 - 1.7 * Math.sqrt(sea.caps)
+      // Where in the cell the crest runs, or nothing when this cell has no crest.
+      const crest = (n) => { const f = field[n], u = field[n - cols], v = field[n + cols]; return u > f || v >= f ? null : 0.5 * (u - v) / (u - 2 * f + v) }
+      g.strokeStyle = dark ? '#dbe9ee' : '#ffffff'; g.lineCap = 'butt'; g.lineWidth = 3.2
+      for (let j = 2; j < rows - 2; j++) for (let i = 0; i < cols - 1; i++) {
+        const n = j * cols + i, v = field[n] / sigma
+        if (v < limit) continue
+        const y = crest(n)
+        if (y === null) continue
+        for (const k of [0, -1, 1]) {
+          const to = crest(n + 1 + k * cols)
+          if (to === null) continue
+          g.globalAlpha = clamp((v - limit) * 2.2, 0, 0.95)
+          g.beginPath(); g.moveTo(i * CELL, (j + y) * CELL); g.lineTo((i + 1) * CELL, (j + k + to) * CELL); g.stroke()
+          break
+        }
+      }
+      g.globalAlpha = 1
+    }
+  }
+
+  function draw(s) {
+    const { boat: b, course, trail, ghost, clock, pal, dial = true, insetTop = 60, insetBottom = 160, insetLeft = 0, dt } = s
+    fit()
+    if (!w || !h) return
+    const cx = insetLeft + (w - insetLeft) / 2, cy = insetTop + (h - insetTop - insetBottom) / 2
+    const mark = course.marks[b.next]
+    const room = Math.max(58, Math.min((w - insetLeft) / 2, (h - insetTop - insetBottom) / 2) - 26)
+    const far = mark ? Math.hypot(mark.x - b.x, mark.z - b.z) : 60
+    const wish = clamp(room / Math.max(40, far), 0.75, 2.6)
+    scale = scale ? scale + (wish - scale) * Math.min(1, dt * 1.2) : wish
+    const X = (x) => cx + (x - b.x) * scale, Y = (z) => cy - (z - b.z) * scale
+
+    g.fillStyle = pal.water
+    g.fillRect(0, 0, w, h)
+
+    // The shore off Richmond, turned so the wind comes from the top.
+    const spot = course.spot
+    if (spot) {
+      const shape = (points, fill, edge, close = true) => {
+        g.beginPath(); points.forEach((p) => g.lineTo(X(p[0]), Y(p[1]))); if (close) g.closePath()
+        if (fill) { g.fillStyle = fill; g.fill() }
+        if (edge) { g.strokeStyle = edge; g.stroke() }
+      }
+      g.lineJoin = g.lineCap = 'round'
+      g.lineWidth = 175 * scale; shape(spot.channel, null, pal.deep, false)
+      g.lineWidth = 170 * scale; shape(spot.shore, null, pal.shoal, false)
+      if (course.sea) waves(b, course.sea, cx, cy, pal, s.still)
+      g.lineWidth = 1.5
+      shape(spot.flats, pal.flats, null)
+      shape(spot.mainland, pal.chartland, pal.line); shape(spot.brooks, pal.chartland, pal.line)
+      g.setLineDash([7, 5]); g.lineWidth = 3; shape(spot.wall, null, pal.soft, false); g.setLineDash([])
+      g.lineWidth = 3; shape(spot.pier, null, pal.soft, false)
+      g.textAlign = 'center'; g.textBaseline = 'middle'
+      for (const n of spot.names) {
+        const x = X(n.at[0]), y = Y(n.at[1])
+        // Names stay in the open water, clear of the instruments.
+        if (x < -80 || x > w + 80 || y < insetTop + 10 || y > h - insetBottom - 10) continue
+        g.font = (n.on === 'water' ? 'italic ' : '600 ') + '15px Barlow, sans-serif'
+        g.fillStyle = n.on === 'water' ? pal.soft : pal.ink
+        g.fillText(n.name, clamp(x, 60, w - 60), y)
+      }
+    }
+
+    // The wind, blowing down the page.
+    const from = b.wind.from * rad, dx = -Math.sin(from), dz = -Math.cos(from), run = 260
+    g.strokeStyle = pal.wind; g.lineWidth = 2.2; g.lineCap = 'round'
+    for (let n = 0; n < 34; n++) {
+      const life = (clock * (0.16 + 0.05 * hash(n, 2)) + hash(n, 1)) % 1, len = 16 + b.wind.speed
+      const px = (hash(n, Math.floor(clock * (0.16 + 0.05 * hash(n, 2)) + hash(n, 1))) * 1.2 - 0.1) * w
+      const py = hash(n, 7) * h * 1.2 - 0.35 * h + life * run
+      g.globalAlpha = 0.7 * Math.sin(Math.PI * life)
+      g.beginPath(); g.moveTo(px, py); g.lineTo(px + dx * len, py - dz * len); g.stroke()
+    }
+    g.globalAlpha = 1
+
+    // The current: rows of small arrows drifting with the water.
+    const set = Math.hypot(...b.drift)
+    if (set > 0.12) {
+      const step = 74, slip = clock * set * 9, ux = b.drift[0] / set, uz = b.drift[1] / set, ox = (((-b.x * scale + ux * slip) % step) + step) % step, oy = (((b.z * scale - uz * slip) % step) + step) % step
+      g.strokeStyle = pal.flow; g.lineWidth = 2; g.lineCap = 'round'; g.globalAlpha = 0.55
+      const long = 7 + 11 * Math.min(1.6, set)
+      for (let x = ox - step; x < w + step; x += step) for (let y = oy - step; y < h + step; y += step) {
+        g.save(); g.translate(x, y); g.rotate(Math.atan2(ux, uz)); g.beginPath(); g.moveTo(0, long / 2); g.lineTo(0, -long / 2); g.moveTo(-4, -long / 2 + 5); g.lineTo(0, -long / 2); g.lineTo(4, -long / 2 + 5); g.stroke(); g.restore()
+      }
+      g.globalAlpha = 1
+      // Where the boat really goes.
+      if (dial) {
+        const way = overGround(b), k = way.h * rad
+        g.setLineDash([1, 8]); g.strokeStyle = pal.good; g.lineWidth = 4
+        g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.sin(k) * room, cy - Math.cos(k) * room); g.stroke(); g.setLineDash([])
+      }
+    }
+
+    // The way still to go.
+    g.setLineDash([3, 7]); g.strokeStyle = pal.wind; g.lineWidth = 1.5
+    g.beginPath(); g.moveTo(cx, cy)
+    course.marks.slice(b.next).forEach((m) => g.lineTo(X(m.x), Y(m.z)))
+    g.stroke(); g.setLineDash([])
+
+    const track = (points, colour, width) => {
+      g.strokeStyle = colour; g.lineWidth = width; g.lineJoin = 'round'
+      g.beginPath(); points.forEach((p) => g.lineTo(X(p.x), Y(p.z))); g.stroke()
+    }
+    if (trail.length > 1) { g.globalAlpha = 0.55; track(trail, pal.ink, 1.5); g.globalAlpha = 1 }
+
+    course.marks.forEach((m, i) => {
+      const x = X(m.x), y = Y(m.z), now = i === b.next, past = i < b.next
+      g.globalAlpha = past ? 0.35 : 1
+      if (now) {
+        g.beginPath(); g.arc(x, y, (course.ring && i === course.marks.length - 1 ? course.ring : ROUND) * scale, 0, TAU)
+        g.strokeStyle = pal.mark; g.lineWidth = 2; g.stroke()
+        g.globalAlpha = 0.12; g.fillStyle = pal.mark; g.fill(); g.globalAlpha = 1
+      }
+      buoy(x, y, now || !past ? pal.mark : pal.soft, pal.ink)
+      g.fillStyle = pal.ink; g.font = '600 14px Barlow, sans-serif'
+      g.textAlign = 'center'; g.textBaseline = 'middle'
+      if (Math.hypot(x - cx, y - cy) > 52) g.fillText(course.marks.length === 1 ? (course.ring ? 'Stop here' : 'Mark') : i < course.marks.length - 1 ? String(i + 1) : course.ring ? 'Stop here' : 'Finish', x, y + 20)
+      g.globalAlpha = 1
+    })
+
+    for (const o of b.others ?? []) other(o, X(o.x), Y(o.z), pal, clock)
+
+    if (ghost) {
+      g.globalAlpha = 0.55
+      hull(X(ghost.x), Y(ghost.z), ghost.h, 1.1, pal.ghost, pal.ghost)
+      g.globalAlpha = 1
+      g.fillStyle = pal.ink; g.font = '13px Barlow, sans-serif'
+      g.fillText(ghost.name, X(ghost.x), Y(ghost.z) + 32)
+    }
+    if (dial) drawDial(g, cx, cy, Math.min(118, room * 0.92), s, true)
+    boatShape(cx, cy, b, pal, clock, course.sea && !s.still ? 1.6 * (1 + clamp((b.wave?.y ?? 0) * 0.16, -0.05, 0.05)) : 1.6)
+    if (spot) landmark(spot, b, cx, cy, scale, insetTop + 72, h - insetBottom - 22, pal)
+    if (spot && dial) north(w - 34, insetTop + 26, -spot.windFrom, pal)
+  }
+
+  // Which way the nearest named shore lies when it is off the edge.
+  function landmark(spot, b, cx, cy, scale, top, bottom, pal) {
+    const far = (n) => Math.hypot(n.at[0] - b.x, n.at[1] - b.z)
+    const n = spot.names.filter((p) => p.on !== 'water').sort((p, q) => far(p) - far(q))[0]
+    const dx = (n.at[0] - b.x) * scale, dy = (b.z - n.at[1]) * scale, x = cx + dx, y = cy + dy
+    if (x > 0 && x < w && y > top - 72 && y < bottom + 22) return
+    g.font = '600 15px Barlow, sans-serif'
+    const half = g.measureText(n.name).width / 2 + 20
+    const k = Math.min(1, (dx > 0 ? w - half - cx : cx - half) / Math.abs(dx || 1), (dy > 0 ? bottom - cy : cy - top) / Math.abs(dy || 1))
+    const px = cx + dx * k, py = w < 560 ? bottom : cy + dy * k, d = Math.hypot(dx, dy) // under the dial on a phone
+    g.fillStyle = pal.ink; g.textAlign = 'center'; g.textBaseline = 'middle'
+    g.fillText(n.name, px, py)
+    g.save(); g.translate(px + (Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) * (half - 8) : 0), py + (Math.abs(dx) > Math.abs(dy) ? 0 : Math.sign(dy) * 16)); g.rotate(Math.atan2(dy / d, dx / d))
+    g.beginPath(); g.moveTo(5, 0); g.lineTo(-3, -4.5); g.lineTo(-3, 4.5); g.closePath(); g.fill(); g.restore()
+  }
+
+  function north(x, y, angle, pal) {
+    g.save(); g.translate(x, y); g.rotate(angle * rad)
+    g.beginPath(); g.moveTo(0, -17); g.lineTo(6, 4); g.lineTo(0, 0); g.lineTo(-6, 4); g.closePath(); g.fillStyle = pal.ink; g.fill()
+    g.translate(0, 13); g.rotate(-angle * rad); g.font = '600 14px Barlow, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', 0, 0)
+    g.restore()
+  }
+
+  function buoy(x, y, fill, ink) {
+    g.beginPath(); g.moveTo(x, y - 13); g.lineTo(x + 7, y + 4); g.lineTo(x - 7, y + 4); g.closePath()
+    g.fillStyle = fill; g.fill(); g.strokeStyle = ink; g.lineWidth = 1.2; g.stroke()
+    g.beginPath(); g.arc(x, y + 5, 2.4, 0, TAU); g.stroke()
+  }
+  function hull(x, y, head, k, fill, ink) {
+    g.save(); g.translate(x, y); g.rotate(head * rad); g.scale(k, k)
+    g.beginPath(); g.moveTo(0, -30); g.bezierCurveTo(9, -16, 11, 2, 7.5, 24); g.lineTo(-7.5, 24); g.bezierCurveTo(-11, 2, -9, -16, 0, -30); g.closePath()
+    g.fillStyle = fill; g.fill(); g.strokeStyle = ink; g.lineWidth = 1.6; g.stroke()
+    g.restore()
+  }
+  function other(o, x, y, pal, clock) {
+    if (o.kind === 'person') {
+      const bob = 2 * Math.sin(clock * 3)
+      g.beginPath(); g.arc(x, y + bob, 7, 0, TAU); g.fillStyle = pal.mark; g.fill(); g.strokeStyle = pal.ink; g.lineWidth = 2; g.stroke()
+      g.beginPath(); g.moveTo(x - 5, y + bob - 5); g.lineTo(x - 9, y + bob - 14); g.moveTo(x + 5, y + bob - 5); g.lineTo(x + 9, y + bob - 14); g.stroke()
+      g.beginPath(); g.arc(x, y, 17 + 3 * Math.sin(clock * 3), 0, TAU); g.strokeStyle = pal.mark; g.stroke()
+      return
+    }
+    if (o.kind === 'ship') {
+      const long = 180 * scale, wide = 28 * scale
+      g.save(); g.translate(x, y); g.rotate(o.h * rad)
+      g.setLineDash([10, 8]); g.strokeStyle = pal.mark; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -long / 2); g.lineTo(0, -long / 2 - 260 * scale); g.stroke(); g.setLineDash([])
+      g.beginPath(); g.moveTo(0, -long / 2); g.quadraticCurveTo(wide / 2, -long * 0.4, wide / 2, -long * 0.28); g.lineTo(wide / 2, long / 2); g.lineTo(-wide / 2, long / 2); g.lineTo(-wide / 2, -long * 0.28); g.quadraticCurveTo(-wide / 2, -long * 0.4, 0, -long / 2); g.closePath()
+      g.fillStyle = pal.soft; g.fill(); g.strokeStyle = pal.ink; g.lineWidth = 1.6; g.stroke()
+      g.fillStyle = pal.hull; g.fillRect(-wide * 0.36, long * 0.3, wide * 0.72, long * 0.12); g.strokeRect(-wide * 0.36, long * 0.3, wide * 0.72, long * 0.12)
+      g.restore()
+      return
+    }
+    // Another sloop, its boom on the side away from the wind.
+    hull(x, y, o.h, 1.35, pal.ghost, pal.ink)
+    const twa = ((((-o.h) % 360) + 540) % 360) - 180, side = twa >= 0 ? -1 : 1, boom = side * Math.max(9, Math.min(80, (Math.abs(twa) - 38) * 0.8))
+    g.save(); g.translate(x, y); g.rotate(o.h * rad); g.scale(1.35, 1.35); g.translate(0, -8); g.rotate(-boom * rad)
+    g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(side * 6, 14, 0, 30); g.strokeStyle = pal.ink; g.lineWidth = 5.4; g.stroke(); g.strokeStyle = pal.sail; g.lineWidth = 3; g.stroke(); g.restore()
+  }
+  function boatShape(x, y, b, pal, clock, size) {
+    hull(x, y, b.h, size, pal.hull, pal.ink)
+    g.save(); g.translate(x, y); g.rotate(b.h * rad); g.scale(size, size)
+    // Cockpit, then the tiller, then the sails on top.
+    g.strokeStyle = pal.ink; g.lineWidth = 1; g.strokeRect(-4, 6, 8, 13)
+    g.lineWidth = 2.4; g.beginPath(); g.moveTo(0, 24); g.lineTo(11 * Math.sin((b.tiller ?? 0) * 0.6), 24 - 11 * Math.cos((b.tiller ?? 0) * 0.6)); g.stroke()
+    const sail = (x0, y0, angle, length, belly, k, luff = b.luff) => {
+      // Slack cloth shakes from the front edge back.
+      g.save(); g.translate(x0, y0); g.rotate(-angle * rad)
+      g.beginPath(); g.moveTo(0, 0)
+      for (let i = 1; i <= 14; i++) {
+        const u = i / 14, shake = luff * 5 * Math.exp(-u * (3.6 - 3 * luff)) * Math.sin(16 * u - 20 * clock + k)
+        g.lineTo(b.side * belly * (1 - 0.8 * luff) * Math.sin(Math.PI * u) + shake, length * u)
+      }
+      g.strokeStyle = pal.ink; g.lineWidth = 5.4; g.stroke()
+      g.strokeStyle = pal.sail; g.lineWidth = 3; g.stroke()
+      g.restore()
+    }
+    g.lineCap = 'round'
+    sail(0, -8, b.boom, 30, 5, 0)
+    if (b.backed) sail(0, -29, -b.side * 24, 21, -4, 2, 0)
+    else sail(0, -29, b.a > 165 ? b.boom * 0.3 : b.boom * 0.8 + b.side * 9, 21, 4, 2)
+    g.restore()
+  }
+  return { draw, reset() { scale = 0 } }
+}
+
+// The clock face: wind at 12, the no-sail zone, where you point and where the mark is.
+export function drawDial(g, x, y, r, { boat: b, course, pal }, labels) {
+  const from = b.wind.from * rad, up = -Math.PI / 2
+  g.save(); g.translate(x, y)
+  const inside = b.a < 43
+  g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r, up + from - Math.PI / 4, up + from + Math.PI / 4); g.closePath()
+  g.globalAlpha = inside ? 0.34 : 0.17; g.fillStyle = pal.wind; g.fill(); g.globalAlpha = 1
+  g.strokeStyle = pal.wind; g.lineWidth = 1.4
+  g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke()
+  for (let k = 0; k < 36; k++) {
+    const a = k * 10 * rad, long = k % 9 === 0 ? 9 : k % 3 === 0 ? 6 : 3
+    g.beginPath(); g.moveTo(Math.sin(a) * r, -Math.cos(a) * r); g.lineTo(Math.sin(a) * (r - long), -Math.cos(a) * (r - long)); g.stroke()
+  }
+  // Wind arrow, flying in from outside the ring.
+  g.save(); g.rotate(from); g.fillStyle = pal.wind
+  g.beginPath(); g.moveTo(0, -r + 13); g.lineTo(8, -r - 5); g.lineTo(2.4, -r - 5); g.lineTo(2.4, -r - 17); g.lineTo(-2.4, -r - 17); g.lineTo(-2.4, -r - 5); g.lineTo(-8, -r - 5); g.closePath(); g.fill()
+  g.restore()
+  const mark = course.marks[b.next]
+  if (mark) {
+    g.save(); g.rotate(bearingTo(b, mark) * rad); g.fillStyle = pal.mark
+    g.beginPath(); g.arc(0, -r, 6, 0, TAU); g.fill(); g.restore()
+  }
+  g.save(); g.rotate(b.h * rad); g.fillStyle = pal.ink
+  g.beginPath(); g.moveTo(0, -r + 2); g.lineTo(6, -r + 15); g.lineTo(-6, -r + 15); g.closePath(); g.fill(); g.restore()
+  if (labels) {
+    g.fillStyle = pal.wind; g.font = '600 13px Barlow, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'
+    if (!inside) g.fillText('No-sail zone', Math.sin(from) * r * 0.66, -Math.cos(from) * r * 0.66)
+  }
+  g.restore()
+}
+
+// The same dial on its own small canvas, for the water view.
+export function createDial(canvas) {
+  const g = canvas.getContext('2d')
+  return (s) => {
+    const r = Math.min(3, devicePixelRatio || 1), w = canvas.clientWidth, h = canvas.clientHeight, b = s.boat, { pal } = s
+    if (!w) return
+    if (canvas.width !== Math.round(w * r)) { canvas.width = Math.round(w * r); canvas.height = Math.round(h * r) }
+    g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h)
+    const R = w / 2 - 5, k = w / 88, from = b.wind.from * rad, up = -Math.PI / 2
+    g.translate(w / 2, h / 2); g.lineCap = 'round'; g.lineJoin = 'round'
+    // The part of the ring you can't sail in.
+    g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R, up + from - Math.PI / 4, up + from + Math.PI / 4); g.closePath()
+    g.globalAlpha = b.a < 43 ? 0.5 : 0.26; g.fillStyle = pal.wind; g.fill(); g.globalAlpha = 1
+    g.strokeStyle = pal.ink
+    for (let i = 0; i < 24; i++) {
+      const a = i * 15 * rad, big = i % 6 === 0
+      g.globalAlpha = big ? 0.9 : 0.38; g.lineWidth = big ? 1.8 * k : 1.1 * k
+      g.beginPath(); g.moveTo(Math.sin(a) * R, -Math.cos(a) * R); g.lineTo(Math.sin(a) * (R - (big ? 6 : 3.5) * k), -Math.cos(a) * (R - (big ? 6 : 3.5) * k)); g.stroke()
+    }
+    g.globalAlpha = 1
+    // The wind blows in from the edge.
+    g.save(); g.rotate(from); g.fillStyle = pal.wind; g.beginPath(); g.moveTo(0, -R + 17 * k); g.lineTo(6.5 * k, -R + 1); g.lineTo(0, -R + 5 * k); g.lineTo(-6.5 * k, -R + 1); g.closePath(); g.fill(); g.restore()
+    const mark = s.course.marks[b.next]
+    if (mark) { g.save(); g.rotate(bearingTo(b, mark) * rad); g.beginPath(); g.arc(0, -R + 4 * k, 4.6 * k, 0, TAU); g.fillStyle = pal.mark; g.fill(); g.strokeStyle = '#0b1a26'; g.lineWidth = 1.2 * k; g.stroke(); g.restore() }
+    g.rotate(b.h * rad); g.scale(k, k)
+    g.beginPath(); g.moveTo(0, -21); g.bezierCurveTo(8.5, -9, 8.5, 6, 5.5, 18); g.lineTo(-5.5, 18); g.bezierCurveTo(-8.5, 6, -8.5, -9, 0, -21); g.fillStyle = pal.hull; g.fill()
+    g.translate(0, -7); g.rotate(-b.boom * rad); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 23); g.strokeStyle = '#17384f'; g.lineWidth = 2.6; g.stroke()
+  }
+}

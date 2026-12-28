@@ -1,0 +1,16 @@
+# nalu.js, changed for Daily sail
+
+From https://github.com/kylemcdonald/nalu.js, MIT, Copyright (c) 2026 Kyle McDonald. See LICENSE.txt.
+
+- `sails.js` is new: sails, boom and buoys that move with the game, and the other boats, the ship and the swimmer in the lessons.
+- `land.js` is new: rough shores and hills around Richmond.
+- `scenes.js`: a scene can carry `voyageAt(seconds)`, the path of a boat that someone steers.
+- `ocean.js`: draws those sails, buoys, shores and other boats, and takes a `wakeSize` option for smaller devices. `pose()` tells how the hull rides, for a camera on board.
+- `dory.js`: can build the hull without its fixed sails and without the canvas over the cockpit.
+- `wake.js`: the wake follows a steered boat, at a size you choose.
+- `shaders.js`: whitecaps on wind waves, with `whitecaps`, `capSize` and `capWay` in the scene.
+- `shaders.js` and `hulls.js` hold the original `.glsl` and `.json` files as modules.
+- `sky-sim.js`: the star catalogue and Milky Way photo are left out.
+- shaders.js, ocean.js: finer boat shadows without stripes, softened edges in the final picture, trees and haze on the hills.
+- dory.js: light mast and winches, washboards, a teak cockpit floor and non-slip panels.
+- The picture can be shifted up or down (`level`), so the boat stays clear of panels. Low shores fade into the haze sooner than hills.

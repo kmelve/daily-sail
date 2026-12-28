@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { before, test } from "node:test";
+import { hashCode } from "../agent/lib/config";
+import { mark, newCode, open, personOf, phoneCookie, phonePerson, sign, useCode } from "../agent/lib/crew";
+import { folderFiles, spendOnce, storeOn, type Store } from "../agent/lib/store";
+import { entries, refuse, since, write } from "../agent/lib/log";
+import { allowedRedirect, authorize, reader, register, token } from "../agent/lib/oauth";
+import { stats, streak } from "../agent/lib/stats";
+import { fromNws, isDark, span, wind } from "../agent/lib/wind";
+
+const O = "https://sail.example", BACK = "https://claude.ai/api/mcp/auth_callback";
+let db: Store;
+before(async () => {
+  Object.assign(process.env, { APP_SECRET: "x".repeat(40), CREW_CODE_KNUT: hashCode("KNUT-CODE-1111"), CREW_CODE_OLGA: hashCode("OLGA-CODE-2222") });
+  db = storeOn(folderFiles(mkdtempSync(join(tmpdir(), "sail-"))));
+});
+const E = (date: string, who: string, kind: string, more = {}) => ({ id: `${date}-${kind}-${who}`, entry: { date, who, kind, ...more } as never });
+
+test("codes, tokens and cookies", async () => {
+  const s = storeOn(folderFiles(mkdtempSync(join(tmpdir(), "sail-"))));
+  assert.equal(await useCode(s, "nope"), null); assert.equal(await useCode(s, "WRONGCODE99"), null); assert.equal(await useCode(s, {}), null);
+  assert.deepEqual(await Promise.all([1, 2, 3].map(() => useCode(s, "knut code 1111"))).then((r) => r.filter(Boolean)), ["knut"], "a first code works once"); assert.equal(await useCode(s, "KNUTCODE1111"), null);
+  const n = await newCode(s, "olga"); assert.match(n.code, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/); assert.ok(!JSON.stringify(await s.read("sign-ins", {})).includes(n.code.replace("-", "")), "only its hash is kept");
+  assert.equal(await useCode(s, n.code.toLowerCase()), "olga"); assert.equal(await useCode(s, n.code), null);
+  const late = await newCode(s, "olga"), clock = Date.now; Date.now = () => clock() + 11 * 60_000; assert.equal(await useCode(s, late.code), null, "ten minutes"); Date.now = clock;
+  const t = sign("phone", { sub: "olga", mark: mark("olga") }, 60);
+  assert.equal(personOf(open("phone", t)), "olga"); assert.equal(open("access", t), null, "one kind never passes for another");
+  assert.equal(open("phone", t.slice(0, -2) + "aa"), null); assert.equal(open("phone", t, Date.now() + 61_000), null);
+  const c = phoneCookie(O, "knut"); assert.match(c, /^__Host-crew=.*HttpOnly; SameSite=Strict.*Secure/);
+  const r = new Request(O, { headers: { cookie: c.split(";")[0] } }); assert.equal(phonePerson(r, O), "knut");
+  const old = process.env.CREW_CODE_KNUT; process.env.CREW_CODE_KNUT = hashCode("NEW"); assert.equal(phonePerson(r, O), null, "a new code signs the old phone out"); process.env.CREW_CODE_KNUT = old;
+});
+
+test("the log takes your own entries only, and tells the other phone", async () => {
+  assert.equal(refuse(E("2026-12-28", "olga", "lap"), "knut"), "not_yours"); assert.equal(refuse(E("2026-02-30", "knut", "lap"), "knut"), "bad_id");
+  assert.equal(refuse({ id: "2026-12-28-lap-knut", entry: { date: "2026-12-27", who: "knut", kind: "lap" } }, "knut"), "bad_entry");
+  assert.equal(refuse({ id: "2026-12-28-lap-knut'; drop table log", entry: null }, "knut"), "bad_id"); assert.equal(refuse(null, "knut"), "bad_id");
+  assert.equal(refuse(E("2026-12-28", "knut", "lap", { track: "x".repeat(41_000) }), "knut"), "too_big");
+  const a = await write(db, [E("2026-12-28", "knut", "lap", { ms: 90_000, track: [1, 2] }), E("2026-12-28", "olga", "lap")], "knut");
+  assert.deepEqual([a.saved.length, a.refused[0].why], [1, "not_yours"]);
+  const first = await since(db, 0); assert.equal(first.changes.length, 1);
+  await write(db, [{ id: "2026-12-28-lap-knut", entry: null }], "knut");
+  const next = await since(db, first.rev); assert.deepEqual(next.changes, [{ id: "2026-12-28-lap-knut", entry: null }]); assert.equal((await entries(db)).length, 0);
+  assert.equal((await since(db, next.rev)).changes.length, 0);
+});
+
+test("streaks forgive one day in seven", () => {
+  const on = (...d: string[]) => d.map((x) => ({ date: x, who: "knut", kind: "lap" }) as never);
+  assert.equal(streak(on("2026-12-28", "2026-12-27", "2026-12-25"), "2026-12-28"), 3); assert.equal(streak(on("2026-12-28", "2026-12-26", "2026-12-24"), "2026-12-28"), 2);
+  assert.equal(streak(on("2026-12-27"), "2026-12-28"), 1); assert.equal(streak([], "2026-12-28"), 0);
+  const s = stats([{ date: "2026-12-28", who: "knut", kind: "lap", ms: 90_000 }, { date: "2026-12-28", who: "olga", kind: "lap", ms: 80_000 }, { date: "2026-12-28", who: "both", kind: "lesson", lesson: "steer" }], "2026-12-28");
+  assert.equal(s.races.olgaWon, 1); assert.equal(s.races.latest?.knut, "1:30"); assert.deepEqual((s.people.olga as never as { lessonsDone: string[] }).lessonsDone, ["steer"]);
+});
+
+test("Claude's sign-in: only Claude, only with a code, each code once", async () => {
+  assert.ok(allowedRedirect(BACK)); assert.ok(allowedRedirect("http://localhost:4567/callback"));
+  for (const bad of ["https://evil.example/cb", "https://claude.ai.evil.example/api/mcp/auth_callback", "https://claude.ai/other", "http://localhost:1/callback?x=1", "javascript:alert(1)", "http://evil.example/callback"]) assert.equal(allowedRedirect(bad), false, bad);
+  const reg = (uris: string[]) => register(new Request(O + "/oauth/register", { method: "POST", body: JSON.stringify({ redirect_uris: uris, client_name: "Claude<script>" }) }));
+  assert.equal((await reg(["https://evil.example/cb"])).status, 400);
+  const made = await (await reg([BACK])).json() as { client_id: string; client_name: string }; assert.equal(made.client_name, "Claudescript");
+  const verifier = "v".repeat(50), q = new URLSearchParams({ client_id: made.client_id, redirect_uri: BACK, response_type: "code", code_challenge_method: "S256", code_challenge: createHash("sha256").update(verifier).digest("base64url"), state: "s\"<1", resource: O + "/mcp" });
+  const ask = await authorize(new Request(`${O}/oauth/authorize?${q}`), O, db), html = await ask.text(); assert.equal(ask.status, 200); assert.ok(!html.includes('s"<1')); assert.match(html, /claude\.ai/);
+  const post = (code: string, origin = O, p = q) => authorize(new Request(O + "/oauth/authorize", { method: "POST", headers: { origin }, body: new URLSearchParams([...p, ["crew_code", code]]).toString() }), O, db);
+  assert.equal((await post("wrong")).status, 401); assert.equal((await post("OLGACODE2222", "https://evil.example")).status, 403);
+  const away = new URLSearchParams(q); away.set("redirect_uri", "https://claude.com/api/mcp/auth_callback"); assert.equal((await post("OLGACODE2222", O, away)).status, 400, "a redirect the client didn't register");
+  const yes = await post("OLGACODE2222"), to = new URL(yes.headers.get("location")!); assert.equal(yes.status, 303); assert.equal(to.searchParams.get("state"), 's"<1');
+  const swap = (more: Record<string, string>) => token(new Request(O + "/oauth/token", { method: "POST", body: new URLSearchParams({ client_id: made.client_id, ...more }).toString() }), O, db);
+  const good = { grant_type: "authorization_code", code: to.searchParams.get("code")!, redirect_uri: BACK, code_verifier: verifier };
+  assert.equal((await swap({ ...good, code_verifier: "w".repeat(50) })).status, 400);
+  const t = await (await swap(good)).json() as { access_token: string; refresh_token: string }; assert.equal(reader(t.access_token, O), "olga");
+  assert.equal((await swap(good)).status, 400, "a code works once"); assert.equal(reader(t.access_token, "https://other.example"), null); assert.equal(reader(t.refresh_token, O), null);
+  const again = await swap({ grant_type: "refresh_token", refresh_token: t.refresh_token }); assert.equal(again.status, 200); assert.equal((await swap({ grant_type: "refresh_token", refresh_token: t.refresh_token })).status, 400);
+  assert.equal(await spendOnce(db, "one", Date.now() / 1000 + 60), true); assert.equal(await spendOnce(db, "one", Date.now() / 1000 + 60), false);
+});
+
+test("wind: units, spans, daylight, one source at a time", async () => {
+  const now = Date.parse("2026-12-28T20:10:00Z"), v = (value: number) => [{ validTime: "2026-12-28T18:00:00+00:00/P1DT2H", value }];
+  assert.deepEqual(span("2026-12-28T18:00:00+00:00/PT3H30M"), [Date.parse("2026-12-28T18:00:00Z"), Date.parse("2026-12-28T21:30:00Z")]); assert.equal(span("nonsense"), null);
+  assert.equal(isDark(Date.parse("2026-12-28T20:00:00Z")), false); assert.equal(isDark(Date.parse("2026-12-29T04:00:00Z")), true);
+  assert.equal(isDark(Date.parse("2026-12-29T00:45:00Z")), false, "sunset is about 16:58 in Richmond"); assert.equal(isDark(Date.parse("2026-12-29T01:20:00Z")), true);
+  const grid = { properties: { windSpeed: { uom: "wmoUnit:km_h-1", values: v(18.52) }, windGust: { uom: "wmoUnit:km_h-1", values: v(27.78) }, windDirection: { values: v(270) }, visibility: { values: v(16093.44) }, probabilityOfPrecipitation: { values: v(5) } } };
+  const f = fromNws(grid, null, now)!; assert.deepEqual([f.hours[0].kn, f.hours[0].gust, f.hours[0].from, f.hours[0].miles, f.hours.length], [10, 15, 270, 10, 13]);
+  const asked: string[] = [];
+  const get = (async (u: string) => { asked.push(new URL(u).host); return Response.json(/\/points\//.test(u) ? { properties: { forecastGridData: "https://api.weather.gov/gridpoints/MTR/85,110" } } : /accuweather/.test(u) ? [{ EpochDateTime: now / 1000, IsDaylight: true, IconPhrase: "Sunny", Wind: { Speed: { Value: 11.5 }, Direction: { Degrees: 250 } }, WindGust: { Speed: { Value: 17.3 } } }] : /alerts/.test(u) ? { features: [] } : grid); }) as typeof fetch;
+  const game = await wind(db, "game", { get, key: "k", now }); assert.equal(game.source, "AccuWeather"); assert.equal(game.hours[0].kn, 10);
+  const claude = await wind(db, "claude", { get, key: "k", now }); assert.equal(claude.source, "NWS", "AccuWeather's data never reaches Claude");
+  const n = asked.length; await wind(db, "claude", { get, now }); assert.equal(asked.length, n, "kept for 30 minutes");
+  let calls = 0; const down = (async () => { calls++; throw new Error("down"); }) as unknown as typeof fetch;
+  assert.equal((await wind(db, "open", { get, key: "k", now })).source, "NWS", "a phone that isn't signed in gets the free forecast");
+  assert.equal((await wind(db, "claude", { get: down, now: now + 2 * 3_600_000 })).source, "NWS", "an earlier forecast is better than none");
+  await assert.rejects(wind(db, "claude", { get: down, now: now + 9 * 3_600_000 }));
+  const before = calls; for (let i = 1; i < 6; i++) await assert.rejects(wind(db, "open", { get: down, now: now + 9 * 3_600_000 + i * 5000, pause: 1 })); assert.equal(calls, before, "a service that fails is asked once a minute at most");
+  const s = storeOn(folderFiles(mkdtempSync(join(tmpdir(), "sail-")))), from = asked.length;
+  const many = await Promise.all(Array.from({ length: 12 }, () => wind(s, "open", { get, now, pause: 20 }))); assert.ok(many.every((f) => f.source === "NWS")); assert.equal(asked.length - from, 3, "twelve phones at once are one question");
+});

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Daily sail</title>
+<meta name="claude:search" content="A daily sailing game for two and a list of small sailing exercises. Eighteen short lessons go from steering to crossing a ship channel, open in any order. There is a new course each day off Richmond, California, on a chart or in 3D, and a realistic mode with the day's wind, waves, tide and current. Small games teach knots, boat parts and who gives way. Also: sailing simulator, sail trim trainer, ASA 101 practice.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,500;0,600;1,400&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#0f3a58">
+</head>
+<body>
+<section id="stage" data-state="menu" data-view="chart" aria-label="Sailing game">
+  <canvas id="sea" hidden></canvas>
+  <canvas id="chart"></canvas>
+
+  <!-- One grid with named slots: bar, task, map and dial, open water, tip, controls. See DESIGN.md. -->
+  <div id="hud">
+    <div id="bar">
+      <div id="facts" role="status" aria-live="off">
+        <strong id="leg"></strong><span id="clock">0:00</span><span id="speed"></span><span id="how2"></span>
+      </div>
+      <div id="tools">
+        <button id="view" type="button" aria-keyshortcuts="V">3D view</button>
+        <button id="look" type="button" aria-keyshortcuts="C">Cockpit</button>
+        <button id="pause" type="button">Pause</button>
+      </div>
+    </div>
+    <div id="task" hidden><p id="taskText" aria-live="polite"></p><i id="taskBar"></i></div>
+    <button id="mini" type="button" aria-keyshortcuts="M"><canvas aria-hidden="true"></canvas><span id="miniWord"></span></button>
+    <div id="open"><p id="flash" role="status"></p></div>
+    <canvas id="dial" aria-hidden="true"></canvas>
+    <div id="tip"><p id="note" role="status"></p><p id="coach" aria-live="polite"></p></div>
+    <div id="controls">
+      <div id="tiller" tabindex="0" role="slider" aria-label="Tiller" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
+        <div class="swing"><i class="stick"></i></div>
+        <p class="say"><span class="name" id="helmName">Tiller</span> <span class="hint" id="helmHint">Push right, bow goes left</span></p>
+      </div>
+      <div id="acts">
+        <button id="call" type="button"><span id="callWord">Ready about?</span><small id="callWhy">Warn the crew before you tack</small></button>
+        <button id="act" type="button"><span id="actWord"></span><small id="actWhy"></small></button>
+      </div>
+      <div id="sheet" tabindex="0" role="slider" aria-label="Mainsheet" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+        <span class="name">Mainsheet</span>
+        <span class="hint out">Let out</span>
+        <div class="rope"><i class="spot" id="spot"></i><i class="grip" id="grip"></i></div>
+        <span class="hint in">Haul in</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="menu" class="sheet">
+    <h1><img src="icon-192.png" width="40" height="40" alt="">Daily sail</h1>
+    <div id="hello">
+      <p>Two minutes a day on the water off Richmond, where your class sails.</p>
+      <fieldset id="who">
+        <legend id="whoLegend">Whose phone is this?</legend>
+        <label><input type="radio" name="who" id="who-knut" value="knut"><span>Knut</span></label>
+        <label><input type="radio" name="who" id="who-olga" value="olga"><span>Olga</span></label>
+        <label><input type="radio" name="who" id="who-both" value="both"><span>We share it</span></label>
+      </fieldset>
+    </div>
+    <div id="ready" hidden>
+      <fieldset id="modes">
+        <legend>What do you want to sail?</legend>
+        <label><input type="radio" name="mode" id="mode-learn" value="learn"><span>Lessons</span></label>
+        <label><input type="radio" name="mode" id="mode-daily" value="daily"><span>Daily course</span></label>
+        <label><input type="radio" name="mode" id="mode-real" value="real"><span>Realistic</span></label>
+      </fieldset>
+      <p id="drill"><strong></strong> <span></span></p>
+      <p id="doing"></p>
+      <p id="needs" class="small" hidden></p>
+      <p id="stakes" hidden></p>
+      <p id="rival" hidden></p>
+      <div id="real" hidden>
+        <div class="pickhour"><label for="hour">When</label><select id="hour"></select></div>
+        <dl id="water"></dl>
+        <p id="source" class="small" role="status"></p>
+        <div class="row"><button id="getWind" type="button">Get today’s wind</button><button id="byHand" type="button" class="link">Enter the wind yourself</button></div>
+        <form id="hand" hidden>
+          <label for="handKn">Knots</label><input id="handKn" type="number" inputmode="numeric" min="0" max="60" step="1" required>
+          <label for="handFrom">From</label><select id="handFrom"></select>
+          <button type="submit">Use this</button>
+        </form>
+        <div id="wouldYou"><p>Would you take the boat out in this?</p><div class="row"><button id="wouldGo" type="button">Yes, I’d go</button><button id="wouldStay" type="button">No, I’d stay in</button></div></div>
+        <p id="verdict" role="status"></p>
+      </div>
+      <div class="row go"><button id="start" type="button" class="main">Cast off</button><button id="onChart" type="button" class="link" hidden>Start on the chart</button><button id="openBook" type="button" class="link">All lessons</button></div>
+      <details id="more">
+        <summary>Where you’re sailing</summary>
+        <div id="map"></div>
+        <p id="target" class="small"></p>
+        <div class="row"><button id="change" type="button">Someone else</button></div>
+      </details>
+    </div>
+  </div>
+
+  <div id="paused" class="sheet" hidden>
+    <h2>Paused</h2>
+    <div class="row"><button id="resume" type="button" class="main">Keep sailing</button><button id="quit" type="button">Back to the dock</button></div>
+    <details>
+      <summary>Change how it sails</summary>
+      <label class="check"><input type="checkbox" id="opt-wheel"><span>Steer like a car instead of with a tiller</span></label>
+      <label class="check"><input type="checkbox" id="opt-spot"><span>Show the green mark for perfect trim</span></label>
+      <label class="check"><input type="checkbox" id="opt-mini"><span>Show the small map</span></label>
+      <p class="small">Keys: left and right move the tiller, up lets the sheet out, down hauls it in, space calls the tack, R does what the second button says, V switches between the chart and 3D, C takes you into the cockpit and out again, M changes the small map.</p>
+    </details>
+    <details id="runs">
+      <summary>How 3D runs here</summary>
+      <dl id="stats"></dl>
+      <p class="small">This stays on your phone. A picture of it helps with fixing the view.</p>
+    </details>
+  </div>
+
+  <div id="done" class="sheet" hidden>
+    <h2 id="result"></h2>
+    <p id="score" role="img"></p>
+    <p id="versus" hidden></p>
+    <p id="line"></p>
+    <div class="row go"><button id="next" type="button" class="main"></button><button id="again" type="button">Sail it again</button><button id="book2" type="button">All lessons</button><button id="ashore" type="button">Back to the dock</button></div>
+    <details id="how"><summary>How it went</summary><p id="detail"></p><button id="copy" type="button">Copy result</button></details>
+    <details id="quiz"><summary>One quick question</summary><p id="ask"></p><div id="answers"></div><p id="why"></p></details>
+  </div>
+</section>
+
+<svg class="coast" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true"><path class="shallow" d="M0 26C90 6 170 40 280 28S470 4 590 20s190 26 300 8 210-14 310 6v26H0Z"/><path class="shore" d="M0 42c110-18 190 12 300 2s180-26 300-10 200 20 310 4 200-10 290 6v16H0Z"/></svg>
+
+<main>
+  <section id="small">
+    <h2>Today’s small game</h2>
+    <p><strong id="smallName"></strong> <span id="smallLine"></span></p>
+    <div class="row"><button id="smallGo" type="button" class="main">Play</button></div>
+    <details id="games">
+      <summary>All the small games</summary>
+      <ul id="gameList"></ul>
+    </details>
+  </section>
+
+  <section id="today">
+    <h2>One thing off the screen</h2>
+    <div id="pick"></div>
+  </section>
+
+  <section id="rest">
+    <details id="log">
+      <summary><span id="streak">Your log</span></summary>
+      <p id="streakNote"></p>
+      <div id="days" role="img"></div>
+      <p class="small key"><i class="k"></i>Knut <i class="o"></i>Olga</p>
+      <p id="saving" class="small"></p>
+      <div class="row share"><claude-share></claude-share></div>
+    </details>
+    <details id="all">
+      <summary>All the ideas</summary>
+      <label class="check"><input type="checkbox" id="road"><span>We’re traveling, so only things that work anywhere</span></label>
+      <p id="placeNote" class="small"></p>
+      <div id="groups"></div>
+    </details>
+    <details id="longer">
+      <summary>For a free afternoon</summary>
+      <ul id="trips"></ul>
+    </details>
+    <details id="about">
+      <summary>What’s real about this water</summary>
+      <p>The shore, the ship channel, the training wall and Brooks Island sit where they do off Richmond, traced by eye to about 50 meters. The courses stay in the area that Tradewinds’ own map marks for Basic Keelboat.</p>
+      <p>In the lessons and the daily course, the wind is what’s usual there, mostly west-southwest, and the tide stands still. Realistic uses AccuWeather’s hourly wind for Richmond, or wind you enter yourself. Its tide comes from NOAA’s constants for Richmond, and lands within about 5 minutes of NOAA’s own table for December 28, 2026. Its current is an estimate, fitted to a week of published predictions for half a mile west of Point Richmond, and usually within 10 minutes of them at slack water.</p>
+      <p>The waves are an estimate too. Their height and length come from the wind, how far it has blown over open water and the depth, using a standard engineering formula. A current against the wind makes them shorter and steeper. At 15 to 19 knots they agree with a San Mateo County study of the Bay, but they haven’t been checked against measurements off Richmond. How much they slow and push the boat is our guess, and ship wakes and ocean swell are left out.</p>
+      <p>Real ships use the channel and the Long Wharf is a security zone, so keep clear of both on the day. The hills are rough shapes, the sky is always fair, the game stops at 22 knots and the jib trims itself. The class sails Capri 22s, a smaller boat than the one in the 3D view, so your cockpit will be lower and more open.</p>
+      <p>Not for navigation. Read more: <a href="https://www.tradewindssailing.com/graphics/sailareas.webp">Tradewinds’ sailing area</a>, <a href="https://nauticalcharts.noaa.gov/publications/coast-pilot/files/cp7/CPB7_C07_WEB.pdf">NOAA Coast Pilot 7</a>, <a href="https://www.windfinder.com/windstatistics/richmond_inner_harbor">wind records</a>, <a href="https://tidesandcurrents.noaa.gov/harcon.html?id=9414863">NOAA’s tide constants</a>, <a href="https://tidesnear.me/current_stations/2485">current predictions</a>, <a href="https://csherwood-usgs.github.io/jsed/Fetch%20and%20Depth%20Limited%20Waves,%20USGS.html">the wave formula</a>, <a href="https://fostercitylevee.org/wp-content/uploads/2021/01/coastal_flood_hazard_study.pdf">the San Mateo County study</a>. The shoreline on the small map is simplified from <a href="https://www.soest.hawaii.edu/pwessel/gshhg/">GSHHG</a> by Wessel and Smith, under the LGPL.</p>
+    </details>
+  </section>
+</main>
+<footer>
+  <p>Water by <a href="https://github.com/kylemcdonald/nalu.js">nalu.js</a>, © 2026 Kyle McDonald, <a href="https://github.com/kylemcdonald/nalu.js/blob/main/LICENSE">MIT License</a>, changed for this game.</p>
+</footer>
+<dialog id="book" aria-labelledby="bookTitle">
+  <header><strong id="bookTitle">All lessons</strong><span id="bookCount"></span><button id="bookClose" type="button">Close</button></header>
+  <p>Take them in order, or open the one you want.</p>
+  <div id="bookList"></div>
+</dialog>
+<dialog id="play" aria-labelledby="playTitle">
+  <header><strong id="playTitle"></strong><span id="playCount"></span><button id="playClose" type="button">Close</button></header>
+  <h2 id="playAsk" aria-live="polite"></h2>
+  <div id="playArt"></div>
+  <p id="playSay" role="status"></p>
+  <div id="playKeys"></div>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+# Two phones and the server, all on this computer. Needs jsdom and @napi-rs/canvas in the folder LAB.
+export PATH=/opt/node24/bin:$PATH; cd "$(dirname "$0")/.."; W=$PWD; node scripts/build-web.mjs; node node_modules/eve/bin/eve.js build >/dev/null 2>&1; D=$(mktemp -d); O=http://localhost:3517
+export APP_ORIGIN=$O LOCAL_STORE=$D/store NODE_NO_WARNINGS=1 EVE_PORT=3518
+eval $(node --import tsx -e 'import("./agent/lib/config.ts").then(m=>{const h=(m.hashCode??m.default.hashCode);console.log("export CREW_CODE_KNUT=\x27"+h("KNUTCODE1111")+"\x27 CREW_CODE_OLGA=\x27"+h("OLGACODE2222")+"\x27")})')
+PORT=3518 node_modules/.bin/eve start --port 3518 >$D/eve.log 2>&1 & A=$!; PORT=3517 node scripts/local.mjs >$D/web.log 2>&1 & B=$!
+for i in $(seq 60); do curl -sf --noproxy localhost $O/api/me >/dev/null && break; sleep .25; done
+P="timeout 20 node $W/tools/phone.mjs $O"; export WEB=$W/web
+echo "1 Knut, no code yet";   $P $D/k.json did:knut,lines,queue,join:WRONGCODE,join:knut-code-1111,swap
+echo "2 same code again";     $P $D/x.json join:knutcode1111
+echo "3 Olga joins";          $P $D/o.json join:OLGACODE2222
+echo "4 Olga reopens";        $P $D/o.json lines,more
+echo "5 Olga's second phone, in Safari"; SAFARI=1 $P $D/p.json here,joinfrom:$D/o.json
+echo "6 it reopens in Safari"; SAFARI=1 $P $D/p.json lines
+echo "7 Olga offline";        $P $D/o.json offline,did,lines,queue,more
+echo "8 Olga back online";    $P $D/o.json offline,online,wait:900,lines,queue
+echo "9 Knut reopens";        $P $D/k.json lines,leave
+kill $A $B; tail -3 $D/eve.log

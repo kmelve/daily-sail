@@ -1,0 +1,175 @@
+// The view from behind the boat, on nalu.js water. Loaded only when asked for,
+// and dropped again if the device can't keep up.
+import { clamp, norm, PACE } from './sim.js'
+const rad = Math.PI / 180, KN = 0.514444
+
+// The sea in nalu's own terms. It takes the steepness of a band of waves, not their height, and
+// the middle of that band sits at much shorter waves than the ones that stand highest.
+const WIDTH = 0.8, SHORT = Math.exp(-2 * WIDTH ** 2), TALL = 4 / (2 * Math.PI) * SHORT * Math.exp(WIDTH ** 2)
+export function seaScene(sea, kn) {
+  const L = Math.max(1.2, sea.L), H = Math.max(0.02, sea.H), long = 0.5 * H, short = Math.sqrt(H * H - long * long)
+  return {
+    waves: clamp(short / (TALL * L), 0.015, 0.26), peak: L * SHORT, waveWidth: WIDTH, tiles: [clamp(6 * L, 41, 72), 4.8, 287],
+    // A quarter of the energy goes into longer, straighter crests, so the waves come in groups.
+    swell: long * 2 * Math.PI / (4 * 1.35 * L * 1.12), wavelength: 1.35 * L, swellHeading: 180, swellWidth: 0.34, swellSpread: 0.3,
+    ripples: 0.14 * clamp((kn + 1) / 10, 0.35, 1.4), capillaryStrength: 0.088 * clamp((kn + 1) / 10, 0.35, 1.25),
+    whitecaps: sea.caps, capSize: short / 4, capWay: [0, -L / sea.T],
+  }
+}
+// A clear afternoon on the Bay: brighter and warmer than the footage nalu's boat scene was matched to,
+// with the green-blue of the Bay's water and the small wake of a sailboat at five knots.
+const SKY = { exposure: -4.2, colour: 1, warmth: -0.1, lowCover: 0.55, haze: 0.1, sunAzimuth: -20, sunElevation: 48 }
+const WATER = { bodyColor: [0.002, 0.022, 0.043], glint: 0.1, foam: 0.42, foamLifetime: 1.7, wakeTurbulence: 0.15, wakeWidth: 0.6, wakeHeight: 0.5 }
+const PACES = { 60: 13, 30: 25 }   // milliseconds of work a frame may take, with room to spare
+
+// kept: what worked on this device last time, { share, fps }. share is lines drawn, as a part of the screen's own.
+export async function createDeck(canvas, { small, kept = null, keep = () => {} }) {
+  const born = performance.now()
+  const { landMesh } = await import('./nalu/land.js')
+  const { createOcean, createScene } = await import('./nalu/nalu.js')
+  const ocean = await createOcean(canvas, { wakeSize: small ? 512 : 1024, thrift: small })
+  const scene = createScene('boats')
+  Object.assign(scene, {
+    capeDory: true, motorBoat: false, followBoat: false, course: null,
+    direction: 180, swellHeading: 168, blur: 0, aperture: 0,
+    rig: { boom: 0, side: 1, luff: 0, time: 0 }, marks: [], others: [],
+  })
+  Object.assign(scene.sim, SKY); Object.assign(scene, WATER)
+  if (small) scene.skyLines = 720   // the sky is soft, the rest isn't
+  const focal = scene.focal
+  await ocean.prepare(scene)
+
+  let shoreOf = null, seaOf = null, trail = [], yaw = null
+  // How many lines to draw. Measured before the first sail, then watched while you sail.
+  // full stands in for the canvas's own size while measuring, because the picture ashore is smaller.
+  let full = null
+  const size = () => full ?? [canvas.clientWidth, canvas.clientHeight]
+  const LEAST = 0.3, sharp = () => Math.max(1, size()[1] * Math.min(3, devicePixelRatio || 1))
+  const inside = (v) => clamp(v, LEAST, Math.min(1, 1900 / sharp()))
+  let share = inside(kept?.share ?? 0.5), best = share, fps = kept?.fps === 30 ? 30 : 60, drawn = -1e9
+  let frames = 0, spent = 0, skip = 60, bad = 0, calm = 0, falls = 0, mean = 0, tuned = null
+  const steps = []   // what changed and when, for the page to show
+  const note = (why) => steps.push({ s: Math.round((performance.now() - born) / 1000), lines: Math.round(share * sharp()), fps, why })
+  // The boat's path over the last seconds, which nalu needs for the wake.
+  scene.voyageAt = (t) => {
+    const n = trail.length
+    if (!n) return [0, 0, 0, 0]
+    const out = (p, dt) => {
+      const m = p.v * dt, a = p.h * rad
+      return [p.x + Math.sin(a) * m, p.z + Math.cos(a) * m, a, p.v]
+    }
+    if (t >= trail[n - 1].t) return out(trail[n - 1], Math.min(0.1, t - trail[n - 1].t))
+    if (t <= trail[0].t) return out(trail[0], t - trail[0].t)
+    let lo = 0, hi = n - 1
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; trail[mid].t <= t ? (lo = mid) : (hi = mid) }
+    const p = trail[lo], q = trail[hi], k = (t - p.t) / Math.max(1e-6, q.t - p.t)
+    return [p.x + (q.x - p.x) * k, p.z + (q.z - p.z) * k, (p.h + norm(q.h - p.h) * k) * rad, p.v + (q.v - p.v) * k]
+  }
+
+  // From the helm: on the windward side, looking forward past the sail. Metres in the boat's own frame.
+  const eye = { x: 0, y: 2.02, z: -3.15 }
+  let sits = 0
+  function fromHelm(b, aspect, dt) {
+    const p = ocean.pose() ?? [0, 0, (b.heel ?? 0) * rad, 0], a = b.h * rad
+    sits += (clamp(-b.boom / 12, -1, 1) - sits) * Math.min(1, dt * 1.6)          // you change sides when the boat tacks
+    eye.x = sits * 0.72
+    const x = eye.x * Math.cos(p[2]) + eye.y * Math.sin(p[2]), y = eye.y * Math.cos(p[2]) - eye.x * Math.sin(p[2])
+    const up = y * Math.cos(p[1]) + eye.z * Math.sin(p[1]), z = eye.z * Math.cos(p[1]) - y * Math.sin(p[1])
+    const last = trail.at(-1)
+    scene.camera = { pos: [last.x + Math.cos(a) * x + Math.sin(a) * z, last.z - Math.sin(a) * x + Math.cos(a) * z], yaw: a - sits * 0.1, height: up + p[0], pitch: aspect < 1 ? 0.1 : 0.07 }
+    scene.focal = aspect < 1 ? 285 : 330
+    scene.level = 270
+  }
+
+  return {
+    helm: false,
+    restart() { trail = []; yaw = null },
+    draw({ boat: b, course, clock, dt, insetTop = 0, insetBottom = 0, insetLeft = 0 }) {
+      scene.aboard = this.helm
+      if (shoreOf !== course.spot) { shoreOf = course.spot; scene.land = shoreOf ? landMesh(shoreOf, course.green) : null }
+      if (seaOf !== course) {
+        seaOf = course
+        Object.assign(scene, seaScene(course.sea, course.wind.speed))
+      }
+      const last = trail.at(-1)
+      if (last && Math.hypot(b.x - last.x, b.z - last.z) > 12) trail = []   // put back for another try
+      if (!last || clock > last.t) trail.push({ t: clock, x: b.x, z: b.z, h: b.h, v: Math.max(0, b.v) * KN * PACE })
+      while (trail.length > 2 && trail[1].t < clock - 15) trail.shift()
+
+      const [wide, tall] = size(), aspect = wide / Math.max(1, tall)
+      yaw = yaw === null ? b.h : norm(yaw + norm(b.h - yaw) * Math.min(1, dt * 1.6))
+      const back = aspect < 1 ? 22 : 19, a = yaw * rad
+      scene.camera = { pos: [b.x - Math.sin(a) * back, b.z - Math.cos(a) * back], yaw: a, height: aspect < 1 ? 8.2 : 7, pitch: aspect < 1 ? -0.16 : -0.09 }
+      scene.focal = focal * clamp(aspect * 0.95, 0.72, 0.92)
+      // The boat goes in the middle of the water you can see, and shrinks to fit it.
+      const h = Math.max(1, tall), free = clamp((h - insetTop - insetBottom) / h, 0.2, 1)
+      scene.level = 270 - clamp(270 * (insetBottom - insetTop) / h, -60, 190)
+      scene.focal *= clamp(free / 0.62, 0.62, 1)
+      if (insetLeft) scene.camera.yaw -= Math.atan(270 * insetLeft / h / scene.focal)   // the menu stands on the left, so the boat goes right
+      if (this.helm) fromHelm(b, aspect, dt)
+      scene.heel = b.heel ?? 0
+      scene.rig = { boom: b.boom, side: b.side, luff: b.luff, backed: !!b.backed, collapsed: clamp((b.a - 160) / 12, 0, 1), time: clock }
+      scene.marks = course.marks.map((m, i) => ({ x: m.x, z: m.z, lit: i === b.next })).filter((m, i) => i >= b.next)
+      scene.others = (b.others ?? []).map((o) => ({ ...o, side: norm(-o.h) >= 0 ? -1 : 1 }))
+      const height = Math.max(2, Math.round(share * sharp())), width = Math.max(2, Math.round(height * aspect))
+      const up = Math.min(sharp(), height * 2.2) / height
+      ocean.render(clock, scene, { width, height, picture: up > 1.08 ? [Math.round(width * up), Math.round(height * up)] : null })
+    },
+    /* Time a few frames at two sizes, waiting for each to be really finished. From that comes the sharpest
+       picture this device can hold at 60 frames a second, or at a steady 30 if 60 would leave it soft. */
+    async tune(view, screen) {
+      full = screen
+      const rest = () => new Promise((r) => setTimeout(r, 0)), one = new Uint8Array(4), { gl } = ocean
+      const time = async (s) => {
+        share = inside(s); this.draw({ ...view(), dt: 0.02 }); await rest(); this.draw({ ...view(), dt: 0.02 })
+        const took = []
+        for (let i = 0; i < 4; i++) {
+          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one)
+          const t = performance.now()
+          this.draw({ ...view(), dt: 0.02 })
+          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one)
+          took.push(performance.now() - t); await rest()
+        }
+        return took.sort((a, b) => a - b)[1]
+      }
+      let low, high
+      try { low = await time(0.34); high = await time(0.62) } finally { full = null }
+      const slope = Math.max(0.5, (high - low) / (0.62 ** 2 - 0.34 ** 2)), flat = Math.max(0, low - slope * 0.34 ** 2)
+      const holds = (ms) => Math.sqrt(Math.max(0, ms - flat) / slope)
+      fps = holds(PACES[60]) >= 0.5 ? 60 : 30
+      share = Math.min(0.85, holds(PACES[fps]))
+      if (kept?.share) share = clamp(share, kept.share * 0.85, kept.share * 1.25)   // last time was a longer test than this one
+      best = share = inside(share)
+      tuned = { low, high }; this.settle(); full = screen; note('measured'); full = null
+    },
+    // Is it time for the next frame? Leaves room for a phone that itself runs at 30.
+    due(now, most = 60) { if (now - drawn < 1000 / Math.min(fps, most) - 7) return false; drawn = now; return true },
+    // Frames right after a change say nothing about how fast this is.
+    settle(n = 40) { skip = n; frames = spent = 0 },
+    // Watch the time between frames. Step down when they come late, and climb back after a calm spell.
+    // False when even the smallest picture is too much.
+    pace(ms) {
+      if (ms > 400) { this.settle(); return true }   // back from another app
+      if (skip > 0) { skip--; return true }
+      spent += ms; frames++
+      if (frames < fps) return true   // a second at a time
+      mean = spent / frames; frames = spent = 0
+      if (mean > (1000 / fps) * 1.3) {
+        calm = 0
+        if (++bad < 2) return true
+        bad = 0
+        if (fps === 60) { fps = 30; note('30 steady frames'); this.settle(); return true }
+        if (share <= LEAST * 1.01) return mean < 110
+        share = inside(share * 0.85); falls++; note('too slow'); this.settle()
+        return true
+      }
+      bad = 0
+      if (++calm === 30) keep({ share, fps })
+      if (calm > 25 && share < best * 0.99 && falls < 3) { share = Math.min(best, inside(share / 0.85)); calm = 0; note('sharper again'); this.settle() }
+      return true
+    },
+    set lines(n) { share = n / sharp() },
+    stats: () => ({ lines: Math.round(share * sharp()), screen: Math.round(sharp()), fps, mean, tuned, steps }),
+    dispose() { ocean.dispose() },
+  }
+}
