@@ -75,7 +75,14 @@ export function inspect(where, root) {
     for (const [x, y] of points) {
       if (!press && (y < 0 || y > innerHeight) && rs[0].height > innerHeight * 0.6) continue   // a long text shows a part at a time
       if (x < 0 || x > innerWidth || y < 0 || y > innerHeight) { bad.push(`${where}: ${words(el.textContent) || nameOf(el)} can’t be scrolled to`); break }
-      const hit = document.elementFromPoint(x, y)
+      let hit = document.elementFromPoint(x, y)
+      // Under a part that stays put, like the main button? Then a person scrolls on until this line is in the open.
+      if (!press && !fits(hit, el) && hit && stuck(hit, root)) {
+        let box = el; while (box && !(/auto|scroll/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight)) box = box.parentElement
+        const q = box?.getBoundingClientRect(), was = rs[0].top
+        for (const k of box ? [0.35, 0.5] : []) { box.scrollTop += y + el.getClientRects()[0].top - was - (Math.max(0, q.top) + q.height * k); hit = document.elementFromPoint(x, y + el.getClientRects()[0].top - was); if (fits(hit, el)) break }
+        el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+      }
       if (!fits(hit, el)) { bad.push(`${where}: ${words(el.textContent || nameOf(el))} is covered by ${hit ? nameOf(hit) : 'nothing that takes a press'}`); break }
     }
   }

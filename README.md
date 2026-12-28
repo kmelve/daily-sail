@@ -23,7 +23,7 @@ Live at https://daily-sail.vercel.app. Not for navigation.
 3. Look at the changed screens on `/bench.html` of that preview, for example `/bench.html?s=402x874,375x667&check=1&ls.who="knut"`.
 4. Merge to `main`. That goes live, and phones pick up the new version the next time their menu shows.
 
-If something breaks, open the last good deployment in Vercel and choose Instant Rollback, then fix it in a new pull request.
+If something breaks, open the last good deployment in Vercel and choose Instant Rollback, then fix it in a new pull request. Vercel keeps new merges off the live address until you undo the rollback.
 
 A preview keeps its own log, under `preview/` in the store, so it never touches the real one. Its first codes are `PREVIEW-KNUT` and `PREVIEW-OLGA`, and they work nowhere else.
 
