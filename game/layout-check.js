@@ -110,6 +110,9 @@ export function layoutCheck() {
         coach: s.words === 'coach' || s.words === 'both' ? LONG.coach : '', note: s.words === 'note' || s.words === 'both' ? LONG.note : s.words === 'error' ? LONG.error : '',
         ...(s.act ? { actWord: s.act[0], actWhy: s.act[1] } : {}) }
       for (const [id, text] of Object.entries(say)) $(id).textContent = text
+      // The picture itself has to be there, as large as the stage.
+      const art = $(s.view === 'water' ? 'sea' : 'chart'), room = seen(art), all = stage.getBoundingClientRect()
+      if (!room || room.width < all.width - 1 || room.height < all.height - 1) failures.push(`${s.name}: no picture`)
       $('task').hidden = !s.task; $('coach').classList.remove('gone'); $('flash').classList.add('on')
       if (s.call) $('call').dataset.on = s.call; else delete $('call').dataset.on
       failures.push(...look(s.name))

@@ -108,14 +108,34 @@ $('crewLeave').onclick = async () => {
 }
 renderCrew()
 
-/* Sailing with no signal, and the newest version when there is one */
-const sw = navigator.serviceWorker
+/* Sailing with no signal, and the newest version when there is one.
+   It looks for one when the app opens, when it comes back to the front, each time you're ashore, and when you ask.
+   A new version waits until nothing would be lost: never in a lesson, a small game or while someone types. */
+const sw = navigator.serviceWorker, idle = () => $('stage').dataset.state === 'menu' && !document.querySelector('dialog[open]') && !document.activeElement?.matches('input, select')
+const upSay = (text) => { $('upSay').textContent = text }
 if (sw) {
   const hadOne = !!sw.controller
-  let reg = null, going = false
-  const swap = () => { if (reg?.waiting && sw.controller && $('stage').dataset.state === 'menu') reg.waiting.postMessage('take over') }
-  sw.addEventListener('controllerchange', () => { if (hadOne && !going) { going = true; location.reload() } })
-  sw.register('/sw.js').then((r) => { reg = r; swap(); r.addEventListener('updatefound', () => r.installing?.addEventListener('statechange', swap)) }).catch(() => {})
-  // Checked when the app comes back to the front, because an app on the Home Screen can stay open for days.
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { swap(); reg?.update().catch(() => {}) } })
+  let reg = null, owed = false, going = false, last = Date.now()
+  const swap = () => {
+    if (going || !idle()) return
+    if (owed) { going = true; location.reload() } else if (reg?.waiting && sw.controller) reg.waiting.postMessage('take over')
+  }
+  const look = () => { last = Date.now(); return reg?.update().catch(() => {}) }
+  sw.addEventListener('controllerchange', () => { if (hadOne) { owed = true; swap() } })
+  sw.register('/sw.js', { updateViaCache: 'none' }).then((r) => {
+    reg = r; swap(); look()
+    r.addEventListener('updatefound', () => r.installing?.addEventListener('statechange', swap))
+  }).catch(() => {})
+  const back = () => { if (!document.hidden) { swap(); look() } }
+  document.addEventListener('visibilitychange', back)
+  addEventListener('pageshow', (e) => { if (e.persisted) back() })
+  addEventListener('ashore', () => { swap(); if (Date.now() - last > 6e4) look() })
+  setInterval(swap, 4000)
+  $('upNow').onclick = async () => {
+    upSay('Looking…')
+    if (navigator.onLine === false) return upSay('No signal right now.')
+    await look()
+    upSay(owed || reg?.installing || reg?.waiting ? 'Found a newer one. Updating…' : 'You have the newest version.')
+    swap()
+  }
 }

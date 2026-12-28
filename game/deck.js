@@ -168,6 +168,19 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {} }
       if (calm > 25 && share < best * 0.99 && falls < 3) { share = Math.min(best, inside(share / 0.85)); calm = 0; note('sharper again'); this.settle() }
       return true
     },
+    // Why nothing can be seen, or ''. Ask right after drawing.
+    blank() {
+      const { gl } = ocean, css = getComputedStyle(canvas)
+      if (gl.isContextLost()) return 'the phone took the drawing memory back'
+      if (!canvas.clientWidth || !canvas.clientHeight || css.visibility !== 'visible') return 'the picture has no room on the page'
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+      const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, row = new Uint8Array(w * 4)
+      for (const at of [0.25, 0.5, 0.75]) {
+        gl.readPixels(0, Math.floor(h * at), w, 1, gl.RGBA, gl.UNSIGNED_BYTE, row)
+        for (let i = 0; i < row.length; i += 4) if (row[i] + row[i + 1] + row[i + 2] > 24) return ''
+      }
+      return 'the picture came out black'
+    },
     set lines(n) { share = n / sharp() },
     stats: () => ({ lines: Math.round(share * sharp()), screen: Math.round(sharp()), fps, mean, tuned, steps }),
     dispose() { ocean.dispose() },

@@ -40,6 +40,10 @@ Every panel uses the one glass style: `--glass`, a 1 px `--edge` line and the sa
 - It loads behind the start screen, so a lesson can open in it. A wait shows on the button, never as a tip, and after 12 seconds you can start on the chart.
 - Sharpness comes first. It never draws less than half of the screen's real pixels, it doesn't judge speed while it warms up, and it goes back up when there's room.
 - "How 3D runs here", under Pause, shows what the phone does. Ask for a picture of it before you guess.
+- Before every merge, walk through it all: `bench.html?walk=1&app=1` at each size, and once more with `&text=1.3`. `game/walk.js` opens every panel, answers every question wrongly and then rightly, reads every step and tip on the water, and fails when words or buttons are cut off, covered, lie on each other or can't be scrolled to and pressed. A new panel or question goes into the walk in the same change.
+- `app=1` matters. The app on the Home Screen has its own rules (`display-mode: standalone`), and an ordinary window never shows them. A fixed height there once hid the last answers.
+- What the walk can't tell: Safari's own drawing, the real 3D, the iPhone keyboard, and whether it looks good. Those need a phone and eyes.
+- A lesson never runs on an empty view. `deck.blank()` looks at what was really drawn, and the game goes to the chart and says why.
 - Look at a before and an after at a phone's real size (`tools/3d-picture.mjs`) before a 3D change goes out.
 
 ## The check
@@ -51,6 +55,6 @@ Every preview has `/bench.html`, which shows the app in frames of any size:
 - `/bench.html?ls.who="knut"&check=1&scale=.22&s=320x548,375x553,390x664,402x874,430x932,667x330,740x360,852x340,768x1024,1024x700,1280x720,1680x950`
 - `&st=62` adds an iPhone's clock area, `&theme=dark` the dark colors, and steps open any screen: see the top of `bench/bench.js`.
 
-3D needs a real phone or computer. The cloud browser can't draw it.
+3D needs a real phone or computer. The cloud browser can't draw it. `&water=1` puts a flat stand-in on the same canvas, so loading, showing and falling back can still be tested. Do that for every change near `loadWater()`: once the canvas stayed hidden, and a lesson ran on an empty view.
 
 How a change goes live is in the README.
