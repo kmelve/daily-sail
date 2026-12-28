@@ -24,7 +24,7 @@ const button = (text, onclick, cls = '') => el('button', { type: 'button', textC
 // api: { today, who, played, rival, save, seeded, load, store }
 export function createGames(api) {
   const box = $('play'), title = $('playTitle'), count = $('playCount'), ask = $('playAsk'), art = $('playArt'), say = $('playSay'), keys = $('playKeys')
-  let game, order, at, right, missed, began, round = {}, stop = () => {}, waiting = false, quick = false
+  let game, order, at, right, missed, began, round = {}, stop = () => {}, waiting = false, quick = false, best = ''
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   const shuffle = (list, random) => list.map((v) => [random(), v]).sort((a, b) => a[0] - b[0]).map((v) => v[1])
   const skills = () => api.load('skills', {})
@@ -60,7 +60,7 @@ export function createGames(api) {
     if (only) order = [only]
     show()
   }
-  function clear() { stop(); stop = () => {}; art.replaceChildren(); keys.replaceChildren(); say.textContent = ''; say.className = ''; ask.textContent = '' }
+  function clear() { stop(); stop = () => {}; art.replaceChildren(); keys.replaceChildren(); say.textContent = ''; say.className = ''; ask.textContent = ''; best = '' }
   function show() {
     clear(); waiting = true
     count.textContent = `${at + 1} of ${order.length}`
@@ -73,7 +73,8 @@ export function createGames(api) {
     learn(item, ok)
     if (ok) right++; else missed.push(label)
     api.hear?.(ok ? 'right' : 'wrong')
-    say.textContent = text; say.className = ok ? 'yes' : 'no'
+    // In words too, for whoever can't see the colors or listens to the screen.
+    say.textContent = ok ? `Right. ${text}` : best ? `Not this time. The answer is “${best}”. ${text}` : text; say.className = ok ? 'yes' : 'no'
     const more = at + 1 < order.length
     const next = button(more ? 'Next' : 'See how you did', () => { at++; if (more) show(); else finish(right, order.length) }, 'main')
     keys.append(next); next.focus({ preventScroll: true })
@@ -88,7 +89,7 @@ export function createGames(api) {
       if (key !== good) e.currentTarget.classList.add('wrong')
       then(key === good)
     }))
-    list.forEach(([key], i) => { row.children[i].dataset.key = key })
+    list.forEach(([key], i) => { row.children[i].dataset.key = key }); best = list.find(([key]) => key === good)[1]
     keys.append(row)
   }
 
@@ -125,7 +126,7 @@ export function createGames(api) {
     }
     ask.textContent = `Tap the ${part.name.toLowerCase()}`
     let tries = 0
-    const reveal = button('Show me', () => { if (waiting) { glow(svg, part, 'found'); reveal.remove(); answer(false, key, part.what, part.name.toLowerCase()) } }, 'link')
+    const reveal = button('Show me', () => { if (waiting) { glow(svg, part, 'found'); reveal.remove(); answer(false, key, `The ${part.name.toLowerCase()} is lit up now. ${part.what}`, part.name.toLowerCase()) } }, 'link')
     keys.append(reveal)
     svg.addEventListener('pointerup', (e) => {
       if (!waiting) return
@@ -163,14 +164,14 @@ export function createGames(api) {
     shuffle(all, Math.random).forEach((k, n) => {
       const b = button('', () => {
         if (!waiting) return
-        for (const o of row.children) { o.disabled = true; if (o.dataset.key === good) o.classList.add('right'); o.append(el('span', { textContent: KNOTS[o.dataset.key].name })) }
+        for (const o of row.children) { o.disabled = true; if (o.dataset.key === good) o.classList.add('right'); o.append(el('span', { textContent: KNOTS[o.dataset.key].name })); o.setAttribute('aria-label', KNOTS[o.dataset.key].name) }
         if (k !== good) b.classList.add('wrong')
         answer(k === good, q.pair ? 'pair' : 'need-' + good, q.pair ? 'In a square knot both ends lie flat beside their own long parts. In a granny they stick out the other side.' : KNOTS[good].why, KNOTS[good].name.toLowerCase())
       })
       b.dataset.key = k; b.setAttribute('aria-label', `Picture ${n + 1}`)
       b.append(picture(k)); row.append(b)
     })
-    art.append(row)
+    art.append(row); best = KNOTS[good].name
   }
 
   // Tie it. First drag the end along the way. Then from memory: choose each move and watch it happen.

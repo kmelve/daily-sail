@@ -63,7 +63,7 @@ export function tideDay({ now, hours, at, width, time }) {
   for (const [a, b] of nights) out.push(make('rect', { class: 'night', x: x(a).toFixed(1), y: top - 8, width: (x(b) - x(a)).toFixed(1), height: foot - top + 8 }))
   out.push(make('path', { class: 'curve', d: d(line) }), make('rect', { class: 'gone', x: 0, y: top - 8, width: x(now).toFixed(1), height: foot - top + 8 }), make('path', { class: 'base', d: `M0 ${foot}H${width}` }))
   // Hours along the foot, every third one.
-  const pick = hours[at], px = Math.max(1, Math.min(width - 1, x(at ? pick.t : now))), first = new Date(from); first.setMinutes(0, 0, 0)
+  const pick = hours[at], px = Math.max(1, Math.min(width - 1, x(at ? pick.t : now))), first = new Date(from); first.setUTCMinutes(0, 0, 0)
   for (let t = +first + HOUR; t < to; t += HOUR) {
     const word = time(t); if (parseInt(word) % 3) continue
     const at = x(t); if (at > 14 && at < width - 14) out.push(make('text', { class: 'tick', x: at.toFixed(1), y: tall - 5 }, word))
