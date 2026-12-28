@@ -167,7 +167,7 @@ grid-template-areas:"bar bar bar bar" "mini task dial sheet" ". open open sheet"
 #stage:is([data-state=menu],[data-state=done]){height:auto;display:flow-root;--pic:calc(max(190px,30svh) + var(--st))}
 #stage:is([data-state=menu],[data-state=done]) :is(canvas#chart,canvas#sea){height:calc(var(--pic) + 22px)}
 #stage:is([data-state=menu],[data-state=done]) .sheet{position:relative;align-content:start;margin-top:var(--pic);max-height:none;overflow:visible;border-radius:20px 20px 0 0;min-height:calc(100svh - var(--pic))}
-.go{position:sticky;bottom:0;z-index:2;background:var(--panel);padding-block:10px max(10px,var(--sb));margin-block:-4px -4px}
+.go{position:sticky;bottom:0;z-index:2;background:var(--panel);padding:10px 4px max(10px,var(--sb));margin:-4px -4px}
 .go .main{flex:1 1 100%;min-height:54px;font-size:18px}
 }
 #modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#modes legend{grid-column:1/-1}#modes span{white-space:nowrap;padding-inline:2px}@media(max-width:400px),(max-height:560px) and (max-width:860px){#modes{gap:6px}#modes span{font-size:14.5px}}

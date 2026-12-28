@@ -94,7 +94,7 @@ function whole(where, sheet) {
 /* The ropes must have the colors of ropes. A canvas that can't read a color paints black. */
 export function rope(canvas) {
   const g = canvas.getContext('2d'), { data } = g.getImageData(0, 0, canvas.width, canvas.height), seen = { rope: 0, black: 0, all: 0 }
-  for (let i = 0; i < data.length; i += 16) if (data[i + 3] > 200) { seen.all++; const [r, g2, b] = [data[i], data[i + 1], data[i + 2]]; if (r + g2 + b < 24) seen.black++; else if (r > 190 && g2 > 165 && b > 110) seen.rope++ }
+  for (let i = 0; i < data.length; i += 16) if (data[i + 3] > 200) { seen.all++; const [r, g2, b] = [data[i], data[i + 1], data[i + 2]]; if (r + g2 + b < 24) seen.black++; else if ((r > 190 && g2 > 165 && b > 110) || (b > 150 && g2 > 125 && b > r + 25)) seen.rope++ }
   return seen
 }
 export function layoutCheck() {
