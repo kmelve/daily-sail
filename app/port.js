@@ -73,7 +73,8 @@ function renderCrew() {
   const form = $('crew')
   if (!form) return
   const safari = navigator.standalone === false && !stay   // Safari and the Home Screen app don't share a sign-in
-  form.hidden = !!me || safari; $('install').hidden = !!me || !safari; $('crewIs').hidden = !me
+  form.hidden = !!me || safari; $('install').hidden = !!me || !safari; $('crewIs').hidden = !me; $('crewFirst').hidden = !!me
+  $('crewOpen').textContent = $('crewTitle').textContent = me ? 'Phones and Claude' : safari ? 'Put it on your Home Screen' : 'Share one log'
   $('crewWho').textContent = me ? `This phone sails as ${NAMES[me]}.` : ''
 }
 $('crew').onsubmit = async (e) => {
@@ -91,6 +92,8 @@ $('crew').onsubmit = async (e) => {
   }
   go.disabled = false
 }
+$('crewOpen').onclick = $('crewFirst').onclick = () => $('crewBox').showModal()
+$('crewClose').onclick = () => $('crewBox').close()
 $('crewHere').onclick = () => { stay = true; renderCrew(); $('crewCode').focus() }
 $('crewMore').onclick = async () => {
   const box = $('crewNew'), line = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e }

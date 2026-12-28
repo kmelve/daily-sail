@@ -17,6 +17,8 @@
 <section id="stage" data-state="menu" data-view="chart" aria-label="Sailing game">
   <canvas id="sea"></canvas>
   <canvas id="chart"></canvas>
+  <svg id="scene"></svg>
+  <p id="legend" aria-hidden="true"><span class="w">Wind</span><span class="c" id="flowWord"></span></p>
 
   <!-- One grid with named slots: bar, task, map and dial, open water, tip, controls. See DESIGN.md. -->
   <div id="hud">
@@ -66,32 +68,34 @@
     </div>
     <div id="ready" hidden>
       <fieldset id="modes">
-        <legend>What do you want to sail?</legend>
+        <legend class="unseen">What do you want to sail?</legend>
         <label><input type="radio" name="mode" id="mode-learn" value="learn"><span>Lessons</span></label>
         <label><input type="radio" name="mode" id="mode-daily" value="daily"><span>Daily course</span></label>
         <label><input type="radio" name="mode" id="mode-real" value="real"><span>Realistic</span></label>
       </fieldset>
-      <p id="drill"><strong></strong> <span></span></p>
-      <p id="doing"></p>
+      <div id="drill"><p id="kicker"></p><h2 id="title"></h2><p id="idea"></p></div>
       <p id="needs" class="small" hidden></p>
       <p id="stakes" hidden></p>
       <p id="rival" hidden></p>
       <div id="real" hidden>
-        <div class="pickhour"><label for="hour">When</label><select id="hour"></select></div>
-        <dl id="water"></dl>
+        <dl id="tiles"></dl>
+        <p id="tideWord">Tide today <span>Drag to pick an hour</span></p>
+        <div id="tide"><svg aria-hidden="true"></svg><input id="hour" type="range" min="0" step="1" aria-label="Hour to sail"></div>
         <p id="source" class="small" role="status"></p>
-        <div class="row"><button id="getWind" type="button">Get today’s wind</button><button id="byHand" type="button" class="link">Enter the wind yourself</button></div>
+        <div id="askWind"><div id="windRow" class="row"><button id="getWind" type="button">Get today’s wind</button><button id="byHand" type="button" class="link">Enter the wind yourself</button></div>
         <form id="hand" hidden>
           <label for="handKn">Knots</label><input id="handKn" type="number" inputmode="numeric" min="0" max="60" step="1" required>
           <label for="handFrom">From</label><select id="handFrom"></select>
           <button type="submit">Use this</button>
-        </form>
+        </form></div>
         <div id="wouldYou"><p>Would you take the boat out in this?</p><div class="row"><button id="wouldGo" type="button">Yes, I’d go</button><button id="wouldStay" type="button">No, I’d stay in</button></div></div>
         <p id="verdict" role="status"></p>
       </div>
       <div class="row go"><button id="start" type="button" class="main">Cast off</button><button id="onChart" type="button" class="link" hidden>Start on the chart</button><button id="openBook" type="button" class="link">All lessons</button></div>
       <details id="more">
-        <summary>Where you’re sailing</summary>
+        <summary id="moreWord">Where you’re sailing</summary>
+        <dl id="water" hidden></dl>
+        <div id="moreWind"></div>
         <div id="map"></div>
         <p id="target" class="small"></p>
         <div class="row"><button id="change" type="button">Someone else</button></div>
