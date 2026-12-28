@@ -50,6 +50,10 @@ html = swap(html, '    <details id="about">\n', `    <details id="crewIs" hidden
     </details>
     <details id="about">
 `)
+const made = new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+html = swap(html, '<footer>\n', `<footer>
+  <p id="version">Version from ${made}. <button id="upNow" type="button" class="link">Check for a newer one</button> <span id="upSay" role="status"></span></p>
+`)
 html = swap(html, '<script type="module" src="app.js"></script>', '<script type="module" src="port.js"></script>\n<script type="module" src="app.js"></script>')
 writeFileSync(join(out, 'index.html'), html)
 
@@ -63,6 +67,7 @@ writeFileSync(join(out, 'app.css'), `/* Only in the app: the crew code, and room
 #crew input{flex:1;font:600 18px/1 ui-monospace,Menlo,monospace;letter-spacing:.05em;text-transform:uppercase;padding:12px;border-radius:8px;border:1.5px solid var(--landsoft);background:var(--panel);color:var(--ink)}
 #crewSay:empty{display:none}#crewSay{font-weight:600;color:var(--wind)}
 #install{display:grid;gap:10px;max-width:460px;justify-items:start}#install[hidden]{display:none}#crewNew:empty{display:none}#crewNew{display:grid;gap:8px;max-width:460px;overflow-wrap:anywhere}#crewNew strong{font:600 26px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.06em}
+#version button{font:inherit;color:inherit;min-height:44px;padding:0;border:0;margin:0}
 #crewBox:not(:has(>:not([hidden]))){display:none}
 @media(display-mode:standalone){#stage:not([data-state=race]):not([data-state=paused]){height:max(600px,92dvh)}}
 `)

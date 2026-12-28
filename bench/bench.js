@@ -2,7 +2,7 @@
 //   ?s=402x874,667x375        sizes, or c=402x874!steps~667x375!steps to give each its own steps
 //   &do=click:%23start|wait:900   steps: click, game, done, wait, scroll, open, show, set, text, box
 //   &check=1                  run the layout check first       &st=62   pretend there's a clock at the top, as on an iPhone
-//   &ls.who="knut"            what the phone remembers         &theme=dark  &scale=.5  &css=…  &page=?check
+//   &ls.who="knut"            what the phone remembers         &theme=dark  &scale=.5  &css=…  &page=?check  &water=1 a stand-in for 3D
 const q = new URLSearchParams(location.search), out = document.getElementById('out'), wait = (ms) => new Promise((r) => setTimeout(r, ms)), lines = [], k = +(q.get('scale') ?? 1)
 const say = (t) => { lines.push(t); out.textContent = lines.join('\n') }
 if (!q.has('keep')) localStorage.clear()
@@ -11,7 +11,7 @@ const cases = q.get('c') ? q.get('c').split('~').map((x) => x.split('!')) : (q.g
 await Promise.all(cases.map(async ([size, steps = '']) => {
   const [w, h] = size.split('x').map(Number), box = document.createElement('div'), f = document.createElement('iframe'); f.inert = true
   box.style.cssText = `width:${w * k}px;height:${h * k}px;overflow:hidden`; f.style.cssText = `width:${w}px;height:${h}px;transform:scale(${k});transform-origin:0 0`
-  f.src = '/' + (q.get('page') ?? (steps.includes('game:') ? '?check=open' : '')); box.attachShadow({ mode: 'closed' }).append(f); document.getElementById('w').append(box); await new Promise((r) => { f.onload = r })
+  f.src = '/' + (q.get('page') ?? (steps.includes('game:') ? '?check=open' : q.has('water') ? '?check=water' : '')); box.attachShadow({ mode: 'closed' }).append(f); document.getElementById('w').append(box); await new Promise((r) => { f.onload = r })
   const W = f.contentWindow, D = f.contentDocument, R = D.documentElement, up = h > w
   W.addEventListener('error', (e) => say(size + ' error ' + e.message))
   const s = D.createElement('style')
