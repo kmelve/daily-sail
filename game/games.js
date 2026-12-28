@@ -288,6 +288,6 @@ export function createGames(api) {
   }
 
   $('playClose').onclick = () => box.close()
-  box.addEventListener('close', () => { stop(); stop = () => {}; api.closed() })
+  box.addEventListener('close', () => { if (box.open) return; stop(); stop = () => {}; api.closed() })
   return { open }
 }

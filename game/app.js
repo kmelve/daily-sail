@@ -932,8 +932,10 @@ addEventListener('resize', () => { clearTimeout(sized); sized = setTimeout(check
 document.addEventListener('visibilitychange', () => { if (!document.hidden && state === 'menu') { const now = dayOf(new Date()); if (now !== today) { refreshDay(now); demo(); renderMenu() } } })
 // Everything opens in 3D until you pick the chart. After three failed starts in a row it waits for a press.
 if (wants3d()) loadWater()
-// ?check on the address: measure this window now, open every view, and write what was found on the page.
-if (new URLSearchParams(location.search).has('check')) setTimeout(async () => {
+// ?check on the address: measure this window now, open every view, and write what was found on the page. ?check=open only lets the bench open a game.
+const asks = new URLSearchParams(location.search).get('check')
+if (asks !== null) window.openGame = (...what) => games.open(...what)
+if (asks !== null && asks !== 'open') setTimeout(async () => {
   const found = layoutCheck(), views = await viewCheck([['lesson book', openBook], ...TIES.map((k) => ['tie ' + k, () => games.open('tie', k)]), ...GAMES.filter((g) => g.key !== 'tie').map((g) => [g.key, () => games.open(g.key)])])
   const report = { ...found, ropes: views.ropes, failures: [...found.failures, ...views.failures], stats: deck?.stats() ?? null }
   document.body.append(el('pre', { id: 'report', textContent: JSON.stringify(report, null, 1), style: 'white-space:pre-wrap;padding:16px' }))

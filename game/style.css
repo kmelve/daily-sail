@@ -1,8 +1,9 @@
 :root{color-scheme:light dark;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);
-/* iOS blurs the top of a full-screen app to well below the clock, so nothing to read starts above --top. */
+/* --st is 0 in a new install, where the page starts below the clock. In an older one iOS blurs the top well past
+   the clock, so nothing to read starts above --top. */
 --air:8px;--top:calc(var(--st) + var(--air));--navy:#0e2231;
 --water:light-dark(#d9ebf2,#0e2231);--shoal:light-dark(#b7d9e8,#15344a);--line:light-dark(#8a7a48,#6d6238);--deep:light-dark(#f6fbfd,#081722);--flats:light-dark(#bccf9f,#25392e);--chartland:light-dark(#f0dca4,#3a3320);
---ink:light-dark(#17283a,#e3edf3);--soft:light-dark(#5b7f93,#6f93a8);--wind:light-dark(#9c2464,#ef8abb);
+--ink:light-dark(#17283a,#e3edf3);--soft:light-dark(#4d7084,#8db0c4);--wind:light-dark(#9c2464,#ef8abb);
 --mark:light-dark(#e2520c,#ff8a4a);--good:light-dark(#14784a,#4fd394);--flow:light-dark(#2f7fa6,#5fb4d8);--sail:light-dark(#ffffff,#f4efe2);
 --hull:light-dark(#fffaf0,#d8cdb4);--ghost:light-dark(#6d8a9c,#7fa0b5);
 --land:light-dark(#f3e2b3,#2b2616);--landink:light-dark(#2a2310,#f1e7cb);--landsoft:light-dark(#66562a,#c9b987);--rule:light-dark(#cdb676,#574c2c);
@@ -10,7 +11,11 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 @media(display-mode:standalone) and (orientation:portrait){:root{--air:max(8px,min(43px,calc(var(--st)*9)))}}
 *{box-sizing:border-box;min-width:0}
-/* The clock is always white, so what lies behind it is always dark. */
+/* iOS blurs the top of an app on the Home Screen, unless something fixed, full width, opaque and over 10px tall
+   lies there: then it paints the strip behind the clock in that color instead. This one draws nothing itself. */
+#lid{display:none}
+@media(display-mode:standalone){#lid{display:block;position:fixed;z-index:60;inset:0 0 auto;height:12px;pointer-events:none;background-color:var(--navy);-webkit-background-clip:text;background-clip:text}}
+/* An app installed before that still runs under the clock, so what lies behind it is dark once you scroll. */
 html[data-down]::before{content:"";position:fixed;z-index:15;inset:0 0 auto;height:var(--st);background:var(--navy)}
 html,body{height:100%}
 body{margin:0;background:var(--land);color:var(--landink);font:17px/1.5 Barlow,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
@@ -122,7 +127,7 @@ grid-template-areas:"bar bar bar" "task task task" "mini open dial" "tip tip she
 /* Lining up: every panel fills its place in the grid, so its edges are the bar's edges or the edge beside the mainsheet. */
 #stage[data-first] #tiller{grid-column:1/3}#stage[data-first] #acts{grid-area:call}
 #stage:not([data-shows~=sheet]) :is(#tiller,#tip){grid-column:1/-1}#stage:not([data-shows~=sheet])[data-first] #acts{grid-column:1/-1}
-@media(hover:hover) and (pointer:fine){#view::after,#look::after{content:"V";display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:7px;border:1.5px solid currentColor;border-radius:5px;font-size:12px;line-height:1;opacity:.7}#look::after{content:"C"}}
+@media(hover:hover) and (pointer:fine) and (min-height:561px){#view::after,#look::after{content:"V";display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:7px;border:1.5px solid currentColor;border-radius:5px;font-size:12px;line-height:1;opacity:.7}#look::after{content:"C"}}
 @media(max-width:719px),(max-height:560px) and (min-aspect-ratio:1/1){#stage #look,#stage:not([data-state=race]) #tools{display:none}#stage:not([data-state=race]) #tip{max-width:100%}}
 @media(max-width:374px){#hud{grid-template-areas:"bar bar bar" "task task task" "mini open dial" "tip tip tip" "call call sheet" "tiller acts sheet"}#stage{--t2:14px;--t1:12px}#facts{column-gap:var(--s2);padding-inline-start:10px}#speed,#how2{padding-inline-start:var(--s2)}#bar{gap:0}#tools button{padding-inline:var(--s2)}#acts button{padding-inline:2px}}
 /* On a wide screen the task, the tips and the controls share one column in the middle. */
@@ -162,7 +167,7 @@ grid-template-areas:"bar bar bar bar" "mini task dial sheet" ". open open sheet"
 #stage:is([data-state=menu],[data-state=done]){height:auto;display:flow-root;--pic:calc(max(190px,30svh) + var(--st))}
 #stage:is([data-state=menu],[data-state=done]) :is(canvas#chart,canvas#sea){height:calc(var(--pic) + 22px)}
 #stage:is([data-state=menu],[data-state=done]) .sheet{position:relative;align-content:start;margin-top:var(--pic);max-height:none;overflow:visible;border-radius:20px 20px 0 0;min-height:calc(100svh - var(--pic))}
-.go{position:sticky;bottom:0;z-index:2;background:var(--panel);padding-block:10px max(10px,var(--sb));margin-block:-4px -4px}
+.go{position:sticky;bottom:0;z-index:2;background:var(--panel);padding:10px 4px max(10px,var(--sb));margin:-4px -4px}
 .go .main{flex:1 1 100%;min-height:54px;font-size:18px}
 }
 #modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#modes legend{grid-column:1/-1}#modes span{white-space:nowrap;padding-inline:2px}@media(max-width:400px),(max-height:560px) and (max-width:860px){#modes{gap:6px}#modes span{font-size:14.5px}}
@@ -231,7 +236,7 @@ footer{border-top:1px solid var(--rule);padding:18px max(16px,5vw,var(--sr)) cal
 #play[open],#book[open]{display:flex;flex-direction:column;gap:10px;padding:12px 16px max(16px,env(safe-area-inset-bottom))}
 #play::backdrop,#book::backdrop{background:rgb(8 20 30/.6)}
 @media(max-width:599px){#play,#book{height:100dvh;border-radius:0;border-top:var(--st) solid var(--navy)}#play[open],#book[open]{padding-top:0}}
-#play header,#book header{display:flex;align-items:center;gap:12px;flex:none;position:sticky;top:0;z-index:2;background:var(--panel);padding-block:var(--air) 4px}#playCount,#bookCount{color:var(--soft);font-variant-numeric:tabular-nums}#playClose,#bookClose{margin-inline-start:auto}
+#play header,#book header{display:flex;align-items:center;gap:12px;flex:none;position:sticky;top:0;z-index:2;background:var(--panel);padding-block:var(--air) 4px}#playCount,#bookCount{white-space:nowrap;flex:none;color:var(--soft);font-variant-numeric:tabular-nums}#playClose,#bookClose{margin-inline-start:auto}
 #play h2{font-size:clamp(23px,6vw,28px);line-height:1.12;flex:none}
 #playArt{flex:1 1 auto;min-height:0;display:grid;place-items:center}
 #playArt:empty{flex:0 0 0}
@@ -244,6 +249,14 @@ footer{border-top:1px solid var(--rule);padding:18px max(16px,5vw,var(--sr)) cal
 .pictures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}.pictures.two{grid-template-columns:minmax(0,1fr)}
 .pictures button{display:grid;padding:6px;border-color:var(--soft)}.pictures .knot{min-height:0;height:min(150px,22dvh)}.pictures button.right{border:3px solid var(--good)}.pictures button.wrong{border:3px dashed var(--wind)}
 .pickgame{display:grid;gap:8px}.sum{display:grid;gap:10px;align-content:start;width:100%;height:100%}.sum p{max-width:56ch}
+/* Sideways, the picture stands beside the question, so it gets the whole height. */
+@media(max-height:560px) and (min-aspect-ratio:1/1){
+#play,#book{width:min(100vw - var(--sl) - var(--sr),860px)}
+#play[open]:not(:has(#playArt:empty)){display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr);gap:8px 20px}
+#play:not(:has(#playArt:empty)) header{grid-column:1/-1}#play:not(:has(#playArt:empty)) #playArt{grid-area:2/1/-1/2;height:calc(100dvh - 88px);position:sticky;top:64px;min-height:0}
+#play:not(:has(#playArt:empty)) :is(#playAsk,#playSay,#playKeys){grid-column:2}#play #playKeys{align-self:start}#play h2{font-size:22px}
+.knot,.knot.tie,#playArt:has(.tie){min-height:0;max-height:none}#playArt svg{max-height:none}.pictures .knot{height:calc(50dvh - 64px)}.pictures.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 .boat path,.boat rect,.boat circle{fill:none;stroke:var(--ink);stroke-linejoin:round;stroke-linecap:round}
 .boat .water{fill:var(--water);stroke:none}.boat .hull{fill:var(--hull);stroke-width:2.5}.boat .fin{fill:var(--steel);stroke-width:2}.boat .cabin{fill:var(--hull);stroke-width:2}.boat .dark{fill:var(--soft);stroke-width:1.5}
 .boat .cloth{fill:var(--sail);stroke-width:2}.boat .seam{stroke:var(--steel);stroke-width:1.5}.boat .slat{stroke:var(--wood);stroke-width:7}.boat .wire{stroke-width:1.4}.boat .spar{stroke:var(--wood);stroke-width:7}.boat .slim{stroke-width:4}

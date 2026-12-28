@@ -32,7 +32,7 @@ export const KNOTS = {
     ],
   },
   cleat: {
-    name: 'Cleat hitch', job: 'Secure a dock line to a horn cleat', box: [-4.8, -3.4, 4.8, 3.4], thing: 'cleat', fat: 0.52,
+    name: 'Cleat hitch', job: 'Secure a dock line to a horn cleat', box: [-5.4, -3.8, 4.9, 3.4], thing: 'cleat', fat: 0.52,
     why: 'The turn round the base takes the load, so your hand doesn’t have to.',
     ropes: [[[-8, -4.6, -1], [-4.4, -2.7, -1], [-1.6, -1.15, -1], [0.8, -0.95, -1], [2, 0, -1], [0.8, 0.95, -1], [-0.8, 0.95, -1], [-2, 0, -1], [-1.5, -0.95, -0.2], [-0.2, 0.15, 1], [1.6, 1.2, 0.7], [2.75, 0.2, -0.9], [1.9, -1.15, 0.7], [-0.1, 0, 2], [-1.9, 1.15, 0.7], [-2.95, 0.1, -0.9], [-2.2, -1.5, 0.8], [0.35, -0.35, 3.2], [2.3, 1, 1.4], [3.4, 0.1, -0.9], [2.6, -0.75, 1.4], [0.35, 0.5, 2.5], [-1.4, 1.6, 2], [-2.7, 2.5, 1.5]]],
     from: 1,
