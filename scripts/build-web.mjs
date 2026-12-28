@@ -67,7 +67,7 @@ writeFileSync(join(out, 'app.css'), `/* Only in the app: the crew code, and room
 #crew input{flex:1;font:600 18px/1 ui-monospace,Menlo,monospace;letter-spacing:.05em;text-transform:uppercase;padding:12px;border-radius:8px;border:1.5px solid var(--landsoft);background:var(--panel);color:var(--ink)}
 #crewSay:empty{display:none}#crewSay{font-weight:600;color:var(--wind)}
 #install{display:grid;gap:10px;max-width:460px;justify-items:start}#install[hidden]{display:none}#crewNew:empty{display:none}#crewNew{display:grid;gap:8px;max-width:460px;overflow-wrap:anywhere}#crewNew strong{font:600 26px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.06em}
-#version button{font:inherit;color:inherit;min-height:44px;padding:0;border:0;margin:0}
+#version button{font:inherit;color:inherit;min-height:44px;padding:0;border:0;margin:0}#upSay:not(:empty){display:block;margin-bottom:8px}
 #crewBox:not(:has(>:not([hidden]))){display:none}
 `)
 writeFileSync(join(out, 'manifest.webmanifest'), JSON.stringify({
