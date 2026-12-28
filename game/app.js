@@ -945,7 +945,8 @@ function frame(now) {
     // Ashore half the frames are enough, and a picture nobody has touched for a while stands still.
     const race = state === 'race'
     if (deck.due(now, race ? 60 : 30) && (race || now - since < 25000)) try {
-      deck.helm = atHelm && (race || state === 'paused')   // ashore you see the whole boat
+      deck.helm = atHelm && (race || state === 'paused')
+      deck.whole = state === 'menu' || state === 'done'   // ashore you see the whole boat, from the side
       deck.draw({ ...scene, dt: Math.min(0.25, drew ? (now - drew) / 1000 : dt) })
       // Never sail on an empty view: look at what was really drawn, now and again.
       if (++looked === 3 || looked === 90 || looked % 1800 === 0) { const why = deck.blank(); if (why) throw Error(why) }

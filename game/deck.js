@@ -20,6 +20,7 @@ export function seaScene(sea, kn) {
 // with the green-blue of the Bay's water and the small wake of a sailboat at five knots.
 const SKY = { exposure: -4.2, colour: 1, warmth: -0.1, lowCover: 0.55, haze: 0.1, sunAzimuth: -20, sunElevation: 48 }
 const WATER = { bodyColor: [0.002, 0.022, 0.043], glint: 0.1, foam: 0.42, foamLifetime: 1.7, wakeTurbulence: 0.15, wakeWidth: 0.6, wakeHeight: 0.5 }
+const MAST = 10.6, SIDE = 0.75   // the top of the mast in metres, and how far round from the stern you stand ashore
 const PACES = { 60: 13, 30: 25 }   // milliseconds of work a frame may take, with room to spare
 
 // kept: what worked on this device last time, { share, fps }. share is lines drawn, as a part of the screen's own.
@@ -81,8 +82,18 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {} }
     scene.level = 270
   }
 
+  // From the shore: the whole boat, a little from the side, with the top of the mast and the wake inside the open water.
+  function fromShore(b, h, top, bottom) {
+    const back = 30, a = yaw * rad + SIDE, up = 4.6, pitch = 0.05, unit = 540 / h, pad = 16
+    const high = 270 - top * unit - pad, low = -270 + bottom * unit + pad
+    const lift = Math.tan(Math.atan((MAST - up) / back) - pitch), sink = Math.tan(Math.atan((-0.7 - up) / (back - 3)) - pitch)
+    scene.camera = { pos: [b.x - Math.sin(a) * back, b.z - Math.cos(a) * back], yaw: a, height: up, pitch }
+    scene.focal = (high - low) / (lift - sink)
+    scene.level = 270 - high + scene.focal * lift
+  }
+
   return {
-    helm: false,
+    helm: false, whole: false,
     restart() { trail = []; yaw = null },
     draw({ boat: b, course, clock, dt, insetTop = 0, insetBottom = 0, insetLeft = 0 }) {
       scene.aboard = this.helm
@@ -105,6 +116,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {} }
       const h = Math.max(1, tall), free = clamp((h - insetTop - insetBottom) / h, 0.2, 1)
       scene.level = 270 - clamp(270 * (insetBottom - insetTop) / h, -60, 190)
       scene.focal *= clamp(free / 0.62, 0.62, 1)
+      if (this.whole && !this.helm) fromShore(b, h, insetTop, insetBottom)
       if (insetLeft) scene.camera.yaw -= Math.atan(270 * insetLeft / h / scene.focal)   // the menu stands on the left, so the boat goes right
       if (this.helm) fromHelm(b, aspect, dt)
       scene.heel = b.heel ?? 0
