@@ -1,6 +1,6 @@
 # Daily sail: design rules
 
-The private page and the app share one set of source files in `site/`, so these rules hold for both.
+The private page and the app share one set of source files in `game/`, so these rules hold for both.
 
 ## One grid
 Everything on the water sits in `#hud`, a grid with named slots. A slot pushes its neighbours and never covers them.
@@ -25,26 +25,32 @@ Upright, sideways and wide screens only change `grid-template-areas`. The parts 
 5. Words may wrap. A slot grows with its text and never has a fixed height, only a minimum.
 6. Buttons are at least 44 by 44 px.
 7. A new part needs a slot in all three layouts and a state in `layout-check.js`.
+8. **Everything lines up.** A panel fills its slot, so its edges are the bar's edges, or the edge beside the mainsheet. Sideways, the tip and the buttons share one center. A part that is narrower than its slot is a bug.
+9. **Nothing to read starts above `--top`.** iOS blurs the top of a full-screen app well below the clock, so an installed app keeps `--air` (up to 43 px) free under the safe area. The strip behind the clock is always dark, because the clock is white.
+10. The focus ring shows only for a keyboard (`html[data-keys]`). A dialog that opens after a tap draws none.
+11. A canvas gets its colors from `colorsOf()` in `colors.js`. Safari hands a canvas `light-dark(…)` as it is written, and the canvas then paints black.
+12. On an upright phone, a sheet is part of the page and never scrolls inside itself. The main button sticks to the bottom, above the safe area.
 
 ## Tokens
 Set on `#stage`: space `--s1` 4, `--s2` 8, `--s3` 12, `--s4` 16; corners `--r2` 14, `--r3` 20; text `--t1` 13, `--t2` 15, `--t3` 17; `--tap` 44; `--dialsize`, `--ctl`, `--rope` for the instruments; `--glass`, `--edge`, `--text`, `--dim` for the panel style. Colours for wind, marks and good trim are on `:root`.
 
 Every panel uses the one glass style: `--glass`, a 1 px `--edge` line and the same blur. No coloured side borders.
 
+## The 3D picture
+- It loads behind the start screen, so a lesson can open in it. A wait shows on the button, never as a tip, and after 12 seconds you can start on the chart.
+- Sharpness comes first. It never draws less than half of the screen's real pixels, it doesn't judge speed while it warms up, and it goes back up when there's room.
+- "How 3D runs here", under Pause, shows what the phone does. Ask for a picture of it before you guess.
+- Look at a before and an after at a phone's real size (`tools/3d-picture.mjs`) before a 3D change goes out.
+
 ## The check
-`layout-check.js` steps through 108 sailing states and the three sheets, with the longest texts, and measures the real boxes. It fails when two panels overlap, a panel leaves the screen, text is cut off or a button is under 44 px.
+`game/layout-check.js` steps through every sailing state and every sheet, closed and with everything open, using the longest texts, and measures the real boxes. It fails when panels overlap, edges don't line up, something leaves the screen, text is cut off or a button is under 44 px. With `?check` on the address it also opens the lesson book and every small game, and reads the rope's colors back from the canvas.
 
-Run it at 320×548, 375×553, 390×664, 402×874, 430×932, 667×330, 852×340 and 1280×720. Only a real browser gives a true answer. Pictures from other tools don't count as a check, and a layout is called checked only after this ran in a browser.
+Only a real browser gives a true answer. A layout is called checked only after this ran in one, and after someone looked at every screen that changed. The check can't see ugly.
 
-## The test bench and the app
-- `testbench/` opens any mix of sizes side by side in a real browser and runs the check on each. The private test copy on Vercel holds only its loader page.
-- Sideways the task stands inside the bar, between the facts (190 px at most) and the buttons (130 px at most). The check measures those two instead of the bar there.
-- 3D needs a real phone or computer. The cloud browser can't draw it.
-- `app/` builds from `site/`, so both share every rule here. Run `node scripts/build-web.mjs`, then the tests in `app/test`, then `phone.mjs` for two phones against a running app.
+Every preview has `/bench.html`, which shows the app in frames of any size:
+- `/bench.html?ls.who="knut"&check=1&scale=.22&s=320x548,375x553,390x664,402x874,430x932,667x330,740x360,852x340,768x1024,1024x700,1280x720,1680x950`
+- `&st=62` adds an iPhone's clock area, `&theme=dark` the dark colors, and steps open any screen: see the top of `bench/bench.js`.
 
-## Putting a new version of the app online
-Address: https://daily-sail.vercel.app, project `daily-sail` on Knut's personal Vercel, private Blob store `daily-sail-log`.
-1. In `app/`: build the web files, run the tests, `vercel build --prod`, then `finish-build.mjs` and `flatten.mjs`. Pack `.vercel/output` as `builds/app.tgz`.
-2. Upload it once on the hand-in page (a preview deployment, sign-in only). It lands in the private store under its checksum.
-3. Put that checksum in `app/scripts/unpack.mjs` and make a production deployment of `package.json` (only `@vercel/blob`), `vercel.json` (`framework` null, build command `node unpack.mjs`) and `unpack.mjs`.
-4. Open phones pick up the new version by themselves the next time the menu shows.
+3D needs a real phone or computer. The cloud browser can't draw it.
+
+How a change goes live is in the README.
