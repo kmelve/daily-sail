@@ -32,6 +32,7 @@ await Promise.all(cases.map(async ([size, steps = '']) => {
     const [kind, ...r] = step.split(':'), v = r.join(':'), one = () => D.querySelector(v)
     try {
       if (kind === 'click') one().click()
+      else if (kind === 'tour') { const [name, ...a] = v.split(','); W.tour[name](...a.map((x) => /^\d+$/.test(x) ? +x : x)) }   // with app=1: tour:done,steer,0
       else if (kind === 'game') W.openGame(...v.split(','))
       else if (kind === 'done') { for (const id of ['menu', 'paused', 'done']) D.getElementById(id).hidden = id !== 'done'; D.getElementById('stage').dataset.state = 'done'; for (const [id, t] of [['result', 'You made it round'], ['line', '4:12, against 3:40 to beat.'], ['next', 'Next: trim on every point of sail']]) D.getElementById(id).textContent = t; for (const id of ['next', 'again']) D.getElementById(id).hidden = false }
       else if (kind === 'wait') await wait(+v)
