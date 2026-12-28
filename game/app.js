@@ -314,7 +314,7 @@ function renderReal() {
     row('Waves', C.seaWord(course.sea)),
     ...(h.words ? [row('Sky', `${h.words}${h.miles != null ? `, you can see ${h.miles} miles` : ''}.`)] : []),
   )
-  $('source').textContent = (getting ? 'Getting today’s wind…' : windNote ? `${windNote} These numbers are a guess.` : { AccuWeather: `Wind from AccuWeather, ${bayTime(f.at)}.`, NWS: `Wind from the National Weather Service, ${bayTime(f.at)}.`, hand: `Wind entered by hand, ${bayTime(f.at)}.`, usual: 'No forecast yet, so the wind is a guess.' }[f.source]) + ' Not for navigation.'
+  $('source').textContent = (getting ? 'Getting today’s wind…' : windNote ? `${windNote} These numbers are a guess.` : { AccuWeather: `AccuWeather, ${bayTime(f.at)}.`, NWS: `National Weather Service, ${bayTime(f.at)}.`, hand: `Wind entered by hand, ${bayTime(f.at)}.`, usual: 'No forecast yet, so the wind is a guess.' }[f.source]) + ' Not for navigation.'
   $('getWind').hidden = !canAsk(); $('getWind').disabled = getting
   $('getWind').textContent = ['AccuWeather', 'NWS'].includes(f.source) ? 'Refresh the wind' : windNote ? 'Try again' : 'Get today’s wind'
   // Buttons for the wind stand in the way only while the wind is a guess.
@@ -375,7 +375,7 @@ function renderMenu() {
   if (!who) return
   const what = modeNow(), done = doneLessons()
   $('mode-' + what).checked = true
-  $('kicker').textContent = course.lesson ? `Lesson ${course.lesson} of ${LESSONS.length}` : what === 'real' ? 'Real wind and water' : 'Today’s course'
+  $('kicker').textContent = course.lesson ? `Lesson ${course.lesson} of ${LESSONS.length}` : what === 'real' ? '' : 'Today’s course'
   if (what !== 'real') $('title').textContent = course.title
   $('idea').textContent = course.lesson ? `${course.idea} ${course.how}` : what === 'real' ? '' : course.goal
   $('water').hidden = $('moreWind').hidden = what !== 'real'

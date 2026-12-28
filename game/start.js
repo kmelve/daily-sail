@@ -12,7 +12,7 @@ export function drawWater(svg, { width, height: tall, room, course, keep = [] })
   if (!width || !tall) return
   const { water: w, from, spot } = course, [e0, n0] = spot.at
   const wide = room.right - room.left, high = room.bottom - room.top, k = Math.min(wide / 4300, high / 2500)   // points per meter
-  const mid = [e0 + 420, n0 - 230], cx = (room.left + room.right) / 2, cy = (room.top + room.bottom) / 2
+  const mid = [e0 + 230, n0 - 120], cx = (room.left + room.right) / 2, cy = (room.top + room.bottom) / 2
   const X = (e) => cx + (e - mid[0]) * k, Y = (n) => cy - (n - mid[1]) * k
   const path = (points, close) => 'M' + points.map(([e, n]) => `${X(e).toFixed(1)} ${Y(n).toFixed(1)}`).join('L') + (close ? 'Z' : '')
   svg.setAttribute('viewBox', `0 0 ${width} ${tall}`); svg.setAttribute('role', 'img')
@@ -22,7 +22,7 @@ export function drawWater(svg, { width, height: tall, room, course, keep = [] })
   const bx = X(e0), by = Y(n0), a = from * rad, up = [Math.sin(a), -Math.cos(a)]
   // Keep the wind arrow's far end on the picture.
   const reach = Math.max(58, Math.min(104, ...[[up[0] > 0 ? room.right - 12 - bx : bx - room.left - 12, Math.abs(up[0])], [up[1] > 0 ? room.bottom - 14 - by : by - room.top - 14, Math.abs(up[1])]].map(([d, s]) => s < 0.05 ? 104 : d / s)))
-  const taken = [...keep, [bx - 22, by - 22, bx + 22, by + 22], [Math.min(bx, bx + up[0] * reach) - 14, Math.min(by, by + up[1] * reach) - 14, Math.max(bx, bx + up[0] * reach) + 14, Math.max(by, by + up[1] * reach) + 14]]
+  const taken = [...keep, [bx - 26, by - 26, bx + 26, by + 26], [Math.min(bx, bx + up[0] * reach) - 14, Math.min(by, by + up[1] * reach) - 14, Math.max(bx, bx + up[0] * reach) + 14, Math.max(by, by + up[1] * reach) + 14]]
   const free = (b) => !taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1])
   // Names, where there's room for them.
   const names = []
@@ -45,7 +45,7 @@ export function drawWater(svg, { width, height: tall, room, course, keep = [] })
   const q = (l, s) => `${(bx + up[0] * l - up[1] * s).toFixed(1)} ${(by + up[1] * l + up[0] * s).toFixed(1)}`
   const arrow = `M${q(reach, 0)}L${q(38, 0)}M${q(42, 10)}L${q(24, 0)}L${q(42, -10)}Z`
   out.push(make('path', { class: 'windback', d: arrow }), make('path', { class: 'wind', d: arrow }))
-  out.push(make('path', { class: 'you', d: 'M0 -14C6 -6 7 3 5 11H-5C-7 3 -6 -6 0 -14Z', transform: `translate(${bx.toFixed(1)} ${by.toFixed(1)}) rotate(${from + course.start.h})` }))
+  out.push(make('path', { class: 'you', d: 'M0 -14C6 -6 7 3 5 11H-5C-7 3 -6 -6 0 -14Z', transform: `translate(${bx.toFixed(1)} ${by.toFixed(1)}) rotate(${from + course.start.h}) scale(1.35)` }))
   const nx = room.right - 20, ny = room.top + 26
   out.push(make('path', { class: 'north', d: `M${nx} ${ny - 14}L${nx + 5} ${ny - 2}L${nx} ${ny - 5}L${nx - 5} ${ny - 2}Z` }), make('text', { class: 'place', x: nx, y: ny + 12 }, 'N'))
   svg.replaceChildren(...out)
@@ -53,7 +53,7 @@ export function drawWater(svg, { width, height: tall, room, course, keep = [] })
 
 /* The tide from three hours ago to the last hour with wind. */
 export function tideDay({ now, hours, at, width, time }) {
-  const tall = 122, top = 30, foot = tall - 22, from = now - 3 * HOUR, to = Math.max(hours.at(-1).t, now + 9 * HOUR) + HOUR / 2
+  const tall = 112, top = 30, foot = tall - 22, from = now - 3 * HOUR, to = Math.max(hours.at(-1).t, now + 9 * HOUR) + HOUR / 2
   const x = (t) => (t - from) / (to - from) * width
   const line = []; for (let t = from; t <= to; t += 600e3) line.push([t, height(t)])
   const lo = Math.min(...line.map((p) => p[1])), hi = Math.max(...line.map((p) => p[1])), y = (h) => foot - 6 - (h - lo) / (hi - lo || 1) * (foot - 6 - top)
@@ -67,10 +67,13 @@ export function tideDay({ now, hours, at, width, time }) {
     const word = time(t); if (parseInt(word) % 3) continue
     const at = x(t); if (at > 14 && at < width - 14) out.push(make('text', { class: 'tick', x: at.toFixed(1), y: tall - 5 }, word))
   }
+  const near = at ? x(pick.t) : x(now)
   // High and low water, away from the marker's own label.
   for (let t = from, n = 0; n < 5; n++) {
     const next = nextTide(t); if (!next || next.t > to) break
-    const word = `${next.kind === 'high' ? 'High' : 'Low'} ${next.v.toFixed(1)} ft`, half = word.length * 3.1 + 2, at = Math.max(half, Math.min(width - half, x(next.t)))
+    const word = `${next.kind === 'high' ? 'High' : 'Low'} ${next.v.toFixed(1)} ft`, half = word.length * 3.1 + 2, clear = half + 9
+    let at = Math.max(half, Math.min(width - half, x(next.t)))
+    if (Math.abs(at - near) < clear) at = near + clear + half < width && x(next.t) >= near || near - clear < half ? near + clear : near - clear
     if (next.t > from + HOUR / 2) out.push(make('text', { class: 'turn', x: at.toFixed(1), y: (next.kind === 'high' ? y(next.v) + 17 : y(next.v) - 8).toFixed(1) }, word))
     t = next.t + HOUR
   }
