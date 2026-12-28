@@ -64,8 +64,8 @@ function setCourse() {
   stage.dataset.shows = (course.shows ?? ['call', 'sheet', ...(course.real && course.wind.speed + (course.wind.puff?.add ?? 0) > 12 ? ['reef'] : [])]).join(' ')
   par = course.lesson ? 0 : S.parFor(course)
 }
-const options = { wheel: false, spot: true, mini: true, sound: true, ...store.get('options', {}) }
-const sound = createSound({ on: options.sound, able: !asks })
+const options = { wheel: false, spot: true, mini: true, sound: true, silent: false, ...store.get('options', {}) }
+const sound = createSound({ on: options.sound, loud: options.silent, able: !asks })
 let water = [72, 170], free = null   // the open water above and below, as the layout leaves it
 let state = 'menu', boat, helm, input, trail, ghost, record, last = 0, clock = 100, pal, deck = null, deckLoading = false
 
@@ -670,7 +670,7 @@ $('copy').onclick = () => {
   const text = `Daily sail, ${course.title.toLowerCase()}: ${clockText(boat.t)} in ${course.wind.speed} knots, ${n} of 3 pennants, sail in trim ${S.trimScore(boat)}%. Your turn.`
   navigator.clipboard.writeText(text).then(() => { $('copy').textContent = 'Copied' }, () => { $('copy').textContent = 'Couldn’t copy' })
 }
-$('start').onclick = $('again').onclick = () => cast()
+$('start').onclick = $('again').onclick = () => { sound.ready(); cast() }
 $('next').onclick = () => {
   if (doneLessons().size >= LESSONS.length) { setState('menu'); return show('real') }
   pickLesson(nextLesson(course.key))
@@ -689,7 +689,19 @@ function applyOptions() {
   $('helmHint').textContent = options.wheel ? 'Right turns right' : 'Push right, bow goes left'
 }
 // One switch for all sound, under Pause and on the page. It works at once and is remembered.
-function showSound() { $('opt-sound').checked = options.sound; $('soundIs').textContent = options.sound ? 'On' : 'Off' }
+// Silent Mode gets a switch of its own where the phone can do it, because it costs your music.
+function showSound() {
+  const can = sound.canLoud || walks, on = options.sound, silent = can && options.silent
+  $('opt-sound').checked = on; $('soundIs').textContent = on ? 'On' : 'Off'
+  $('silentBox').hidden = $('silentRow').hidden = !can || !on
+  $('opt-silent').checked = silent; $('silentIs').textContent = silent ? 'On' : 'Off'
+  $('soundWhy').textContent = 'Wind, water and the sail while you sail, and short signals in the games. ' + (silent
+    ? 'You hear it in Silent Mode too. Your own music stops when it plays, and you start that again yourself.'
+    : `${can ? 'In' : 'On an iPhone in'} Silent Mode you hear nothing. Your own music plays on.`)
+}
+function turnSilent(to) { options.silent = to; store.set('options', options); showSound(); sound.turnLoud(to); if ($('runs').open) renderStats() }
+$('opt-silent').onchange = () => turnSilent($('opt-silent').checked)
+$('silentRow').onclick = () => turnSilent(!options.silent)
 function turnSound(on) { options.sound = on; store.set('options', options); showSound(); sound.turn(on); if ($('runs').open) renderStats() }
 $('opt-sound').onchange = () => turnSound($('opt-sound').checked)
 $('soundRow').onclick = () => turnSound(!options.sound)

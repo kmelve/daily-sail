@@ -106,6 +106,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
   }
   if (wants('page')) {
     await openAll('Page', document.querySelector('main'))
+    $('silentRow').click(); await at('Sound in Silent Mode, switched'); $('silentRow').click()
     $('soundRow').click(); await at('Sound, switched'); $('soundRow').click()
     const box = $('crewBox'), boxes = ['crew', 'install', 'crewIs'].map($).filter(Boolean), were = boxes.map((b) => b.hidden)
     if (box) {

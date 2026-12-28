@@ -107,6 +107,7 @@
     <h2>Paused</h2>
     <div class="row"><button id="resume" type="button" class="main">Keep sailing</button><button id="quit" type="button">Back to the dock</button></div>
     <label class="check"><input type="checkbox" id="opt-sound"><span>Sound</span></label>
+    <label class="check" id="silentBox" hidden><input type="checkbox" id="opt-silent"><span>Play in Silent Mode (stops your own music)</span></label>
     <details>
       <summary>Change how it sails</summary>
       <label class="check"><input type="checkbox" id="opt-wheel"><span>Steer like a car instead of with a tiller</span></label>
@@ -151,8 +152,9 @@
   </section>
 
   <section id="rest">
-    <button id="soundRow" type="button">Sound <span id="soundIs"></span></button>
-    <p id="soundWhy" class="small">Wind, water and the sail while you sail, and short signals in the games. On an iPhone in Silent Mode you hear nothing. Your own music plays on.</p>
+    <button id="soundRow" class="turn" type="button">Sound <span id="soundIs"></span></button>
+    <button id="silentRow" class="turn" type="button" hidden>Play in Silent Mode <span id="silentIs"></span></button>
+    <p id="soundWhy" class="small"></p>
     <details id="log">
       <summary><span id="streak">Your log</span></summary>
       <p id="streakNote"></p>

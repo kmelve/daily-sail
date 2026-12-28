@@ -75,4 +75,5 @@ How a change goes live is in the README.
 - Sound never tells anything alone. What it signals also stands on the screen.
 - It starts after a tap, plays only while you sail or answer, and sleeps under Pause, in the background and ashore. One switch, under Pause and on the page, is remembered.
 - It asks iOS for the `ambient` kind: Silent Mode mutes it, and the person's own music plays on. A web page can't see that switch, so the page says so in words. [What WebKit says](https://bugs.webkit.org/show_bug.cgi?id=237322).
+- Play in Silent Mode is a switch of its own, off until they turn it on, and only where the phone has `navigator.audioSession`. It asks for the `playback` kind, which stops their music, so the game asks for it only when a sound is due and goes back to `ambient` when it sleeps.
 - After a change, run `tools/sound-check.mjs`. It plays every sound into numbers: a trimmed boat shows no beats, a fluttering edge shows about ten a second, and nothing goes over 0 dB. It can't say whether it sounds good. That takes ears.
