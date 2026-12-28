@@ -26,7 +26,7 @@ Upright, sideways and wide screens only change `grid-template-areas`. The parts 
 6. Buttons are at least 44 by 44 px.
 7. A new part needs a slot in all three layouts and a state in `layout-check.js`.
 8. **Everything lines up.** A panel fills its slot, so its edges are the bar's edges, or the edge beside the mainsheet. Sideways, the tip and the buttons share one center. A part that is narrower than its slot is a bug.
-9. **Nothing to read starts above `--top`.** iOS blurs the top of a full-screen app well below the clock, so an installed app keeps `--air` (up to 43 px) free under the safe area. The strip behind the clock is always dark, because the clock is white.
+9. **No fade at the top.** iOS blurs the top of a Home Screen app down to about 105 px. It paints a solid strip instead when the page has no `black-translucent` tag and `#lid`, a fixed, full-width, opaque box over 10 px tall, is the top thing on the page. Never put anything fixed above `#lid`. The tag is read when the app is installed, so a copy from before that keeps the fade: there `--st` is 62 and `--air` keeps everything you read below it. [Why, and how it was found](https://github.com/rexdotsh/ios-pwa-top-blur).
 10. The focus ring shows only for a keyboard (`html[data-keys]`). A dialog that opens after a tap draws none.
 11. A canvas gets its colors from `colorsOf()` in `colors.js`. Safari hands a canvas `light-dark(…)` as it is written, and the canvas then paints black.
 12. On an upright phone, a sheet is part of the page and never scrolls inside itself. The main button sticks to the bottom, above the safe area.

@@ -1,5 +1,6 @@
 :root{color-scheme:light dark;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);
-/* iOS blurs the top of a full-screen app to well below the clock, so nothing to read starts above --top. */
+/* --st is 0 in a new install, where the page starts below the clock. In an older one iOS blurs the top well past
+   the clock, so nothing to read starts above --top. */
 --air:8px;--top:calc(var(--st) + var(--air));--navy:#0e2231;
 --water:light-dark(#d9ebf2,#0e2231);--shoal:light-dark(#b7d9e8,#15344a);--line:light-dark(#8a7a48,#6d6238);--deep:light-dark(#f6fbfd,#081722);--flats:light-dark(#bccf9f,#25392e);--chartland:light-dark(#f0dca4,#3a3320);
 --ink:light-dark(#17283a,#e3edf3);--soft:light-dark(#4d7084,#8db0c4);--wind:light-dark(#9c2464,#ef8abb);
@@ -10,7 +11,11 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 @media(display-mode:standalone) and (orientation:portrait){:root{--air:max(8px,min(43px,calc(var(--st)*9)))}}
 *{box-sizing:border-box;min-width:0}
-/* The clock is always white, so what lies behind it is always dark. */
+/* iOS blurs the top of an app on the Home Screen, unless something fixed, full width, opaque and over 10px tall
+   lies there: then it paints the strip behind the clock in that color instead. This one draws nothing itself. */
+#lid{display:none}
+@media(display-mode:standalone){#lid{display:block;position:fixed;z-index:60;inset:0 0 auto;height:12px;pointer-events:none;background-color:var(--navy);-webkit-background-clip:text;background-clip:text}}
+/* An app installed before that still runs under the clock, so what lies behind it is dark once you scroll. */
 html[data-down]::before{content:"";position:fixed;z-index:15;inset:0 0 auto;height:var(--st);background:var(--navy)}
 html,body{height:100%}
 body{margin:0;background:var(--land);color:var(--landink);font:17px/1.5 Barlow,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
