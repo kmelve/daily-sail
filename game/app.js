@@ -3,8 +3,9 @@ import { createChart, createDial, palette } from './chart.js'
 import { LESSONS, GROUPS, lessonOf, makeLesson } from './lessons.js'
 import * as C from './conditions.js'
 import { layoutCheck, viewCheck } from './layout-check.js'
+import { drawWater, tideDay, letters } from './start.js'
 import { spotFor, blocked, compassWord, MAINLAND, BROOKS, FLATS, WALL, PIER, CHANNEL, NAMES as PLACES } from './geo.js'
-import { heightWord } from './sea.js'
+import { heightWord, SEA } from './sea.js'
 import { createMini } from './mini.js'
 import { createGames, GAMES, gameOfDay, knotOfDay, TIES } from './games.js'
 import { KNOTS } from './knots.js'
@@ -294,27 +295,69 @@ async function getWind() {
 }
 function renderReal() {
   if (modeNow() !== 'real' || !course.real) return
-  const f = wind0(), list = hours(), h = course.hour, w = course.water
-  $('hour').replaceChildren(...list.map((q, i) => el('option', { value: i, textContent: i === 0 ? `Now, ${bayTime(Date.now())}` : bayTime(q.t) + (q.dark ? ', dark' : '') })))
-  $('hour').value = Math.min(hourAt, list.length - 1)
+  const f = wind0(), list = hours(), h = course.hour, w = course.water, known = f.source !== 'usual', when = hourAt && list[hourAt] ? bayTime(h.t) : 'right now'
+  $('title').textContent = `Richmond ${hourAt ? 'at ' + when.replace(':00', '') : when}`
+  // Three numbers to look at. The sentences are under “More about this water”.
+  const ft = course.sea.H / 0.3048, tile = (name, value, unit, line, words) => el('div', {}, el('dt', { textContent: name }), el('dd', { title: words }, el('b', { textContent: value }), ' ' + unit, el('small', { textContent: line })))
+  $('tiles').replaceChildren(
+    tile('Wind', h.kn, 'knots', `from ${letters(h.from)}`, C.windWord(h)),
+    tile('Gusts', h.gust, 'knots', h.gust > h.kn + 1 ? `${h.gust - h.kn} more` : 'steady', ''),
+    ft < 0.95 ? tile('Waves', Math.max(1, Math.round(ft * 12)), 'inches', SEA[course.sea.rough].toLowerCase(), '') : tile('Waves', ft < 3 ? ft.toFixed(1) : Math.round(ft), 'feet', SEA[course.sea.rough].toLowerCase(), ''))
+  $('tiles').classList.toggle('guess', !known)
+  renderTide(list)
   const row = (name, text) => el('div', {}, el('dt', { textContent: name }), el('dd', { textContent: text }))
   const knots = Math.abs(w.v).toFixed(1), next = w.peak
   $('water').replaceChildren(
-    row('Wind', `${f.source === 'usual' ? 'A guess: ' : ''}${C.windWord(h)}${h.gust > h.kn + 1 ? `, gusts to ${h.gust}` : ''}`),
+    row('Wind', `${known ? '' : 'A guess: '}${C.windWord(h)}${h.gust > h.kn + 1 ? `, gusts to ${h.gust}` : ''}`),
     row('Tide', `${feet(w.height)} feet and ${w.tide?.kind === 'high' ? 'rising' : 'falling'}. ${w.tide?.kind === 'high' ? 'High' : 'Low'} water ${bayTime(w.tide.t)}, ${feet(w.tide.v)} feet.`),
     row('Current', (w.slack ? 'Slack, hardly moving.' : `${knots} knots, ${C.wayWord(w)} to the ${w.way === 'flood' ? 'north-northwest' : 'southeast'}.`) + (next ? ` Strongest ${bayTime(next.t)}, ${Math.abs(next.v).toFixed(1)} knots.` : '') + (w.slackAt && !w.slack ? ` Slack ${bayTime(w.slackAt.t)}.` : '')),
     row('Waves', C.seaWord(course.sea)),
     ...(h.words ? [row('Sky', `${h.words}${h.miles != null ? `, you can see ${h.miles} miles` : ''}.`)] : []),
   )
-  $('source').textContent = getting ? 'Getting today’s wind…' : windNote ? `${windNote} Try again, or enter the wind yourself.` : { AccuWeather: `Wind from AccuWeather, ${bayTime(f.at)}.`, NWS: `Wind from the National Weather Service, ${bayTime(f.at)}.`, hand: `Wind entered by hand, ${bayTime(f.at)}.`, usual: 'No forecast yet, so this wind is a guess from the season.' }[f.source] + ' Tide, current and waves are worked out for Richmond. Not for navigation.'
+  $('source').textContent = (getting ? 'Getting today’s wind…' : windNote ? `${windNote} These numbers are a guess.` : { AccuWeather: `Wind from AccuWeather, ${bayTime(f.at)}.`, NWS: `Wind from the National Weather Service, ${bayTime(f.at)}.`, hand: `Wind entered by hand, ${bayTime(f.at)}.`, usual: 'No forecast yet, so the wind is a guess.' }[f.source]) + ' Not for navigation.'
   $('getWind').hidden = !canAsk(); $('getWind').disabled = getting
-  $('getWind').textContent = ['AccuWeather', 'NWS'].includes(f.source) ? 'Refresh the wind' : 'Get today’s wind'
+  $('getWind').textContent = ['AccuWeather', 'NWS'].includes(f.source) ? 'Refresh the wind' : windNote ? 'Try again' : 'Get today’s wind'
+  // Buttons for the wind stand in the way only while the wind is a guess.
+  const home = known ? $('moreWind') : $('askWind'); if ($('windRow').parentNode !== home) home.append($('windRow'), $('hand'))
   // They make the call first, then hear what a careful skipper would say.
-  const j = C.judge(h, w, f.alerts), known = f.source !== 'usual'
+  const j = C.judge(h, w, f.alerts)
   $('wouldYou').hidden = !known || call !== null
   $('verdict').textContent = call === null || !known ? '' : `${call === j.go ? (j.go ? 'Agreed, go.' : 'Good call, stay in.') : j.go ? 'You could go.' : 'Better to stay in.'} ${j.why}${j.go ? '' : ' Sail it here instead.'}${course.capped ? ` The game stops at ${C.TOP} knots.` : ''}`
 }
-$('hour').onchange = () => { hourAt = +$('hour').value; call = null; setCourse(); demo(); renderMenu() }
+/* The tide through the day, with the hour you're looking at. Drag along it, or use the arrow keys. */
+let nearest = null
+function renderTide(list = hours()) {
+  const width = $('tide').clientWidth; if (!width) return
+  const at = Math.min(hourAt, list.length - 1), art = $('tide').firstElementChild, h = list[at]
+  const day = tideDay({ now: Date.now(), hours: list, at, width, time: (t) => bayTime(t).replace(':00', '') })
+  art.setAttribute('viewBox', `0 0 ${width} ${day.tall}`); art.replaceChildren(...day.kids); nearest = day.nearest
+  const w = course.water
+  $('hour').max = list.length - 1; $('hour').value = at; $('hour').disabled = list.length < 2
+  $('tide').classList.toggle('one', list.length < 2)
+  $('hour').setAttribute('aria-valuetext', `${at ? bayTime(h.t) : 'Now'}${h.dark ? ', dark' : ''}. Wind ${h.kn} knots, gusts ${h.gust}. Tide ${feet(w.height)} feet, ${w.tide?.kind === 'high' ? 'rising' : 'falling'}.`)
+}
+// While a finger moves only the pictures and numbers follow. The rest waits until it lets go.
+function pickHour(i, done) {
+  if (i !== hourAt) { hourAt = i; call = null; course = C.makeReal(hours()[i], today); renderReal(); renderScene() }
+  if (done) { setCourse(); demo(); renderMenu() }
+}
+$('hour').oninput = () => pickHour(+$('hour').value, true)
+{
+  const box = $('tide'), at = (e) => nearest?.(e.clientX - box.getBoundingClientRect().left) ?? 0; let on = false
+  box.addEventListener('pointerdown', (e) => { if ($('hour').disabled || !e.isPrimary) return; on = true; box.setPointerCapture(e.pointerId); pickHour(at(e)) })
+  box.addEventListener('pointermove', (e) => { if (on) pickHour(at(e)) })
+  for (const type of ['pointerup', 'pointercancel']) box.addEventListener(type, () => { if (on) { on = false; pickHour(hourAt, true) } })
+}
+/* The map behind the Realistic start screen. */
+function renderScene() {
+  const on = state === 'menu' && !!who && modeNow() === 'real' && !!course.real
+  if (on) stage.dataset.scene = 'map'; else delete stage.dataset.scene
+  if (!on) return
+  const w = course.water, box = $('scene').getBoundingClientRect(), sheet = $('menu').getBoundingClientRect(), beside = sheet.width < box.width * 0.7
+  $('flowWord').textContent = w.slack ? 'Current slack' : `Current ${Math.abs(w.v).toFixed(1)} knots`
+  const st = parseFloat(getComputedStyle($('hud')).paddingTop) || 8, key = $('legend').getBoundingClientRect()
+  drawWater($('scene'), { width: box.width, height: box.height, course, keep: [[key.left - box.left - 4, key.top - box.top - 4, key.right - box.left + 4, key.bottom - box.top + 4]], room: { left: beside ? sheet.right - box.left : 0, right: box.width, top: Math.max(0, st - 8), bottom: beside ? box.height : Math.min(box.height, sheet.top - box.top) } })
+}
 $('getWind').onclick = getWind
 $('byHand').onclick = () => { $('hand').hidden = !$('hand').hidden; if (!$('hand').hidden) $('handKn').focus() }
 $('handFrom').replaceChildren(...COMPASS.map((d) => el('option', { value: d, textContent: compassWord(d) })))
@@ -332,11 +375,12 @@ function renderMenu() {
   if (!who) return
   const what = modeNow(), done = doneLessons()
   $('mode-' + what).checked = true
-  const [name, line] = $('drill').children
-  name.textContent = (course.lesson ? `${course.lesson}. ${course.title}` : course.title) + '.'
-  line.textContent = course.lesson ? course.idea : course.goal
-  $('drill').hidden = what === 'real'
-  $('doing').textContent = course.lesson ? course.how : ''
+  $('kicker').textContent = course.lesson ? `Lesson ${course.lesson} of ${LESSONS.length}` : what === 'real' ? 'Real wind and water' : 'Today’s course'
+  if (what !== 'real') $('title').textContent = course.title
+  $('idea').textContent = course.lesson ? `${course.idea} ${course.how}` : what === 'real' ? '' : course.goal
+  $('water').hidden = $('moreWind').hidden = what !== 'real'
+  $('map').hidden = $('target').hidden = what === 'real'
+  $('moreWord').textContent = what === 'real' ? 'More about this water' : 'Where you’re sailing'
   const missing = (course.needs ?? []).filter((k) => !done.has(k))
   $('needs').hidden = !missing.length
   $('needs').replaceChildren('Easier after ', ...missing.flatMap((k, i) => [i ? ' and ' : '', el('button', { type: 'button', className: 'link', textContent: `“${lessonOf(k).title}”`, onclick: () => pickLesson(k) })]), '.')
@@ -347,7 +391,7 @@ function renderMenu() {
   $('rival').textContent = race ? `${race.name} sailed it in ${clockText(race.ms / 1000)}. Race that lap.` : ''
   $('real').hidden = what !== 'real'
   if (what === 'real') renderReal()
-  const go = course.lesson ? (done.has(course.key) ? 'Sail it again' : 'Start this lesson') : what === 'real' ? 'Sail it in the game' : 'Cast off'
+  const go = course.lesson ? (done.has(course.key) ? 'Sail it again' : 'Start this lesson') : what === 'real' ? 'Sail this water' : 'Cast off'
   if (casting) $('start').dataset.word = go; else $('start').textContent = go
   $('openBook').hidden = !course.lesson
   $('openBook').textContent = `All ${LESSONS.length} lessons`
@@ -355,7 +399,7 @@ function renderMenu() {
   const best = ['both', 'knut', 'olga'].filter((n) => lap(n)?.ms).map((n) => `${NAMES[n]} ${clockText(lap(n).ms / 1000)}`)
   $('target').textContent = `You sail ${course.spot.name}. Wind ${course.wind.speed} knots from the ${compassWord(course.from)}${course.shifty ? ', shifty' : ''}. ${C.seaWord(course.sea)}`
     + (par ? ` Beat ${clockText(par)}.` : '') + (who === 'both' ? ' One of you steers, the other trims.' : '') + (what === 'daily' && best.length ? ` Today: ${best.join(', ')}.` : '')
-  drawMap()
+  drawMap(); renderScene()
 }
 function show(what) { calmCast(); mode = what; store.set('mode', what); call = null; setCourse(); demo(); renderMenu() }
 // Realistic gets its own wind when it opens. The button is only for a newer one.
@@ -399,6 +443,7 @@ function setState(next) {
   $('menu').hidden = next !== 'menu'
   $('paused').hidden = next !== 'paused'
   $('done').hidden = next !== 'done'
+  renderScene()
   if (next === 'race') looked = 0
   if (next === 'menu') { dispatchEvent(new Event('ashore')); if (!deck && !deckLoading && wants3d() && shown) loadWater() }
   document.documentElement.style.overflow = next === 'race' || next === 'paused' ? 'hidden' : ''
@@ -878,7 +923,7 @@ const measure = () => {
   if (sideways.matches && bar.offsetHeight) water = [bar.offsetTop + bar.offsetHeight, $('acts').offsetHeight ? Math.max(14, stage.clientHeight - $('acts').offsetTop) : 14]
   else if (o.offsetHeight) water = [o.offsetTop, Math.max(0, stage.clientHeight - o.offsetTop - o.offsetHeight)]
 }
-if (typeof ResizeObserver === 'function') { const watch = new ResizeObserver(measure); for (const box of [stage, $('open'), $('bar'), $('acts'), $('task'), $('menu'), $('paused'), $('done')]) watch.observe(box) }
+if (typeof ResizeObserver === 'function') { const watch = new ResizeObserver(() => { measure(); if (state === 'menu' && who && modeNow() === 'real') { renderTide(); renderScene() } }); for (const box of [stage, $('open'), $('bar'), $('acts'), $('task'), $('menu'), $('paused'), $('done')]) watch.observe(box) }
 function frame(now) {
   const ms = last ? now - last : 16
   last = now
@@ -893,7 +938,8 @@ function frame(now) {
   free = free && dt < 0.2 ? [free[0] + (top - free[0]) * Math.min(1, dt * 5), free[1] + (bottom - free[1]) * Math.min(1, dt * 5)] : [top, bottom]
   scene = { boat, course: stageCourse, still: calm, trail, ghost: state === 'race' ? ghostNow() : null, clock, pal, dt, dial: state === 'race' || wide >= 720,
     insetTop: free[0], insetBottom: free[1], insetLeft: left }
-  if (stage.dataset.view === 'water' && deck) {
+  const covered = stage.dataset.scene === 'map' && state === 'menu'   // the map lies over it
+  if (stage.dataset.view === 'water' && deck && !covered) {
     // Ashore half the frames are enough, and a picture nobody has touched for a while stands still.
     const race = state === 'race'
     if (deck.due(now, race ? 60 : 30) && (race || now - since < 25000)) try {
@@ -908,7 +954,7 @@ function frame(now) {
     if (state === 'race') dial({ ...scene, pal: glass })
   }
   if (state === 'race' && options.mini) mini.draw({ ...scene, pal: glass }, miniMode)
-  if (stage.dataset.view === 'chart') chart.draw(scene)
+  if (stage.dataset.view === 'chart' && !covered) chart.draw(scene)
   if (state === 'race') { hud(); showInput() }
   requestAnimationFrame(frame)
 }
@@ -956,6 +1002,7 @@ if (walks) {
     who(name) { who = name; setState('menu'); setCourse(); renderMenu() },
     show(what) { setState('menu'); set(what) }, state: setState,
     pick: go, day: (d) => refreshDay(shift(first, d)),
+    hours(kn) { setState('menu'); mode = 'real'; const now = Date.now(); useForecast({ source: 'NWS', at: now, alerts: [], hours: Array.from({ length: 12 }, (_, i) => ({ t: Math.floor(now / 36e5) * 36e5 + i * 36e5, kn: kn + i, gust: kn + 5 + i, from: 200 + i * 9, dark: i > 4, words: 'Mostly cloudy', miles: 9 })) }) },
     wind(kn) { setState('menu'); mode = 'real'; useForecast(C.byHand(kn, 247.5, Date.now())) },
     get asks() { return [...LESSONS.map((l) => l.key), ...daily.map((d) => 'day' + d), 'real'].map((k) => { go(k); return [k, QUESTIONS[course.key].length] }) },
     sail(key) {

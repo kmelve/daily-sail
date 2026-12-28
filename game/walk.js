@@ -100,18 +100,20 @@ export async function walk({ only = '', n = Infinity } = {}) {
     for (let d = 0; d < 7; d++) { t.day(d); t.show('daily'); await at(`Start, daily course ${d + 1}`, stage) }
     t.day(0); t.show('real'); $('byHand').click(); await at('Realistic, by hand'); $('byHand').click()
     for (const kn of [0, 8, 17, 34]) for (const yes of ['wouldGo', 'wouldStay']) { t.wind(kn); await at(`Realistic, ${kn} knots`, stage); $(yes).click(); await at(`Realistic, ${kn} knots, ${yes}`, stage) }
+    t.hours(6); await at('Realistic, a whole day'); await openAll('Realistic, a whole day', $('menu'))
+    for (let i = 0; i <= +$('hour').max; i++) { $('hour').value = i; $('hour').dispatchEvent(new Event('input')); await at(`Realistic, hour ${i + 1}`, stage) }
     t.show('learn'); $('openBook').click(); await at('Lesson book', $('book')); $('book').close()
   }
   if (wants('page')) {
     await openAll('Page', document.querySelector('main'))
-    const boxes = ['crew', 'install', 'crewIs'].map($).filter(Boolean), were = boxes.map((b) => b.hidden)
-    for (const b of boxes) {
-      for (const o of boxes) o.hidden = o !== b
-      if (b.id === 'crew') $('crewSay').textContent = 'That code isn’t right, or it was used already. A phone that’s signed in can make a new one, under Phones and Claude.'
-      if (b.id === 'crewIs') { b.open = true; $('crewWho').textContent = 'This phone sails as Olga.'; $('crewNew').innerHTML = '<strong>ABCD-EFGH-JKLM</strong><p>It works once, within 15 minutes, and signs in as Olga.</p><p>In Claude, add a custom connector with https://daily-sail.vercel.app/mcp and enter the code there.</p>' }
-      saw.panels++; await at(`Page, #${b.id}`)
+    const box = $('crewBox'), boxes = ['crew', 'install', 'crewIs'].map($).filter(Boolean), were = boxes.map((b) => b.hidden)
+    if (box) {
+      $('crewOpen').click(); await at('Sign in', box)
+      $('crewSay').textContent = 'That code isn’t right, or it was used already. A phone that’s signed in can make a new one, under Phones and Claude.'
+      $('crewWho').textContent = 'This phone sails as Olga.'; $('crewNew').innerHTML = '<strong>ABCD-EFGH-JKLM</strong><p>It works once, within 15 minutes, and signs in as Olga.</p><p>In Claude, add a custom connector with https://daily-sail.vercel.app/mcp and enter the code there.</p>'
+      for (const b of boxes) { for (const o of boxes) o.hidden = o !== b; saw.panels++; await at(`Sign in, #${b.id}`, box) }
+      boxes.forEach((b, i) => { b.hidden = were[i] }); $('crewSay').textContent = $('crewNew').textContent = ''; box.close()
     }
-    boxes.forEach((b, i) => { b.hidden = were[i] })
   }
   if (wants('water')) {   // the words of every step, tip and warning, on the water
     for (const key of [...t.lessons, 'daily', 'real']) for (const view of ['chart', 'water']) {
