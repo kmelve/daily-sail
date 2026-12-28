@@ -58,3 +58,11 @@ Every preview has `/bench.html`, which shows the app in frames of any size:
 3D needs a real phone or computer. The cloud browser can't draw it. `&water=1` puts a flat stand-in on the same canvas, so loading, showing and falling back can still be tested. Do that for every change near `loadWater()`: once the canvas stayed hidden, and a lesson ran on an empty view.
 
 How a change goes live is in the README.
+
+## The start screen
+
+- One picture on top, one headline, one main button. Everything else is under a tap, and Start stays in reach.
+- Realistic: a north-up map with one bold arrow for the wind and small ones for the current, three big numbers, and the tide through the day. You pick the hour on the curve, with a finger, the arrow keys or VoiceOver. `game/start.js` draws both in the screen's own points.
+- The question “Would you take the boat out in this?” comes before the button. The sentences and the buttons for the wind are under “More about this water”, unless the wind is a guess.
+- “Not for navigation” and where the wind comes from are always in sight.
+- Signing in has a screen of its own.
