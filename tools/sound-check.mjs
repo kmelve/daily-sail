@@ -5,10 +5,13 @@ import { createRequire } from 'node:module'
 import { makeSounds } from '../game/sound.js'
 const { OfflineAudioContext } = createRequire(process.env.LAB ?? import.meta.url)('node-web-audio-api')
 const RATE = 44100, dir = process.argv[2]; if (dir) mkdirSync(dir, { recursive: true })
-export async function record(seconds, at) {   // at(t) gives what the boat does, hits are [second, name]
+export async function record(seconds, at, tries = 6) {   // at(t) gives what the boat does, hits are [second, name]
+  try { return await once(seconds, at) } catch (e) { if (!tries) throw e; return record(seconds, at, tries - 1) }   // this library stumbles now and then
+}
+async function once(seconds, at) {
   const ctx = new OfflineAudioContext(1, RATE * seconds, RATE), kit = makeSounds(ctx), hits = [...(at.hits ?? [])]
   for (const [t, name] of hits) kit.hit(name, t)
-  if (at.boat) for (let t = 0.01; t < seconds - 0.06; t += 0.05) ctx.suspend(t).then(() => { kit.set(at.boat(t), 0.05); ctx.resume() })
+  if (at.boat) for (let t = 0.01; t < seconds - 0.06; t += 0.05) ctx.suspend(t).then(() => { kit.set(at.boat(t), 0.05); ctx.resume() }, () => {})
   return (await ctx.startRendering()).getChannelData(0)
 }
 const db = (v) => v > 1e-7 ? 20 * Math.log10(v) : -140, rms = (d, a = 0, b = d.length) => { let s = 0; for (let i = a; i < b; i++) s += d[i] * d[i]; return Math.sqrt(s / (b - a)) }

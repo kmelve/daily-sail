@@ -690,7 +690,7 @@ function applyOptions() {
 }
 // One switch for all sound, under Pause and on the page. It works at once and is remembered.
 function showSound() { $('opt-sound').checked = options.sound; $('soundIs').textContent = options.sound ? 'On' : 'Off' }
-function turnSound(on) { options.sound = on; store.set('options', options); showSound(); sound.turn(on) }
+function turnSound(on) { options.sound = on; store.set('options', options); showSound(); sound.turn(on); if ($('runs').open) renderStats() }
 $('opt-sound').onchange = () => turnSound($('opt-sound').checked)
 $('soundRow').onclick = () => turnSound(!options.sound)
 showSound()
