@@ -36,6 +36,15 @@ function cutBy(box, el) {
   }
   return r.left < -1.5 || r.right > innerWidth + 1.5 || r.top + scrollY < -1.5 || r.bottom + scrollY > document.documentElement.scrollHeight + 1.5 ? document.documentElement : null
 }
+// What's left of a line once everything around it has cut it off. Two lines can only collide where both show.
+function shows(r, el) {
+  let q = { left: r.left, right: r.right, top: r.top, bottom: r.bottom, height: r.height }
+  for (let a = el; a && a !== document.body; a = a.parentElement) {
+    const s = getComputedStyle(a); if (s.overflowY === 'visible' && s.overflowX === 'visible') continue
+    const b = a.getBoundingClientRect(); q = { ...q, left: Math.max(q.left, b.left), right: Math.min(q.right, b.right), top: Math.max(q.top, b.top), bottom: Math.min(q.bottom, b.bottom) }
+  }
+  return q
+}
 const PRESS = 'button, a[href], input, select, summary'
 export function inspect(where, root) {
   const bad = [], lines = [], hidden = (el) => { for (; el && el !== root; el = el.parentElement) { const s = getComputedStyle(el); if (s.position === 'absolute' && s.clipPath !== 'none') return true } return false }
@@ -49,7 +58,7 @@ export function inspect(where, root) {
     const by = cutBy(all, el); if (by) bad.push(`${where}: ${words(node.data)} is cut off by ${by === document.documentElement ? 'the screen' : nameOf(by)}`)
     const press = el.closest(PRESS); if (press) { const b = press.getBoundingClientRect(); if (all.left < b.left - 1 || all.right > b.right + 1 || all.top < b.top - 1 || all.bottom > b.bottom + 1) bad.push(`${where}: ${words(node.data)} runs out of its button`) }
     const pin = stuck(el, root)
-    for (const r of rs) lines.push({ r, el, text: node.data, pin })
+    for (const r of rs) lines.push({ r: shows(r, el), el, text: node.data, pin })
     if (getComputedStyle(el).pointerEvents !== 'none' && !spots.has(press ?? el)) spots.set(press ?? el, [])
   }
   for (const [i, a] of lines.entries()) for (const b of lines.slice(i + 1)) {
@@ -154,6 +163,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     box.close()
   }
   t.state('menu')
-  return { size: `${innerWidth} x ${innerHeight}`, places, ...saw, failures: [...bad].slice(0, n), count: bad.size }
+  const groups = new Map(); for (const b of bad) { const i = b.indexOf(': '), what = b.slice(i + 2); groups.set(what, [...(groups.get(what) ?? []), b.slice(0, i)]) }
+  return { size: `${innerWidth} x ${innerHeight}`, places, ...saw, failures: [...groups].slice(0, n).map(([what, where]) => `${what} (${where.length > 1 ? `${where.length} places, first ` : ''}${where[0]})`), count: bad.size }
 }
 window.walkCheck = { walk, installed, larger, inspect }
