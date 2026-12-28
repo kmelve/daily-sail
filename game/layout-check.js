@@ -146,10 +146,12 @@ export function layoutCheck() {
 export async function viewCheck(open) {
   const bad = [], box = document.getElementById('play'), rest = () => new Promise((done) => setTimeout(done, 120)), ropes = []
   for (const [name, go] of open) {
+    for (const d of document.querySelectorAll('dialog[open]')) d.close()
     go(); await rest()
     const view = document.querySelector('dialog[open]')
     if (!view) { bad.push(`${name}: didn’t open`); continue }
     bad.push(...whole(name, view))
+    if (name.startsWith('tie') && !view.querySelector('canvas.knot')) bad.push(`${name}: no rope`)
     for (const c of view.querySelectorAll('canvas.knot')) { const r = rope(c); ropes.push({ name, ...r }); if (r.black > r.all * 0.02 || r.rope < r.all * 0.15) bad.push(`${name}: the rope has the wrong color`) }
     const head = view.querySelector('header').getBoundingClientRect(), first = view.querySelector('header h2, header p, header span')?.getBoundingClientRect()
     if (head.right > innerWidth + 1 || (first && first.height && first.top < head.top - 1)) bad.push(`${name}: the header doesn’t fit`)
