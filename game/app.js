@@ -269,8 +269,12 @@ function cleanForecast(f) {
   const alerts = (Array.isArray(f.alerts) ? f.alerts : []).filter((a) => a && n(a.start) && n(a.end)).slice(0, 8).map((a) => ({ name: String(a.name).slice(0, 60), start: a.start, end: a.end }))
   return list.length ? { source: f.source, at: f.at, hours: list, alerts } : null
 }
-function useForecast(f) {
-  forecast = f; hourAt = 0; call = null
+// A newer forecast that arrives by itself leaves the hour you picked and your answer alone.
+function useForecast(f, quiet = false) {
+  const t = quiet && hourAt ? hours()[hourAt]?.t : null
+  forecast = f; hourAt = 0
+  if (t) hourAt = Math.max(0, hours().findIndex((h) => h.t === t))
+  if (!quiet) call = null
   store.set('forecast', f)
   db?.doc('conditions/latest').set(f).catch(() => { /* the other phone can fetch its own */ })
   if (state === 'menu') { setCourse(); demo(); renderMenu() }
@@ -281,16 +285,16 @@ const WHY = {
   blocked_by_policy: 'AccuWeather isn’t available to this page.', selection_required: 'Pick which AccuWeather connector to use in Claude, then try again.', rate_limited: 'Too many requests just now. Try again in a minute.',
 }
 const canAsk = () => !!(mcp || app?.wind)
-async function getWind() {
+async function getWind(quiet = false) {
   if (getting || !canAsk()) return
-  getting = true; windNote = ''; renderReal()
+  getting = true; windNote = ''; if (!quiet) renderReal()
   try {
     const f = app ? cleanForecast(await app.wind())
       : C.readForecast((await mcp.callTool('AccuWeather®', 'widgets-hourly-claude', { queryParams: { locationKey: C.RICHMOND, unit: 'imperial' } })).payload, Date.now())
     if (!f) throw { code: 'empty' }
     getting = false
-    useForecast(f)
-  } catch (e) { console.warn(e); windNote = (app ? e?.code === 'offline' || navigator.onLine === false ? 'No signal right now, so the wind couldn’t load.' : 'The weather service didn’t answer.' : WHY[e?.code] ?? 'AccuWeather didn’t answer.') }
+    useForecast(f, quiet)
+  } catch (e) { console.warn(e); if (!quiet) windNote = (app ? e?.code === 'offline' || navigator.onLine === false ? 'No signal right now, so the wind couldn’t load.' : 'The weather service didn’t answer.' : WHY[e?.code] ?? 'AccuWeather didn’t answer.') }
   getting = false; renderReal()
 }
 function renderReal() {
@@ -314,7 +318,7 @@ function renderReal() {
     row('Waves', C.seaWord(course.sea)),
     ...(h.words ? [row('Sky', `${h.words}${h.miles != null ? `, you can see ${h.miles} miles` : ''}.`)] : []),
   )
-  $('source').textContent = (getting ? 'Getting today’s wind…' : windNote ? `${windNote} These numbers are a guess.` : { AccuWeather: `AccuWeather, ${bayTime(f.at)}.`, NWS: `National Weather Service, ${bayTime(f.at)}.`, hand: `Wind entered by hand, ${bayTime(f.at)}.`, usual: 'No forecast yet, so the wind is a guess.' }[f.source]) + ' Not for navigation.'
+  $('source').textContent = (getting ? 'Getting today’s wind…' : windNote ? `${windNote} These numbers are ${known ? `from ${bayTime(f.at)}` : 'a guess'}.` : { AccuWeather: `AccuWeather, ${bayTime(f.at)}.`, NWS: `National Weather Service, ${bayTime(f.at)}.`, hand: `Wind entered by hand, ${bayTime(f.at)}.`, usual: 'No forecast yet, so the wind is a guess.' }[f.source]) + ' Not for navigation.'
   $('getWind').hidden = !canAsk(); $('getWind').disabled = getting
   $('getWind').textContent = ['AccuWeather', 'NWS'].includes(f.source) ? 'Refresh the wind' : windNote ? 'Try again' : 'Get today’s wind'
   // Buttons for the wind stand in the way only while the wind is a guess.
@@ -360,7 +364,7 @@ function renderScene() {
   const st = parseFloat(getComputedStyle($('hud')).paddingTop) || 8, key = $('legend').getBoundingClientRect()
   drawWater($('scene'), { width: box.width, height: box.height, course, keep: [[key.left - box.left - 4, key.top - box.top - 4, key.right - box.left + 4, key.bottom - box.top + 4]], room: { left: beside ? sheet.right - box.left : 0, right: box.width, top: Math.max(0, st - 8), bottom: beside ? box.height : Math.min(box.height, sheet.top - box.top) } })
 }
-$('getWind').onclick = getWind
+$('getWind').onclick = () => getWind()
 $('byHand').onclick = () => { $('hand').hidden = !$('hand').hidden; if (!$('hand').hidden) $('handKn').focus() }
 $('handFrom').replaceChildren(...COMPASS.map((d) => el('option', { value: d, textContent: compassWord(d) })))
 $('handFrom').value = '247.5'
@@ -404,10 +408,15 @@ function renderMenu() {
   drawMap(); renderScene()
 }
 function show(what) { calmCast(); mode = what; store.set('mode', what); call = null; setCourse(); demo(); renderMenu() }
-// Realistic gets its own wind when it opens. The button is only for a newer one.
-const windNow = () => { if (who && modeNow() === 'real' && state === 'menu' && canAsk() && !C.fresh(forecast, Date.now())) getWind() }
+// Realistic gets its own wind when it opens, and a newer one by itself once it is half an hour old, which is as often as our server asks. In Claude each look is a question to your connector, so there the button does it.
+const windNow = () => {
+  if (!who || modeNow() !== 'real' || state !== 'menu' || !canAsk()) return
+  const known = C.fresh(forecast, Date.now())
+  if (!known || (app && forecast.source !== 'hand' && Date.now() - forecast.at > 30 * 6e4)) getWind(known)
+}
 for (const m of ['learn', 'daily', 'real']) $('mode-' + m).onchange = () => { show(m); windNow() }
-addEventListener('online', windNow)
+addEventListener('online', windNow); addEventListener('ashore', windNow)
+setInterval(() => { if (!document.hidden) windNow() }, 5 * 6e4)
 for (const n of ['both', 'knut', 'olga']) $('who-' + n).onchange = () => { who = n; store.set('who', n); lessonKey = null; setCourse(); demo(); renderMenu(); renderPicks(); $('start').focus({ preventScroll: true }) }
 $('change').onclick = () => { who = null; store.set('who', null); for (const n of ['both', 'knut', 'olga']) $('who-' + n).checked = false; setCourse(); demo(); renderMenu(); renderPicks() }
 
@@ -985,7 +994,7 @@ async function checkLayout() {
 }
 setTimeout(checkLayout, 4000)
 addEventListener('resize', () => { clearTimeout(sized); sized = setTimeout(checkLayout, 1200) })
-document.addEventListener('visibilitychange', () => { if (!document.hidden && state === 'menu') { const now = dayOf(new Date()); if (now !== today) { refreshDay(now); demo(); renderMenu() } } })
+document.addEventListener('visibilitychange', () => { if (!document.hidden && state === 'menu') { const now = dayOf(new Date()); if (now !== today) { refreshDay(now); demo(); renderMenu() } else if (modeNow() === 'real') { setCourse(); demo(); renderMenu() } windNow() } })
 // Everything opens in 3D until you pick the chart. After three failed starts in a row it waits for a press.
 if (wants3d()) loadWater()
 // ?check on the address: measure this window now, open every view, and write what was found on the page. ?check=open only lets the bench open a game.
