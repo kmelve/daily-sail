@@ -22,7 +22,7 @@ export function states() {
   return out
 }
 const clipped = (el) => { for (; el && el.id !== 'stage'; el = el.parentElement) if (getComputedStyle(el).clipPath !== 'none') return true; return false }   // words for screen readers only
-const seen = (el) => { if (!el) return null; const s = getComputedStyle(el), r = el.getBoundingClientRect(); return s.display === 'none' || s.visibility === 'hidden' || !r.width || !r.height || clipped(el) ? null : r }
+const seen = (el) => { if (!el || el.checkVisibility?.() === false) return null; const s = getComputedStyle(el), r = el.getBoundingClientRect(); return s.display === 'none' || s.visibility === 'hidden' || !r.width || !r.height || clipped(el) ? null : r }
 export function look(where = '') {
   const bad = [], $ = (id) => document.getElementById(id), stage = $('stage').getBoundingClientRect()
   const words = (el) => { const range = document.createRange(); range.selectNodeContents(el); return range.getBoundingClientRect() }
