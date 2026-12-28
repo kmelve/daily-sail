@@ -355,6 +355,8 @@ function renderScene() {
   if (!on) return
   const w = course.water, box = $('scene').getBoundingClientRect(), sheet = $('menu').getBoundingClientRect(), beside = sheet.width < box.width * 0.7
   $('flowWord').textContent = w.slack ? 'Current slack' : `Current ${Math.abs(w.v).toFixed(1)} knots`
+  // The two words stand where the wind arrow isn't.
+  $('legend').dataset.at = Math.cos(course.from * Math.PI / 180) < 0.1 ? 'top' : 'foot'
   const st = parseFloat(getComputedStyle($('hud')).paddingTop) || 8, key = $('legend').getBoundingClientRect()
   drawWater($('scene'), { width: box.width, height: box.height, course, keep: [[key.left - box.left - 4, key.top - box.top - 4, key.right - box.left + 4, key.bottom - box.top + 4]], room: { left: beside ? sheet.right - box.left : 0, right: box.width, top: Math.max(0, st - 8), bottom: beside ? box.height : Math.min(box.height, sheet.top - box.top) } })
 }
