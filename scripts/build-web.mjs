@@ -35,7 +35,7 @@ html = swap(html, '<dialog id="book"', `<dialog id="crewBox" aria-labelledby="cr
     <p id="crewSay" role="alert"></p>
   </form>
   <div id="install" hidden>
-    <p>Tap Share, then <strong>Add to Home Screen</strong>, and open Daily sail from there. It fills the screen and sails with no signal. Enter your code there, not here, because it works once.</p>
+    <p>Tap Share, then <strong>Add to Home Screen</strong>, and open Daily sail from there. If you don’t see Share, it’s under the three dots beside the address. The app fills the screen and sails with no signal. Enter your code there, not here, because it works once.</p>
     <button id="crewHere" type="button" class="link">I want to use it in this browser</button>
   </div>
   <div id="crewIs" hidden>
