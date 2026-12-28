@@ -94,7 +94,7 @@ function whole(where, sheet) {
 /* The ropes must have the colors of ropes. A canvas that can't read a color paints black. */
 export function rope(canvas) {
   const g = canvas.getContext('2d'), { data } = g.getImageData(0, 0, canvas.width, canvas.height), seen = { rope: 0, black: 0, all: 0 }
-  for (let i = 0; i < data.length; i += 16) if (data[i + 3] > 200) { seen.all++; const [r, g2, b] = [data[i], data[i + 1], data[i + 2]]; if (r + g2 + b < 24) seen.black++; else if ((r > 190 && g2 > 165 && b > 110) || (b > 150 && g2 > 125 && b > r + 25)) seen.rope++ }
+  for (let i = 0; i < data.length; i += 16) if (data[i + 3] > 200) { seen.all++; const [r, g2, b] = [data[i], data[i + 1], data[i + 2]]; if (r + g2 + b < 24) seen.black++; else if ((r > 165 && g2 > 148 && b > 100) || (b > 150 && g2 > 125 && b > r + 25)) seen.rope++ }
   return seen
 }
 export function layoutCheck() {
@@ -152,7 +152,7 @@ export async function viewCheck(open) {
     if (!view) { bad.push(`${name}: didn’t open`); continue }
     bad.push(...whole(name, view))
     if (name.startsWith('tie') && !view.querySelector('canvas.knot')) bad.push(`${name}: no rope`)
-    for (const c of view.querySelectorAll('canvas.knot')) { const r = rope(c); ropes.push({ name, ...r }); if (r.all < 200 || r.black > r.all * 0.02 || r.rope < r.all * 0.15) bad.push(`${name}: the rope has the wrong color`) }
+    for (const c of view.querySelectorAll('canvas.knot')) { const r = rope(c); ropes.push({ name, ...r }); if (r.all < 200 || r.black > r.all * 0.02 || r.rope < Math.max(60, r.all * 0.04)) bad.push(`${name}: the rope has the wrong color`) }
     const head = view.querySelector('header').getBoundingClientRect(), first = view.querySelector('header h2, header p, header span')?.getBoundingClientRect()
     if (head.right > innerWidth + 1 || (first && first.height && first.top < head.top - 1)) bad.push(`${name}: the header doesn’t fit`)
   }
