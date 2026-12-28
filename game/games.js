@@ -72,6 +72,7 @@ export function createGames(api) {
     waiting = false
     learn(item, ok)
     if (ok) right++; else missed.push(label)
+    api.hear?.(ok ? 'right' : 'wrong')
     say.textContent = text; say.className = ok ? 'yes' : 'no'
     const more = at + 1 < order.length
     const next = button(more ? 'Next' : 'See how you did', () => { at++; if (more) show(); else finish(right, order.length) }, 'main')
@@ -135,6 +136,7 @@ export function createGames(api) {
       tries++
       glow(svg, set.parts[hit], 'other')
       say.className = 'no'; say.textContent = `That’s the ${set.parts[hit].name.toLowerCase()}. ${tries > 1 ? 'Here it is.' : 'Try once more.'}`
+      if (tries === 1) api.hear?.('wrong')
       if (tries > 1) { glow(svg, part, 'found'); reveal.remove(); answer(false, key, `That’s the ${set.parts[hit].name.toLowerCase()}. The ${part.name.toLowerCase()} is lit up now. ${part.what}`, part.name.toLowerCase()) }
     })
   }
@@ -209,10 +211,10 @@ export function createGames(api) {
       const row = el('div', { className: 'choices one' })
       for (const [i, text] of shuffle(step.pick.map((t, i) => [i, t]), Math.random)) row.append(button(text, (e) => {
         if (goal !== null) return
-        if (i !== 0) { e.currentTarget.classList.add('wrong'); e.currentTarget.disabled = true; clean = false; say.className = 'no'; say.textContent = 'Not that way. Try the other.'; return }
+        if (i !== 0) { e.currentTarget.classList.add('wrong'); e.currentTarget.disabled = true; api.hear?.('wrong'); clean = false; say.className = 'no'; say.textContent = 'Not that way. Try the other.'; return }
         if (clean) right++
         for (const b of row.children) b.disabled = true
-        e.currentTarget.classList.add('right'); say.textContent = ''
+        e.currentTarget.classList.add('right'); api.hear?.('right'); say.textContent = ''
         goal = limit()
       }))
       keys.append(row, how)
@@ -224,13 +226,14 @@ export function createGames(api) {
       let best = reach, to = done
       for (let i = Math.floor(done); i <= Math.min(limit(), done + 16); i++) { const p = view.at(i), d = Math.hypot(p[0] - x, p[1] - y) - (i - done) * 0.4; if (d < best) { best = d; to = i } }
       if (to > done) done = to
-      if (done >= limit() - 1.5) { done = limit(); n++; next() }
+      if (done >= limit() - 1.5) { done = limit(); n++; if (n < knot.steps.length) api.hear?.('step'); next() }
     }
     c.addEventListener('pointerdown', (e) => { const r = c.getBoundingClientRect(); if (Math.hypot(view.end[0] - (e.clientX - r.left), view.end[1] - (e.clientY - r.top)) < 72) { held = true; c.setPointerCapture(e.pointerId); follow(e) } })
     c.addEventListener('pointermove', follow)
     for (const t of ['pointerup', 'pointercancel']) c.addEventListener(t, () => { held = false })
     function tied() {
       done = knot.lines[0].length - 1
+      if (!quick) api.hear?.(memory ? 'done' : 'right')
       const all = api.load('tied', {}); all[key] = (all[key] ?? 0) + 1; api.store('tied', all)
       if (!memory) {
         ask.textContent = 'That’s it'; count.textContent = ''; say.textContent = knot.why

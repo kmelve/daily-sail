@@ -1,0 +1,135 @@
+// The sounds: wind, water, the sail and short signals. All made here from noise and tones, so there are no files to load.
+// Nothing is told by sound alone. Every signal also stands on the screen.
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
+
+// Noise with more low tones than high ones, like wind. It loops without a seam.
+function noise(ctx, seconds) {
+  const n = Math.floor(ctx.sampleRate * seconds), fade = Math.floor(n / 8), raw = new Float32Array(n + fade), b = [0, 0, 0]
+  for (let i = 0; i < raw.length; i++) {
+    const w = Math.random() * 2 - 1
+    b[0] = 0.99765 * b[0] + w * 0.099046; b[1] = 0.963 * b[1] + w * 0.2965164; b[2] = 0.57 * b[2] + w * 1.0526913
+    raw[i] = (b[0] + b[1] + b[2] + w * 0.1848) * 0.16
+  }
+  const buffer = ctx.createBuffer(1, n, ctx.sampleRate), d = buffer.getChannelData(0)
+  for (let i = 0; i < n; i++) { const k = i / fade; d[i] = k < 1 ? raw[i] * Math.sqrt(k) + raw[n + i] * Math.sqrt(1 - k) : raw[i] }
+  return buffer
+}
+// Cloth that beats: soft thumps with a rustle, never quite even.
+function cloth(ctx, seconds) {
+  const rate = ctx.sampleRate, n = Math.floor(rate * seconds), buffer = ctx.createBuffer(1, n, rate), d = buffer.getChannelData(0)
+  for (let t = 0, k = 0; t < seconds - 0.02; t += 0.105 + Math.random() * 0.06, k++) {
+    const start = Math.floor(t * rate), force = (k % 2 ? 0.6 : 1) * (0.65 + Math.random() * 0.35), deep = 70 + Math.random() * 35
+    let low = 0
+    for (let i = 0; i < rate * 0.17; i++) {
+      const s = i / rate, rise = Math.min(1, s / 0.006); low += ((Math.random() * 2 - 1) - low) * 0.22
+      d[(start + i) % n] += force * rise * (low * 1.5 * Math.exp(-s / 0.034) + Math.sin(2 * Math.PI * deep * s) * 0.42 * Math.exp(-s / 0.045))
+    }
+  }
+  return buffer
+}
+
+/* What makes the sound, for the live game and for measuring it (tools/sound-check.mjs). */
+export function makeSounds(ctx) {
+  const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g }
+  const filter = (type, f, q, to) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; n.connect(to); return n }
+  const guard = ctx.createDynamicsCompressor(); guard.threshold.value = -12; guard.knee.value = 8; guard.ratio.value = 14; guard.attack.value = 0.003; guard.release.value = 0.18
+  guard.connect(gain(0.84, ctx.destination))   // a browser's compressor turns everything up by itself
+  const all = gain(0.62, guard), bed = gain(0, all), cues = gain(1.45, all), air = noise(ctx, 5), beats = cloth(ctx, 4)
+  const loop = (buffer, to, speed, at) => { const s = ctx.createBufferSource(); s.buffer = buffer; s.loop = true; s.playbackRate.value = speed; s.connect(to); s.start(0, at); return s }
+
+  const windG = gain(0, bed), windF = filter('lowpass', 400, 0.6, windG); loop(air, filter('highpass', 110, 0.5, windF), 1, 0)
+  const singG = gain(0, bed), singF = filter('bandpass', 700, 16, singG); loop(air, singF, 1, 1.3)          // the rigging, from about 14 knots
+  const rushG = gain(0, bed), rushF = filter('bandpass', 900, 0.45, rushG); loop(air, rushF, 1.25, 2.1)     // water along the hull
+  const lapG = gain(0, bed), lapF = filter('bandpass', 330, 1.4, lapG); loop(air, lapF, 0.5, 3.2)          // a slow boat among small waves
+  const flapG = gain(0, bed), flapL = filter('lowpass', 1800, 0.5, flapG), flapH = filter('highpass', 60, 0.5, flapL), flaps = loop(beats, flapH, 1, 0)
+  let t = 0
+  const go = (param, v, quick = 0.12) => param.setTargetAtTime(v, ctx.currentTime, quick)
+
+  return {
+    /* s: { wind: knots over the deck, speed: knots through the water, luff: 0 to 1, chop: 0 to 1 }, or null for silence. dt in seconds. */
+    set(s, dt = 0.05) {
+      if (!s) return go(bed.gain, 0, 0.09)
+      t += dt
+      const w = clamp(s.wind / 26, 0, 1.25), v = clamp(Math.abs(s.speed) / 6.5, 0, 1.2), sway = 1 + 0.16 * Math.sin(t * 0.73) + 0.1 * Math.sin(t * 1.91 + 2)
+      go(bed.gain, 0.62, 0.25)
+      // A flutter at the front edge is light and quick. A sail that flogs is loud and deep. The wind makes room for it, so you hear the moment it stops.
+      const l = clamp((s.luff - 0.06) / 0.94, 0, 1), push = clamp(0.4 + s.wind / 18, 0.4, 1.3), room = 1 - 0.45 * Math.min(1, l * 5)
+      go(windG.gain, (0.05 + 0.7 * w ** 1.35) * sway * room, 0.3); go(windF.frequency, (230 + 1150 * w) * (0.9 + 0.1 * sway), 0.3)
+      go(singG.gain, 0.9 * clamp((s.wind - 14) / 14, 0, 1) ** 1.4 * sway, 0.4); go(singF.frequency, 520 + 420 * w * sway, 0.4)
+      go(rushG.gain, 0.6 * v ** 1.6 * (1 + 0.2 * Math.sin(t * 2.3)) * room, 0.25); go(rushF.frequency, 520 + 800 * v, 0.25)
+      go(lapG.gain, (0.12 + 0.5 * clamp(s.chop ?? 0, 0, 1)) * (0.35 + 0.65 * Math.max(0, Math.sin(t * 2.6) * Math.sin(t * 0.9 + 1))), 0.1)
+      go(flapG.gain, l ? (1.15 + 0.85 * l) * Math.min(1, 0.45 + l * 3) * push : 0, 0.07); go(flapH.frequency, 420 - 370 * l, 0.1); go(flapL.frequency, 2600 - 1100 * l, 0.1)
+      go(flaps.playbackRate, clamp(0.72 + s.wind / 32 + 0.18 * (1 - l), 0.7, 1.5), 0.2)
+    },
+    /* A short signal by name. */
+    hit(name, at = ctx.currentTime + 0.01) {
+      const tone = (f, when, long, loud, type = 'sine', to = f) => {
+        const o = ctx.createOscillator(), g = gain(0, cues); o.type = type; o.frequency.setValueAtTime(f, at + when); if (to !== f) o.frequency.exponentialRampToValueAtTime(to, at + when + long * 0.6)
+        g.gain.setValueAtTime(0, at + when); g.gain.linearRampToValueAtTime(loud, at + when + 0.006); g.gain.exponentialRampToValueAtTime(0.0004, at + when + long)
+        o.connect(g); o.start(at + when); o.stop(at + when + long + 0.02)
+      }
+      const puff = (f, when, long, loud, q = 0.7, rise = 0.004, kind = 'bandpass', to = f) => {
+        const s = ctx.createBufferSource(), g = gain(0, cues), n = filter(kind, f, q, g); s.buffer = air
+        n.frequency.setValueAtTime(f, at + when); if (to !== f) n.frequency.exponentialRampToValueAtTime(to, at + when + long)
+        g.gain.setValueAtTime(0, at + when); g.gain.linearRampToValueAtTime(loud, at + when + rise); g.gain.exponentialRampToValueAtTime(0.0004, at + when + Math.max(long, rise + 0.02))
+        s.connect(n); s.start(at + when, Math.random() * 4, long + 0.05)
+      }
+      const bell = (when, loud = 1) => { for (const [k, long, part] of [[1, 1.5, 0.2], [2.01, 0.9, 0.1], [2.76, 0.6, 0.09], [5.4, 0.18, 0.05]]) tone(990 * k, when, long, part * loud) }
+      ;({
+        mark: () => bell(0), done: () => { bell(0); bell(0.24, 0.9) },
+        right: () => { tone(659, 0, 0.22, 0.24, 'triangle'); tone(988, 0.1, 0.4, 0.25, 'triangle') },
+        wrong: () => { tone(330, 0, 0.15, 0.3, 'triangle', 262); tone(277, 0.13, 0.22, 0.3, 'triangle', 220); puff(700, 0, 0.04, 0.4); puff(620, 0.13, 0.04, 0.36) },
+        step: () => tone(784, 0, 0.3, 0.24, 'triangle'),
+        click: () => { const f = 2300 + Math.random() * 500; puff(f, 0, 0.026, 1.5, 3, 0.001); puff(f * 0.5, 0.012, 0.03, 0.8, 2, 0.001) },   // a winch, hauling in
+        rope: () => puff(1000, 0, 0.13, 0.32, 0.8, 0.03),                                                                                  // the sheet running out
+        swing: () => { puff(300, 0, 0.42, 0.75, 0.8, 0.2, 'bandpass', 700); tone(110, 0.34, 0.22, 0.4, 'triangle', 70); puff(800, 0.34, 0.11, 1.1) },
+        slam: () => { puff(400, 0, 0.26, 1, 0.8, 0.14, 'bandpass', 900); for (const [w, l] of [[0.2, 1], [0.37, 0.45], [0.5, 0.25]]) { tone(120, w, 0.26, 0.45 * l, 'triangle', 60); puff(1000, w, 0.14, 1.7 * l) } },
+        ground: () => { puff(190, 0, 0.8, 0.9, 0.8, 0.08); tone(98, 0, 0.5, 0.35, 'triangle', 55); puff(560, 0.05, 0.8, 1, 0.9, 0.1) },
+      })[name]?.()
+    },
+  }
+}
+
+/* The live sound. Browsers allow it only after a tap or a key, and it sleeps whenever nothing should be heard. */
+export function createSound({ on = true, able = true } = {}) {
+  const Make = globalThis.AudioContext ?? globalThis.webkitAudioContext
+  let ctx = null, kit = null, playing = false, idle = 0, beat = 0, checking = 0
+  const awake = () => ctx?.state === 'running'
+  const sleep = (after) => { clearTimeout(idle); idle = setTimeout(() => { if (!playing && ctx?.state === 'running') ctx.suspend().catch(() => {}) }, after) }
+  function open() {
+    // On an iPhone this is the kind of sound that the silent switch mutes and that lets your music go on.
+    try { if (navigator.audioSession) navigator.audioSession.type = 'ambient' } catch { /* an older iPhone does the same by itself */ }
+    try { ctx = new Make({ latencyHint: 'interactive' }); kit = makeSounds(ctx) } catch (e) { console.warn('Sound', e); ctx = kit = null; able = false }
+  }
+  // After a call or a locked screen, iOS can say that sound runs while its clock stands still. Then only a new start helps.
+  function check() {
+    clearTimeout(checking); const was = ctx?.currentTime, one = ctx
+    checking = setTimeout(() => { if (one && ctx === one && !document.hidden && ctx.state === 'running' && ctx.currentTime === was) { one.close().catch(() => {}); open(); ctx?.resume().catch(() => {}) } }, 500)
+  }
+  function wake() {
+    if (!on || !able || !Make || document.hidden) return false
+    if (!ctx || ctx.state === 'closed') open()
+    if (!ctx) return false
+    if (ctx.state !== 'running') { ctx.resume().catch(() => {}); check() }
+    if (!playing) sleep(2500)
+    return true
+  }
+  if (able) {
+    for (const type of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(type, () => { if (on && !awake()) wake() }, { capture: true, passive: true })
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { playing = false; clearTimeout(idle); ctx?.suspend().catch(() => {}) } })
+  }
+  return {
+    get on() { return on },
+    turn(to) { on = to; if (to) { if (wake()) this.play('right') } else { playing = false; kit?.set(null); sleep(300) } },
+    /* Called every frame. s is null whenever the boat isn't being sailed. */
+    sail(s, dt) {
+      if (!on || !kit) return
+      if (!s) { if (playing) { playing = false; kit.set(null); sleep(1600) } return }
+      if (!playing) { playing = true; clearTimeout(idle); if (!awake()) wake() }
+      if ((beat += dt) < 0.05) return
+      if (awake()) kit.set(s, beat); beat = 0
+    },
+    play(name) { if (wake()) kit.hit(name) },
+    state: () => !Make ? 'This browser has none' : !on ? 'Off' : !ctx ? 'Starts with your first tap' : awake() ? 'On and running' : 'On and resting',
+  }
+}
