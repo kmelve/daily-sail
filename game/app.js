@@ -16,9 +16,11 @@ const el = (tag, props = {}, ...kids) => {
   node.append(...kids)
   return node
 }
+// ?check on the address runs the checks. ?check=walk goes through everything and saves nothing.
+const asks = new URLSearchParams(location.search).get('check'), walks = !!asks?.includes('walk')
 const store = {
   get(key, or) { try { return JSON.parse(localStorage.getItem('daily-sail-' + key)) ?? or } catch { return or } },
-  set(key, value) { try { localStorage.setItem('daily-sail-' + key, JSON.stringify(value)) } catch { /* private window */ } },
+  set(key, value) { if (!walks) try { localStorage.setItem('daily-sail-' + key, JSON.stringify(value)) } catch { /* private window */ } },
 }
 // The same files run as a page in Claude and as an app of their own. The app brings its own log and wind.
 const app = window.dailySail ?? null, bridge = app ?? window.claude
@@ -593,6 +595,7 @@ function ask() {
   const order = choices.map((c, i) => [c, i]).sort((a, b) => S.seeded(today + a[0])() - S.seeded(today + b[0])())
   $('answers').replaceChildren(...order.map(([text, i], n) => {
     const b = el('button', { type: 'button', id: 'answer-' + n, textContent: text })
+    if (walks && i === 0) b.dataset.right = ''
     b.onclick = () => {
       if (i !== 0) { b.className = 'wrong'; b.disabled = true; $('why').textContent = 'Not that one. Try again.'; return }
       b.className = 'right'
@@ -732,7 +735,6 @@ function dropDeck(why) {
 }
 /* The 3D water is made ready behind the start screen, so a lesson opens in it at once. */
 let water3d = '', loaded = 0, scene = null
-const asks = new URLSearchParams(location.search).get('check')
 const wants3d = () => store.get('opens', '3d') === '3d' && store.get('tries3d', 0) < 3
 function showWater() {
   if (deck) { stage.dataset.view = 'water'; deck.settle(); setView(); return }
@@ -743,7 +745,7 @@ async function loadWater() {
   deckLoading = true; water3d = ''; setView()
   store.set('tries3d', store.get('tries3d', 0) + 1)   // back to nought once it has sailed a while
   try {
-    const { createDeck } = await import(asks === 'water' ? './bench-deck.js' : './deck.js')
+    const { createDeck } = asks?.includes('water') ? await import('/bench-deck.js') : await import('./deck.js')
     await new Promise((r) => setTimeout(r, 30))
     const sea = $('sea'), made = await createDeck(sea, { small, kept: store.get('sharp', null), keep: (s) => store.set('sharp', s) })
     sea.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (deck) dropDeck('The 3D view stopped, so you’re back on the chart.') })
@@ -912,7 +914,7 @@ function frame(now) {
 }
 
 setCourse(); renderIdeas(); renderPicks(); renderLog(); setState('menu'); demo(); renderMenu()
-connect()
+if (!walks) connect()
 if (!app) window.claude?.use?.('mcp').then((m) => { mcp = m; if (state === 'menu') renderMenu(); windNow() }, () => {})
 else windNow()
 window.claude?.hot?.snapshot?.(() => ({ who, place }))
@@ -939,8 +941,30 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && st
 if (wants3d()) loadWater()
 // ?check on the address: measure this window now, open every view, and write what was found on the page. ?check=open only lets the bench open a game.
 if (asks !== null) window.openGame = (...what) => games.open(...what)
-if (asks !== null && asks !== 'open' && asks !== 'water') setTimeout(async () => {
+if (asks !== null && !/open|water|walk/.test(asks)) setTimeout(async () => {
   const found = layoutCheck(), views = await viewCheck([['lesson book', openBook], ...TIES.map((k) => ['tie ' + k, () => games.open('tie', k)]), ...GAMES.filter((g) => g.key !== 'tie').map((g) => [g.key, () => games.open(g.key)])])
   const report = { ...found, ropes: views.ropes, failures: [...found.failures, ...views.failures], stats: deck?.stats() ?? null }
   document.body.append(el('pre', { id: 'report', textContent: JSON.stringify(report, null, 1), style: 'white-space:pre-wrap;padding:16px' }))
 }, 1500)
+if (walks) {
+  // What the walk in walk.js needs to go everywhere. Texts that depend on the boat are read from the lessons themselves.
+  const said = (f) => f ? [...String(f).matchAll(/'((?:[^'\\]|\\.){18,})'/g)].map((m) => m[1]) : [], first = today
+  const daily = Array.from({ length: 7 }, (_, d) => d), set = (what) => { mode = what; hourAt = 0; call = null; setCourse(); demo(); renderMenu() }
+  const go = (key) => { setState('menu'); if (key === 'real') set('real'); else if (key.startsWith('day')) { refreshDay(shift(first, +key.slice(3) || 0)); set('daily') } else { lessonKey = key; set('learn') } }
+  window.tour = {
+    lessons: LESSONS.map((l) => l.key), knots: TIES,
+    who(name) { who = name; setState('menu'); setCourse(); renderMenu() },
+    show(what) { setState('menu'); set(what) }, state: setState,
+    pick: go, day: (d) => refreshDay(shift(first, d)),
+    wind(kn) { setState('menu'); mode = 'real'; useForecast(C.byHand(kn, 247.5, Date.now())) },
+    get asks() { return [...LESSONS.map((l) => l.key), ...daily.map((d) => 'day' + d), 'real'].map((k) => { go(k); return [k, QUESTIONS[course.key].length] }) },
+    sail(key) {
+      go(key === 'daily' ? 'day0' : key); setCourse(); stageCourse = course; place0(); applyOptions(); resetCall(); renderAct(); renderTask(); setState('race'); hud()
+      const steps = course.steps ?? []
+      return { steps: steps.map((s) => s.say), tips: [...new Set([...steps.flatMap((s) => [...said(s.tip), ...said(s.fail)]), ...(key === 'steer' || key === 'daily' ? said(S.coach) : [])])] }
+    },
+    done(key, n) { go(key); setCourse(); stageCourse = course; place0(); boat.t = 252; boat.tacks = 3; asked = n; finish() },
+    ...games.tour(),
+  }
+  import('./walk.js')
+}

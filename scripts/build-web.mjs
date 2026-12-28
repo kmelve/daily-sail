@@ -69,7 +69,6 @@ writeFileSync(join(out, 'app.css'), `/* Only in the app: the crew code, and room
 #install{display:grid;gap:10px;max-width:460px;justify-items:start}#install[hidden]{display:none}#crewNew:empty{display:none}#crewNew{display:grid;gap:8px;max-width:460px;overflow-wrap:anywhere}#crewNew strong{font:600 26px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.06em}
 #version button{font:inherit;color:inherit;min-height:44px;padding:0;border:0;margin:0}
 #crewBox:not(:has(>:not([hidden]))){display:none}
-@media(display-mode:standalone){#stage:not([data-state=race]):not([data-state=paused]){height:max(600px,92dvh)}}
 `)
 writeFileSync(join(out, 'manifest.webmanifest'), JSON.stringify({
   id: '/', name: 'Daily sail', short_name: 'Daily sail', description: 'A daily sailing game for two.', start_url: '/', scope: '/', display: 'standalone', orientation: 'any', background_color: '#0f3a58', theme_color: '#0f3a58',

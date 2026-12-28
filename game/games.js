@@ -24,7 +24,7 @@ const button = (text, onclick, cls = '') => el('button', { type: 'button', textC
 // api: { today, who, played, rival, save, seeded, load, store }
 export function createGames(api) {
   const box = $('play'), title = $('playTitle'), count = $('playCount'), ask = $('playAsk'), art = $('playArt'), say = $('playSay'), keys = $('playKeys')
-  let game, order, at, right, missed, began, round = {}, stop = () => {}, waiting = false
+  let game, order, at, right, missed, began, round = {}, stop = () => {}, waiting = false, quick = false
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   const shuffle = (list, random) => list.map((v) => [random(), v]).sort((a, b) => a[0] - b[0]).map((v) => v[1])
   const skills = () => api.load('skills', {})
@@ -39,7 +39,7 @@ export function createGames(api) {
   }
   function learn(item, ok) { const s = skills(); s[id(item)] = ok ? Math.min(6, (s[id(item)] ?? 1) + 1) : 0; api.store('skills', s) }
 
-  function open(key, option) {
+  function open(key, option, only) {
     stop(); stop = () => {}
     game = key
     if (!box.open) box.showModal()
@@ -57,6 +57,7 @@ export function createGames(api) {
     }
     if (key === 'rules') order = choose([...MEETINGS, 'tacks', 'same'].map((kind, n) => ({ kind, n })), (m) => m.kind, 6)
     if (key === 'quiz') order = choose(QUIZ, (q) => q[0], 6)
+    if (only) order = [only]
     show()
   }
   function clear() { stop(); stop = () => {}; art.replaceChildren(); keys.replaceChildren(); say.textContent = ''; say.className = ''; ask.textContent = '' }
@@ -184,7 +185,7 @@ export function createGames(api) {
       if (!live) return
       const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now
       if (goal !== null) {
-        done = calm ? goal : Math.min(goal, done + 46 * dt)
+        done = calm || quick ? goal : Math.min(goal, done + 46 * dt)
         if (done >= goal) { goal = null; n++; next() }
       }
       paint()
@@ -289,5 +290,36 @@ export function createGames(api) {
 
   $('playClose').onclick = () => box.close()
   box.addEventListener('close', () => { if (box.open) return; stop(); stop = () => {}; api.closed() })
-  return { open }
+  // For the walk through everything in walk.js: each question by itself, and a way to answer it.
+  const tour = () => {
+    quick = true
+    const items = {
+      parts: SETS.flatMap((set) => Object.keys(set.parts).flatMap((key) => [false, true].map((name) => ({ set, key, name })))),
+      spot: [...[...TIES, 'overhand'].map((see) => ({ see })), ...TIES.map((need) => ({ need })), { pair: true }],
+      rules: [...MEETINGS, 'tacks', 'same'].map((kind, n) => ({ kind, n })), quiz: QUIZ,
+    }
+    const label = (key, i) => key === 'parts' ? `${i.key}${i.name ? ' to name' : ''}` : key === 'spot' ? i.see ?? i.need ?? 'pair' : key === 'rules' ? i.kind + i.n : i[0]
+    return {
+      open: (key) => open(key), tie: (key, memory) => { open('tie', key); tie(key, memory) },
+      games: () => Object.entries(items).flatMap(([key, list]) => list.map((item) => ({ key, item, name: label(key, item), go: () => open(key, null, item) }))),
+      // Presses a wrong answer, or the right one. False when there is nothing to answer.
+      answer(item, wrong) {
+        if (!waiting) return false
+        const list = [...art.querySelectorAll('.pictures button'), ...keys.querySelectorAll('.choices button')]
+        if (!list.length) { // a part to tap on the drawing: tap other parts until it says where, or tap the part itself
+          const { set, key } = order[at], svg = art.querySelector('svg'), r = svg.getBoundingClientRect(), k = Math.min(r.width / 400, r.height / 500)
+          for (let turn = 0; turn < 2 && waiting; turn++) search: for (let y = 6; y < 500; y += 7) for (let x = 6; x < 400; x += 7) {
+            const hit = tapped(set.parts, key, x, y); if (!hit || (hit === key) === wrong) continue
+            svg.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: r.left + (r.width - 400 * k) / 2 + x * k, clientY: r.top + (r.height - 500 * k) / 2 + y * k })); break search
+          }
+          return !waiting
+        }
+        const good = order[at], isRight = game === 'quiz' ? '0' : game === 'parts' ? good.key : game === 'spot' ? good.see ?? good.need ?? 'square' : null
+        if (isRight !== null) list.find((b) => (b.dataset.key === isRight) !== wrong).click()
+        else list[wrong ? list.length - 1 : 0].click()   // who gives way: any answer shows the same two lines
+        return !waiting
+      },
+    }
+  }
+  return { open, tour }
 }

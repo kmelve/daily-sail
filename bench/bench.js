@@ -11,7 +11,7 @@ const cases = q.get('c') ? q.get('c').split('~').map((x) => x.split('!')) : (q.g
 await Promise.all(cases.map(async ([size, steps = '']) => {
   const [w, h] = size.split('x').map(Number), box = document.createElement('div'), f = document.createElement('iframe'); f.inert = true
   box.style.cssText = `width:${w * k}px;height:${h * k}px;overflow:hidden`; f.style.cssText = `width:${w}px;height:${h}px;transform:scale(${k});transform-origin:0 0`
-  f.src = '/' + (q.get('page') ?? (steps.includes('game:') ? '?check=open' : q.has('water') ? '?check=water' : '')); box.attachShadow({ mode: 'closed' }).append(f); document.getElementById('w').append(box); await new Promise((r) => { f.onload = r })
+  f.src = '/' + (q.get('page') ?? (q.has('walk') ? '?check=walk,water' : null) ?? (steps.includes('game:') ? '?check=open' : q.has('water') ? '?check=water' : '')); box.attachShadow({ mode: 'closed' }).append(f); document.getElementById('w').append(box); await new Promise((r) => { f.onload = r })
   const W = f.contentWindow, D = f.contentDocument, R = D.documentElement, up = h > w
   W.addEventListener('error', (e) => say(size + ' error ' + e.message))
   const s = D.createElement('style')
@@ -20,6 +20,13 @@ await Promise.all(cases.map(async ([size, steps = '']) => {
   if (q.get('theme')) R.dataset.theme = q.get('theme')
   await wait(900); await D.fonts.ready
   if (q.get('check')) { const r = W.layoutCheck(); say(`${r.size}: ${r.states} states, ${r.failures.length} failures`); for (const x of r.failures.slice(0, +(q.get('n') ?? 12))) say('   ' + x) }
+  // &walk=1 opens and answers everything. walk=done,games takes only those parts. &app=1 as on the Home Screen, &text=1.3 larger letters.
+  if (q.has('walk')) {
+    for (let i = 0; i < 100 && !(W.walkCheck && W.tour); i++) await wait(100)
+    if (q.has('app')) W.walkCheck.installed(true); if (q.has('text')) W.walkCheck.larger(+q.get('text'))
+    f.inert = false; await wait(1200)
+    try { const r = await W.walkCheck.walk({ only: q.get('walk') === '1' ? '' : q.get('walk'), n: +(q.get('n') ?? 12) }); say(`${r.size}: ${r.places} places, ${r.panels} panels, ${r.questions} questions, ${r.wrong} wrong answers, ${r.count} failures`); for (const x of r.failures) say('   ' + x) } catch (e) { say(size + ' walk stopped: ' + e.stack) }
+  }
   for (const step of steps.split('|').filter(Boolean)) {
     const [kind, ...r] = step.split(':'), v = r.join(':'), one = () => D.querySelector(v)
     try {
