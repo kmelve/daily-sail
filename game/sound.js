@@ -33,7 +33,7 @@ export function makeSounds(ctx) {
   const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g }
   const filter = (type, f, q, to) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; n.connect(to); return n }
   const guard = ctx.createDynamicsCompressor(); guard.threshold.value = -12; guard.knee.value = 8; guard.ratio.value = 14; guard.attack.value = 0.003; guard.release.value = 0.18
-  guard.connect(gain(0.84, ctx.destination))   // a browser's compressor turns everything up by itself
+  const out = gain(0.84, ctx.destination); guard.connect(out)   // a browser's compressor turns everything up by itself
   const all = gain(0.62, guard), bed = gain(0, all), cues = gain(1.45, all), air = noise(ctx, 5), beats = cloth(ctx, 4)
   const loop = (buffer, to, speed, at) => { const s = ctx.createBufferSource(); s.buffer = buffer; s.loop = true; s.playbackRate.value = speed; s.connect(to); s.start(0, at); return s }
 
@@ -46,6 +46,7 @@ export function makeSounds(ctx) {
   const go = (param, v, quick = 0.12) => param.setTargetAtTime(v, ctx.currentTime, quick)
 
   return {
+    out,
     /* s: { wind: knots over the deck, speed: knots through the water, luff: 0 to 1, chop: 0 to 1 }, or null for silence. dt in seconds. */
     set(s, dt = 0.05) {
       if (!s) return go(bed.gain, 0, 0.09)
@@ -93,13 +94,13 @@ export function makeSounds(ctx) {
 /* The live sound. Browsers allow it only after a tap or a key, and it sleeps whenever nothing should be heard. */
 export function createSound({ on = true, able = true } = {}) {
   const Make = globalThis.AudioContext ?? globalThis.webkitAudioContext
-  let ctx = null, kit = null, playing = false, idle = 0, beat = 0, checking = 0
+  let ctx = null, kit = null, ear = null, heard = new Float32Array(1024), peak = 0, playing = false, idle = 0, beat = 0, checking = 0
   const awake = () => ctx?.state === 'running'
   const sleep = (after) => { clearTimeout(idle); idle = setTimeout(() => { if (!playing && ctx?.state === 'running') ctx.suspend().catch(() => {}) }, after) }
   function open() {
     // On an iPhone this is the kind of sound that the silent switch mutes and that lets your music go on.
     try { if (navigator.audioSession) navigator.audioSession.type = 'ambient' } catch { /* an older iPhone does the same by itself */ }
-    try { ctx = new Make({ latencyHint: 'interactive' }); kit = makeSounds(ctx) } catch (e) { console.warn('Sound', e); ctx = kit = null; able = false }
+    try { ctx = new Make({ latencyHint: 'interactive' }); kit = makeSounds(ctx); ear = ctx.createAnalyser(); ear.fftSize = 1024; kit.out.connect(ear) } catch (e) { console.warn('Sound', e); ctx = kit = null; able = false }
   }
   // After a call or a locked screen, iOS can say that sound runs while its clock stands still. Then only a new start helps.
   function check() {
@@ -127,9 +128,10 @@ export function createSound({ on = true, able = true } = {}) {
       if (!s) { if (playing) { playing = false; kit.set(null); sleep(1600) } return }
       if (!playing) { playing = true; clearTimeout(idle); if (!awake()) wake() }
       if ((beat += dt) < 0.05) return
-      if (awake()) kit.set(s, beat); beat = 0
+      if (awake()) { kit.set(s, beat); ear.getFloatTimeDomainData(heard); for (const v of heard) peak = Math.max(peak, Math.abs(v)) }
+      beat = 0
     },
     play(name) { if (wake()) kit.hit(name) },
-    state: () => !Make ? 'This browser has none' : !on ? 'Off' : !ctx ? 'Starts with your first tap' : awake() ? 'On and running' : 'On and resting',
+    state: () => !Make ? 'This browser has none' : !on ? 'Off' : !ctx?.currentTime ? 'On, but not started yet' : `On, ${Math.round(ctx.currentTime)} seconds so far${peak > 0.003 ? '' : ', nothing heard yet'}`,
   }
 }
