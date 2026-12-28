@@ -118,8 +118,8 @@ export async function walk({ only = '', n = Infinity } = {}) {
     const box = $('crewBox'), boxes = ['crew', 'install', 'crewIs'].map($).filter(Boolean), were = boxes.map((b) => b.hidden)
     if (box) {
       $('crewOpen').click(); await at('Sign in', box)
-      $('crewSay').textContent = 'That code isn’t right, or it was used already. A phone that’s signed in can make a new one, under Phones and Claude.'
-      $('crewWho').textContent = 'This phone sails as Olga.'; $('crewNew').innerHTML = '<strong>ABCD-EFGH-JKLM</strong><p>It works once, within 15 minutes, and signs in as Olga.</p><p>In Claude, add a custom connector with https://daily-sail.vercel.app/mcp and enter the code there.</p>'
+      $('crewSay').textContent = 'That code isn’t right, or it was used already. A phone or computer that’s signed in as you can make a new one, under Phones and Claude.'
+      $('crewWho').textContent = 'This phone sails as Olga.'; $('crewNew').innerHTML = '<strong>ABCD-EFGH-JKLM</strong><p>It works once, within 10 minutes, and signs in as Olga.</p><p>In Claude, add a custom connector with https://daily-sail.vercel.app/mcp and enter the code there.</p>'
       for (const b of boxes) { for (const o of boxes) o.hidden = o !== b; saw.panels++; await at(`Sign in, #${b.id}`, box) }
       boxes.forEach((b, i) => { b.hidden = were[i] }); $('crewSay').textContent = $('crewNew').textContent = ''; box.close()
     }

@@ -13,5 +13,7 @@ echo "5 Olga's second phone, in Safari"; SAFARI=1 $P $D/p.json here,joinfrom:$D/
 echo "6 it reopens in Safari"; SAFARI=1 $P $D/p.json lines
 echo "7 Olga offline";        $P $D/o.json offline,did,lines,queue,more
 echo "8 Olga back online";    $P $D/o.json offline,online,wait:900,lines,queue
-echo "9 Knut reopens";        $P $D/k.json lines,leave
+echo "9 Olga uses Knut's phone, then Knut again: Knut's entry still gets through"; $P $D/k.json who:olga,did,queue,lines,who:knut,did,did,wait:600,queue,lines
+echo "10 Knut's phone forgets the sign-in"; $P $D/k.json out,did,lines,queue
+echo "11 Knut reopens";       $P $D/k.json lines,leave
 kill $A $B; tail -3 $D/eve.log

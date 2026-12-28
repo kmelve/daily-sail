@@ -89,21 +89,27 @@ function save(id, entry) {
   renderLog(); renderPicks()
   flush()
 }
-function keep() { store.set('log', [...log]); store.set('queue', [...queue]) }
+// What waits goes first, so it still fits if the phone's storage for the app runs full. A lap's track is only for racing
+// it the same day, and it is by far the biggest part, so older ones stay in the shared log and not on the phone.
+function keep() {
+  store.set('queue', [...queue])
+  const old = shift(today, -2)
+  if (db) for (const [id, e] of log) if (e.track && e.date < old && !queue.has(id)) { const { track, ...rest } = e; log.set(id, rest) }
+  store.set('log', [...log])
+}
+const declined = new Map()   // what the log won't take. It's tried again when the app opens, not every minute.
 async function flush() {
-  if (!db || flushing || !queue.size) return
+  const waiting = [...queue].filter(([id, entry]) => !declined.has(id) || declined.get(id) !== entry)
+  if (!db || flushing || !waiting.length) return
   flushing = true
-  try {
-    for (const [id, entry] of [...queue]) {
-      const ref = db.doc('log/' + id)
-      if (entry) await ref.set(entry); else await ref.delete()
-      if (queue.get(id) === entry) queue.delete(id)
-      canSave = 'yes'
-    }
-  } catch (e) {
-    canSave = e?.code === 'invalid_argument' ? 'no' : 'later'
-  }
+  // All at once, and each by itself: one entry the log won't take never holds up the ones behind it.
+  const codes = await Promise.all(waiting.map(async ([id, entry]) => {
+    const ref = db.doc('log/' + id)
+    try { await (entry ? ref.set(entry) : ref.delete()); if (queue.get(id) === entry) queue.delete(id); return 'yes' } catch (e) { if (e?.code === 'invalid_argument') declined.set(id, entry); return e?.code ?? 'later' }
+  }))
+  canSave = codes.includes('join') ? 'device' : codes.some((c) => c !== 'yes' && c !== 'invalid_argument') ? 'later' : [...queue.keys()].some((id) => declined.has(id)) ? 'no' : 'yes'
   flushing = false
+  if (canSave === 'yes' || canSave === 'no') flush()   // whatever came in meanwhile
   keep(); renderSaving()
 }
 async function connect() {
@@ -121,7 +127,7 @@ async function connect() {
     keep(); renderLog(); renderPicks()
     if (state === 'menu' && modeNow() === 'learn' && !picked && nextLesson() !== lessonKey) { lessonKey = null; setCourse(); demo() }
     renderMenu()
-  }, () => { canSave = 'later'; renderSaving() })
+  }, (e) => { canSave = e?.code === 'join' ? 'device' : 'later'; renderSaving() })
   flush()
   // The forecast one phone fetched serves the other too.
   db.collection('conditions').onSnapshot((snap) => {

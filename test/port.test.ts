@@ -1,0 +1,42 @@
+// The phone's side of the shared log, against a server that can refuse, hang or forget who you are.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import vm from "node:vm";
+
+function phone(kept: Record<string, unknown> = {}) {
+  const ls = new Map(Object.entries(kept).map(([k, v]) => ["daily-sail-" + k, JSON.stringify(v)])), sent: any[][] = [], server = { answer: (path: string, body: any): any => ({ rev: 1, changes: [], refused: [] }), signals: [] as unknown[] };
+  const part = (): any => new Proxy(function () {} as any, { get: (t, k) => (k in t ? t[k] : k === "dataset" ? { state: "menu" } : ""), set: (t, k, v) => ((t[k] = v), true) }), parts = new Map<string, any>();
+  const window: any = {}, on: Record<string, (() => void)[]> = {};
+  vm.runInNewContext(readFileSync(join(import.meta.dirname, "../app/port.js"), "utf8"), {
+    window, navigator: { onLine: true }, location: { reload() {} }, console, setInterval() {}, AbortSignal, addEventListener: (k: string, f: () => void) => (on[k] ??= []).push(f),
+    localStorage: { getItem: (k: string) => ls.get(k) ?? null, setItem: (k: string, v: string) => void ls.set(k, v) },
+    document: { hidden: false, addEventListener() {}, getElementById: (id: string) => parts.get(id) ?? parts.set(id, part()).get(id) },
+    fetch: async (path: string, o: any = {}) => { const body = o.body && JSON.parse(o.body); if (body?.changes) sent.push(body.changes); server.signals.push([path, !!o.signal]); const r = server.answer(path, body); return { ok: !r.error, status: r.status ?? (r.error ? 400 : 200), json: async () => r }; },
+  });
+  return { sail: window.dailySail, ls: (k: string) => JSON.parse(ls.get("daily-sail-" + k) ?? "null"), sent, server };
+}
+const lap = (date: string, who = "knut") => ({ date, who, kind: "lap", ms: 90_000, track: Array.from({ length: 900 }, (_, i) => i) });
+
+test("a week of entries goes in two requests, and one refusal stops nothing", async () => {
+  const p = phone({ crew: "knut" }), db = await p.sail.use("db"); p.server.answer = (_, b) => ({ refused: b.changes.filter((c: any) => c.id.endsWith("olga")).map((c: any) => ({ id: c.id })) });
+  const ids = Array.from({ length: 30 }, (_, i) => `2026-12-${String(i + 1).padStart(2, "0")}-x-${i === 3 ? "olga" : "knut"}`);
+  const got = await Promise.allSettled(ids.map((id) => db.doc("log/" + id).set({ date: id.slice(0, 10) })));
+  assert.deepEqual(p.sent.map((s) => s.length), [20, 10]); assert.deepEqual(got.flatMap((r, i) => (r.status === "rejected" ? [[i, r.reason.code]] : [])), [[3, "invalid_argument"]]);
+});
+
+test("with no signal nothing counts as saved, and a phone that was signed out says so", async () => {
+  const p = phone({ crew: "knut", rev: 7 }), db = await p.sail.use("db"); p.server.answer = () => { throw new TypeError("Load failed"); };
+  await assert.rejects(db.doc("log/2026-12-28-x-knut").set({}), { code: "offline" });
+  p.server.answer = () => ({ error: "join", status: 401 }); await assert.rejects(db.doc("log/2026-12-28-x-knut").set({}), { code: "join" });
+  assert.equal(p.ls("crew"), null); assert.match(p.sail.saving.device, /signed out/); assert.equal(await p.sail.use("db"), null);
+});
+
+test("the phone keeps old laps without their tracks, and a hanging request ends", async () => {
+  const today = new Date().toISOString().slice(0, 10), p = phone({ crew: "knut" }), db = await p.sail.use("db");
+  p.server.answer = () => ({ rev: 2, changes: [{ id: "2026-01-01-lap-knut", entry: lap("2026-01-01") }, { id: today + "-lap-olga", entry: lap(today, "olga") }] });
+  await new Promise((r) => db.collection("log").onSnapshot((s: any) => { if (!s.metadata.fromCache) r(0); }, () => {}));
+  const kept = new Map<string, any>(p.ls("shared")); assert.equal(kept.get("2026-01-01-lap-knut").track, undefined); assert.equal(kept.get("2026-01-01-lap-knut").ms, 90_000); assert.equal(kept.get(today + "-lap-olga").track.length, 900);
+  assert.ok(p.server.signals.every((s: any) => s[1]), "every request has an end");
+});
