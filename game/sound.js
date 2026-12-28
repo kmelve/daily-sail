@@ -84,7 +84,7 @@ export function makeSounds(ctx) {
         click: () => { const f = 2300 + Math.random() * 500; puff(f, 0, 0.026, 1.5, 3, 0.001); puff(f * 0.5, 0.012, 0.03, 0.8, 2, 0.001) },   // a winch, hauling in
         rope: () => puff(1000, 0, 0.13, 0.32, 0.8, 0.03),                                                                                  // the sheet running out
         swing: () => { puff(300, 0, 0.42, 0.75, 0.8, 0.2, 'bandpass', 700); tone(110, 0.34, 0.22, 0.4, 'triangle', 70); puff(800, 0.34, 0.11, 1.1) },
-        slam: () => { puff(400, 0, 0.26, 1, 0.8, 0.14, 'bandpass', 900); for (const [w, l] of [[0.2, 1], [0.37, 0.45], [0.5, 0.25]]) { tone(120, w, 0.26, 0.45 * l, 'triangle', 60); puff(1000, w, 0.14, 1.7 * l) } },
+        slam: () => { puff(400, 0, 0.26, 1, 0.8, 0.14, 'bandpass', 900); for (const [w, l] of [[0.2, 1], [0.37, 0.45], [0.5, 0.25]]) { tone(120, w, 0.26, 0.38 * l, 'triangle', 60); puff(1000, w, 0.14, 1.35 * l) } },
         ground: () => { puff(190, 0, 0.8, 0.9, 0.8, 0.08); tone(98, 0, 0.5, 0.35, 'triangle', 55); puff(560, 0.05, 0.8, 1, 0.9, 0.1) },
       })[name]?.()
     },
@@ -92,14 +92,16 @@ export function makeSounds(ctx) {
 }
 
 /* The live sound. Browsers allow it only after a tap or a key, and it sleeps whenever nothing should be heard. */
-export function createSound({ on = true, able = true } = {}) {
+export function createSound({ on = true, loud = false, able = true } = {}) {
   const Make = globalThis.AudioContext ?? globalThis.webkitAudioContext
-  let ctx = null, kit = null, ear = null, heard = new Float32Array(1024), peak = 0, playing = false, idle = 0, beat = 0, checking = 0
+  let ctx = null, kit = null, ear = null, heard = new Float32Array(1024), peak = 0, playing = false, idle = 0, beat = 0, checking = 0, held = false
   const awake = () => ctx?.state === 'running'
-  const sleep = (after) => { clearTimeout(idle); idle = setTimeout(() => { if (!playing && ctx?.state === 'running') ctx.suspend().catch(() => {}) }, after) }
+  // iOS has two kinds of sound. 'ambient' goes quiet in Silent Mode and lets your music go on. 'playback' plays in Silent Mode and stops
+  // your music, so the game holds it only while something should be heard.
+  const kind = (type) => { try { if (navigator.audioSession && navigator.audioSession.type !== type) navigator.audioSession.type = type } catch { /* an older iPhone is 'ambient' by itself */ } }
+  const rest = () => { clearTimeout(idle); held = false; Promise.resolve(ctx?.suspend()).catch(() => {}).then(() => { if (held) ctx?.resume().catch(() => {}); else kind('ambient') }) }
+  const sleep = (after) => { clearTimeout(idle); idle = setTimeout(() => { if (!playing) rest() }, after) }
   function open() {
-    // On an iPhone this is the kind of sound that the silent switch mutes and that lets your music go on.
-    try { if (navigator.audioSession) navigator.audioSession.type = 'ambient' } catch { /* an older iPhone does the same by itself */ }
     try { ctx = new Make({ latencyHint: 'interactive' }); kit = makeSounds(ctx); ear = ctx.createAnalyser(); ear.fftSize = 1024; kit.out.connect(ear) } catch (e) { console.warn('Sound', e); ctx = kit = null; able = false }
   }
   // After a call or a locked screen, iOS can say that sound runs while its clock stands still. Then only a new start helps.
@@ -109,19 +111,26 @@ export function createSound({ on = true, able = true } = {}) {
   }
   function wake() {
     if (!on || !able || !Make || document.hidden) return false
+    held = true; kind(loud ? 'playback' : 'ambient')
     if (!ctx || ctx.state === 'closed') open()
     if (!ctx) return false
     if (ctx.state !== 'running') { ctx.resume().catch(() => {}); check() }
     if (!playing) sleep(2500)
     return true
   }
+  // A tap gets the sound ready. In Silent Mode's kind that would stop your music for nothing, so there it waits until you sail.
   if (able) {
-    for (const type of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(type, () => { if (on && !awake()) wake() }, { capture: true, passive: true })
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { playing = false; clearTimeout(idle); ctx?.suspend().catch(() => {}) } })
+    for (const type of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(type, () => { if (on && !awake() && (!loud || playing)) wake() }, { capture: true, passive: true })
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { playing = false; rest() } })
   }
   return {
     get on() { return on },
     turn(to) { on = to; if (to) { if (wake()) this.play('right') } else { playing = false; kit?.set(null); sleep(300) } },
+    /* In Silent Mode too, or not. A short signal says that it works. */
+    get canLoud() { return !!able && !!Make && !!navigator.audioSession && navigator.maxTouchPoints > 0 },
+    turnLoud(to) { loud = to; if (on) this.play('right') },
+    /* The tap that starts a sail, so an iPhone lets the sound begin. */
+    ready() { if (loud) wake() },
     /* Called every frame. s is null whenever the boat isn't being sailed. */
     sail(s, dt) {
       if (!on || !kit) return
@@ -132,6 +141,6 @@ export function createSound({ on = true, able = true } = {}) {
       beat = 0
     },
     play(name) { if (wake()) kit.hit(name) },
-    state: () => !Make ? 'This browser has none' : !on ? 'Off' : !ctx?.currentTime ? 'On, but not started yet' : `On, ${Math.round(ctx.currentTime)} seconds so far${peak > 0.003 ? '' : ', nothing heard yet'}`,
+    state: () => !Make ? 'This browser has none' : !on ? 'Off' : !ctx?.currentTime ? 'On, but not started yet' : `On${loud ? ', in Silent Mode too' : ''}, ${Math.round(ctx.currentTime)} seconds so far${peak > 0.003 ? '' : ', nothing heard yet'}`,
   }
 }
