@@ -59,6 +59,11 @@ export function landMesh(spot, green) {
     for (const e of [a, b]) mesh.quad(p(e, -1, low), p(e, 1, low), p(e, 1, high), p(e, -1, high), colour.map((c, i) => i < 3 ? c * 0.8 : c))
   }
   const along = (a, b, every, put) => { const d = hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(d / every)); for (let i = 0; i <= n; i++) put(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n, (b[0] - a[0]) / d, (b[1] - a[1]) / d) }
+  // The lights at an entrance: a post on the rocks, with its color on top.
+  for (const w of spot.walls ?? []) if (w.kind === 'light') {
+    const [x, z] = w.line[0], hue = w.color === 'red' ? [0.78, 0.12, 0.1, 14] : w.color === 'green' ? [0.08, 0.5, 0.26, 14] : [0.9, 0.9, 0.86, 14]
+    tube([x, 1, z], [x, 6.4, z], 0.34, hue, 10); mesh.globe([x, 6.8, z], [0.55, 0.5, 0.55], hue)
+  }
   let budget = 900   // a big marina has hundreds of docks: the nearest ones get their piles
   for (const w of spot.walls ?? []) for (let i = 1; i < w.line.length; i++) {
     const [a, b] = [w.line[i - 1], w.line[i]], half = w.half ?? HALF[w.kind], long = hypot(b[0] - a[0], b[1] - a[1]); if (long < 0.5) continue

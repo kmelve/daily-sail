@@ -53,7 +53,8 @@ export function createLamps() {
       show(b, 'sloop', 0, (b.heel ?? 0) * rad)
       // The mark you sail for flashes yellow once every 2.5 seconds, as special buoys do.
       const m = course.marks[b.next], f = (b.t % 2.5) / 0.5, on = f < 1 ? min(1, 5 * f, 4 * (1 - f)) : 0
-      if (m && on > 0) lamp([m.x, 5.3, m.z], COLOR.buoy, on, 2.2, 0.12)
+      if (m && m.show !== false && on > 0) lamp([m.show?.[0] ?? m.x, 5.3, m.show?.[1] ?? m.z], COLOR.buoy, on, 2.2, 0.12)
+      for (const w of course.spot?.walls ?? []) if (w.kind === 'light' && w.color !== 'white' && (b.t + (w.color === 'red' ? 0 : 1.2)) % 3 < 1.4) lamp([w.line[0][0], 6.9, w.line[0][1]], COLOR[w.color === 'red' ? '#ff3b30' : '#24e06a'], 1, 2.2, 0.12)
       // On her own rails, whoever looks, and the compass in the cockpit.
       const own = [...lampsOn('sloop').map((l) => [at(b, 0, (b.heel ?? 0) * rad, l.at), linear(COLOR[l.color]), 0.075, 0.12]), [at(b, 0, (b.heel ?? 0) * rad, [0, 1.12, -0.75]), [1, 0.16, 0.06], 0.02, 0.06]]
       own.forEach(([p, c, k, soft], i) => { spillAt.set([...p, soft], i * 4); spillLight.set(c.map((v) => v * k * dark), i * 3) })

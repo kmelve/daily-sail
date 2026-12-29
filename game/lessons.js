@@ -228,7 +228,7 @@ export const LESSONS = [
 
   { key: 'dock', group: 3, title: 'Come alongside', shows: ALL, needs: ['moor'], harbor: true,
     idea: 'The best landing is one where the wind blows along the dock and you come from downwind. Then the wind is your brake.',
-    how: 'Sail slowly on a close reach to a spot one boat length short of your berth. Sheet right out, turn into the wind, and coast along the dock.', marks: [[95.5, 33, 6], [97.2, 50, 6]], labels: ['Turn here', 'Your berth'], head: 68, learned: 'You can land at a dock',
+    how: 'Sail slowly on a close reach to a spot one boat length short of your berth. Sheet right out, turn into the wind, and coast along the dock.', marks: [[95.5, 33, 6], [97.2, 50, 6, [100, 50]]], labels: ['Turn here', 'Your berth'], head: 68, learned: 'You can land at a dock',
     walls: [{ kind: 'pontoon', line: [[100, 26], [100, 86]] }],
     real: 'If it doesn’t look right, haul in, sail away and come again. And keep every hand and foot out from between the boat and the dock.',
     steps: [
@@ -251,13 +251,13 @@ export const LESSONS = [
 
   { key: 'harbor', group: 3, title: 'Into the harbor', shows: ALL, needs: ['dock', 'rules'], harbor: true,
     idea: 'In a harbor there’s little room and a lot going on. Slow down before the entrance, and keep clear of ferries.',
-    how: 'Let the sheet out early. Wait until the way is free, go through the middle, and come alongside the guest dock.', marks: [[118, 0, 12], [184, 34, 8]], labels: ['Entrance', 'Guest dock'], head: 96, learned: 'You can sail into a harbor',
-    walls: [{ kind: 'rock', line: [[118, 24], [118, 96], [214, 100]] }, { kind: 'rock', line: [[118, -24], [118, -96], [214, -100]] }, { kind: 'quay', line: [[214, 100], [214, -100]] }, { kind: 'pontoon', line: [[187, 8], [187, 66]] }],
+    how: 'Let the sheet out early. Wait until the way is free, go through the middle, and come alongside the guest dock.', marks: [[118, 0, 12, false], [184, 34, 8, [187, 34]]], labels: ['Entrance', 'Guest dock'], head: 96, learned: 'You can sail into a harbor',
+    walls: [{ kind: 'rock', line: [[118, 24], [118, 96], [214, 100]] }, { kind: 'rock', line: [[118, -24], [118, -96], [214, -100]] }, { kind: 'quay', line: [[214, 100], [214, -100]] }, { kind: 'pontoon', line: [[187, 8], [187, 66]] }, { kind: 'light', color: 'red', line: [[118, -24]] }, { kind: 'light', color: 'green', line: [[118, 24]] }],
     real: 'Most crews take the sails down outside and go in with the engine. Know how to do both. Many harbors have a speed limit and a radio channel, so look them up first.',
     steps: [
       { say: 'A ferry is on its way out. Slow down, turn off its path, and let it go by.', start: (b) => { b.others = [{ kind: 'ferry', x: 245, z: 2, h: 270, v: 6 }] }, ok: (b) => b.others[0].x < b.x - 20, fail: (b, m) => bumped(b, m) || (Math.abs(b.others[0].x - b.x) < 24 && Math.abs(b.others[0].z - b.z) < 14 ? 'Much too close to a ferry. It can’t turn for you in here.' : b.x > 108 && 'Wait outside until the ferry is through.'),
         tip: (b) => b.x > 72 ? 'Close enough. Let the sheet right out.' : Math.abs(b.z - 2) < 26 ? 'Get off its line. Bear away a little.' : b.v > 3 ? 'Good place. Now slow down.' : 'Wait here. It comes past you.' },
-      { say: 'The way is free. Go through the middle of the entrance, at less than 4 knots.', mark: 0, start: (b) => { b.others = [] }, ok: (b, m, c) => b.x > 118 && Math.abs(b.z) < 21, fail: (b, m) => bumped(b, m) || (b.x > 104 && b.v > 4.6 ? 'Too fast for a harbor. Let the sheet out before the entrance.' : b.x > 200 && 'Past it.'), tip: (b) => b.v > 4 ? 'Slower. Let the sheet out.' : b.v < 1.2 ? 'Haul in a little to keep her steering.' : 'Aim for the middle.' },
+      { say: 'The way is free. Go through the middle of the entrance, at less than 4 knots.', mark: 0, start: (b) => { b.others = [] }, ok: (b, m, c) => b.x > 118 && Math.abs(b.z) < 21, fail: (b, m) => bumped(b, m) || (b.x > 104 && b.v > 4.6 ? 'Too fast for a harbor. Let the sheet out before the entrance.' : b.x > 200 && 'Past it.'), tip: (b) => b.v > 4 ? 'Slower. Let the sheet out.' : b.v < 1.2 ? 'Haul in a little to keep her steering.' : 'Red on your right, green on your left. In Europe it’s the other way round.' },
       { say: 'Now the guest dock. Sheet right out, turn into the wind beside it, and stop.', mark: 1, ok: (b) => b.along > 0.5, fail: (b, m) => bumped(b, m) || (b.z < -60 && 'Lost in the harbor. Once more, from the entrance.') || (m.t > 45 && 'You drifted off. Once more, from the entrance.'), tip: (b, m, c) => { const d = far(b, c.marks[1]); return b.beside ? 'Alongside. Let her stop.' : d < 24 && b.a > 40 ? 'Into the wind now.' : b.v > 3.6 ? 'Slower.' : b.v < 1.2 && d > 20 ? 'Haul in for a moment.' : 'Come in from below it.' } },
     ] },
 
@@ -327,7 +327,7 @@ export function makeLesson(key, spotFor) {
   const l = lessonOf(key), from = l.from ?? 247
   const course = {
     ...l, date: 'lesson', lesson: LESSONS.indexOf(l) + 1, goal: l.how, wager: null, from, steps: l.steps,
-    start: { x: 0, z: 0, h: l.head ?? 60, stopped: !!l.stopped }, marks: (l.marks ?? []).map(([x, z, r]) => r ? { x, z, r } : { x, z }),
+    start: { x: 0, z: 0, h: l.head ?? 60, stopped: !!l.stopped }, marks: (l.marks ?? []).map(([x, z, r, show]) => r ? { x, z, r, show } : { x, z }),
     wind: { speed: 9, shift: l.shifty ? 7 : 2, gust: l.shifty ? 0.12 : 0.04, a: 1, b: 2, ...l.wind }, shifty: !!l.shifty, blind: !!l.blind, strong: !!l.strong,
   }
   if (l.flow) course.current = () => l.flow

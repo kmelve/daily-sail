@@ -187,10 +187,10 @@ export function createChart(canvas) {
         g.strokeStyle = pal.mark; g.lineWidth = 2; g.stroke()
         g.globalAlpha = 0.12; g.fillStyle = pal.mark; g.fill(); g.globalAlpha = 1
       }
-      buoy(x, y, now || !past ? pal.mark : pal.soft, pal.ink)
+      if (m.show === undefined) buoy(x, y, now || !past ? pal.mark : pal.soft, pal.ink)
       g.fillStyle = pal.ink; g.font = '600 14px Barlow, sans-serif'
       g.textAlign = 'center'; g.textBaseline = 'middle'
-      if (Math.hypot(x - cx, y - cy) > 52) g.fillText(course.labels ? course.labels[i] : course.marks.length === 1 ? (course.ring ? 'Stop here' : 'Mark') : i < course.marks.length - 1 ? String(i + 1) : course.ring ? 'Stop here' : 'Finish', x, y + 20)
+      if (Math.hypot(x - cx, y - cy) > 52) g.fillText(course.labels ? course.labels[i] : course.marks.length === 1 ? (course.ring ? 'Stop here' : 'Mark') : i < course.marks.length - 1 ? String(i + 1) : course.ring ? 'Stop here' : 'Finish', x, m.r ? y + m.r * scale + 14 : y + 20)
       g.globalAlpha = 1
     })
 
@@ -264,12 +264,14 @@ export function createChart(canvas) {
   function walls(list, X, Y, pal) {
     g.lineJoin = 'round'
     for (const [wide, color] of [[1, pal.line], [0, pal.chartland]]) for (const m of list) {
+      if (m.kind === 'light') continue
       const half = m.half ?? HALF[m.kind], w = Math.max(2.4, 2 * half * scale)
       g.lineCap = m.kind === 'rock' ? 'round' : 'butt'; g.lineWidth = wide ? w + (w > 6 ? 3 : 0) : w; if (!wide && w <= 6) continue
       g.strokeStyle = !wide && m.kind === 'rock' ? pal.soft : color
       if (m.kind === 'rock' && !wide && w > 12) g.setLineDash([1, w * 0.62])
       g.beginPath(); m.line.forEach((p) => g.lineTo(X(p[0]), Y(p[1]))); g.stroke(); g.setLineDash([])
     }
+    for (const m of list) if (m.kind === 'light') { g.beginPath(); g.arc(X(m.line[0][0]), Y(m.line[0][1]), 6, 0, TAU); g.fillStyle = m.color === 'red' ? '#c8322b' : m.color === 'green' ? '#1c8a4c' : '#fff'; g.fill(); g.strokeStyle = pal.line; g.lineWidth = 1.5; g.stroke() }
     // Planks and cleats, once you're close.
     if (scale > 5) { g.strokeStyle = pal.line; g.lineWidth = 1; g.lineCap = 'butt'; g.globalAlpha = 0.45; for (const m of list) if (m.kind === 'pontoon' || m.kind === 'pier') { g.lineWidth = Math.max(2.4, 2 * (m.half ?? HALF[m.kind]) * scale) - 2; g.setLineDash([1, scale * 0.9]); g.beginPath(); m.line.forEach((p) => g.lineTo(X(p[0]), Y(p[1]))); g.stroke() } g.setLineDash([]); g.globalAlpha = 1 }
   }
