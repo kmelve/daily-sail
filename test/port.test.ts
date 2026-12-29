@@ -40,3 +40,11 @@ test("the phone keeps old laps without their tracks, and a hanging request ends"
   const kept = new Map<string, any>(p.ls("shared")); assert.equal(kept.get("2026-01-01-lap-knut").track, undefined); assert.equal(kept.get("2026-01-01-lap-knut").ms, 90_000); assert.equal(kept.get(today + "-lap-olga").track.length, 900);
   assert.ok(p.server.signals.every((s: any) => s[1]), "every request has an end");
 });
+
+test("no two things on the page share a name", () => {
+  // Two with the same id once put an idea's text inside a sail control.
+  const html = readFileSync(join(import.meta.dirname, "../web/index.html"), "utf8"), ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]), js = readFileSync(join(import.meta.dirname, "../game/app.js"), "utf8");
+  assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), []);
+  // The ones the game makes itself count too.
+  const made = [...js.matchAll(/\bid: '([\w-]+)'/g)].map((m) => m[1]); assert.deepEqual(made.filter((id) => ids.includes(id)), []);
+});

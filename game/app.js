@@ -750,11 +750,11 @@ const rope = () => hand === 'jib' ? input.jib : input.sheet
 function hold(sail) {
   hand = sail; sheetWas = rope(); hauled = 0
   const jib = sail === 'jib'
-  $('pick').setAttribute('aria-pressed', String(jib)); $('pick').setAttribute('aria-label', jib ? 'You trim the jib. Switch to the mainsail' : 'You trim the mainsail. Switch to the jib')
+  $('which').setAttribute('aria-pressed', String(jib)); $('which').setAttribute('aria-label', jib ? 'You trim the jib. Switch to the mainsail' : 'You trim the mainsail. Switch to the jib')
   $('sheetName').textContent = jib ? 'Jib sheet' : 'Mainsheet'; $('sheet').setAttribute('aria-label', jib ? 'Jib sheet' : 'Mainsheet')
 }
 const swap = () => { if (state === 'race' && shows('both')) { hold(hand === 'jib' ? 'main' : 'jib'); sound.play('click') } }
-press('pick', swap)
+press('which', swap)
 function drag(node, move, end) {
   let active = null
   node.addEventListener('pointerdown', (e) => {
