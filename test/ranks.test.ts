@@ -1,4 +1,4 @@
-// Badges, ranks, the shared week and the match: counted from the log, the same on both phones and for Claude.
+// Badges and the shared week: counted from the log, the same on both phones and for Claude.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as R from "../game/ranks.js";
@@ -16,7 +16,6 @@ const boat = (more = {}) => ({ tacks: 0, called: 0, jibes: 0, crashes: 0, ...mor
 test("every badge has a flag of its own letter, words of its own and a way to earn it", () => {
   for (const b of R.BADGES as any[]) { assert.equal(b.flag, b.name[0], b.name); assert.ok(LETTERS.includes(b.flag)); assert.ok(b.how && b.said); }
   assert.equal(new Set((R.BADGES as any[]).map((b) => b.flag)).size, R.BADGES.length); assert.equal(new Set((R.BADGES as any[]).flatMap((b) => [b.said, b.how])).size, 2 * R.BADGES.length);
-  assert.equal(R.RANKS.at(-1)!.at, R.BADGES.length, "the last rank takes them all");
 });
 test("a sail shows what was done well, and nothing for luck", () => {
   assert.deepEqual(R.shown(boat({ tacks: 2, called: 2 })), []); assert.deepEqual(R.shown(boat({ tacks: 3, called: 3 })), ["called"]); assert.deepEqual(R.shown(boat({ tacks: 4, called: 3 })), []);
@@ -36,11 +35,6 @@ test("knots take three days, the games three kinds, and the lessons all of them"
   assert.deepEqual(has([game("quiz"), game("parts")]), []); assert.deepEqual(has([game("quiz"), game("parts"), game("rules")]), ["quiz"]);
   const all = LESSONS.map((l: any) => ({ date: T, who: "knut", kind: "lesson", lesson: l.key })); assert.deepEqual(has(all.slice(1)), []); assert.deepEqual(has(all), ["every"]);
 });
-test("a rank comes from badges and never goes down as the log grows", () => {
-  const list: any[] = []; let last = -1; assert.equal(R.rank([], "me").name, "Ballast");
-  for (const [i, k] of ["called", "trim", "shipshape", "jibe", "reef", "rescue", "hands", "drift", "night"].entries()) { list.push({ date: `2027-01-0${i + 1}`, who: "me", kind: "feat", did: [k] }); const at = R.RANKS.findIndex((r: any) => r.name === R.rank(list, "me").name); assert.ok(at >= last); last = at; }
-  assert.equal(R.rank(list, "me").name, "Skipper"); assert.deepEqual(R.rank(list, "me").next, { name: "Old salt", left: 3 });
-});
 test("a badge gives no points, makes no day, and the server takes it only from its owner", () => {
   const feat = { date: T, who: "knut", kind: "feat", did: ["trim"] };
   assert.equal(P.tally([feat], "knut", T).all, 0); assert.equal(P.streak([feat], T), 0); assert.equal(stats([feat] as any, T, { knut: "Knut", olga: "Olga" }).daysLogged, 0);
@@ -51,15 +45,15 @@ test("the week is shared by whoever is in the log, and works for one, two or thr
   assert.deepEqual(R.crew([lap(T, "olga"), lap(T, "both"), lap(T, "knut")]), ["knut", "olga"]);
   const goal = { date: "2027-01-01", who: "olga", kind: "goal", points: 15 }, list = [lap(T, "knut"), lap(T, "olga"), lap("2027-01-03", "olga"), goal];
   assert.deepEqual(R.week(list, ["knut", "olga"], T), { sum: 30, target: 5 * (30 + 15), reached: false }); assert.deepEqual(R.week(list, ["knut"], T), { sum: 15, target: 150, reached: false });
-  assert.equal(R.week(list, ["knut", "olga", "sam"], T).target, 5 * 75); assert.equal(R.match(list, ["knut"], T), null, "nobody to match alone");
+  assert.equal(R.week(list, ["knut", "olga", "sam"], T).target, 5 * 75);
 });
-test("the match starts on Monday, and last week shows only when both sailed", () => {
-  const list = [lap("2027-01-03", "olga", { pennants: 3 }), lap("2027-01-02", "knut"), lap(T, "knut")], m = R.match(list, ["knut", "olga"], T)!;
-  assert.deepEqual(m.now.rows, [{ who: "knut", points: 15 }, { who: "olga", points: 0 }]); assert.equal(m.last!.winner, "olga");
-  assert.equal(R.match([lap("2027-01-03", "olga")], ["knut", "olga"], T)!.last, null); assert.equal(R.match([lap("2027-01-03", "olga"), lap("2027-01-02", "knut")], ["knut", "olga"], T)!.last!.winner, null, "a dead heat");
-  assert.equal(R.stakes("2027-01-04"), R.stakes("2027-01-10")); assert.notEqual(R.stakes("2027-01-04"), R.stakes("2027-01-11"));
+test("Claude reads the same badges and week", () => {
+  const s: any = stats([lap(T, "knut", { trim: 95 })] as any, T, { knut: "Knut", olga: "Olga" }); assert.equal(s.people.Knut.badges[0].name, "Telltale whisperer"); assert.deepEqual(s.people.Olga.badges, []);
+  assert.equal(s.weekTogether.sum, 15);
 });
-test("Claude reads the same badges, rank and week", () => {
-  const s: any = stats([lap(T, "knut", { trim: 95 })] as any, T, { knut: "Knut", olga: "Olga" }); assert.equal(s.people.Knut.rank, "Fender"); assert.equal(s.people.Knut.badges[0].name, "Telltale whisperer"); assert.equal(s.people.Olga.rank, "Ballast");
-  assert.equal(s.weekTogether.sum, 15); assert.equal(s.weeklyMatch.now.winner, "Knut"); assert.equal(s.weeklyMatch.last, null);
+test("what an old log earned stays: the same points, badges and days, with nothing about ranks or a match", () => {
+  const old = [lap("2026-12-28", "knut", { pennants: 3, trim: 95, tacks: 3, called: 3 }), { date: "2026-12-28", who: "knut", kind: "real", ms: 2e5, pennants: 2, far: "long", flow: 0.6 }, lap("2026-12-29", "olga", { pennants: 2 }), { date: "2026-12-29", who: "olga", kind: "lesson", lesson: "steer" }];
+  const s: any = stats(old as any, "2026-12-29", { knut: "Knut", olga: "Olga" });
+  assert.equal(s.people.Knut.points.allTime, 25 + 30); assert.equal(s.people.Olga.points.allTime, 20 + 20); assert.equal(s.streakDays, 2);
+  assert.deepEqual(s.people.Knut.badges.map((b: any) => b.name), ["Loud and clear", "Telltale whisperer", "Shipshape", "Drift reader"]); assert.doesNotMatch(JSON.stringify(s), /rank|match/i);
 });

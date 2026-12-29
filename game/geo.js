@@ -39,7 +39,7 @@ const SPOTS = {
 const rad = Math.PI / 180
 // Where the point is that all of this is measured from, found by laying the shore over OpenStreetMap's. Good to about 50 metres.
 export const ORIGIN = { lat: 37.9122, lon: -122.3817 }
-export const TRADEWINDS = { lat: 37.907, lon: -122.363, zone: 'America/Los_Angeles' }
+export const HOME = { lat: 37.907, lon: -122.363, zone: 'America/Los_Angeles' }
 
 // Turn the map so the wind comes from the top, as on the clock face.
 export function spotFor(key, windFrom) {

@@ -202,13 +202,14 @@ export async function walk({ only = '', n = Infinity } = {}) {
   if (wants('page')) {
     t.fresh(); await at('The very first time', stage); await edge('The very first time', $('menu')); if (visible($('modes')) || !visible($('start')) || !visible($('showAll'))) bad.add('The very first time: more or less than one lesson and one button'); $('showAll').click(); if (!visible($('modes'))) bad.add('Show me everything: shows nothing')
     await openAll('Page', document.querySelector('main'))
-    $('silentRow').click(); await at('Sound in Silent Mode, switched'); $('silentRow').click()
-    $('soundRow').click(); await at('Sound, switched'); $('soundRow').click()
-    const remind = $('remind')
-    if (remind) { remind.open = true; for (const state of window.dailySail.remind.every()) await at(`Daily reminder, ${state}`, remind); remind.open = false }
+    // One settings screen, from the page and from Pause. A switch works at once.
+    const set = $('settings'); $('setGo').click(); await at('Settings', set); await edge('Settings', set)
+    for (const b of set.querySelectorAll('input')) { b.click(); await at(`Settings, ${b.id} switched`, set); b.click() }
+    if ($('remind')) for (const state of window.dailySail.remind.every()) { await at(`Daily reminder, ${state}`, set); await edge(`Daily reminder, ${state}`, set) }
+    $('settingsClose').click(); t.sail('real'); t.state('paused'); $('tune').click(); await at('Settings from Pause', set); if (!set.open) bad.add('Settings from Pause: didn’t open'); $('settingsClose').click(); if (t.now() !== 'paused') bad.add('Settings from Pause: lost the sail'); t.state('menu')
     if (window.dailySail) {   // somewhere else than Richmond
       for (const [name, sea] of [['Bilbao', true], ['Llanfairpwllgwyngyll', false]]) { await t.there(name, sea); await at(`Realistic in ${name}`); $('more').open = true; await at(`Realistic in ${name}, more`); $('more').open = false; for (const view of ['chart', 'water']) { t.sail('real'); stage.dataset.view = view; await at(`On the water in ${name}, ${view}`, $('hud')) } t.state('menu') }
-      t.where(); await at('Where to sail', $('where')); await edge('Where to sail', $('where')); $('where').close()
+      t.where(); await at('Where to sail', $('where')); await edge('Where to sail', $('where')); $('where').close(); t.been(); t.where(); await at('Where to sail, been before', $('where')); await edge('Where to sail, been before', $('where')); $('where').close(); t.been(null)
       t.where([['Santa Cruz de la Sierra del Mar', 'Comunidad Autónoma de Canarias, Spain'], ['Bergen', 'Vestland, Norway'], ['A', '']].map(([name, where]) => ({ name, where, lat: 0, lon: 0 })))
       $('whereSay').textContent = 'There’s no sea with room to sail near Santa Cruz de la Sierra del Mar. Try a town by the coast.'; await at('Where to sail, places found', $('where')); $('whereSay').textContent = ''; $('where').close(); t.home()
       // Into a harbor: the start, the list, and the way in with everything you can hear there.

@@ -80,8 +80,9 @@ export function createChart(canvas) {
     }
   }
 
+  const NONE = []
   function draw(s) {
-    const { boat: b, course, trail, ghost, clock, pal, dial = true, insetTop = 60, insetBottom = 160, insetLeft = 0, dt } = s
+    const { boat: b, course, trail, ghost, clock, pal, dial = true, insetTop = 60, insetBottom = 160, insetLeft = 0, dt } = s, marks = course.quiet ? NONE : course.marks
     fit()
     if (!w || !h) return
     const cx = insetLeft + (w - insetLeft) / 2, cy = insetTop + (h - insetTop - insetBottom) / 2
@@ -90,7 +91,7 @@ export function createChart(canvas) {
     const far = mark ? Math.hypot(mark.x - b.x, mark.z - b.z) : 60
     // Close to a dock or a mooring buoy the chart comes in, and boats shrink to their real size, so what you see is what you'd touch.
     // In a real harbor there's always a dock near. There the chart comes in for the berth, and a little where it's narrow.
-    const landing = course.berth && b.next === course.marks.length - 1 && Math.hypot(course.berth.x - b.x, course.berth.z - b.z) < 60, slot = slotOf(course)
+    const landing = course.berth && b.next === marks.length - 1 && Math.hypot(course.berth.x - b.x, course.berth.z - b.z) < 60, slot = slotOf(course)
     const tight = !course.harbor ? 0 : course.berth ? Math.max(clamp((80 - Math.hypot(course.berth.x - b.x, course.berth.z - b.z)) / 45, 0, 1), 0.45 * clamp((34 - closeTo(b, course)) / 20, 0, 1)) : clamp((62 - closeTo(b, course)) / 40, 0, 1)
     const wish = clamp(room / Math.max(40, far), course.far && course.far !== 'short' ? 0.55 : 0.75, 2.6) * (1 - tight) + 7.5 * tight
     scale = scale ? scale + (wish - scale) * Math.min(1, dt * 1.2) : wish
@@ -173,7 +174,7 @@ export function createChart(canvas) {
     // The way still to go.
     g.setLineDash([3, 7]); g.strokeStyle = pal.wind; g.lineWidth = 1.5
     g.beginPath(); g.moveTo(cx, cy)
-    if (landing) { if (Math.hypot(course.berth.x - b.x, course.berth.z - b.z) > 14) g.lineTo(X(course.berth.x), Y(course.berth.z)) } else if (b.risk?.rescue) { const p = goalOf(b, course); g.lineTo(X(p.x), Y(p.z)) } else course.marks.slice(b.next).forEach((m) => g.lineTo(X(m.x), Y(m.z)))
+    if (landing) { if (Math.hypot(course.berth.x - b.x, course.berth.z - b.z) > 14) g.lineTo(X(course.berth.x), Y(course.berth.z)) } else if (b.risk?.rescue) { const p = goalOf(b, course); g.lineTo(X(p.x), Y(p.z)) } else marks.slice(b.next).forEach((m) => g.lineTo(X(m.x), Y(m.z)))
     g.stroke(); g.setLineDash([])
 
     const track = (points, colour, width) => {
@@ -183,27 +184,27 @@ export function createChart(canvas) {
     if (trail.length > 1) { g.globalAlpha = 0.55; track(trail, pal.ink, 1.5); g.globalAlpha = 1 }
 
     // A mark outside the picture: an arrow at the edge, and how far there's left.
-    const aim = !landing && !b.risk?.rescue && course.marks[b.next]
+    const aim = !landing && !b.risk?.rescue && marks[b.next]
     if (aim && dial) {
       const dx = X(aim.x) - cx, dy = Y(aim.z) - cy, half = [(w - insetLeft) / 2 - 22, (h - insetTop - insetBottom) / 2 - 16], out = Math.max(Math.abs(dx) / half[0], Math.abs(dy) / half[1])
       if (out > 1.04) { const x = cx + dx / out, y = cy + dy / out, a = Math.atan2(dx, -dy); g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, -11); g.lineTo(9, 7); g.lineTo(-9, 7); g.closePath(); g.lineJoin = 'round'; g.strokeStyle = pal.ink; g.lineWidth = 3; g.stroke(); g.fillStyle = pal.mark; g.fill(); g.restore() }
     }
 
-    course.marks.forEach((m, i) => {
+    marks.forEach((m, i) => {
       const x = X(m.x), y = Y(m.z), now = i === b.next, past = i < b.next
       if (landing && past) return   // one thing left to look at
       if (slot && Array.isArray(m.show)) return berth(slot, x, y, now, scale, b, X, Y, course.labels?.[i] ?? 'Your berth', pal)
       g.globalAlpha = past ? 0.35 : 1
       if (now) {
-        g.beginPath(); g.arc(x, y, (m.r ?? (course.ring && i === course.marks.length - 1 ? course.ring : ROUND)) * scale, 0, TAU)
+        g.beginPath(); g.arc(x, y, (m.r ?? (course.ring && i === marks.length - 1 ? course.ring : ROUND)) * scale, 0, TAU)
         g.strokeStyle = pal.mark; g.lineWidth = 2; g.stroke()
         g.globalAlpha = 0.12; g.fillStyle = pal.mark; g.fill(); g.globalAlpha = 1
       }
       if (m.show === undefined) buoy(x, y, now || !past ? pal.mark : pal.soft, pal.ink)
       g.fillStyle = pal.ink; g.font = '600 14px Barlow, sans-serif'
       g.textAlign = 'center'; g.textBaseline = 'middle'
-      const under = m.r ? y + m.r * scale + 14 : y + 20, first = !past && course.marks.slice(b.next, i).some((q) => Math.abs(X(q.x) - x) < 84 && Math.abs(Y(q.z) - y) < 44)   // the nearer mark keeps its words
-      if (Math.hypot(x - cx, y - cy) > 52 && !first) g.fillText(course.labels ? course.labels[i] : course.marks.length === 1 ? (course.ring ? 'Stop here' : 'Mark') : i < course.marks.length - 1 ? String(i + 1) : course.ring ? 'Stop here' : 'Finish', x, under)
+      const under = m.r ? y + m.r * scale + 14 : y + 20, first = !past && marks.slice(b.next, i).some((q) => Math.abs(X(q.x) - x) < 84 && Math.abs(Y(q.z) - y) < 44)   // the nearer mark keeps its words
+      if (Math.hypot(x - cx, y - cy) > 52 && !first) g.fillText(course.labels ? course.labels[i] : marks.length === 1 ? (course.ring ? 'Stop here' : 'Mark') : i < marks.length - 1 ? String(i + 1) : course.ring ? 'Stop here' : 'Finish', x, under)
       g.globalAlpha = 1
     })
 
@@ -211,7 +212,7 @@ export function createChart(canvas) {
     if (lit(course.sky)) {
       for (const o of b.others ?? []) lamps(X(o.x), Y(o.z), o.h, o.kind, o.kind === 'ship' ? 90 * scale : o.kind === 'ferry' ? 46 : 38)
       lamps(cx, cy, b.h, 'sloop', 46)
-      const m = course.marks[b.next]; if (m && b.t % 2.5 < 1.1) glow(X(m.x), Y(m.z) - 6, 26, '255,179,92')
+      const m = marks[b.next]; if (m && b.t % 2.5 < 1.1) glow(X(m.x), Y(m.z) - 6, 26, '255,179,92')
     }
     for (const o of b.others ?? []) other(o, X(o.x), Y(o.z), pal, clock)
 

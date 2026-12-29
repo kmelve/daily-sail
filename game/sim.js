@@ -69,12 +69,6 @@ export function weekday(date) {
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay()
 }
 
-const WAGERS = [
-  'Slower boat makes Saturday breakfast.', 'Slower boat does tonight’s dishes.',
-  'Faster boat picks the film.', 'Slower boat takes the first dog walk tomorrow.',
-  'Faster boat chooses the next date night.', 'Slower boat brews the weekend coffee.',
-]
-
 // One drill for each day of the week. The layout moves a little with the date.
 const DRILLS = [
   { key: 'eye', title: 'Trim by eye', goal: 'The green mark on the sheet is gone today. Watch the front edge of the sail and find the spot yourself.',
@@ -87,7 +81,7 @@ const DRILLS = [
     lay: (f, r) => ({ at: [0, 0], head: 60 * f, marks: [[10 * f, 180 + 25 * r], [165 * f, 85], [10 * f, -15]] }) },
   { key: 'irons', title: 'Out of irons', goal: 'You start stopped, pointing at the wind. Sheet out, tiller hard over, drift back, then haul in.',
     lay: (f, r) => ({ at: [0, 0], head: 0, stopped: true, marks: [[160 * f, 10 + 25 * r], [60 * f, 150], [0, 5]] }) },
-  { key: 'wager', title: 'Friday wager', goal: 'A full lap with something riding on it.', wager: true,
+  { key: 'wager', title: 'The full lap', goal: 'Four marks instead of three, and every point of sail.', extra: true,
     lay: (f, r) => ({ at: [0, 0], head: 60 * f, marks: [[-15 * f, 195 + 20 * r], [140 * f, 95], [20 * f, -60], [0, 40]] }) },
   { key: 'jibe', title: 'Downhill jibes', goal: 'Haul the sheet in before the stern crosses the wind, then let it run out on the other side.',
     lay: (f, r) => ({ at: [0, 0], head: 130 * f, marks: [[125 * f, -110 - 20 * r], [-70 * f, -235], [90 * f, -365]] }) },
@@ -105,9 +99,9 @@ export function makeCourse(date) {
   const flip = random() < 0.5 ? -1 : 1
   const { at, head, stopped = false, marks } = drill.lay(flip, random())
   const shifty = random() < 0.35
+  if (drill.extra) random()   // one throw that isn't used any more, so a Friday keeps the wind it always had
   const course = {
     date, key: drill.key, title: drill.title, goal: drill.goal,
-    wager: drill.wager ? WAGERS[Math.floor(random() * WAGERS.length)] : null,
     start: { x: at[0], z: at[1], h: head, stopped },
     marks: marks.map(([x, z]) => ({ x, z })),
     wind: { speed: Math.round(8 + 5 * random()), shift: shifty ? 9 : 4, gust: shifty ? 0.16 : 0.08, a: random() * 6.28, b: random() * 6.28 },
