@@ -10,7 +10,7 @@
     "pretest": "node scripts/build-web.mjs",
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test test/unit.test.ts test/store.test.ts test/offline.test.ts test/port.test.ts test/remind.test.ts test/limit.test.ts test/sailing.test.ts test/sound.test.ts test/drawn.test.ts test/arrows.test.ts test/parts.test.ts test/keys.test.ts test/mistakes.test.ts test/night.test.ts test/places.test.ts test/ashore.test.ts test/points.test.ts test/again.test.ts test/ranks.test.ts test/pelican.test.ts test/boats.test.ts test/dock.test.ts test/harbor.test.ts test/routes.test.ts test/crews.test.ts test/people.test.ts",
+    "test": "node --import tsx --test test/unit.test.ts test/store.test.ts test/offline.test.ts test/port.test.ts test/remind.test.ts test/limit.test.ts test/sailing.test.ts test/sound.test.ts test/drawn.test.ts test/arrows.test.ts test/parts.test.ts test/keys.test.ts test/mistakes.test.ts test/night.test.ts test/places.test.ts test/ashore.test.ts test/points.test.ts test/again.test.ts test/ranks.test.ts test/pelican.test.ts test/ask.test.ts test/boats.test.ts test/dock.test.ts test/harbor.test.ts test/harbor3d.test.ts test/routes.test.ts test/crews.test.ts test/people.test.ts",
     "test:live": "node --import tsx --test test/live.test.ts",
     "walk": "node tools/walk.mjs",
     "local": "node scripts/local.mjs"

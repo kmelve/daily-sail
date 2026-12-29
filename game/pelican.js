@@ -34,12 +34,13 @@ export function pelican(mood) {
    how long they were away, or how two people compare. {kn} is the wind. */
 export const LINES = {
   // Someone went in the water. No jokes: only what helps.
-  rescue: { mood: 'steady', say: ['Everyone’s back on board. That’s the part that counts.', 'You stopped beside them, upwind and slow. That’s how it’s done.', 'Back on board. Next time, call “Ready about?” first, so everyone can hold on.', 'Good recovery. On the real boat one person points at them the whole time.'] },
-  broach: { mood: 'steady', say: ['She rounded up in the gust. Let the sheet out first, then steer.', 'Too much sail for that wind. A reef goes in easier before you need it.', 'When she leans that far the rudder lets go. Ease the main and she comes back.', 'The gust won that one. Ease early, and it’s only noise.'] },
+  rescue: { mood: 'steady', say: ['Everyone’s back on board. That’s the part that counts.', 'You stopped beside them, upwind and slow. That’s how it’s done.', 'Back on board. A call before every turn gives everyone time to hold on.', 'Good recovery. On the real boat one person points at them the whole time.'] },
+  broach: { mood: 'steady', say: ['She leaned too far and rounded up. Let the sheet out first, then steer.', 'That was more wind than the sail wanted. Let some of it go before she leans.', 'When she leans that far the rudder lets go. Ease the main and she comes back.', 'The wind won that one. Ease early, and it’s only noise.'] },
   crash: { mood: 'steady', say: ['The boom came over by itself. Haul the sheet in before you turn, and it comes over slowly.', 'That boom was moving fast. Sheet in, turn, then let it run out.', 'Say “Jibing” out loud and haul in first. Heads stay where they were.', 'Mind the boom. Center the mainsail before the stern crosses the wind.'] },
   aground: { mood: 'suspicious', say: ['I know that mud. Good worms, bad parking.', 'Herons stand there. That’s usually a hint about the depth.', 'The shore hasn’t moved in years. The tide has.', 'The bottom is closer than it looks from up here.', 'That bit is mine at low tide. I don’t share it with keels.', 'Soft mud, slow stop. The crabs have asked for a word.'] },
   silent: { mood: 'suspicious', say: ['Somebody has to say “Ready about?”. I’m a pelican. I’m not doing it.', 'The boat turned and nobody said a word. The winches were startled.', 'Two words, “Ready about?”, and the coffee stays in the cups.', 'A quiet tack. The jib sheet found out last.', 'Tacks work better with an announcement. So do fish deliveries.', 'I heard the boom before I heard the call. There was no call.'] },
   flutter: { mood: 'unimpressed', say: ['That sail flapped a lot. I flap for a living. It’s tiring.', 'The front edge fluttered. The anchovies took it for applause.', 'Haul in until the flutter stops. Then stop hauling. That’s the whole trick.', 'The mainsail was talking the whole way round. It wanted the sheet in.', 'All that flapping, and nothing took off.', 'The telltales were pointing everywhere except back.', 'A sail makes less noise when it’s working. So do gulls.'] },
+  tight: { mood: 'unimpressed', say: ['That sheet was in so tight the sail forgot what wind is.', 'A full sail isn’t always a fast one. Ease until the edge flutters, then take a little back.', 'When in doubt, let it out. The rope won’t mind.', 'The sail looked lovely and pulled like a wet towel. Ease it.', 'Somebody hauled in as if there was a herring on the end.'] },
   slow: { mood: 'unimpressed', say: ['A jellyfish passed. It wasn’t in a hurry either.', 'The clock got bored and started counting buoys.', 'There’s a faster way round. It has fewer corners in it.', 'The tide turned while I was watching. Twice, I think.', 'I had time for a nap. The herring woke me.', 'Bear off a little and the boat speeds up. It’s nearly free.'] },
   light: { mood: 'unimpressed', say: ['{kn} knots. I’ve had more wind from a mussel.', 'Call that a breeze? The flag’s asleep.', '{kn} knots, and most of it was going somewhere else.', 'Barely any wind. I’d complain, but nothing would carry it.', 'The water’s so flat the fish can see me coming.'] },
   strong: { mood: 'suspicious', say: ['{kn} knots. My hat has filed a complaint.', 'The fish went downstairs. Sensible animals.', '{kn} knots, straight up the feathers.', 'White caps everywhere. None of them knitted.', 'In this much wind I sit down. Notice that I’m sitting.', 'That’s a proper blow. The pilings are humming.'] },
@@ -48,19 +49,27 @@ export const LINES = {
   called: { mood: 'proud', say: ['Every tack called. They heard it at the fish market.', '“Ready about?”, every time. The cormorants are taking notes.', 'Called, answered, turned. Almost like a crew.'] },
   trim: { mood: 'proud', say: ['Fine. That was good trim. I’m saying it once.', 'The sail didn’t flutter. I checked twice.', 'I had a speech ready about that sheet. Wasted.', 'The telltales streamed straight back. Don’t tell them I noticed.'] },
   shipshape: { mood: 'proud', say: ['Three pennants. I’m not smiling, that’s how the bill goes.', 'Shipshape. Let’s not make a thing of it.', 'Even the wind looked organized for a minute.', 'Hm. I’ve got nothing. That’s new.'] },
+  // In a harbor the landing is what counts, and the last thing that happened.
+  recovered: { mood: 'steady', say: ['The wind had you leaning out there. In here you’d never know.', 'A wild bit outside, a quiet landing. The dock only saw the second part.', 'She got away from you once on the way. Not at the dock, and that’s the one that costs.'] },
+  bumped: { mood: 'suspicious', say: ['You’re in. The dock has made a note of how.', 'That’s a landing. The fender would like a day off.', 'Slower at the end. Docks are patient, and very hard.', 'I felt that from up here. Let the sheet go a little earlier.'] },
+  helped: { mood: 'unimpressed', say: ['You’re in, with a hand from a friend. Everybody takes a tow once.', 'Lines ashore. How they got there is between you and the harbor.', 'Tied up at last. The berth never moved, it only looked that way.'] },
+  docked: { mood: 'unimpressed', say: ['Two lines ashore and nobody jumped. Good.', 'Tied up. That’s my piling, by the way.', 'The dock is still there. So are you. That’s a landing.', 'Lines on, sails down. Now somebody can find the fish.', 'The kettle is the next thing to go on.', 'A slow landing is a dull landing. Dull is what you want.'] },
   lesson: { mood: 'unimpressed', say: ['Another lesson in the log. The wind has learned nothing.', 'One more thing the boat can’t surprise anyone with.', 'Good. Now the same, in the rain, with cold hands.', 'That one works on the real boat too. The real one has more splinters.', 'Lesson done. The fish still won’t come when called.', 'Buoy ticked. It didn’t feel a thing.', 'The rope has a name now. It’ll be a different rope tomorrow.', 'Learned in sun, needed in fog. That’s how it goes.'] },
   round: { mood: 'unimpressed', say: ['Round the marks and back. The anchovies are still missing.', 'The wind changed its mind out there. I counted.', 'I’ve been on this piling since breakfast. There was no breakfast.', 'Somebody painted the buoys orange. I wasn’t consulted.', 'Salt in everything. That’s what you get for a sea.', 'My last piling had a view of the fuel dock. I don’t talk about it.', 'The wind’s from the same old place. No imagination.', 'A fine lap. The lunch situation is unchanged.', 'The buoy stayed put. More than you can say for the herring.', 'Everything floated. I’d call that a result.', 'A sheet is a rope and a sheet isn’t a sail. Whoever named these was cold.', 'Seagulls have opinions about that course. Ignore them. I do.'] },
 }
 /** What this sail gave it to talk about, the most telling thing first. */
-export function about({ lesson = false, mobs = 0, broaches = 0, crashes = 0, aground = 0, tacks = 0, called = 0, trim = 80, pennants = 1, t = 0, par = 0, kn = 10, flow = 0, night = false } = {}) {
+export function about({ lesson = false, mobs = 0, broaches = 0, crashes = 0, aground = 0, tacks = 0, called = 0, trim = 80, pennants = 1, t = 0, par = 0, kn = 10, flow = 0, night = false, tight = false, port = false, knocks = 0, tows = 0 } = {}) {
   if (mobs) return ['rescue']
+  // Three pennants in a harbor can follow a wild moment outside it. Then it's the landing that gets the last word.
+  if (port && pennants >= 3 && (broaches || crashes)) return ['recovered']
   if (broaches) return ['broach']
   if (crashes) return ['crash']
+  if (port) return [...tows ? ['helped'] : knocks ? ['bumped'] : aground ? ['aground'] : pennants >= 3 ? ['shipshape'] : [], ...kn >= 15 ? ['strong'] : [], ...night ? ['night'] : [], 'docked'].filter((k, i, all) => k !== 'docked' || !tows && !knocks || all.length === 1)
   const out = []
   if (aground) out.push('aground')
   if (lesson) return [...out, 'lesson']
   if (tacks >= 2 && called < tacks / 2) out.push('silent')
-  if (trim < 60) out.push('flutter')
+  if (trim < 60) out.push(tight ? 'tight' : 'flutter')
   if (pennants >= 3) out.push('shipshape')
   if (trim >= 90) out.push('trim')
   if (tacks >= 3 && called >= tacks) out.push('called')

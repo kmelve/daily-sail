@@ -90,6 +90,9 @@ Every panel uses the one glass style: `--glass`, a 1 px `--edge` line and the sa
 - Ashore the picture moves at half pace, and stands still 25 seconds after the last touch, behind a small game and when it's scrolled away. Whatever changes the picture without a touch calls `look()`.
 - A lesson never runs on an empty view. `deck.blank()` looks at what was really drawn, and the game goes to the chart and says why.
 - Look at a before and an after at a phone's real size (`tools/3d-picture.mjs`) before a 3D change goes out.
+- **3D in harbors.** Before a change to the land, the docks, the boat or the camera is merged, look at the three real harbors in `test/harbors` with `tools/harbors.mjs`: chase and cockpit, sailing in, beside a breakwater and tied up. `test/harbor3d.test.ts` checks what a machine can: land lies on land and stays low by the water, and a docked boat stands upright with her sails down.
+- Land abroad comes from the shore line alone (`game/nalu/ground.js`): how high it stands depends on how far it is from the water, and a bank is never deeper than half the land behind it. Never draw a shore as a strip of a fixed depth: in a narrow marina it reaches over the water on the other side.
+- A moving mesh keeps the same number of points whatever the sails do. Hide a part by folding it up, not by leaving it out, or the picture stands still without a word.
 
 ## Every control shows
 
@@ -219,8 +222,13 @@ How a change goes live is in the README.
 - Arrows drawn on the water move with the water, never with the clock or the zoom, so they can’t jump when you steer.
 - A robot that sails perfectly proves little. `bench/harbor-person.js` steers late and unevenly, and has to get in from every wind.
 
+## The quick question
+
+After a sail comes one question. Every question the app has comes round once before any comes back, on every course, between visits and offline. Only one you missed is back early, after three others (`game/ask.js`).
+
 ## The pelican
 
+- What it says has to be true of this sail and of how it ended. Each subject in `about()` rests on something the sail measured, and in a harbor the landing gets the last word. A line that names a cause (a gust, a call, a flutter) needs a fact for that cause.
 - It's ours: drawn in `pelican.js` in the app's own line and colors, and not a likeness of any known pelican. Its name stands in one place.
 - It speaks once after a sail, about what really happened, and once more if you tap it. Never in the middle of sailing, never in a reminder.
 - It grumbles about the wind, the fish and the gear. Never about who sailed, days that were missed, or how two people compare.

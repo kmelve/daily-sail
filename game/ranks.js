@@ -10,7 +10,7 @@ const sail = (e) => e.kind === 'lap' || e.kind === 'real', full = (e) => e.kind 
 export const BADGES = [
   { key: 'called', flag: 'L', name: 'Loud and clear', how: 'Call every tack on a lap with three or more.', said: 'The crew heard you. So did Sausalito.', old: (e) => sail(e) && num(e.tacks) >= 3 && num(e.called) >= e.tacks },
   { key: 'trim', flag: 'T', name: 'Telltale whisperer', how: 'Keep the sail in trim 90% of a lap.', said: 'The telltales have stopped complaining. Enjoy it.', old: (e) => sail(e) && num(e.trim) >= 90 },
-  { key: 'shipshape', flag: 'S', name: 'Shipshape', how: 'Sail a lap for all three pennants.', said: 'Nothing broke, nobody shouted. Very suspicious.', old: (e) => sail(e) && num(e.pennants) >= 3 },
+  { key: 'shipshape', flag: 'S', name: 'Shipshape', how: 'Sail a lap for all three pennants.', said: 'Three pennants on one sail. Very suspicious.', old: (e) => sail(e) && num(e.pennants) >= 3 },
   { key: 'jibe', flag: 'J', name: 'Jibe in hand', how: 'Sail a lap with two jibes or more, all under control.', said: 'The boom went across and nobody had to duck.' },
   { key: 'reef', flag: 'R', name: 'Reefed early', how: 'Finish in 14 knots or more with a reef in, and never lose her to a gust.', said: 'Real sailors reef before they have to. Then they tell everyone.' },
   { key: 'rescue', flag: 'O', name: 'Overboard and back', how: 'Get someone who fell in back on board, and finish the lap.', said: 'You stopped beside them and got them back on board. That’s the one that matters.' },
