@@ -304,7 +304,9 @@ footer{border-top:1px solid var(--rule);padding:18px max(16px,5vw,var(--sr)) cal
 #play[open]:not([data-frame],:has(#playArt:empty)){display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr);gap:8px 20px}
 #play:not([data-frame],:has(#playArt:empty)) header{grid-column:1/-1}#play:not([data-frame],:has(#playArt:empty)) #playArt{grid-area:2/1/-1/2;height:calc(100dvh - 88px);position:sticky;top:64px;min-height:0}
 #play:not([data-frame],:has(#playArt:empty)) #playArt:has(.pictures,.sum){height:auto;position:static;align-self:start}.sum{height:auto}
-#play:not([data-frame],:has(#playArt:empty)) :is(#playAsk,#playSay,#playKeys){grid-column:2;min-height:auto}#play:not([data-frame]) #playKeys{align-self:start}#play:not([data-frame]) h2{font-size:22px}
+#play:not([data-frame],:has(#playArt:empty)) :is(#playAsk,#playSay,#playKeys){grid-column:2;min-height:auto}#play:not([data-frame]) #playKeys{align-self:start}
+/* After an answer, the way on stands right under the reason, so both are in view with large letters too. */
+#play:not([data-frame]) #playKeys:has(>.choices)>.main{order:-1}#play:not([data-frame]) h2{font-size:22px}
 .knot,.knot.tie,#playArt:has(.tie){min-height:0;max-height:none}#playArt svg{max-height:none}.pictures .knot{height:calc(50dvh - 64px)}.pictures.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 .boat path,.boat rect,.boat circle{fill:none;stroke:var(--ink);stroke-linejoin:round;stroke-linecap:round}

@@ -801,7 +801,7 @@ function setState(next) {
   state = next; free = null; since = performance.now(); resetPace()
   stage.dataset.state = next; label()
   $('menu').hidden = next !== 'menu'
-  $('paused').hidden = next !== 'paused'; { const help = next === 'paused' && course.port ? helpFor(boat, course, true) : null; $('landAgain').hidden = !help; if (help) $('landAgain').textContent = help.kind === 'tow' ? 'Take a tow to your berth' : 'Try the landing again' }
+  $('paused').hidden = next !== 'paused'; { const help = next === 'paused' && course.port ? helpFor(boat, course, true) : null; $('landAgain').hidden = !help; if (help) $('landAgain').textContent = HELP[help.kind][0] }
   $('done').hidden = next !== 'done'
   renderScene()
   if (next === 'race') looked = 0; else sound.sail(null)
