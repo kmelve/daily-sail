@@ -24,7 +24,8 @@ test("every question has one right answer, wrong ones that differ, and a reason"
   for (let d = 1; d <= 28; d++) { const { key } = makeCourse(`2027-02-${String(d).padStart(2, "0")}`); assert.ok(QUESTIONS[key]?.length, key); }
 });
 
-test("a robot can finish every lesson", () => {
+test("a robot can finish every lesson", async () => {
+  const { LESSONS } = await import("../game/lessons.js");
   const r = spawnSync(process.execPath, [join(import.meta.dirname, "../tools/lessons.mjs")], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stdout + r.stderr); const lines = r.stdout.trim().split("\n"); assert.equal(lines.length, LESSONS.length); for (const l of lines) assert.match(l, /^ok/);
 });
