@@ -109,7 +109,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     for (const kn of [0, 8, 17, 34]) for (const yes of ['wouldGo', 'wouldStay']) { t.wind(kn); await at(`Realistic, ${kn} knots`, stage); $(yes).click(); await at(`Realistic, ${kn} knots, ${yes}`, stage) }
     t.hours(6); await at('Realistic, a whole day'); await openAll('Realistic, a whole day', $('menu'))
     for (let i = 0; i <= +$('hour').max; i++) { $('hour').value = i; $('hour').dispatchEvent(new Event('input')); await at(`Realistic, hour ${i + 1}`, stage) }
-    t.points(); $('tally').click(); await at('Points', $('points')); for (const g of $('points').querySelectorAll('input')) { g.click(); await at('Points, another goal', $('points')) } $('points').close(); await at('Start, with points', stage)
+    t.points(); $('tally').click(); await at('Points', $('points')); for (const g of $('points').querySelectorAll('input')) { g.click(); await at('Points, another goal', $('points')) } $('points').close(); await at('Start, with points', stage); t.who('me'); $('tally').click(); await at('Points for someone alone', $('points')); $('points').close(); t.who('knut')
     t.show('learn'); $('openBook').click(); await at('Lesson book', $('book')); $('book').close()
     t.missed(); await at('Something missed comes back'); $('openBook').click(); await at('Lesson book, with some to sail again', $('book')); $('book').close()
     $('backGo').click(); for (let i = 0; i < 20 && $('play').open; i++) { await at(`One more time, ${i + 1}`, $('play')); if (t.answer(null, i % 3 === 1)) await at(`One more time, ${i + 1}, answered`, $('play')); $('playKeys').querySelector('.main')?.click() } if ($('play').open) { bad.add('One more time never ends'); $('play').close() }
@@ -188,6 +188,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     await at(where + ', right', stage)
     if (!$('how').hidden) { $('how').open = true; await at(where + ', all open', stage) }
   }
+  if (wants('done')) { t.done('daily', 0); for (let i = 0; i < t.badges; i += 2) { t.win(i, i + 2); await at(`Done, new badges ${i + 1}`, stage) } t.win(0, 1); await at('Done, a first badge', stage) }
   if (wants('games')) {
     const box = $('play')
     for (const { key, name, item, go } of t.games()) for (const [k, wrong] of [['wrong', true], ['right', false]]) {

@@ -14,6 +14,8 @@ import { KNOTS } from './knots.js'
 import { createSound } from './sound.js'
 import { createKeys, HOLD, LIST, plain, PRESS } from './keys.js'
 import * as P from './points.js'
+import * as Rk from './ranks.js'
+import { flag } from './flags.js'
 import * as A from './again.js'
 import { IDEAS, KINDS, LONGER, QUESTIONS } from './ideas.js'
 
@@ -163,7 +165,7 @@ async function connect() {
   db.collection('log').onSnapshot((snap) => {
     if (!snap.metadata.fromCache) log.clear()
     for (const d of snap.docs) { const e = d.data(); if (e && typeof e.date === 'string') log.set(d.id, e) }
-    for (const [id, entry] of queue) if (entry?.kind === 'again' && log.has(id)) { const e = A.joined(entry, log.get(id)); queue.set(id, e); log.set(id, e) } else if (entry) log.set(id, entry); else log.delete(id)
+    for (const [id, entry] of queue) if ((entry?.kind === 'again' || entry?.kind === 'feat') && log.has(id)) { const e = (entry.kind === 'feat' ? Rk : A).joined(entry, log.get(id)); queue.set(id, e); log.set(id, e) } else if (entry) log.set(id, entry); else log.delete(id)
     if (['waiting', 'later'].includes(canSave) && !snap.metadata.fromCache) { canSave = 'yes'; flush() }
     keep(); renderLog(); renderPicks()
     if (state === 'menu' && modeNow() === 'learn' && !picked && nextLesson() !== lessonKey) { lessonKey = null; setCourse(); demo() }
@@ -217,13 +219,45 @@ function renderPoints() {
     return el('label', {}, input, el('span', {}, el('b', { textContent: g.name }), el('small', { textContent: `${g.points} points, about ${g.min} minutes` })))
   }))
   const theirs = mate && P.tally(list, mate, today)
-  $('pointsAll').replaceChildren(row('This week', theirs ? `You ${t.week}, ${NAMES[mate]} ${theirs.week}` : `${t.week}`), row('All together', theirs ? `You ${t.all}, ${NAMES[mate]} ${theirs.all}` : `${t.all}`), row('Days in a row', `${inARow()}`))
+  renderWeek(list, mate); renderRank(list)
+  $('pointsAll').replaceChildren(row('All together', theirs ? `You ${t.all}, ${NAMES[mate]} ${theirs.all}` : `${t.all}`), row('Days in a row', `${inARow()}`))
+}
+// The week you share, or your own, and the friendly match where there are two of you.
+function renderWeek(list, mate) {
+  const names = who === 'both' ? Rk.crew(list) : mate ? [who, mate] : [who], w = Rk.week(list, names.length ? names : [who], today), m = Rk.match(list, names, today), name = (n) => n === who ? 'You' : NAMES[n] ?? n, two = names.length > 1
+  $('weekTitle').textContent = two ? 'This week, together' : 'This week'
+  $('weekWay').max = w.target; $('weekWay').value = Math.min(w.sum, w.target); $('weekWay').setAttribute('aria-label', `${w.sum} of ${w.target} points`)
+  $('weekNow').textContent = w.reached ? `${w.sum} points, and ${w.target} was the goal. Well sailed${two ? ', both' : ''}.` : `${w.sum} of ${w.target} points by Sunday. ${two ? 'It counts whoever sails them.' : 'That’s five days at your goal.'}`
+  $('matchBox').hidden = !m; if (!m) return
+  $('matchNow').textContent = m.now.rows.map((r) => `${name(r.who)} ${r.points}`).join(', ') + '.'
+  $('matchStakes').textContent = `${Rk.stakes(today)}${m.last ? ` Last week: ${m.last.winner ? `${name(m.last.winner)}, ${m.last.rows.map((r) => r.points).join(' to ')}` : 'a dead heat'}.` : ''}`
+}
+function renderRank(list) {
+  const r = Rk.rank(list, who), has = Rk.badges(list, who)
+  $('rankName').textContent = r.name; $('rankLine').textContent = r.line
+  $('rankNext').textContent = r.next ? `${r.next.left} more ${r.next.left === 1 ? 'badge' : 'badges'} to ${r.next.name}.` : 'That’s all of them.'
+  $('badges').replaceChildren(...[...Rk.BADGES].sort((a, b) => has.has(b.key) - has.has(a.key)).map((b) => {
+    const li = el('li', { className: has.has(b.key) ? 'on' : '' }); li.innerHTML = flag(b.flag)
+    li.append(el('span', {}, el('b', { textContent: b.name }), el('small', { textContent: has.has(b.key) ? b.said : b.how }))); return li
+  }))
+}
+/** What's new since: badges, and a new rank if they made one. */
+function wonSince(had) {
+  const now = Rk.badges(entries(), who), list = Rk.BADGES.filter((b) => now.has(b.key) && !had.has(b.key)), r = Rk.rankFor(now.size)
+  return { list, rank: r !== Rk.rankFor(had.size) ? r : null }
+}
+let hadThen = new Map()
+function showWon(won = wonSince(hadThen)) {
+  $('won').hidden = !won.list.length
+  $('won').replaceChildren(...won.list.map((b) => { const p = el('p'); p.innerHTML = flag(b.flag); p.append(el('span', {}, el('b', { textContent: `New badge: ${b.name}` }), ` ${b.said}`)); return p }),
+    ...(won.rank ? [el('p', { className: 'up' }, el('span', {}, el('b', { textContent: `You’re ${/^[AEIOU]/.test(won.rank.name) ? 'an' : 'a'} ${won.rank.name.toLowerCase()} now.` }), ` ${won.rank.line}`))] : []))
 }
 $('tally').onclick = () => { renderPoints(); $('points').showModal(); $('points').focus({ preventScroll: true }) }
 $('pointsClose').onclick = () => $('points').close()
 // The end of a sail: the points count up, and the little boat sails on.
 let counting = 0
 function earn(got) {
+  showWon()
   const t = P.tally(entries(), who, today), n = inARow(), box = $('earnedWay'); clearInterval(counting)
   $('earned').hidden = false
   fairway(box, { ...t, today: t.today - got, reached: t.today - got >= t.goal })
@@ -299,9 +333,11 @@ const games = createGames({
     return e ? { name: NAMES[mate], score: e.score, of: e.of } : null
   },
   save(key, score, of, ms) {
+    hadThen = Rk.badges(entries(), who)
     const before = gameLog(key, who)
     return who && (!before || score / of > before.score / before.of) ? save(`${today}-game-${key}-${who}`, { date: today, kind: 'game', who, game: key, score, of, ms }) : 0
   },
+  won: () => wonSince(hadThen).list.map((b) => `New badge: ${b.name}. ${b.said}`),
   note: (id, ok) => noteAgain(id, ok), left: () => dueNow().filter((id) => question(id)),
   closed: () => { renderGames(); renderMenu() }, hear: (name) => sound.play(name),
 })
@@ -787,6 +823,11 @@ press('call', callTack); press('act', act)
 function finish() {
   sound.play('done')
   const n = S.stars(boat, par), trim = S.trimScore(boat), ms = Math.round(boat.t * 1000)
+  hadThen = Rk.badges(entries(), who)
+  if (!course.lesson) {   // what this sail showed goes on the day's own line, since a lap that's beaten is replaced
+    const id = `${today}-feat-${who}`, did = Rk.shown(boat, { trim, two: allTwo, pennants: n, beat: !!par && boat.t <= par, dark: (course.sky?.height ?? 90) < -6, ...(course.real ? { knots: course.hour.kn, flow: Math.abs(course.water.v) } : {}) }), old = log.get(id)?.did ?? []
+    if (did.some((d) => !old.includes(d))) save(id, { date: today, kind: 'feat', who, did: [...new Set([...old, ...did])] })
+  }
   setState('done')
   scrollTo(0, 0)
   $('done').scrollTop = 0
@@ -1339,7 +1380,9 @@ if (walks) {
       setState('menu'); mode = 'real'
       useForecast({ source: 'Open-Meteo', at: now, alerts: [], hours: Array.from({ length: 12 }, (_, i) => ({ t: t0 + i * 36e5, kn: 9 + i % 5, gust: 15, from: 290, miles: 6, words: 'Partly cloudy' })), ...(sea ? { level: list(34, (i) => ({ m: Math.sin(i / 2) * 1.6 })), current: list(34, (i) => ({ kn: Math.abs(Math.sin(i / 2)), to: 120 })) } : {}) })
     },
-    points() { const put = (kind, name, more) => log.set(`${today}-${kind}-${name}`, { date: today, kind, who: name, ...more }); for (const p of ['knut', 'olga']) { put('lap', p, { pennants: 3, ms: 9e4 }); put('real', p, { pennants: 2, ms: 9e4 }); for (const g of GAMES) log.set(`${today}-game-${g.key}-${p}`, { date: today, kind: 'game', who: p, game: g.key, score: 1, of: 1 }) } for (let i = 1; i < 130; i++) log.set(`${shift(today, -i)}-lap-knut`, { date: shift(today, -i), kind: 'lap', who: 'knut', pennants: 3, ms: 9e4 }); renderLog() },
+    points() { const put = (kind, name, more) => log.set(`${today}-${kind}-${name}`, { date: today, kind, who: name, ...more }); for (const p of ['knut', 'olga']) { put('lap', p, { pennants: 3, ms: 9e4 }); put('real', p, { pennants: 2, ms: 9e4 }); for (const g of GAMES) log.set(`${today}-game-${g.key}-${p}`, { date: today, kind: 'game', who: p, game: g.key, score: 1, of: 1 }) } for (let i = 1; i < 130; i++) log.set(`${shift(today, -i)}-lap-knut`, { date: shift(today, -i), kind: 'lap', who: 'knut', pennants: 3, ms: 9e4 }); log.set(`${shift(today, -7)}-lap-olga`, { date: shift(today, -7), kind: 'lap', who: 'olga', pennants: 3, ms: 9e4 }); put('feat', 'knut', { did: ['called', 'trim', 'jibe', 'rescue', 'night'] }); renderLog() },
+    /** The finish with new badges on it, a few at a time. */
+    win(from, to) { $('earned').hidden = false; showWon({ list: Rk.BADGES.slice(from, to), rank: Rk.RANKS[from % Rk.RANKS.length] }) }, badges: Rk.BADGES.length,
     /** Something missed yesterday, from every game and two lessons. */
     missed() { const d = shift(today, -1), miss = ['lesson:tack', 'lesson:mob', ...new Set(games.tour().games().map((g) => g.id).filter((id, i) => i % 9 === 0))]; for (const k of ['tack', 'mob']) log.set(`${d}-lesson-${k}-knut`, { date: d, kind: 'lesson', who: 'knut', lesson: k }); log.set(`${d}-again-knut`, { date: d, kind: 'again', who: 'knut', miss, ok: [] }); lessonKey = null; this.who('knut'); this.show('learn'); renderGames() },
     where(list) { openWhere(); if (list) $('whereList').replaceChildren(...list.map(placeRow)) }, home() { goHome(); set('real') },

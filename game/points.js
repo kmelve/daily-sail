@@ -7,7 +7,7 @@ export const GOALS = [
 ]
 export const USUAL = GOALS[1]
 /** An entry that says something about you and isn't something you did. It gives no points and doesn't make a day. */
-export const aside = (e) => e.kind === 'goal' || e.kind === 'again'
+export const aside = (e) => e.kind === 'goal' || e.kind === 'again' || e.kind === 'feat'
 const did = (e, who) => who === 'both' || e.who === who || e.who === 'both'
 
 /** What one entry is worth. again: that lesson was done on an earlier day. */
