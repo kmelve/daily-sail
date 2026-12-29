@@ -23,6 +23,8 @@ import { everyone, nameOf, oneWord, setNames, todayLine } from './people.js'
 import * as Pel from './pelican.js'
 import * as A from './again.js'
 import { ideasFor, IDEAS, KINDS, LONGER, QUESTIONS } from './ideas.js'
+import { QUIZ } from './quiz.js'
+import * as Ask from './ask.js'
 
 const $ = (id) => document.getElementById(id)
 const el = (tag, props = {}, ...kids) => {
@@ -372,7 +374,7 @@ const games = createGames({
     return who && (!before || score / of > before.score / before.of) ? save(`${today}-game-${key}-${who}`, { date: today, kind: 'game', who, game: key, score, of, ms }) : 0
   },
   won: () => wonSince(hadThen).list.map((b) => `New badge: ${b.name}. ${b.said}`),
-  note: (id, ok) => noteAgain(id, ok), left: () => dueNow().filter((id) => question(id)),
+  note: (id, ok) => { if (id.startsWith('quiz:') && !walks) store.set('asked', (ok ? Ask.seen : (s, q) => Ask.missed(Ask.seen(s, q), q))(askedYet(), id.slice(5))); noteAgain(id, ok) }, left: () => dueNow().filter((id) => question(id)),
   closed: () => { renderGames(); renderMenu() }, hear: (name) => sound.play(name),
 })
 function renderGames() {
@@ -976,7 +978,7 @@ function finish() {
   sound.play('done')
   const n = starsNow(), trim = S.trimScore(boat), ms = Math.round(boat.t * 1000)
   hadThen = Rk.badges(entries(), who)
-  brack({ lesson: !!course.lesson, mobs: boat.risk?.mobs, broaches: boat.risk?.broaches, crashes: boat.crashes, aground: boat.aground, tacks: boat.tacks, called: boat.called, trim, pennants: n, t: boat.t, par, kn: course.hour?.kn ?? course.wind.speed, flow: course.hour ? Math.abs(course.water.v) : 0, night: (course.sky?.height ?? 90) < -6 })
+  brack({ lesson: !!course.lesson, mobs: boat.risk?.mobs, broaches: boat.risk?.broaches, crashes: boat.crashes, aground: boat.aground, port: !!course.port, knocks: boat.knocks, tows: boat.tows, tight: boat.tight > boat.loose, tacks: boat.tacks, called: boat.called, trim, pennants: n, t: boat.t, par, kn: course.hour?.kn ?? course.wind.speed, flow: course.hour ? Math.abs(course.water.v) : 0, night: (course.sky?.height ?? 90) < -6 })
   if (!course.lesson) {   // what this sail showed goes on the day's own line, since a lap that's beaten is replaced
     const id = `${today}-feat-${who}`, did = Rk.shown(boat, { trim, two: allTwo, pennants: n, beat: !!par && boat.t <= par, dark: (course.sky?.height ?? 90) < -6, ...(course.real ? { knots: course.hour.kn, flow: Math.abs(course.water.v) } : {}) }), old = log.get(id)?.did ?? []
     if (did.some((d) => !old.includes(d))) save(id, { date: today, kind: 'feat', who, did: [...new Set([...old, ...did])] })
@@ -1010,7 +1012,7 @@ function finish() {
   const bits = course.port ? [] : [allTwo ? `Both sails in trim ${trim}% of the time.` : `Sail in trim ${trim}% of the time.`], two = allTwo ? { two: true } : {}
   const slips = who ? A.slips(boat).map((id) => id.slice(7)).filter((k) => doneLessons().has(k)) : []; for (const k of slips) noteAgain('lesson:' + k, false)
   if (boat.tacks) bits.push(boat.called ? `${boat.called} of ${boat.tacks} tacks called.` : `${boat.tacks} ${boat.tacks === 1 ? 'tack' : 'tacks'}, none called. Tap “Ready about?” first and you keep more speed.`)
-  if (boat.crashes) bits.push('One jibe got away from you.')
+  if (boat.crashes) bits.push(`${boat.crashes === 1 ? 'One jibe' : `${boat.crashes} jibes`} got away from you.`)
   if (boat.risk?.mobs) bits.push(boat.risk.mobs === 1 ? 'Someone went in the water, and you got them back.' : `${boat.risk.mobs} times someone went in the water. You got them all back.`)
   if (boat.risk?.broaches) bits.push(`The boat turned into the wind by herself ${boat.risk.broaches === 1 ? 'once' : boat.risk.broaches + ' times'}. Ease or reef sooner.`)
   if (boat.traffic) bits.push(T.summary(boat.traffic))
@@ -1051,12 +1053,15 @@ function pennant(on) {
   }
   return svg
 }
-// Each course goes on from the question you had last time, also after the app was closed.
-let asked = null   // the walk picks its own
+// Every question comes round once before one comes back, except those you missed: see ask.js.
+let asked = null, asking = null   // the walk picks its own
+const askedYet = () => Ask.moved(store.get('asked', null), QUESTIONS)
+const sawIt = () => { if (asking && !walks) store.set('asked', Ask.seen(askedYet(), asking)) }
+$('quiz').addEventListener('toggle', () => { if ($('quiz').open) sawIt() })
 function ask() {
-  const list = QUESTIONS[course.key], turns = store.get('asked', {}), turn = asked ?? turns[course.key] ?? 0
-  const [q, choices, why] = list[turn % list.length]
-  store.set('asked', { ...turns, [course.key]: (turn + 1) % list.length })
+  const own = QUESTIONS[course.key]
+  asking = asked === null ? Ask.pick(askedYet(), Ask.line(course.key, QUESTIONS, QUIZ, LESSONS.map((l) => l.key), doneLessons())) : own[asked % own.length]
+  const [q, choices, why] = asking
   $('ask').textContent = q; $('why').textContent = ''
   const order = choices.map((c, i) => [c, i]).sort((a, b) => S.seeded(today + a[0])() - S.seeded(today + b[0])())
   $('answers').replaceChildren(...order.map(([text, i], n) => {
@@ -1064,7 +1069,7 @@ function ask() {
     if (walks && i === 0) b.dataset.right = ''
     b.onclick = () => {
       sound.play(i ? 'wrong' : 'right')
-      if (i !== 0) { b.className = 'wrong'; b.disabled = true; $('why').textContent = 'Not that one. Try again.'; return }
+      if (i !== 0) { if (!walks) store.set('asked', Ask.missed(askedYet(), asking)); b.className = 'wrong'; b.disabled = true; $('why').textContent = 'Not that one. Try again.'; return }
       b.className = 'right'
       for (const other of $('answers').children) other.disabled = true
       $('why').textContent = `Right. ${why}`
@@ -1445,6 +1450,7 @@ function frame(now) {
   if ((!seen && state === 'menu') || (!race && (idle || document.querySelector('dialog[open]')))) return
   const dt = Math.min(0.25, ms / 1000)
   if (state !== 'paused' && state !== 'done' && !(calm && state === 'menu' && shown > 2)) advance(dt)
+  if (state === 'done' && boat.done && (boat.lowered ?? 1) < 1) { S.settle(boat, calm ? 9 : dt); clock += dt }   // tied up, the sails come down and she stands up
   hear(dt); if (race) reefWord(dt)
   shown++
   const tall = stage.clientHeight, wide = stage.clientWidth
