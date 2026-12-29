@@ -103,9 +103,9 @@ export async function honest(where, root) {
   if (!sheet && !own && root.matches('dialog')) { const low = lowest(root); return low > innerHeight ? [`${where}: goes on below the screen and can’t be scrolled`] : [] }
   for (const el of root.querySelectorAll('*')) if (visible(el) && scrolls(el)) bad.push(`${where}: ${nameOf(el)} scrolls inside something else`)
   scrollTo({ top: 0, behavior: 'instant' })
-  const box = own ? root : page, end = own ? root.scrollHeight - root.clientHeight : Math.max(0, root.getBoundingClientRect().bottom + scrollY - innerHeight)
+  const box = own ? root : page, end = () => own ? root.scrollHeight - root.clientHeight : Math.max(0, root.getBoundingClientRect().bottom + scrollY - innerHeight)   // asked again each time, since a line can still come in
   for (const k of [0, 0.5, 1]) {
-    box.scrollTo({ top: end * k, behavior: 'instant' }); await rest(70)
+    box.scrollTo({ top: end() * k, behavior: 'instant' }); await rest(70)
     // The sign follows a frame later. On a busy computer that can take a moment, so a second look decides.
     let found = []
     for (const more of [0, 250]) {
@@ -113,7 +113,7 @@ export async function honest(where, root) {
       found = []; const q = root.getBoundingClientRect(), edge = Math.min(innerHeight, q.bottom, go ? go.getBoundingClientRect().top : Infinity), left = lowest(root, go) - edge
       const cue = [...root.querySelectorAll('.cue')].find(visible), c = cue?.firstElementChild.getBoundingClientRect(), hit = c && document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2)
       if (left > 14 && !(cue && cue.contains(hit) && c.bottom <= innerHeight + 1)) found.push(`${where}: something is cut off below with no sign of it`)
-      if (cue && (k === 1 ? left <= 0 : left < -24)) found.push(`${where}: says there’s more below when there isn’t k${k} left${Math.round(left)} end${Math.round(end)} top${Math.round(box.scrollTop)} max${Math.round(root.scrollHeight-root.clientHeight)} kids ${[...go.parentElement.children].filter(visible).map((e)=>(e.id||e.className)+Math.round(e.getBoundingClientRect().bottom)).join()} go${Math.round(go.getBoundingClientRect().top)}`)
+      if (cue && (k === 1 ? left <= 0 : left < -24)) found.push(`${where}: says there’s more below when there isn’t`)
       if (!found.length) break
     }
     bad.push(...found)
