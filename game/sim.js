@@ -137,7 +137,7 @@ export function newBoat(course) {
   const boat = {
     t: 0, x, z, h, v: stopped ? 0 : 3, turn: 0, side: norm(0 - h) >= 0 ? -1 : 1, boom: 0,
     next: 0, done: false, events: [], calledUntil: -1, lastTurn: -9,
-    trimmed: 0, sailed: 0, tacks: 0, called: 0, jibes: 0, crashes: 0,
+    trimmed: 0, sailed: 0, loose: 0, tight: 0, tacks: 0, called: 0, jibes: 0, crashes: 0,
     reef: false, reefing: 0, jib: 'free', stage: 0, others: [], drift: [0, 0], stream: [0, 0], heel: 0,
   }
   sense(boat, course, 0.4)
@@ -295,7 +295,7 @@ export function step(b, course, { tiller = 0, sheet = 0.4, jib = null }, dt) {
 
   if (b.a > ZONE - 3 && b.t - b.lastTurn > 3) {
     b.sailed += dt
-    if (b.drive > 0.9) b.trimmed += dt
+    if (b.drive > 0.9) b.trimmed += dt; else if (b.luff > 0.12) b.loose += dt; else b.tight += dt   // fluttering, or hauled in too far
   }
   if (course.steps) return walk(b, course, dt, { tiller, sheet })
   const mark = b.risk?.rescue ? null : course.marks[b.next]   // someone in the water comes before any mark
