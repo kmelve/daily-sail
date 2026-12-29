@@ -38,6 +38,7 @@ export function closeTo(b, course) {
 /** After the boat has moved: keeps it out of the walls, and works out what the touch does to it. */
 export function touch(b, course, dt) {
   const at = course.yard; b.along = b.along ?? 0
+  if (course.berth && landing(b, course, dt)) return false
   let berth = null, felt = false
   for (let round = 0; round < 3; round++) {
     const sin = Math.sin(b.h * rad), cos = Math.cos(b.h * rad); let worst = null
@@ -51,7 +52,7 @@ export function touch(b, course, dt) {
     b.h = turned(b.h + clamp(deep * (cos * nx - sin * nz) * s * 9, -6, 6))   // a push at one end turns her
     const head = sin * nx + cos * nz
     if (!felt && into > (w.kind === 'rock' ? 0.5 : SOFT) && b.t > (b.knockedUntil ?? -1)) {
-      b.knocks = (b.knocks ?? 0) + 1; b.knockedUntil = b.t + 3; b.hardest = Math.max(b.hardest ?? 0, into); b.events.push('knock'); if (course.berth) { b.t += 10; b.knockedUntil = b.t + 3; b.note = 'Too fast for the fenders. That cost ten seconds.' } b.v *= Math.abs(head) > 0.6 ? -0.25 : 0.4
+      b.knocks = (b.knocks ?? 0) + 1; b.trouble = (b.trouble ?? 0) + 1; b.knockedUntil = b.t + 3; b.hardest = Math.max(b.hardest ?? 0, into); b.events.push('knock'); if (course.berth) { b.t += 10; b.knockedUntil = b.t + 3; b.note = 'Too fast for the fenders. That cost ten seconds.'; if (b.close !== undefined) b.missed = true } b.v *= Math.abs(head) > 0.6 ? -0.25 : 0.4
     } else b.v *= 1 - head * head * Math.min(1, dt * 12)
     if (!felt) b.v *= Math.exp(-dt * 0.8)   // fenders rub
     // Nearly there and nearly still: the crew takes hold of the dock and pulls her in beside it.
@@ -60,12 +61,6 @@ export function touch(b, course, dt) {
       if (Math.abs(least) < 48) b.h = turned(b.h + clamp(least, -16 * dt, 16 * dt))
     }
     felt = true
-  }
-  // Within reach of a line from the berth and nearly still: the crew throws one and pulls her in.
-  if (!felt && course.berth && Math.abs(b.v) < 1.7 && Math.hypot(course.berth.x - b.x, course.berth.z - b.z) < 10) {
-    const off = turned(course.berth.h - b.h); let w = null
-    for (const s of at.near(b.x, b.z)) { const g = gapTo(s, b.x, b.z); if (s.kind !== 'rock' && s.kind !== 'quay' && Math.abs(Math.sin(course.berth.h * rad) * s.dx + Math.cos(course.berth.h * rad) * s.dz) > 0.98 && g.gap < 7 && (!w || g.gap < w.gap)) w = g }
-    if (w && Math.abs(off) < 70) { b.v *= Math.exp(-dt * 0.8); b.h = turned(b.h + clamp(off, -12 * dt, 12 * dt)); if (w.gap > 1.4) { b.x -= w.nx * 0.6 * dt; b.z -= w.nz * 0.6 * dt } }
   }
   // Alongside: the middle and both ends close to one dock, and hardly moving.
   const sin = Math.sin(b.h * rad), cos = Math.cos(b.h * rad)
@@ -77,7 +72,9 @@ export function touch(b, course, dt) {
   b.along = berth && Math.abs(b.v) < 0.8 ? b.along + dt : 0
   // Stuck against something for a while: the crew pushes off, back the way you came.
   b.stuck = felt && !berth && Math.abs(b.v) < 0.5 ? (b.stuck ?? 0) + dt : Math.max(0, (b.stuck ?? 0) - dt)
-  if (b.stuck > 4) { b.stuck = 0; b.events.push('shove'); shove(b, at) }
+  // Or rubbing along and going nowhere, with a little way on.
+  if (felt && !berth) { if (!b.held || Math.hypot(b.x - b.held.x, b.z - b.held.z) > 3) b.held = { x: b.x, z: b.z, t: b.t }; else if (b.t - b.held.t > 8) b.stuck = 9 } else if (berth || b.held && b.t - b.held.t > 12) b.held = null
+  if (b.stuck > 4) { b.stuck = 0; b.held = null; b.trouble = (b.trouble ?? 0) + 1; b.events.push('shove'); shove(b, at) }
   return felt
 }
 // Off the wall and pointing where the sail can fill.
@@ -90,6 +87,42 @@ function shove(b, at) {
   if (!best) return
   const side = Math.sign(turned(b.wind.from - Math.atan2(best.x - b.x, best.z - b.z) / rad)) || 1
   b.x = best.x; b.z = best.z; b.h = turned(b.wind.from - side * 85); b.v = 1; b.turn = 0; b.side = -side; b.lastTurn = b.t
+}
+/* The last part of a landing. Close to the berth, nearly still and pointing about the right way, the crew throws a line ashore
+   and pulls her in, to the berth itself. Without this a boat that had stopped a few metres short hung there with nothing to do. */
+export const REACH = 12, WALK = 2   // metres from the middle of the berth, and knots
+const spotIn = (B, x, z) => { const ox = B.x - B.dock[0], oz = B.z - B.dock[1], d = Math.hypot(ox, oz) || 1; return { out: ((x - B.x) * ox + (z - B.z) * oz) / d, far: Math.hypot(x - B.x, z - B.z) } }
+/** What still keeps the crew from throwing a line: 'far', 'fast', 'turned' or 'behind' the dock. Null when they can. */
+export function short(b, course) {
+  const B = course.berth, s = spotIn(B, b.x, b.z); if (s.far > REACH) return 'far'
+  if (s.out < -1 || s.far > 3 && blockedWay(course.yard, B, b)) return 'behind'
+  return Math.abs(b.v) >= (s.far < 6 ? WALK + 0.8 : WALK) ? 'fast' : Math.abs(turned(B.h - b.h)) > 70 ? 'turned' : null
+}
+const blockedWay = (at, B, b) => { for (let k = 0.15; k < 0.9; k += 0.15) if (at.gap(B.x + (b.x - B.x) * k, B.z + (b.z - B.z) * k) < 0.4) return true; return false }
+function landing(b, course, dt) {
+  const B = course.berth
+  if (!b.lines) {
+    // Past it, or hard into something close to it: worth another try.
+    const far = Math.hypot(B.x - b.x, B.z - b.z); if (far < 16) b.close = Math.min(b.close ?? 99, far)
+    if (b.close !== undefined && !b.missed && far > Math.max(26, b.close + 18)) { b.missed = true; b.events.push('missed') }
+    if (short(b, course)) return false
+    b.lines = { t: b.t }; b.missed = false; b.events.push('lines')
+  }
+  const dx = B.x - b.x, dz = B.z - b.z, d = Math.hypot(dx, dz), step = Math.min(d, 1.5 * dt), off = turned(B.h - b.h)
+  if (d > 1e-4) { b.x += dx / d * step; b.z += dz / d * step }
+  b.v = 0; b.turn = 0; b.stuck = 0; b.h = turned(b.h + clamp(off, -24 * dt, 24 * dt)); b.beside = true
+  const was = b.along; b.along = d < 0.6 && Math.abs(off) < 4 ? b.along + dt : 0; if (!was && b.along) b.events.push('docked')
+  return true
+}
+/** Where a boat is to lie, for drawing it: along the edge of the dock, never inside it. From a harbor's berth or a lesson's mark. */
+export function berthOf(course) {
+  const m = course.marks?.find((m) => Array.isArray(m.show)); if (!m) return null
+  let w = null, best = Infinity
+  for (const l of course.spot?.walls ?? course.walls ?? []) for (let i = 1; i < (l.kind === 'light' || l.kind === 'rock' ? 0 : l.line.length); i++) { const [ax, az] = l.line[i - 1], [bx, bz] = l.line[i], long = Math.hypot(bx - ax, bz - az); if (long < 1) continue; const s = { ax, az, dx: (bx - ax) / long, dz: (bz - az) / long, long, half: l.half ?? HALF[l.kind], kind: l.kind }, g = Math.abs(gapTo(s, ...m.show).gap + s.half); if (g < best) { best = g; w = s } }
+  if (!w || best > 3) return null
+  const g = gapTo(w, m.x, m.z), from = Math.max(0.3, g.k - 4), to = Math.min(w.long - 0.3, g.k + 4), at = (k) => [w.ax + w.dx * k + g.nx * w.half, w.az + w.dz * k + g.nz * w.half]
+  const way = Math.atan2(w.dx, w.dz) / rad, h = course.berth?.h ?? (Math.abs(way) > 90 ? turned(way + 180) : way)
+  return { x: m.x, z: m.z, h, out: [g.nx, g.nz], edge: [at(from), at(to)], kind: w.kind }
 }
 /** A boat that hardly moves is blown sideways, most when the wind is on its side. Knots. */
 export function blown(b) {

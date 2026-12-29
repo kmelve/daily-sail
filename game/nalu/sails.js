@@ -8,7 +8,7 @@ const metal = [0.82, 0.83, 0.84, 7], alloy = [0.8, 0.81, 0.82, 5], rope = [0.41,
 const { sin, cos, PI, exp, abs } = Math
 
 // rig: { boom, side, luff, collapsed, reef, jib, backed, tiller, time }. boom and jib in degrees, positive to starboard. reef from 0, full sail, to 1.
-export function sailsFor({ boom, side, luff, collapsed = 0, backed = false, reef = 0, jib: foresail = boom * 0.8 + side * 9, tiller = 0, jibLuff = luff, time }) {
+export function sailsFor({ boom, side, luff, collapsed = 0, backed = false, reef = 0, furled = 0, jib: foresail = boom * 0.8 + side * 9, tiller = 0, jibLuff = luff, time }) {
   const mesh = boatMesh(), { plus, lerp, surface, tube } = mesh
   const b = boom * PI / 180
   // Slack cloth ripples from the front edge back. A little slack shows only at the front.
@@ -57,7 +57,9 @@ export function sailsFor({ boom, side, luff, collapsed = 0, backed = false, reef
     p[2] += off * sin(j)
     return p
   }
-  surface(12, 18, jib, cloth)
+  // Rolled up, the cloth winds round the wire it hangs on.
+  surface(12, 18, (u, v) => jib(u * (1 - 0.985 * furled), v), cloth)
+  if (furled) tube(jibTack, jibHead, 0.01 + 0.075 * furled, cloth, 10)
   // Its sheet runs to the side the sail hangs on. Left cleated in a tack, that's the windward side.
   tube(clew, [(foresail >= 0 ? 1 : -1) * 1.02, 0.95, -1.7], 0.015, rope)
   // The tiller turns with your hand.

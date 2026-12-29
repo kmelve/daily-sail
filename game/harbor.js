@@ -1,7 +1,7 @@
 // A real harbor to sail into: its shore, breakwaters and docks from OpenStreetMap (agent/lib/harbors.ts), a way in from open
 // water, and a berth where today's wind lets you land. All worked out on the phone. Never for navigation: there are no depths.
 import { landRound, shoresOf, inside, boxed, worldSpot, fetchTo, SPAN } from './world.js'
-import { yard, gapTo, HALF } from './dock.js'
+import { yard, gapTo, HALF, short, REACH, WALK } from './dock.js'
 import { makeReal, setOf } from './conditions.js'
 import { PACE, windSpeed } from './sim.js'
 import { seaFor } from './sea.js'
@@ -109,13 +109,16 @@ export function findBerth(port, windFrom) {
       if (k < 0) continue
       // The best berths are easy to get to: nothing sticks out where you come from.
       let shut = 0; for (const [aft, wide, need] of [[14, 2, 2.5], [20, 4, 4], [14, 9, 4], [0, 15, 5], [24, 12, 6]]) if (!free(x - sx * aft + nx * wide, z - sz * aft + nz * wide, need)) shut++
-      list.push({ x, z, h, a, dock: [s.ax + s.dx * t, s.az + s.dz * t], k, score: a + from.cost[k] * 0.02 + Math.hypot(x, z) * 0.12 + shut * 22 })
+      list.push({ x, z, h, a, nx, nz, sx, sz, dock: [s.ax + s.dx * t, s.az + s.dz * t], k, score: a + from.cost[k] * 0.02 + Math.hypot(x, z) * 0.12 + shut * 22 })
     }
   }
   list.sort((a, b) => a.score - b.score)
   let best = null
   for (const b of list.slice(0, 60)) {
-    const path = track(port, b.k); let tight = Infinity, beat = 0
+    // Coming from upwind you have to turn right round, and that takes more room than there is close to the dock. So the turn begins further out.
+    let path = track(port, b.k); const from8 = path[Math.max(0, path.length - 8)], came = Math.atan2(b.k % g.n - from8 % g.n, Math.floor(b.k / g.n) - Math.floor(from8 / g.n)) / rad, round = Math.abs(norm(came - b.h)) > 95
+    if (round) for (const [aft, wide] of [[12, 19], [16, 17], [8, 17], [12, 15], [20, 15], [6, 14]]) { const c = here(b.x - b.sx * aft + b.nx * wide, b.z - b.sz * aft + b.nz * wide); if (c >= 0 && from.cost[c] < Infinity && g.far[c] >= 11) { path = track(port, c); break } }
+    let tight = Infinity, beat = 0
     path.forEach((k, i) => { const f = g.far[k]; tight = Math.min(tight, f); const q = path[Math.max(0, i - 5)]; if (f < 28 && q !== k) { const way = Math.atan2(k % g.n - q % g.n, Math.floor(k / g.n) - Math.floor(q / g.n)) / rad; if (Math.abs(norm(way - windFrom)) < 42) beat++ } })
     const score = b.score + 700 / tight + beat * 2.5; if (!best || score < best.score) best = { ...b, path, tight, beat, score }
   }
@@ -129,6 +132,20 @@ function marksOf({ grid: g }, path) {
   return out
 }
 
+// Where another try at the landing begins: two or three minutes' walk back along the way in, where there's room to sail.
+function again({ grid: g }, berth, flat, deep, marks) {
+  const P = berth.path.map((k) => ({ ...flat([g.X(k % g.n), g.X(Math.floor(k / g.n))]), room: g.far[k] })); let left = 0, best = null
+  for (let i = P.length - 2; i >= 0; i--) {
+    left += Math.hypot(P[i + 1].x - P[i].x, P[i + 1].z - P[i].z); if (left > 120 && best) break
+    if (left > 55) { const score = Math.min(P[i].room, 40) - Math.abs(left - 80) * 0.2; if (!best || score > best.score) best = { ...P[i], i, score } }
+  }
+  best ??= { ...P[0], i: 0 }
+  const to = P[Math.min(P.length - 1, best.i + 5)], along = Math.atan2(to.x - best.x, to.z - best.z) / rad
+  const room = (h) => { let k = 0; for (; k < 60; k += 4) { const c = P.reduce((m, p) => Math.min(m, Math.hypot(p.x - best.x - k * Math.sin(h * rad), p.z - best.z - k * Math.cos(h * rad)) - p.room), 99); if (c > -5) break } return k }
+  const h = Math.abs(along) >= 50 ? along : room(52) >= room(-52) ? 52 : -52, at = deep(best.x, best.z), next = marks.findIndex((m) => m.deep > at)
+  return { x: best.x, z: best.z, h, v: 2.4, next: next < 0 ? marks.length - 1 : next }
+}
+
 /** Realistic, into a harbor: the same wind, tide and hour, and a berth at the end. */
 export function makeHarbor(h, date, there, port) {
   const course = makeReal(h, date, there), berth = findBerth(port, h.from); if (!berth) return null
@@ -138,27 +155,47 @@ export function makeHarbor(h, date, there, port) {
   marks.at(-1).r = Math.min(marks.at(-1).r, 6.5)
   const end = flat([berth.x, berth.z]), first = marks[0], bearing = Math.atan2(first.x, first.z) / rad
   marks.push({ ...end, r: 9, show: t(berth.dock) })
+  // How far in from open water a place is. The phone already knows it for every bit of water.
+  const deep = (x, z) => { const [e, n] = spot.back(x, z), k = g.cell(e, n); return k < 0 ? -1 : port.from.cost[k] < Infinity ? port.from.cost[k] : -1 }
+  for (const m of marks) m.deep = deep(m.x, m.z)
   // A fair time: every leg at the speed this wind gives, slower where it's narrow, and a minute for the landing.
   let time = 55, was = { x: 0, z: 0 }
   for (const m of marks) { const d = Math.hypot(m.x - was.x, m.z - was.z), a = Math.abs(Math.atan2(m.x - was.x, m.z - was.z) / rad), beat = a < 45; time += d * (beat ? 1.45 : 1) / (0.514444 * PACE * Math.min(m.r < 14 ? 3.6 : 9, 0.85 * windSpeed(beat ? 48 : a, course.wind.speed))); was = m }
   const open = { metres: fetchTo(port.rings, port.at, h.from), depth: 20 }
   return Object.assign(course, {
-    title: port.name, goal: `Into ${port.name}, and alongside.`, spot, port, harbor: true, marks, berth: { ...end, h: norm(berth.h - h.from), a: berth.a, beat: berth.beat, tight: berth.tight, par: Math.ceil(time / 5) * 5 }, sea: seaFor(course.wind.speed, h.from, set, open),
+    title: port.name, goal: `Into ${port.name}, and alongside.`, spot, port, harbor: true, marks, deep, again: again(port, berth, flat, deep, marks), berth: { ...end, dock: t(berth.dock), h: norm(berth.h - h.from), a: berth.a, beat: berth.beat, tight: berth.tight, par: Math.ceil(time / 5) * 5 }, sea: seaFor(course.wind.speed, h.from, set, open),
     labels: marks.map((_, i) => i === marks.length - 1 ? 'Your berth' : i === marks.length - 2 ? 'Turn here' : i === narrow ? 'Entrance' : String(i + 1)),
     start: { x: 0, z: 0, h: Math.abs(norm(bearing)) < 50 ? (bearing < 0 ? -52 : 52) : bearing, stopped: false }, yard: yard(spot.walls.filter((w) => w.kind !== 'light')),
     current: (x, z) => { const [e, n] = spot.back(x, z), k = g.cell(e, n), f = k < 0 ? 200 : g.far[k], s = blocked(spot, x, z) ? 0 : clamp(f / 300, 0.12, 1); return [set[0] * s, set[1] * s] },
   })
 }
+/** Help you can ask for on the way in: a tow past an entrance the wind won't let you through, or another try at the landing. Null when there's no need. */
+export function helpFor(b, course, asked = false) {
+  if (!course.again || b.lines || b.done) return null
+  const inside = b.next === course.marks.length - 1 || Math.hypot(course.berth.x - b.x, course.berth.z - b.z) < 60
+  return inside ? (asked || b.missed ? { kind: 'again', cost: 20 } : null) : asked || (b.trouble ?? 0) >= 2 ? { kind: 'tow', cost: 60 } : null
+}
+/** Puts the boat back where a landing begins, with the clock run on for it. */
+export function takeHelp(b, course, help, S) {
+  const a = course.again, t = b.t + help.cost
+  S.putBoat(b, a); Object.assign(b, { next: a.next, t, missed: false, trouble: 0, close: undefined, lines: null, along: 0, beside: false, stuck: 0, tied: null, note: '', lastTurn: t, safe: null, astern: null, [help.kind === 'tow' ? 'tows' : 'tries']: (b[help.kind === 'tow' ? 'tows' : 'tries'] ?? 0) + 1 })
+}
 /** What to do next on the way in. */
 export const SAY = {
-  stuck: 'You’re stuck. The crew will push you off.', let: 'Alongside. Sheet right out, and let her stop.', stay: 'Alongside. Stay there while the crew steps ashore.',
-  fast: 'Slower. Sheet right out.', up: 'Turn into the wind now, along the dock.', scull: 'Falling short. Push the tiller back and forth, like a fish’s tail, to creep forward.', short: 'Falling short. Haul in for a moment.',
+  stuck: 'You’re stuck. The crew will push you off.', lines: 'The crew has a line ashore, and pulls you in.', docked: 'You’re docked.',
+  let: 'Alongside. Sheet right out, and let her stop.', stay: 'Alongside. Stay there while the crew steps ashore.',
+  fast: 'Too fast to throw a line. Sheet right out.', slower: 'Slower. Sheet right out, and let her coast.', up: 'Turn into the wind now, along the dock.', turn: 'Turn her along the dock, and the crew throws a line.',
+  behind: 'Your berth is on the other side of this dock.', missed: 'Past your berth. Sail round and come again, or take the landing from the start.',
+  scull: 'A few meters short. Push the tiller back and forth, like a fish’s tail, to creep closer.', short: 'Falling short. Haul in for a moment.', irons: 'You stopped too early. Hold the tiller over and drift back, then haul in and come again.',
   berth: '{m} meters to your berth. Come in at a slow walk.', slow: 'Slow down in here. Let the sheet out until you do about 4 knots.', near: 'Your berth is close. Let the sheet out and slow down to 3 knots.',
 }
 export function pilot(b, course) {
   const last = course.marks.length - 1, m = course.marks[b.next]; if (!m) return null
   const [e, n] = course.spot.back(b.x, b.z), g = course.port.grid, k = g.cell(e, n), room = k < 0 ? 200 : g.far[k], d = Math.hypot(m.x - b.x, m.z - b.z)
-  const key = b.stuck > 1.5 ? 'stuck' : b.next < last ? (b.next === last - 1 && d < 60 && b.v > 3.6 ? 'near' : room < 45 && b.v > 4.8 ? 'slow' : null)
-    : b.beside ? (b.v > 0.8 ? 'let' : 'stay') : b.v > 3.4 ? 'fast' : d < 24 && b.a > 45 && course.berth.a < 45 ? 'up' : b.v < 0.8 && d > 6 ? (b.a < 40 ? 'scull' : 'short') : 'berth'
+  const still = Math.abs(b.v) < 0.9, need = short(b, course)
+  const key = b.lines ? (b.along ? 'docked' : 'lines') : b.stuck > 1.5 ? 'stuck'
+    : b.next < last ? (b.next === last - 1 && d < 60 && b.v > 3.6 ? 'near' : room < 45 && b.v > 4.8 ? 'slow' : null)
+    : b.beside ? (b.v > 0.8 ? 'let' : 'stay') : b.missed && d > REACH ? 'missed' : need === 'behind' ? 'behind' : need === 'turned' ? 'turn' : need === 'fast' && b.a < 45 ? 'fast'
+    : d < REACH + 3 && b.a > 45 && b.v > 1.2 && Math.abs(course.berth.h) < 45 ? 'up' : b.v > 2.7 && d < 45 ? 'slower' : still ? (d < 22 && b.a < 40 ? 'scull' : b.a < 40 ? 'irons' : 'short') : 'berth'
   return key && ['dock-' + key, SAY[key].replace('{m}', Math.round(d / 5) * 5 || 5)]
 }

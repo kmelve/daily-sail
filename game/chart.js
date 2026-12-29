@@ -1,6 +1,6 @@
 // The view from above, drawn like a nautical chart. The wind always comes from the
 // top, so the picture is the clock face from the course: no-sail zone at 12.
-import { closeTo, HALF } from './dock.js'
+import { berthOf, closeTo, HALF } from './dock.js'
 import { colorsOf } from './colors.js'
 import { lit } from './sky.js'
 import { ROUND, PACE, REEF, bearingTo, clamp, goalOf, overGround, jibAngle, jibAback } from './sim.js'
@@ -90,6 +90,7 @@ export function createChart(canvas) {
     const far = mark ? Math.hypot(mark.x - b.x, mark.z - b.z) : 60
     // Close to a dock or a mooring buoy the chart comes in, and boats shrink to their real size, so what you see is what you'd touch.
     // In a real harbor there's always a dock near. There the chart comes in for the berth, and a little where it's narrow.
+    const landing = course.berth && b.next === course.marks.length - 1 && Math.hypot(course.berth.x - b.x, course.berth.z - b.z) < 60, slot = slotOf(course)
     const tight = !course.harbor ? 0 : course.berth ? Math.max(clamp((80 - Math.hypot(course.berth.x - b.x, course.berth.z - b.z)) / 45, 0, 1), 0.45 * clamp((34 - closeTo(b, course)) / 20, 0, 1)) : clamp((62 - closeTo(b, course)) / 40, 0, 1)
     const wish = clamp(room / Math.max(40, far), 0.75, 2.6) * (1 - tight) + 7.5 * tight
     scale = scale ? scale + (wish - scale) * Math.min(1, dt * 1.2) : wish
@@ -172,7 +173,7 @@ export function createChart(canvas) {
     // The way still to go.
     g.setLineDash([3, 7]); g.strokeStyle = pal.wind; g.lineWidth = 1.5
     g.beginPath(); g.moveTo(cx, cy)
-    if (b.risk?.rescue) { const p = goalOf(b, course); g.lineTo(X(p.x), Y(p.z)) } else course.marks.slice(b.next).forEach((m) => g.lineTo(X(m.x), Y(m.z)))
+    if (landing) { if (Math.hypot(course.berth.x - b.x, course.berth.z - b.z) > 14) g.lineTo(X(course.berth.x), Y(course.berth.z)) } else if (b.risk?.rescue) { const p = goalOf(b, course); g.lineTo(X(p.x), Y(p.z)) } else course.marks.slice(b.next).forEach((m) => g.lineTo(X(m.x), Y(m.z)))
     g.stroke(); g.setLineDash([])
 
     const track = (points, colour, width) => {
@@ -183,6 +184,8 @@ export function createChart(canvas) {
 
     course.marks.forEach((m, i) => {
       const x = X(m.x), y = Y(m.z), now = i === b.next, past = i < b.next
+      if (landing && past) return   // one thing left to look at
+      if (slot && Array.isArray(m.show)) return berth(slot, x, y, now, scale, b, X, Y, course.labels?.[i] ?? 'Your berth', pal)
       g.globalAlpha = past ? 0.35 : 1
       if (now) {
         g.beginPath(); g.arc(x, y, (m.r ?? (course.ring && i === course.marks.length - 1 ? course.ring : ROUND)) * scale, 0, TAU)
@@ -212,7 +215,7 @@ export function createChart(canvas) {
       g.fillStyle = pal.ink; g.font = '13px Barlow, sans-serif'
       g.fillText(ghost.name, X(ghost.x), Y(ghost.z) + 32)
     }
-    if (dial) drawDial(g, cx, cy, Math.min(118, room * 0.92), s, true)
+    if (dial) drawDial(g, cx, cy, Math.min(118, room * 0.92), { ...s, bare: landing }, !landing)
     boatShape(cx, cy, b, pal, clock, sized(1.6) * (course.sea && !s.still ? 1 * (1 + clamp((b.wave?.y ?? 0) * 0.16, -0.05, 0.05)) : 1))
     if (spot) landmark(spot, b, cx, cy, scale, insetTop + 72, h - insetBottom - 22, pal)
     if (spot && dial) north(w - 34, insetTop + 26, -spot.windFrom, pal)
@@ -277,6 +280,23 @@ export function createChart(canvas) {
     for (const m of list) if (m.kind === 'light') { g.beginPath(); g.arc(X(m.line[0][0]), Y(m.line[0][1]), 6, 0, TAU); g.fillStyle = m.color === 'red' ? '#c8322b' : m.color === 'green' ? '#1c8a4c' : '#fff'; g.fill(); g.strokeStyle = pal.line; g.lineWidth = 1.5; g.stroke() }
     // Planks and cleats, once you're close.
     if (scale > 5) { g.strokeStyle = pal.line; g.lineWidth = 1; g.lineCap = 'butt'; g.globalAlpha = 0.45; for (const m of list) if (m.kind === 'pontoon' || m.kind === 'pier') { g.lineWidth = Math.max(2.4, 2 * (m.half ?? HALF[m.kind]) * scale) - 2; g.setLineDash([1, scale * 0.9]); g.beginPath(); m.line.forEach((p) => g.lineTo(X(p[0]), Y(p[1]))); g.stroke() } g.setLineDash([]); g.globalAlpha = 1 }
+  }
+  // Where you're going to lie: the shape of a boat on the water, an orange edge on the dock, and the words on the side where nothing is.
+  let slotFor = null, slotIs = null
+  function slotOf(course) { if (slotFor !== course.marks) { slotFor = course.marks; slotIs = berthOf(course) } return slotIs }
+  function berth(s, x, y, now, scale, b, X, Y, word, pal) {
+    const k = Math.max(0.5, scale * 7.8 / 54), [ox, oz] = s.out, color = now ? pal.mark : pal.soft
+    g.save(); g.translate(x, y); g.rotate(s.h * rad); g.scale(k, k)
+    g.beginPath(); g.moveTo(0, -30); g.bezierCurveTo(9, -16, 11, 2, 7.5, 24); g.lineTo(-7.5, 24); g.bezierCurveTo(-11, 2, -9, -16, 0, -30); g.closePath()
+    g.globalAlpha = 0.2; g.fillStyle = color; g.fill(); g.globalAlpha = 1; g.strokeStyle = color; g.lineWidth = 2.2 / k; g.setLineDash([6 / k, 4 / k]); g.stroke(); g.setLineDash([]); g.restore()
+    g.strokeStyle = color; g.lineWidth = Math.max(3, scale * 0.5); g.lineCap = 'butt'; g.beginPath(); for (const [ex, ez] of s.edge) g.lineTo(X(ex), Y(ez)); g.stroke()
+    if (Math.hypot(b.x - s.x, b.z - s.z) < 5) return   // you're there, and the boat covers it
+    // Off the dock, and past the bow or the stern if the boat comes in on that side.
+    g.fillStyle = pal.ink; g.font = '600 14px Barlow, sans-serif'; g.textBaseline = 'middle'
+    const wide = g.measureText(word).width ?? 70, long = 27 * k, sin = Math.sin(s.h * rad), cos = Math.cos(s.h * rad), mid = (dx, dy) => [x + dx, y + dy]
+    const spots = [mid(ox * (14 * k + wide / 2 + 8), -oz * (14 * k + 16)), mid(sin * (long + wide / 2 + 8), -cos * (long + 16)), mid(-sin * (long + wide / 2 + 8), cos * (long + 16))]
+    const away = ([px, py]) => Math.min(60, Math.hypot(px - X(b.x), py - Y(b.z))) + (px < wide / 2 + 6 || px > w - wide / 2 - 6 ? -80 : 0), [tx, ty] = spots.reduce((a, p) => away(p) > away(a) + 8 ? p : a)
+    g.textAlign = 'center'; g.strokeStyle = pal.water; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeText(word, tx, ty); g.fillText(word, tx, ty)
   }
   function hull(x, y, head, k, fill, ink) {
     g.save(); g.translate(x, y); g.rotate(head * rad); g.scale(k, k)
@@ -347,32 +367,34 @@ export function createChart(canvas) {
       g.globalAlpha = 1; g.restore()
     }
     sail(0, -8, b.boom + b.side * 7 * r, 30 * (1 - REEF * 1.3 * r), 5 * (1 - 0.4 * r), 0)
+    const jibLong = 21 * (1 - 0.94 * (b.furled ?? 0))
     if (jibAback(b)) sail(0, -29, jibAngle(b), 21, -4, 2, 0)
-    else sail(0, -29, b.a > 165 && b.jib !== 'held' ? b.boom * 0.3 : jibAngle(b), 21, 4, 2, b.two ? b.jibLuff : b.luff)
+    else sail(0, -29, b.a > 165 && b.jib !== 'held' ? b.boom * 0.3 : jibAngle(b), jibLong, 4, 2, b.two ? b.jibLuff : b.luff)
     g.restore()
   }
   return { draw, reset() { scale = 0; float = null } }
 }
 
 // The clock face: wind at 12, the no-sail zone, where you point and where the mark is.
-export function drawDial(g, x, y, r, { boat: b, course, pal }, labels) {
+export function drawDial(g, x, y, r, { boat: b, course, pal, bare }, labels) {
   const from = b.wind.from * rad, up = -Math.PI / 2
   g.save(); g.translate(x, y)
   const inside = b.a < 43
   g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r, up + from - Math.PI / 4, up + from + Math.PI / 4); g.closePath()
-  g.globalAlpha = inside ? 0.34 : 0.17; g.fillStyle = pal.wind; g.fill(); g.globalAlpha = 1
-  g.strokeStyle = pal.wind; g.lineWidth = 1.4
+  if (!bare) { g.globalAlpha = inside ? 0.34 : 0.17; g.fillStyle = pal.wind; g.fill() }
+  g.globalAlpha = bare ? 0.45 : 1; g.strokeStyle = pal.wind; g.lineWidth = 1.4
   g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke()
   for (let k = 0; k < 36; k++) {
     const a = k * 10 * rad, long = k % 9 === 0 ? 9 : k % 3 === 0 ? 6 : 3
     g.beginPath(); g.moveTo(Math.sin(a) * r, -Math.cos(a) * r); g.lineTo(Math.sin(a) * (r - long), -Math.cos(a) * (r - long)); g.stroke()
   }
+  g.globalAlpha = 1
   // Wind arrow, flying in from outside the ring.
   g.save(); g.rotate(from); g.fillStyle = pal.wind
   g.beginPath(); g.moveTo(0, -r + 13); g.lineTo(8, -r - 5); g.lineTo(2.4, -r - 5); g.lineTo(2.4, -r - 17); g.lineTo(-2.4, -r - 17); g.lineTo(-2.4, -r - 5); g.lineTo(-8, -r - 5); g.closePath(); g.fill()
   g.restore()
   const mark = goalOf(b, course)
-  if (mark) {
+  if (mark && !(bare && Math.hypot(mark.x - b.x, mark.z - b.z) < 12)) {
     g.save(); g.rotate(bearingTo(b, mark) * rad); g.fillStyle = pal.mark
     g.beginPath(); g.arc(0, -r, 6, 0, TAU); g.fill(); g.restore()
   }
