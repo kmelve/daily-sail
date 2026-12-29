@@ -138,6 +138,13 @@ export default defineChannel({
       const b = await body(r, 200), one = b?.close === true ? harborOf(b) : null, near = one ? null : placeOf(b); if (!one && !near) return json({ error: "bad_request" }, 400);
       const a = one ? await harborAt(one, appOrigin()) : await harborsNear(near!, appOrigin()); return a ? json(one ? a : { harbors: a }) : json({ error: "busy" }, 429, { "retry-after": "60" });
     })),
+    // Only on this throwaway preview: a harbor's public map, for the picture tool.
+    GET("/api/look", async (r) => {
+      if (process.env.VERCEL_ENV !== "preview") return json({}, 404);
+      const q = new URL(r.url).searchParams, near = { lat: +(q.get("lat") ?? 0), lon: +(q.get("lon") ?? 0) }, like = q.get("like") ?? "";
+      const l = await harborsNear(near, appOrigin()), h = l?.find((x) => x.name.includes(like)); if (!h || !like) return json({ names: l });
+      return json({ ...h, data: await harborAt({ lat: h.lat, lon: h.lon }, appOrigin()) });
+    }),
     GET("/.well-known/oauth-authorization-server", async (r) => metadata(originOf(r))),
     POST("/oauth/register", guard("claude", (r) => register(r))),
     GET("/oauth/authorize", guard("claude", (r) => authorize(r, originOf(r), store()))),
