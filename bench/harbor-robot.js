@@ -1,7 +1,8 @@
 // Sails into a harbor and lies alongside, the way the lessons teach it: slowly to a spot downwind of the berth, then up into it.
-import * as S from '../game/sim.js'
-const { norm, clamp } = S, rad = Math.PI / 180
-export function robot(course) {
+const rad = Math.PI / 180
+/** S: the sailing model, sim.js. */
+export function robot(course, S) {
+  const { norm, clamp } = S
   const auto = S.autopilot(), last = course.marks.length - 1, berth = course.berth; let sheet = 0.5, back = false
   return (b, dt) => {
     const m = course.marks[b.next], up = b.next === last, spot = { x: berth.x - 26 * Math.sin(berth.h * rad), z: berth.z - 26 * Math.cos(berth.h * rad) }

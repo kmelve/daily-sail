@@ -1512,6 +1512,11 @@ if (walks) {
       setState('menu'); mode = 'real'; const at = there ?? TRADEWINDS, line = (...p) => p.map((v) => v * 2), data = { half: 1300, land: [line(300, 1300, 300, 160, 620, 160, 620, -160, 300, -160, 300, -1300, 1300, -1300, 1300, 1300)], coast: [line(300, 1300, 300, 160, 620, 160, 620, -160, 300, -160, 300, -1300)], walls: [['rock', ...line(300, 160, 180, 120, 180, 30)], ['rock', ...line(300, -160, 180, -120, 180, -30)], ['pontoon', ...line(420, 160, 420, 60)], ['pontoon', ...line(620, 0, 520, 0)], ['pier', ...line(420, -160, 420, -60)]], lights: [['red', 360, -60], ['green', 360, 60]] }
       haven = openHarbor({ name, lat: at.lat, lon: at.lon }, null, cleanHarbor(data)); set('real'); return haven
     },
+    /** A real harbor, by its place. And a robot that sails into it in eight winds, to see which ones work. */
+    async visit(lat, lon, name = 'Here', wind = 200) { setState('menu'); mode = 'real'; useForecast(C.byHand(9, +wind, Date.now())); openHavens(); await pickHaven({ name, lat: +lat, lon: +lon }); if ($('havens').open) throw Error($('havenSay').textContent) },
+    trial(robot, kn = 9) {
+      return Array.from({ length: 8 }, (_, i) => i * 45).map((from) => { const c = makeHarbor({ ...hours()[0], kn, gust: kn, from }, today, there, haven); if (!c) return `${from}: no berth`; c.blocked = (x, z) => blocked(c.spot, x, z); const b = S.newBoat(c), helm = robot(c, S); while (!b.done && b.t < 900) { S.step(b, c, helm(b, 1 / 30), 1 / 30); b.events.length = 0 } return `${from}: ${b.done ? 'in' : `mark ${b.next} of ${c.marks.length - 1}`} ${Math.round(b.t)}s par ${c.berth.par}, bumps ${b.knocks ?? 0}, aground ${b.aground ?? 0}, narrowest ${Math.round(c.berth.tight * 2)} m, dock ${Math.round(c.berth.a)}° off the wind, ${c.marks.length} marks` })
+    },
     pilot: () => Object.values(SAY), docked() { setCourse(); stageCourse = course; place0(); boat.t = 252; boat.tacks = 3; boat.knocks = 2; asked = 2; finish() },
     havens(list, say) { if (!$('havens').open) $('havens').showModal(); $('havenOff').hidden = false; $('havenOff').textContent = 'Open water near Santa Cruz de la Sierra del Mar'; $('havenSay').textContent = say ?? ''; $('havenList').replaceChildren(...list.map(havenRow)) },
     where(list) { openWhere(); if (list) $('whereList').replaceChildren(...list.map(placeRow)) }, home() { goHome(); set('real') },

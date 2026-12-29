@@ -33,6 +33,8 @@ await Promise.all(cases.map(async ([size, steps = '']) => {
     try {
       if (kind === 'click') one().click()
       else if (kind === 'tour') { const [name, ...a] = v.split(','); W.tour[name](...a.map((x) => /^\d+$/.test(x) ? +x : x)) }   // with app=1: tour:done,steer,0
+      else if (kind === 'visit') { await W.tour.visit(...v.split(',')); say(size + ' ' + v) }   // visit:lat,lon,name,wind
+      else if (kind === 'robot') { const { robot } = await import('./harbor-robot.js'); for (const l of W.tour.trial(robot, +v || 9)) say('   ' + l) }
       else if (kind === 'game') W.openGame(...v.split(','))
       else if (kind === 'done') { for (const id of ['menu', 'paused', 'done']) D.getElementById(id).hidden = id !== 'done'; D.getElementById('stage').dataset.state = 'done'; for (const [id, t] of [['result', 'You made it round'], ['line', '4:12, against 3:40 to beat.'], ['next', 'Next: trim on every point of sail']]) D.getElementById(id).textContent = t; for (const id of ['next', 'again']) D.getElementById(id).hidden = false }
       else if (kind === 'wait') await wait(+v)

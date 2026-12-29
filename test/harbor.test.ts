@@ -6,7 +6,7 @@ import { cleanHarbor, findBerth, makeHarbor, openHarbor, pilot } from "../game/h
 import { gapTo, HULL } from "../game/dock.js";
 import { blocked } from "../game/geo.js";
 import * as S from "../game/sim.js";
-import { robot } from "../tools/harbor-robot.mjs";
+import { robot } from "../bench/harbor-robot.js";
 
 const at = { lat: 37.9, lon: -122.35 }, DEG = 111_195, kx = DEG * Math.cos((at.lat * Math.PI) / 180), rad = Math.PI / 180;
 const geo = (l: number[][]) => l.map(([e, n]) => ({ lat: at.lat + n / DEG, lon: at.lon + e / kx }));
@@ -52,7 +52,7 @@ test("a robot sails in and lies alongside, without a hard bump", () => {
   const p = port(); let landed = 0; const how: string[] = [];
   for (const from of [0, 20, 160, 180, 200, 300, 340]) {
     const c: any = makeHarbor(hour(from), "2027-05-06", there(p), p); assert.ok(c, `${from}`); c.blocked = (x: number, z: number) => blocked(c.spot, x, z); c.wind.shift = 2;
-    const b: any = S.newBoat(c), helm = robot(c);
+    const b: any = S.newBoat(c), helm = robot(c, S as any);
     for (let i = 0; i < 30 * 500 && !b.done; i++) {
       S.step(b, c, helm(b, 1 / 30), 1 / 30); pilot(b, c);
       for (const [s, r] of HULL) for (const w of c.yard.near(b.x, b.z)) assert.ok(r - gapTo(w, b.x + s * Math.sin(b.h * rad), b.z + s * Math.cos(b.h * rad)).gap < 0.6, "through a dock");
