@@ -198,14 +198,14 @@ function renderPicks() {
   for (const name of alone ? [who] : ['knut', 'olga']) {
     const id = `${today}-${idea.id}-${name}`, on = log.has(id)
     const b = el('button', { type: 'button', id: 'tick-' + name, textContent: alone ? (on ? 'Done' : 'I did it') : on ? `${NAMES[name]} did it` : NAMES[name] })
-    b.setAttribute('aria-pressed', String(on)); if (alone || name === 'knut') b.dataset.key = 'f'
+    b.setAttribute('aria-pressed', String(on)); if (alone || name === 'knut') b.dataset.press = 'f'
     b.setAttribute('aria-label', `${NAMES[name]} did ${idea.name}`)
     b.onclick = () => save(id, on ? null : { date: today, kind: idea.kind, who: name, idea: idea.id })
     ticks.append(b)
   }
   if (mate && log.has(`${today}-${idea.id}-${mate}`)) ticks.append(el('span', { textContent: `${NAMES[mate]} did it` }))
   const swap = el('button', { type: 'button', className: 'link', id: 'swap', textContent: 'Another one' })
-  swap.dataset.key = 'z'; swap.onclick = () => { skipped++; renderPicks() }
+  swap.dataset.press = 'z'; swap.onclick = () => { skipped++; renderPicks() }
   ticks.append(swap)
   $('pick').replaceChildren(el('span', { className: 'kind', textContent: `${KINDS[idea.kind]}, ${idea.min} min` }), el('h3', { textContent: idea.name }), el('p', { textContent: idea.how }), ticks)
   if (held) $(held)?.focus({ preventScroll: true })
@@ -802,7 +802,7 @@ const HEARD = { tack: 'swing', 'called-tack': 'swing', jibe: 'swing', 'crash-jib
 const buzz = (ms) => { try { if (small && !calm) navigator.vibrate?.(ms) } catch { /* not here */ } }
 const KEY = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'out', w: 'out', ArrowDown: 'in', s: 'in' }
 const shortcuts = createKeys({
-  state: () => state, held: keys, letters: () => options.letters !== false,
+  state: () => state, held: keys, letters: () => options.letters !== false, list: () => openKeys(),
   // On the water the tiller and the sheet move for as long as you hold the key. True when the key is taken.
   race(key, e, target) {
     if (KEY[key]) { keys.add(KEY[key]); e.preventDefault(); return true }

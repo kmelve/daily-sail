@@ -1,8 +1,8 @@
-// Every action has a key. The ones you use often have a letter, set as data-key on the element. Everything else you can
+// Every action has a key. The ones you use often have a letter, set as data-press on the element. Everything else you can
 // see gets a number, in the order it stands, so a new button is never without one. The rules are in DESIGN.md.
 // Letters go by what the key says, not by where it sits, so they hold on a Norwegian keyboard as on an American one.
 const TYPES = 'input:not([type=radio]):not([type=checkbox]):not([type=range]),select,textarea,[contenteditable]'
-const ACTIONS = 'button,a[href],input,select,summary,[data-key]', NATIVE = 'button,a[href],summary'
+const ACTIONS = 'button,a[href],input,select,summary,[data-press]', NATIVE = 'button,a[href],summary'
 export const ALLOWED = /^([a-z?]|Space|Enter|Escape|Arrow(Left|Right|Up|Down))$/
 const SHORT = { Escape: 'Esc', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓' }
 export const short = (key) => SHORT[key] ?? (key.length === 1 ? key.toUpperCase() : key)
@@ -23,7 +23,7 @@ export function plain(e) {
   const at = !e.shiftKey && !/^[a-zæøåäöüß]$/i.test(k) && /^(?:Key([A-Z])|(?:Digit|Numpad)(\d))$/.exec(e.code ?? '')
   return at ? (at[1]?.toLowerCase() ?? at[2]) : ''
 }
-export const keysOf = (el) => (el.dataset.key ?? '').split(' ').filter(Boolean)
+export const keysOf = (el) => (el.dataset.press ?? '').split(' ').filter(Boolean)
 
 /** Where you are: what's on top takes all the keys. */
 export function scope(doc = document) {
@@ -52,7 +52,7 @@ export const labelOf = (el) => {
   return own.trim().replace(/\s+/g, ' ')
 }
 
-export function createKeys({ state, letters, held, race }) {
+export function createKeys({ state, letters, held, race, list }) {
   let typed = '', timer = 0
   const press = (a) => {
     if (!a || a.el.disabled) return
@@ -79,6 +79,7 @@ export function createKeys({ state, letters, held, race }) {
     if (key === 'Escape' && box) return   // the browser closes it
     if ((key === 'Enter' || key === 'Space') && (key === 'Space' || t.matches(NATIVE))) return   // a button that has the focus presses itself
     if (/^\d$/.test(key)) { if (!e.repeat) number(key); return }
+    if (key === '?') { if (!e.repeat && box?.id !== 'keys') { e.preventDefault(); list() } return }
     const a = aim(key); if (!a) return
     if (key.startsWith('Arrow')) {
       if (t.matches('input')) return   // a slider or a row of choices moves by itself
@@ -126,7 +127,8 @@ export function keyCheck(where = scope()) {
   // Anything else that looks as if you can press or drag it.
   for (const root of where.roots) for (const el of root?.querySelectorAll('*') ?? []) {
     if (el.closest('label') || el.closest(ACTIONS) || el.querySelector(ACTIONS)) continue
-    if (/^(pointer|grab|ew-resize)$/.test(getComputedStyle(el).cursor) && el.checkVisibility?.() !== false) bad.push(`${name(el)} can be pressed or dragged and has no key`)
+    const c = getComputedStyle(el).cursor   // what's inside something you can drag looks the same, so only the outermost counts
+    if (/^(pointer|grab|ew-resize)$/.test(c) && getComputedStyle(el.parentElement).cursor !== c && el.checkVisibility?.() !== false) bad.push(`${name(el)} can be pressed or dragged and has no key`)
   }
   return bad
 }

@@ -24,8 +24,8 @@ test("the browser's and VoiceOver's own keys are left alone", () => {
 
 test("the letters on the page are on every keyboard, and no two in one place are the same", () => {
   const html = readFileSync(join(import.meta.dirname, "../web/index.html"), "utf8"), cut = (from: string, to: string) => html.slice(html.indexOf(from), html.indexOf(to, html.indexOf(from)));
-  const keys = (part: string) => [...part.matchAll(/data-key="([^"]+)"/g)].flatMap((m) => m[1].split(" ")), page = cut("<main>", "</footer>");
+  const keys = (part: string) => [...part.matchAll(/data-press="([^"]+)"/g)].flatMap((m) => m[1].split(" ")), page = cut("<main>", "</footer>");
   for (const k of keys(html)) assert.match(k, ALLOWED);
-  const places = { water: cut('<div id="hud">', '<div id="menu"'), pause: cut('<div id="paused"', '<div id="done"'), start: cut('<div id="menu"', '<div id="paused"') + page + ' data-key="v" data-key="f z"', done: cut('<div id="done"', "</section>") + page + ' data-key="f z"' };
+  const places = { water: cut('<div id="hud">', '<div id="menu"'), pause: cut('<div id="paused"', '<div id="done"'), start: cut('<div id="menu"', '<div id="paused"') + page + ' data-press="v" data-press="f z"', done: cut('<div id="done"', "</section>") + page + ' data-press="f z"' };
   for (const [name, part] of Object.entries(places)) { const all = keys(part); assert.ok(all.length > 5, name); assert.deepEqual(all.filter((k, i) => all.indexOf(k) !== i), [], name); }
 });

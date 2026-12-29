@@ -27,7 +27,7 @@ html = swap(html, '      <div class="row share"><claude-share></claude-share></d
 html = swap(html, 'Realistic uses AccuWeather’s hourly wind for Richmond, or wind you enter yourself.', 'Realistic uses the National Weather Service’s hourly wind for Richmond, or wind you enter yourself.')
 // Signing in has a screen of its own, opened from a line on the page, or from the first screen.
 html = swap(html, '<dialog id="book"', `<dialog id="crewBox" tabindex="-1" aria-labelledby="crewTitle">
-  <header><strong id="crewTitle"></strong><button id="crewClose" type="button" data-key="Escape">Close</button></header>
+  <header><strong id="crewTitle"></strong><button id="crewClose" type="button" data-press="Escape">Close</button></header>
   <form id="crew" hidden>
     <p>Enter your code to race each other and keep the streak together. It works once, and this phone stays signed in.</p>
     <label for="crewCode">Code</label>
@@ -47,11 +47,11 @@ html = swap(html, '<dialog id="book"', `<dialog id="crewBox" tabindex="-1" aria-
 </dialog>
 <dialog id="book"`)
 html = swap(html, '  <section id="rest">\n', `  <section id="rest">
-    <button id="crewOpen" type="button" data-key="s"></button>
+    <button id="crewOpen" type="button" data-press="s"></button>
 `)
 // The daily reminder needs the app's server, so the page in Claude doesn't have it.
 html = swap(html, '    <details id="log">\n', `    <details id="remind">
-      <summary data-key="t">Daily reminder <small id="remindIs"></small></summary>
+      <summary data-press="t">Daily reminder <small id="remindIs"></small></summary>
       <p id="remindWhy"></p>
       <div id="remindSet" class="row"><label for="remindHour">Every day at</label><select id="remindHour"></select><button id="remindOn" type="button" class="main">Turn it on</button><button id="remindTest" type="button">Send a test</button><button id="remindOff" type="button" class="link">Turn it off</button></div>
       <p id="remindSay" role="status"></p>

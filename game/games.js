@@ -20,7 +20,7 @@ export const knotOfDay = (date) => TIES[Math.floor(dayNumber(date) / GAMES.lengt
 const $ = (id) => document.getElementById(id)
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n }
 // Whatever the main button is, Enter presses it. The others get a number by themselves: see keys.js.
-const button = (text, onclick, cls = '') => { const b = el('button', { type: 'button', textContent: text, onclick, className: cls }); if (cls === 'main') b.dataset.key = 'Enter'; return b }
+const button = (text, onclick, cls = '') => { const b = el('button', { type: 'button', textContent: text, onclick, className: cls }); if (cls === 'main') b.dataset.press = 'Enter'; return b }
 
 // api: { today, who, played, rival, save, seeded, load, store }
 export function createGames(api) {
@@ -70,7 +70,7 @@ export function createGames(api) {
   }
   function answer(ok, item, text, label) {
     if (!waiting) return
-    waiting = false; delete art.firstElementChild?.dataset.key
+    waiting = false; delete art.firstElementChild?.dataset.press
     learn(item, ok)
     if (ok) right++; else missed.push(label)
     api.hear?.(ok ? 'right' : 'wrong')
@@ -136,7 +136,7 @@ export function createGames(api) {
     })
     // From the keyboard the arrows go from part to part, top to bottom, and Enter picks the one that's lit.
     const row = Object.keys(set.parts).sort((a, b) => centerOf(set.parts[a])[1] - centerOf(set.parts[b])[1]); let on = -1
-    svg.dataset.key = 'ArrowDown ArrowUp ArrowRight ArrowLeft Enter'; svg.dataset.does = 'Go from part to part, and pick one'
+    svg.dataset.press = 'ArrowDown ArrowUp ArrowRight ArrowLeft Enter'; svg.dataset.does = 'Go from part to part, and pick one'
     svg.addEventListener('arrow', (e) => { if (!waiting) return; on = (on + (/Down|Right/.test(e.detail) ? 1 : on < 0 ? 0 : -1) + row.length) % row.length; glow(svg, set.parts[row[on]], 'aim') })
     svg.addEventListener('click', (e) => { if (e.detail === 0 && waiting && on >= 0) choose(row[on]) })
     function choose(hit) {
@@ -232,7 +232,7 @@ export function createGames(api) {
     }
     const far = () => { if (done >= limit() - 1.5) { done = limit(); n++; if (n < knot.steps.length) api.hear?.('step'); next() } }
     // Or hold the right arrow, and the end goes the same way.
-    if (memory) c.style.cursor = 'auto'; else { c.dataset.key = 'ArrowRight'; c.dataset.does = 'Pull the end along' }
+    if (memory) c.style.cursor = 'auto'; else { c.dataset.press = 'ArrowRight'; c.dataset.does = 'Pull the end along' }
     c.addEventListener('arrow', () => { if (memory || goal !== null || n >= knot.steps.length) return; done = Math.min(limit(), done + 4); far() })
     // Follow the finger, a little ahead of the end, never past this step.
     function follow(e) {
