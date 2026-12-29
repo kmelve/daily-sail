@@ -80,6 +80,11 @@ The first lessons have one sheet, and the jib follows the mainsail. “Trim two 
 - A position leaves the phone rounded to a tenth of a degree, in the body of a request, and only for the weather. It's never in an address, a log line, an error or the shared log. `test/places.test.ts` watches this.
 - Place names, weather and shore each have a credit in the "Where do you want to sail?" window.
 
+## Land stops you
+
+- No part of the boat ever lies on land you can see, on the chart or in 3D, near the lap or far from it. What's drawn and what stops you come from the same lines (`blocked` in `game/geo.js`). Draw new land there, or nobody bumps into it.
+- After touching the shore the boat lies where she has room to turn, and pointing away. `test/ashore.test.ts` sails into the shore in four places.
+
 ## Few keys
 
 - Keys are for sailing: steer, trim the main, trim the jib, both sheets with Shift, "Ready about?", reef, pause and the view. Besides those there's Enter for the main button, Esc for the way back, digits for the answers in a quiz, and `?` for the list. `game/keys.js` has all of them.
