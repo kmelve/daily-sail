@@ -67,7 +67,7 @@ test("one sheet sails as it always did, and two are just as fast when both are r
 });
 
 test("each sail turns the boat its own way, and a tight jib makes the mainsail flutter", () => {
-  const reach = (sheet: number, jib: number) => { const c = lesson("both"), b: any = newBoat(c); for (let i = 0; i < 240; i++) { b.h = 80; step(b, c, { tiller: 0, sheet, jib }, 1 / 60); } return b; };
+  const reach = (sheet: number, jib: number) => { const c = lesson("both"), b: any = newBoat(c); for (let i = 0; i < 240; i++) { b.h = 80; step(b, c, { tiller: 0, sheet, jib } as any, 1 / 60); } return b; };
   const up = (b: any) => b.turn * Math.sign(b.twa), right = reach(0.44, 0.44), loose = reach(0.44, 1), alone = reach(1, 0.44), tight = reach(0.44, 0);
   assert.ok(up(loose) > up(right) + 1, "the mainsail alone turns the bow into the wind"); assert.ok(up(alone) < up(right) - 1, "the jib alone turns it away");
   assert.ok(right.luff < 0.1 && tight.luff > 0.3, "nobody touched the mainsheet"); assert.ok(right.v > loose.v && right.v > tight.v && right.v > alone.v);
