@@ -475,10 +475,10 @@ async function getWind(quiet = false) {
 }
 /* How long a Realistic sail is. */
 function renderFar() {
-  $('toHarbor').hidden = !app?.harbors; $('havenGo').hidden = !haven
+  $('toHarbor').hidden = !app?.harbors; 
   for (const r of $('lengths').querySelectorAll('input')) r.checked = r.value === (haven ? 'harbor' : lengthOf(options.far).key)
-  if (course.port) { $('farSay').textContent = `Into ${haven.name}, about ${Math.max(1, Math.round(par / 60))} min.`; return }
-  if (haven) { $('farSay').textContent = `No berth in ${haven.name} works in this wind, so you sail outside.`; return }
+  if (course.port) { $('farSay').replaceChildren('Into ', el('button', { type: 'button', id: 'havenGo', className: 'link', textContent: haven.name, onclick: openHavens }), `, ${Math.max(1, Math.round(par / 60))} min.`); return }
+  if (haven) { $('farSay').replaceChildren('No berth in ', el('button', { type: 'button', id: 'havenGo', className: 'link', textContent: haven.name, onclick: openHavens }), ' works in this wind, so you sail outside.'); return }
   const miles = milesOf(course), least = Math.max(1, Math.round(par / 60))
   $('farSay').textContent = `${course.marks.length} marks, ${miles.toFixed(1)} nautical ${miles.toFixed(1) === '1.0' ? 'mile' : 'miles'}${par ? `, ${least} min` : ''}.${course.short ? ' There’s no room for a longer one here in this wind.' : ''}`
 }
@@ -761,7 +761,6 @@ async function pickHaven(h) {
   try { store.set('havens', [{ name: h.name, lat: h.lat, lon: h.lon, data }, ...havens().filter((k) => havenKey(k) !== havenKey(h))].slice(0, 5)) } catch { /* then it asks again next time */ }
   $('havens').close(); show('real'); scrollTo(0, 0); $('start').focus({ preventScroll: true })
 }
-$('havenGo').onclick = openHavens
 $('havenClose').onclick = () => $('havens').close()
 $('havens').addEventListener('close', () => { if (modeNow() === 'real') renderFar() })   // closed without a harbor: back to what it was
 function harborWord() {
