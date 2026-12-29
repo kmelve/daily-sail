@@ -1196,7 +1196,7 @@ for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'])
   else { gaze.up(e.pointerId); delete stage.dataset.looking }
 })
 /* Once a frame. A look to the side shortly before a call is what a good helm does, and Brack may say so. */
-function lookAround(dt) {
+function turnHead(dt) {
   if (!canLook()) { if (gaze.away) gaze.clear() } else {
     gaze.turn(keys.has('look-left') ? -1 : keys.has('look-right') ? 1 : 0); gaze.step(dt); if (Math.abs(gaze.yaw) > 50) glanced = boat.t
     // Said once, in a quiet moment.
@@ -1490,7 +1490,7 @@ function frame(now) {
   const dt = Math.min(0.25, ms / 1000)
   if (state !== 'paused' && state !== 'done' && !(calm && state === 'menu' && shown > 2)) advance(dt)
   if (state === 'done' && boat.done && (boat.lowered ?? 1) < 1) { S.settle(boat, calm ? 9 : dt); clock += dt }   // tied up, the sails come down and she stands up
-  hear(dt); if (race) reefWord(dt); lookAround(dt)
+  hear(dt); if (race) reefWord(dt); turnHead(dt)
   shown++
   const tall = stage.clientHeight, wide = stage.clientWidth
   // Ease towards the free water the layout leaves, so a tip that comes or goes doesn't make the chart jump.

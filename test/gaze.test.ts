@@ -23,5 +23,5 @@ test("with reduced motion the view never sweeps by itself", () => {
 });
 test("the keys look to the side for as long as you hold them", () => {
   const g = createGaze(); g.turn(-1); run(g, 1.5); assert.ok(g.yaw < -SWEEP * 0.95); g.turn(0); run(g, 3); assert.equal(g.yaw, 0);
-  const app = readFileSync(join(import.meta.dirname, "../game/app.js"), "utf8"), part = app.slice(app.indexOf("function lookAround"), app.indexOf("deck.look")); assert.doesNotMatch(part, /steerTo|input|setSheet/, "looking never steers");
+  const app = readFileSync(join(import.meta.dirname, "../game/app.js"), "utf8"), part = app.slice(app.indexOf("function turnHead"), app.indexOf("deck.look")); assert.doesNotMatch(part, /steerTo|input|setSheet/, "looking never steers");
 });
