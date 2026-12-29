@@ -18,6 +18,22 @@ export function cleanHarbor(d) {
     walls: d.walls.filter((w) => Array.isArray(w) && HALF[w[0]] && line(w, 1)).slice(0, 1500), lights: (Array.isArray(d.lights) ? d.lights : []).filter((l) => ['red', 'green', 'white'].includes(l?.[0]) && Number.isInteger(l[1]) && Number.isInteger(l[2])).slice(0, 80) }
 }
 
+// The map calls most docks in a marina a pier, but they float, a step above the water and lower than your deck. So three or more
+// in a group float, and one that stands alone, or runs on for 300 meters, is a pier on legs. They stay as wide as they were.
+export function afloat(walls) {
+  const docks = walls.filter((w) => w.kind === 'pier' || w.kind === 'pontoon'), root = docks.map((_, i) => i), at = new Map()
+  const top = (i) => { while (root[i] !== i) i = root[i] = root[root[i]]; return i }
+  docks.forEach((w, i) => { for (let k = 1; k < w.line.length; k++) {
+    const [ax, ay] = w.line[k - 1], [bx, by] = w.line[k], m = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 15))
+    for (let j = 0; j <= m; j++) for (const dx of [-15, 15]) for (const dy of [-15, 15]) {
+      const c = `${Math.floor((ax + (bx - ax) * j / m + dx) / 30)},${Math.floor((ay + (by - ay) * j / m + dy) / 30)}`
+      if (at.has(c)) root[top(i)] = top(at.get(c)); else at.set(c, i)
+    }
+  } })
+  const many = new Map(), long = (w) => w.line.reduce((d, p, i) => i ? d + Math.hypot(p[0] - w.line[i - 1][0], p[1] - w.line[i - 1][1]) : 0, 0); docks.forEach((_, i) => many.set(top(i), (many.get(top(i)) ?? 0) + 1))
+  return walls.map((w) => { const i = docks.indexOf(w); return w.kind === 'pier' && many.get(top(i)) > 2 && long(w) < 300 ? { ...w, kind: 'pontoon', half: HALF.pier } : w })
+}
+
 /** Everything about a harbor that doesn't change with the wind. Null when no boat gets in under sail. */
 export function openHarbor({ lat, lon, name }, bytes, data) {
   const H = data.half, coarse = bytes ? landRound(bytes, lat, lon) : [], fine = data.land?.map(pairs)
@@ -28,7 +44,7 @@ export function openHarbor({ lat, lon, name }, bytes, data) {
     for (const l of shoresOf(coarse)) { let run = []; for (const p of l) if (Math.max(Math.abs(p[0]), Math.abs(p[1])) >= H) run.push(p); else { if (run.length > 1) lines.push(run); run = [] } if (run.length > 1) lines.push(run) }
     lines.push(...data.coast.map(pairs))
   } else lines.push(...shoresOf(coarse))
-  const walls = [...data.walls.map(([kind, ...l]) => ({ kind, line: pairs(l) })), ...(fine ? data.coast.map((l) => ({ kind: 'quay', half: 0.3, shore: true, line: pairs(l) })) : [])]
+  const walls = [...afloat(data.walls.map(([kind, ...l]) => ({ kind, line: pairs(l) }))), ...(fine ? data.coast.map((l) => ({ kind: 'quay', half: 0.3, shore: true, line: pairs(l) })) : [])]
   const g = grid(rings, walls, H), out = wayOut(g); if (!out) return null
   const from = reach(g, out.at), at = [g.X(out.at % g.n), g.X(Math.floor(out.at / g.n))]
   const near = rings.map((r) => boxed(r.map(([e, n]) => [e - at[0], n - at[1]]), -NEAR, -NEAR, NEAR, NEAR)).filter((r) => r.length > 2)

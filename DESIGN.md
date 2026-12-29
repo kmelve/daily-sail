@@ -89,6 +89,16 @@ Every panel uses the one glass style: `--glass`, a 1 px `--edge` line and the sa
 - Land abroad comes from the shore line alone (`game/nalu/ground.js`): how high it stands depends on how far it is from the water, and a bank is never deeper than half the land behind it. Never draw a shore as a strip of a fixed depth: in a narrow marina it reaches over the water on the other side.
 - A moving mesh keeps the same number of points whatever the sails do. Hide a part by folding it up, not by leaving it out, or the picture stands still without a word.
 
+## Looking around
+
+- In 3D you drag the open water or the sky, with a finger or the mouse, and the view turns. Let go, and after 0.8 seconds it swings back ahead by itself. With reduced motion it's simply ahead again, with no sweep. The rules are in `game/gaze.js`.
+- In the cockpit you turn your head: 170 degrees to either side, so over the shoulder too, 38 up the mast and 34 down. From behind, the view goes all the way round the boat, from just above the water to nearly overhead. It never dips under the docks, and it moves in closer when there's land where it would stand.
+- Steering stays the boat's. The tiller, the sheet and the water within 52 px of them never turn the view, and a second finger can steer while the first one looks. On the chart all the water still steers and trims.
+- Q and E look to port and starboard for as long as you hold them, because you need that while you sail. There are no other keys for it.
+- The gesture is explained once, in a quiet moment. Brack has a kind word when you look round before "Ready about".
+- The look check in the walk does it with two fingers. Before the camera, the land or the docks change, look to the side and astern in the three harbors as well: `VIEWS=chase@90,chase@180,helm@-90,helm@160`.
+- Docks in a marina float half a meter above the water, and only a pier on its own stands on legs (`afloat` in `harbor.js`), so from the cockpit you look down on the dock you're tied to.
+
 ## Every control shows
 
 If a control changes the boat, the picture changes with it: in 3D (`rigOf` in `deck.js`, drawn by `sailsFor` in `nalu/sails.js`), on the chart (`boatShape` in `chart.js`), in the control's own words, and in the sound where the real thing makes one. A reef lowers the mainsail over a few seconds, with the cloth gathered on the boom. A jib that stays cleated keeps its angle while the main goes out. `test/drawn.test.ts` uses each control and fails when either picture stays the same, or when a lesson offers a control the test doesn't know.

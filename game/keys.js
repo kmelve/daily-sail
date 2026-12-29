@@ -5,12 +5,12 @@ const TYPES = 'input:not([type=radio]):not([type=checkbox]):not([type=range]),se
 export const ALLOWED = /^([a-z?]|Space|Enter|Escape|Arrow(Left|Right|Up|Down))$/
 
 /** What moves for as long as you hold the key. The jib has its own pair, and Shift with either pair moves both sails. */
-export const HOLD = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'out', w: 'out', ArrowDown: 'in', s: 'in', i: 'jib-out', k: 'jib-in' }
+export const HOLD = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'out', w: 'out', ArrowDown: 'in', s: 'in', i: 'jib-out', k: 'jib-in', q: 'look-left', e: 'look-right' }
 /** What happens once, by the button it presses. */
 export const PRESS = { Space: 'call', r: 'act', v: 'view', c: 'look', p: 'pause', Escape: 'pause' }
 /** The list behind the question mark. */
 export const LIST = [
-  ['On the water', [['Steer', 'A', 'D', '←', '→'], ['Mainsheet, out and in', 'W', 'S', '↑', '↓'], ['Jib sheet, out and in', 'I', 'K'], ['Both sheets at once', 'Shift', 'with either'], ['Ready about?', 'Space'], ['Reef, or leave the jib', 'R'], ['Pause', 'P', 'Esc'], ['Chart or 3D', 'V'], ['Cockpit, and out again', 'C']]],
+  ['On the water', [['Steer', 'A', 'D', '←', '→'], ['Mainsheet, out and in', 'W', 'S', '↑', '↓'], ['Jib sheet, out and in', 'I', 'K'], ['Both sheets at once', 'Shift', 'with either'], ['Ready about?', 'Space'], ['Look to port and starboard, in 3D', 'Q', 'E'], ['Reef, or leave the jib', 'R'], ['Pause', 'P', 'Esc'], ['Chart or 3D', 'V'], ['Cockpit, and out again', 'C']]],
   ['Everywhere', [['The main button', 'Enter'], ['Back', 'Esc'], ['An answer in a quiz', '1', '2', '3', '4'], ['This list', '?']]],
 ]
 

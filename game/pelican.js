@@ -47,6 +47,7 @@ export const LINES = {
   current: { mood: 'suspicious', say: ['The water was going somewhere else. It didn’t ask.', 'Aim above the mark and let the current do the rest. It will anyway.', 'You point one way, the Bay goes another. That’s ferry business.', 'The current took a herring off me once. I haven’t forgotten.'] },
   night: { mood: 'suspicious', say: ['Lovely night. Can’t see a single fish.', 'Red to port, green to starboard, and dinner nowhere.', 'That buoy flashes all night. Nobody asked the neighbors.', 'It’s dark. The herring know it’s dark.', 'White light means a stern. Or the moon. The moon’s slower.'] },
   called: { mood: 'proud', say: ['Every tack called. They heard it at the fish market.', '“Ready about?”, every time. The cormorants are taking notes.', 'Called, answered, turned. Almost like a crew.'] },
+  looked: { mood: 'proud', say: ['A look round, then the call. That’s the right way round.', 'You looked before you turned. Nobody was there. Now you know.', 'Checked behind the sail first. Every ferry thanks you.'] },
   trim: { mood: 'proud', say: ['Fine. That was good trim. I’m saying it once.', 'The sail didn’t flutter. I checked twice.', 'I had a speech ready about that sheet. Wasted.', 'The telltales streamed straight back. Don’t tell them I noticed.'] },
   shipshape: { mood: 'proud', say: ['Three pennants. I’m not smiling, that’s how the bill goes.', 'Shipshape. Let’s not make a thing of it.', 'Even the wind looked organized for a minute.', 'Hm. I’ve got nothing. That’s new.'] },
   // In a harbor the landing is what counts, and the last thing that happened.
@@ -58,7 +59,7 @@ export const LINES = {
   round: { mood: 'unimpressed', say: ['Round the marks and back. The anchovies are still missing.', 'The wind changed its mind out there. I counted.', 'I’ve been on this piling since breakfast. There was no breakfast.', 'Somebody painted the buoys orange. I wasn’t consulted.', 'Salt in everything. That’s what you get for a sea.', 'My last piling had a view of the fuel dock. I don’t talk about it.', 'The wind’s from the same old place. No imagination.', 'A fine lap. The lunch situation is unchanged.', 'The buoy stayed put. More than you can say for the herring.', 'Everything floated. I’d call that a result.', 'A sheet is a rope and a sheet isn’t a sail. Whoever named these was cold.', 'Seagulls have opinions about that course. Ignore them. I do.'] },
 }
 /** What this sail gave it to talk about, the most telling thing first. */
-export function about({ lesson = false, mobs = 0, broaches = 0, crashes = 0, aground = 0, tacks = 0, called = 0, trim = 80, pennants = 1, t = 0, par = 0, kn = 10, flow = 0, night = false, tight = false, port = false, knocks = 0, tows = 0 } = {}) {
+export function about({ lesson = false, mobs = 0, broaches = 0, crashes = 0, aground = 0, tacks = 0, called = 0, trim = 80, pennants = 1, t = 0, par = 0, kn = 10, flow = 0, night = false, tight = false, looked = 0, port = false, knocks = 0, tows = 0 } = {}) {
   if (mobs) return ['rescue']
   // Three pennants in a harbor can follow a wild moment outside it. Then it's the landing that gets the last word.
   if (port && pennants >= 3 && (broaches || crashes)) return ['recovered']
@@ -71,6 +72,7 @@ export function about({ lesson = false, mobs = 0, broaches = 0, crashes = 0, agr
   if (tacks >= 2 && called < tacks / 2) out.push('silent')
   if (trim < 60) out.push(tight ? 'tight' : 'flutter')
   if (pennants >= 3) out.push('shipshape')
+  if (looked && looked >= tacks / 2) out.push('looked')
   if (trim >= 90) out.push('trim')
   if (tacks >= 3 && called >= tacks) out.push('called')
   if (par && t > par * 1.4) out.push('slow')

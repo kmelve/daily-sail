@@ -22,6 +22,6 @@ export function createEdges(roots) {
   const look = () => { due = 0; for (const { root, foot } of all) { const on = seen(root) && below(root) > SOME; if (on !== 'more' in foot.dataset) on ? foot.dataset.more = '' : delete foot.dataset.more } }
   const soon = () => { due ||= requestAnimationFrame(look) }
   const size = new ResizeObserver(soon), words = new MutationObserver(soon)
-  for (const { root } of all) { size.observe(root); words.observe(root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'open', 'data-step'] }); root.addEventListener('scroll', soon, { passive: true }) }
+  for (const { root } of all) { size.observe(root); const go = root.querySelector(':scope>.go, :scope>*>.go'); if (go) for (const part of go.parentElement.children) size.observe(part); words.observe(root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'open', 'data-step', 'class'] }); root.addEventListener('scroll', soon, { passive: true }) }
   addEventListener('scroll', soon, { passive: true }); addEventListener('resize', soon); document.fonts?.ready.then(soon); soon()
 }

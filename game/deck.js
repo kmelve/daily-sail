@@ -103,6 +103,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {} }
   }
 
   // From the helm: on the windward side, looking forward past the sail. Metres in the boat's own frame.
+  const look = { yaw: 0, pitch: 0 }   // where you look, away from ahead, degrees: see gaze.js
   const eye = { x: 0, y: 2.02, z: -3.15 }
   let sits = 0
   function fromHelm(b, aspect, dt) {
@@ -112,9 +113,20 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {} }
     const x = eye.x * Math.cos(p[2]) + eye.y * Math.sin(p[2]), y = eye.y * Math.cos(p[2]) - eye.x * Math.sin(p[2])
     const up = y * Math.cos(p[1]) + eye.z * Math.sin(p[1]), z = eye.z * Math.cos(p[1]) - y * Math.sin(p[1])
     const last = trail.at(-1)
-    scene.camera = { pos: [last.x + Math.cos(a) * x + Math.sin(a) * z, last.z - Math.sin(a) * x + Math.cos(a) * z], yaw: a - sits * 0.1, height: up + p[0], pitch: aspect < 1 ? 0.1 : 0.07 }
+    scene.camera = { pos: [last.x + Math.cos(a) * x + Math.sin(a) * z, last.z - Math.sin(a) * x + Math.cos(a) * z], yaw: a - sits * 0.1 + look.yaw * rad, height: up + p[0], pitch: (aspect < 1 ? 0.1 : 0.07) + look.pitch * rad }
     scene.focal = aspect < 1 ? 285 : 330
     scene.level = 270
+  }
+
+  // Looking around from behind: the camera goes round the boat and over it, always with the boat in the middle. It stays above the
+  // docks, and comes closer when there's land where it would stand.
+  let reach = 1
+  function around(b, course, a, behind, above, pitch, dt) {
+    const c = 2, far = Math.hypot(behind, above - c), was = Math.atan2(above - c, behind), e = clamp(was - look.pitch * rad, Math.min(was, 0.14), 1.25), on = a + look.yaw * rad
+    const flat = far * Math.cos(e), dry = (k) => course.blocked?.(b.x - Math.sin(on) * flat * k, b.z - Math.cos(on) * flat * k)
+    let k = 1; while (k > 0.5 && dry(k)) k -= 0.1
+    reach += (k - reach) * Math.min(1, dt * 4)
+    scene.camera = { pos: [b.x - Math.sin(on) * flat * reach, b.z - Math.cos(on) * flat * reach], yaw: on, height: Math.max(dry(reach) ? above : 0, c + far * Math.sin(e)), pitch: pitch + was - e }
   }
 
   // From the shore: the whole boat, a little from the side, with the top of the mast and the wake inside the open water.
@@ -128,7 +140,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {} }
   }
 
   return {
-    helm: false, whole: false,
+    helm: false, whole: false, look,
     restart() { trail = []; yaw = null; close = 0 },
     draw({ boat: b, course, clock, dt, insetTop = 0, insetBottom = 0, insetLeft = 0 }) {
       scene.aboard = this.helm
@@ -151,6 +163,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {} }
       const near = course.berth && b.next === course.marks.length - 1 ? clamp((48 - Math.hypot(course.berth.x - b.x, course.berth.z - b.z)) / 28, 0, 1) : 0
       close += (near - close) * Math.min(1, dt * 1.1); const k = close * close * (3 - 2 * close), mix = (p, q) => p + (q - p) * k, behind = mix(back, 13), above = mix(aspect < 1 ? 8.2 : 7, 17)
       scene.camera = { pos: [b.x - Math.sin(a) * behind, b.z - Math.cos(a) * behind], yaw: a, height: above, pitch: mix(aspect < 1 ? -0.16 : -0.09, -0.82) }
+      if (look.yaw || look.pitch) around(b, course, a, behind, above, scene.camera.pitch, dt); else reach = 1
       scene.focal = focal * clamp(aspect * 0.95, 0.72, 0.92)
       // The boat goes in the middle of the water you can see, and shrinks to fit it.
       const h = Math.max(1, tall), free = clamp((h - insetTop - insetBottom) / h, 0.2, 1)
