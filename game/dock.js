@@ -51,7 +51,7 @@ export function touch(b, course, dt) {
     b.h = turned(b.h + clamp(deep * (cos * nx - sin * nz) * s * 9, -6, 6))   // a push at one end turns her
     const head = sin * nx + cos * nz
     if (!felt && into > (w.kind === 'rock' ? 0.5 : SOFT) && b.t > (b.knockedUntil ?? -1)) {
-      b.knocks = (b.knocks ?? 0) + 1; b.knockedUntil = b.t + 3; b.hardest = Math.max(b.hardest ?? 0, into); b.events.push('knock'); b.v *= Math.abs(head) > 0.6 ? -0.25 : 0.4
+      b.knocks = (b.knocks ?? 0) + 1; b.knockedUntil = b.t + 3; b.hardest = Math.max(b.hardest ?? 0, into); b.events.push('knock'); if (course.berth) { b.t += 10; b.knockedUntil = b.t + 3; b.note = 'Too fast for the fenders. That cost ten seconds.' } b.v *= Math.abs(head) > 0.6 ? -0.25 : 0.4
     } else b.v *= 1 - head * head * Math.min(1, dt * 12)
     if (!felt) b.v *= Math.exp(-dt * 0.8)   // fenders rub
     // Nearly there and nearly still: the crew takes hold of the dock and pulls her in beside it.

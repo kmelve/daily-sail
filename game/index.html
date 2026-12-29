@@ -89,7 +89,7 @@
         <div id="wouldYou"><p>Would you take the boat out in this?</p><div class="row"><button id="wouldGo" type="button">Yes, I’d go</button><button id="wouldStay" type="button">No, I’d stay in</button></div></div>
         <p id="verdict" role="status"></p>
       </div>
-      <div class="row go"><button id="start" data-press="Enter" type="button" class="main">Cast off</button><button id="onChart" type="button" class="link" hidden>Start on the chart</button><button id="openBook" type="button" class="link">All lessons</button></div>
+      <div class="row go"><button id="start" data-press="Enter" type="button" class="main">Cast off</button><button id="havenGo" type="button" class="link" hidden>Sail into a harbor</button><button id="onChart" type="button" class="link" hidden>Start on the chart</button><button id="openBook" type="button" class="link">All lessons</button></div>
       <details id="more">
         <summary id="moreWord">Where you’re sailing</summary>
         <dl id="water" hidden></dl>
@@ -201,6 +201,14 @@
 <footer>
   <p>Water by <a href="https://github.com/kylemcdonald/nalu.js">nalu.js</a>, © 2026 Kyle McDonald, <a href="https://github.com/kylemcdonald/nalu.js/blob/main/LICENSE">MIT License</a>, changed for this game.</p>
 </footer>
+<dialog id="havens" tabindex="-1" aria-labelledby="havensTitle">
+  <header><strong id="havensTitle">Sail into a harbor</strong><button id="havenClose" type="button">Close</button></header>
+  <p id="havenSay" role="status"></p>
+  <div id="havenList"></div>
+  <div class="row"><button id="havenOff" type="button" hidden>Open water</button></div>
+  <p class="small">Shores and docks © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL. Docks change and depths are missing, so never for navigation.</p>
+</dialog>
+
 <dialog id="where" tabindex="-1" aria-labelledby="whereTitle">
   <header><strong id="whereTitle">Where do you want to sail?</strong><button id="whereClose" type="button">Close</button></header>
   <form id="whereForm"><label for="whereName">A town by the sea</label><div class="row"><input id="whereName" type="search" autocomplete="off" autocapitalize="words" enterkeyhint="search" spellcheck="false" maxlength="60" required><button type="submit" class="main">Search</button></div></form>

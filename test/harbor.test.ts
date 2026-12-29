@@ -57,7 +57,7 @@ test("a robot sails in and lies alongside, without a hard bump", () => {
       S.step(b, c, helm(b, 1 / 30), 1 / 30); pilot(b, c);
       for (const [s, r] of HULL) for (const w of c.yard.near(b.x, b.z)) assert.ok(r - gapTo(w, b.x + s * Math.sin(b.h * rad), b.z + s * Math.cos(b.h * rad)).gap < 0.6, "through a dock");
     }
-    if (b.done) landed++; how.push(`${from}: ${b.done ? "in" : `mark ${b.next} of ${c.marks.length - 1}`} ${b.t.toFixed()}s ${b.knocks ?? 0} bumps, aground ${b.aground ?? 0}`);
+    if (b.done) landed++; how.push(`${from}: par ${c.berth.par}, ${b.done ? "in" : `mark ${b.next} of ${c.marks.length - 1}`} ${b.t.toFixed()}s ${b.knocks ?? 0} bumps, aground ${b.aground ?? 0}`);
   }
   if (process.env.SHOW) console.log(how.join("\n")); assert.ok(landed >= 5, how.join("; "));
 });

@@ -155,6 +155,9 @@ How a change goes live is in the README.
 - Up to about 1 knot straight into a dock is what fenders are for. Faster counts as a bump and takes most of your speed. No gore, no broken boats: it's a repair, and you try again.
 - Close to a dock the chart comes in and the boats shrink to their real size, so what you see is what you'd touch. 3D has always been at real size.
 - Practice comes in four lessons, in the order a keelboat course teaches it: a mooring, coming alongside, leaving, and an entrance with a ferry on its way out. Nothing here has a button or a key of its own: you do it all with the sheet and the tiller.
+- Real harbors are in Realistic only, one tap from the start: “Sail into a harbor”. Their shores and docks come from OpenStreetMap, credited where you pick one. The phone sends a rounded place to get the list, and then the harbor's own place, never its own.
+- The way in and the berth are worked out on the phone, from what's on the map and today's wind. If no way in is wide enough to sail, the app says so and doesn't pretend.
+- What the map doesn't know, we say: no depths, no other boats, and docks that may have changed.
 
 ## The pelican
 
