@@ -140,6 +140,15 @@ How a change goes live is in the README.
 - The finish counts the points up. With reduced motion they just stand there, and the sound follows the sound switch.
 - Someone in the water is never a joke, and neither is anything else about safety.
 
+## Badges, ranks and the week
+
+- A badge is for something you can do on a real boat. It never comes from luck, from days in a row or from beating somebody, and once you have it, it stays. `game/ranks.js` counts them from the log, for the app and for Claude.
+- Each badge flies the real signal flag of its first letter (`flags.js`). One you don't have is shown gray with the way to earn it, never as a lock.
+- The jokes are about wind, gear and sailors in general. Getting someone out of the water has no joke in it.
+- The week's goal is shared by whoever is in the log: five days at the goal each picked. Alone it's your own, and the match doesn't show.
+- The match is friendly: a chore or a treat, picked by the week, the same on every phone. Last week shows only when both sailed, so a week away is nobody's loss.
+- Names and the number of people come from the log.
+
 ## The daily reminder
 
 - Off until someone turns it on, on that phone, at an hour they pick. Turning it off takes one tap, right beside.
