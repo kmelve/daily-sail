@@ -72,8 +72,8 @@ let state = 'menu', boat, helm, input, trail, ghost, record, last = 0, clock = 1
 const stage = $('stage'), chart = createChart($('chart')), dial = createDial($('dial')), mini = createMini($('mini').querySelector('canvas'))
 let glass   // the colors on the dark instruments
 const repaint = () => { pal = palette(stage); glass = { ...palette($('open')), dark: true, hull: '#fffaf0', chartland: '#a89d7e', line: '#12303f', shoal: '#1a4760', deep: '#113248', flats: '#5d7467' } }
-new MutationObserver(repaint).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', repaint)
+new MutationObserver(() => { repaint(); look() }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { repaint(); look() })
 repaint()
 
 /* The log. Each entry is its own document, so two devices never overwrite each other. */
@@ -468,6 +468,13 @@ function setState(next) {
   if (next === 'race') looked = 0; else sound.sail(null)
   if (next === 'menu') { dispatchEvent(new Event('ashore')); if (!deck && !deckLoading && wants3d() && shown) loadWater() }
   document.documentElement.style.overflow = next === 'race' || next === 'paused' ? 'hidden' : ''
+  stayAwake()
+}
+// The screen stays on while you sail, also when your thumbs are still. Ashore the phone does as it always does.
+let awake = null
+async function stayAwake() {
+  if (state !== 'race') { awake?.release().catch(() => {}); awake = null; return }
+  try { const lock = await navigator.wakeLock?.request('screen'); if (state === 'race' && !awake) awake = lock ?? null; else lock?.release() } catch { /* the battery is low, or the phone can't */ }
 }
 function place0() { boat = S.newBoat(course); trail = []; record = []; input = { tiller: 0, sheet: course.start.stopped ? 0.12 : 0.62 }; chart.reset(); deck?.restart(); clock += 20 }
 // Behind the menu a steady helmsman sails today's course, or the realistic one.
@@ -479,7 +486,7 @@ function demo() {
     course = sea
   }
   stageCourse = course
-  place0(); helm = S.autopilot(); ghost = null; boat.reef = !!course.reefed
+  place0(); look(); helm = S.autopilot(); ghost = null; boat.reef = !!course.reefed
   course = keep
 }
 let stageCourse = null
@@ -792,11 +799,15 @@ function readInput(dt) {
   if (keys.has('out')) setSheet(input.sheet + 0.55 * dt)
   if (keys.has('in')) setSheet(input.sheet - 0.55 * dt)
 }
+// Touch the page only when something moved. In words for whoever listens to the screen, in steps of five.
+const spoken = {}
 function showInput() {
-  $('tiller').style.setProperty('--turn', stick * 34 + 'deg')
-  $('tiller').setAttribute('aria-valuenow', Math.round(stick * 100))
-  $('grip').style.setProperty('--at', (1 - input.sheet) * 100 + '%')
-  $('sheet').setAttribute('aria-valuenow', Math.round(input.sheet * 100))
+  const turn = Math.round(stick * 100), out = Math.round(input.sheet * 200) / 2
+  if (turn !== spoken.turn) { $('tiller').style.setProperty('--turn', turn * 0.34 + 'deg'); spoken.turn = turn }
+  if (out !== spoken.out) { $('grip').style.setProperty('--at', 100 - out + '%'); spoken.out = out }
+  const a = Math.round(turn / 5) * 5, b = Math.round(out / 5) * 5
+  if (a !== spoken.a) { spoken.a = a; $('tiller').setAttribute('aria-valuenow', a); $('tiller').setAttribute('aria-valuetext', a ? `${Math.abs(a)}% to the ${a > 0 ? 'right' : 'left'}` : 'In the middle') }
+  if (b !== spoken.b) { spoken.b = b; $('sheet').setAttribute('aria-valuenow', b); $('sheet').setAttribute('aria-valuetext', b === 0 ? 'All the way in' : b === 100 ? 'All the way out' : `${b}% out`) }
 }
 
 /* The two views */
@@ -815,7 +826,7 @@ function setView() {
   $('view').setAttribute('aria-label', 'Switch to ' + next[1])
 }
 tight.addEventListener?.('change', () => setView())
-function showChart() { stage.dataset.view = 'chart'; setView() }
+function showChart() { stage.dataset.view = 'chart'; look(); setView() }
 function dropDeck(why) {
   try { deck?.dispose() } catch { /* already gone */ }
   deck = null; showChart(); if (state !== 'menu') note(why, 15)
@@ -842,7 +853,7 @@ async function loadWater() {
     while (!scene || document.hidden) await new Promise((r) => setTimeout(r, 200))
     await made.tune(() => scene, [innerWidth, innerHeight])
     loaded = Math.round(performance.now() - born)
-    deck = made; deckLoading = false
+    deck = made; deckLoading = false; look()
     if (wants3d() && state !== 'race' && state !== 'paused') showWater()
     showSeat(); cast(true)
   } catch (e) {
@@ -955,14 +966,15 @@ function hear(dt) {
   }
   sheetWas = input.sheet
 }
-let shown = 0, smooth = 0, looked = 0, seen = true, drew = 0, since = 0
+let plotted = 0, shown = 0, smooth = 0, looked = 0, seen = true, drew = 0, since = 0
+const look = () => { since = performance.now() }   // something changed, so draw it, also when nobody touched the phone
 const resetPace = () => { drew = 0; deck?.settle() }
 // A ring round the button only for people who use a keyboard.
 addEventListener('keydown', (e) => { if (['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) document.documentElement.dataset.keys = '' }, true)
 addEventListener('pointerdown', () => { delete document.documentElement.dataset.keys }, true)
 addEventListener('scroll', () => { document.documentElement.toggleAttribute('data-down', scrollY > 40) }, { passive: true })
 // No drawing while the game is scrolled out of sight.
-if (typeof IntersectionObserver === 'function') new IntersectionObserver((list) => { seen = list.at(-1).isIntersecting }).observe(stage)
+if (typeof IntersectionObserver === 'function') new IntersectionObserver((list) => { seen = list.at(-1).isIntersecting; look() }).observe(stage)
 // The layout says where the open water is. Nothing here guesses at the size of the instruments.
 let left = 0
 const sideways = matchMedia('(max-height: 560px) and (min-aspect-ratio: 1/1)')
@@ -980,11 +992,14 @@ const measure = () => {
   if (sideways.matches && bar.offsetHeight) water = [bar.offsetTop + bar.offsetHeight, $('acts').offsetHeight ? Math.max(14, stage.clientHeight - $('acts').offsetTop) : 14]
   else if (o.offsetHeight) water = [o.offsetTop, Math.max(0, stage.clientHeight - o.offsetTop - o.offsetHeight)]
 }
-if (typeof ResizeObserver === 'function') { const watch = new ResizeObserver(() => { measure(); if (state === 'menu' && who && modeNow() === 'real') { renderTide(); renderScene() } }); for (const box of [stage, $('open'), $('bar'), $('acts'), $('task'), $('menu'), $('paused'), $('done')]) watch.observe(box) }
+if (typeof ResizeObserver === 'function') { const watch = new ResizeObserver(() => { look(); measure(); if (state === 'menu' && who && modeNow() === 'real') { renderTide(); renderScene() } }); for (const box of [stage, $('open'), $('bar'), $('acts'), $('task'), $('menu'), $('paused'), $('done')]) watch.observe(box) }
 function frame(now) {
+  requestAnimationFrame(frame)   // first, so one bad picture never stops the game
   const ms = last ? now - last : 16
   last = now
-  if (!seen && state === 'menu') { requestAnimationFrame(frame); return }
+  // Nothing moves where nobody looks: scrolled away, behind a small game, or ashore once nobody has touched it for a while.
+  const race = state === 'race', idle = !race && now - since > 25000 && (state !== 'menu' || calm || boat.luff < 0.1)   // never in the middle of a tack
+  if ((!seen && state === 'menu') || (!race && (idle || document.querySelector('dialog[open]')))) return
   const dt = Math.min(0.25, ms / 1000)
   if (state !== 'paused' && state !== 'done' && !(calm && state === 'menu' && shown > 2)) advance(dt)
   hear(dt)
@@ -999,8 +1014,7 @@ function frame(now) {
   const covered = stage.dataset.scene === 'map' && state === 'menu'   // the map lies over it
   if (stage.dataset.view === 'water' && deck && !covered) {
     // Ashore half the frames are enough, and a picture nobody has touched for a while stands still.
-    const race = state === 'race'
-    if (deck.due(now, race ? 60 : 30) && (race || now - since < 25000)) try {
+    if (deck.due(now, race ? 60 : 30)) try {
       deck.helm = atHelm && (race || state === 'paused')
       deck.whole = state === 'menu' || state === 'done'   // ashore you see the whole boat, from the side
       deck.draw({ ...scene, dt: Math.min(0.25, drew ? (now - drew) / 1000 : dt) })
@@ -1013,9 +1027,9 @@ function frame(now) {
     if (state === 'race') dial({ ...scene, pal: glass })
   }
   if (state === 'race' && options.mini) mini.draw({ ...scene, pal: glass }, miniMode)
-  if (stage.dataset.view === 'chart' && !covered) chart.draw(scene)
+  plotted += dt
+  if (stage.dataset.view === 'chart' && !covered && (race || plotted > 0.028)) { chart.draw({ ...scene, dt: plotted }); plotted = 0 }
   if (state === 'race') { hud(); showInput() }
-  requestAnimationFrame(frame)
 }
 
 setCourse(); renderIdeas(); renderPicks(); renderLog(); setState('menu'); demo(); renderMenu()
