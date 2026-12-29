@@ -163,7 +163,7 @@ export function capeDory({ sails = true, canopy = true } = {}) {
       for (let j = 0; j < 18; j++)
         tube(hood(j / 18, v), hood((j + 1) / 18, v), 0.019, v === 0.55 ? metal : piping)
     if (canopy) tube([0.35, 1, -2.81], [-0.35, 1.82, -3.06], 0.075, red)
-    tube([0, 0.915, -3.07], [0, 1.46, -2.71], 0.055, teak)
+    if (sails) tube([0, 0.915, -3.07], [0, 1.46, -2.71], 0.055, teak)   // the tiller. sails.js draws the one that moves
     tube([0.59, 0.99, -4.03], [0.61, 4.37, -4.16], 0.015, metal)
     globe([0.447, 1.132, -3.94], [0.262, 0.253, 0.25], dark)
     // Masthead rig, spreaders, reefed main and full headsail.

@@ -10,7 +10,7 @@
     "pretest": "node scripts/build-web.mjs",
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test test/unit.test.ts test/store.test.ts test/offline.test.ts test/port.test.ts test/remind.test.ts test/sailing.test.ts test/sound.test.ts",
+    "test": "node --import tsx --test test/unit.test.ts test/store.test.ts test/offline.test.ts test/port.test.ts test/remind.test.ts test/sailing.test.ts test/sound.test.ts test/drawn.test.ts",
     "test:live": "node --import tsx --test test/live.test.ts",
     "walk": "node tools/walk.mjs",
     "local": "node scripts/local.mjs"

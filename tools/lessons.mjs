@@ -35,7 +35,7 @@ export function robot(course){
 export function play(course,limit=400,hook){
  const b=S.newBoat(course),r=robot(course),dt=1/30,log=[]
  while(!b.done&&b.t<limit){const n=r(b,dt)
-  if(n.press==='call')b.calledUntil=b.t+9;if(n.press==='jib'&&b.jib!=='held'){b.jib='held';b.jibSide=b.side};if(n.press==='reef'&&b.drive<.45)b.reef=true
+  if(n.press==='call')b.calledUntil=b.t+9;if(n.press==='jib'&&b.jib!=='held')S.holdJib(b);if(n.press==='reef'&&b.drive<.45)b.reef=true
   S.step(b,course,n,dt);hook?.(b);for(const e of b.events.splice(0)){if(e==='again')log.push(`s${b.stage}: ${b.note}`);if(e==='aground')log.push('AGROUND')}
   if(log.length>6)break}
  return[b,log]}

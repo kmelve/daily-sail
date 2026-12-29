@@ -1,7 +1,7 @@
 // The view from above, drawn like a nautical chart. The wind always comes from the
 // top, so the picture is the clock face from the course: no-sail zone at 12.
 import { colorsOf } from './colors.js'
-import { ROUND, PACE, bearingTo, clamp, overGround } from './sim.js'
+import { ROUND, PACE, REEF, bearingTo, clamp, overGround, jibAngle, jibAback } from './sim.js'
 const rad = Math.PI / 180, TAU = Math.PI * 2
 
 const hash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s) }
@@ -198,7 +198,7 @@ export function createChart(canvas) {
     const far = (n) => Math.hypot(n.at[0] - b.x, n.at[1] - b.z)
     const n = spot.names.filter((p) => p.on !== 'water').sort((p, q) => far(p) - far(q))[0]
     const dx = (n.at[0] - b.x) * scale, dy = (b.z - n.at[1]) * scale, x = cx + dx, y = cy + dy
-    if (x > 0 && x < w && y > top - 72 && y < bottom + 22) return
+    if (x > -80 && x < w + 80 && y > top - 62 && y < bottom + 12) return   // then its name stands on the chart already
     g.font = '600 15px Barlow, sans-serif'
     const half = g.measureText(n.name).width / 2 + 20
     const k = Math.min(1, (dx > 0 ? w - half - cx : cx - half) / Math.abs(dx || 1), (dy > 0 ? bottom - cy : cy - top) / Math.abs(dy || 1))
@@ -270,9 +270,19 @@ export function createChart(canvas) {
       g.restore()
     }
     g.lineCap = 'round'
-    sail(0, -8, b.boom, 30, 5, 0)
-    if (b.backed) sail(0, -29, -b.side * 24, 21, -4, 2, 0)
-    else sail(0, -29, b.a > 165 ? b.boom * 0.3 : b.boom * 0.8 + b.side * 9, 21, 4, 2)
+    // From above a reef shows as a shorter sail on the same boom, with the lowered cloth tied along it.
+    const r = b.reefing ?? 0
+    if (r > 0) {
+      g.save(); g.translate(0, -8); g.rotate(-b.boom * rad)
+      const along = (width, color) => { g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 31); g.lineWidth = width; g.strokeStyle = color; g.stroke() }
+      along(2.4 + 4.6 * r, pal.ink); along(0.6 + 4.2 * r, pal.hull)
+      g.globalAlpha = r; g.strokeStyle = pal.mark; g.lineWidth = 1.5
+      for (const y of [5, 11, 17, 23, 29]) { g.beginPath(); g.moveTo(-3.2, y); g.lineTo(3.2, y); g.stroke() }
+      g.globalAlpha = 1; g.restore()
+    }
+    sail(0, -8, b.boom + b.side * 7 * r, 30 * (1 - REEF * 1.3 * r), 5 * (1 - 0.4 * r), 0)
+    if (jibAback(b)) sail(0, -29, jibAngle(b), 21, -4, 2, 0)
+    else sail(0, -29, b.a > 165 && b.jib !== 'held' ? b.boom * 0.3 : jibAngle(b), 21, 4, 2)
     g.restore()
   }
   return { draw, reset() { scale = 0 } }

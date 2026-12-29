@@ -13,8 +13,8 @@ export function states() {
   const out = []
   for (const view of ['chart', 'water']) for (const [name, shows, first, task, act] of [
     ['first lesson, tiller only', '', true, true], ['first lesson with the mainsheet', 'sheet', true, true], ['first lesson with Ready about?', 'call sheet', true, true],
-    ['lesson with the jib', 'call sheet jib', false, true, ['Back the jib', 'Hold it on this side']], ['daily course', 'call sheet', false, false],
-    ['today’s real wind', 'call sheet reef', false, false, ['Shake out the reef', 'Too much wind for full sail']],
+    ['lesson with the jib', 'call sheet jib', false, true, ['Leave the jib', 'Keep it cleated in the tack']], ['daily course', 'call sheet', false, false],
+    ['today’s real wind', 'call sheet reef', false, false, ['Reefed', 'Make the mainsail smaller']],
   ]) for (const words of ['none', 'coach', 'note', 'both', 'error']) for (const call of ['', 'asked', 'ready']) {
     if (call && (!shows.includes('call') || words === 'none' || words === 'error')) continue
     out.push({ name: `${name}, ${view}, ${words}${call ? ', ' + call : ''}`, view, shows, first, task, act, words, call })

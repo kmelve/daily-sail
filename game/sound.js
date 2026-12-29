@@ -47,7 +47,7 @@ export function makeSounds(ctx) {
 
   return {
     out,
-    /* s: { wind: knots over the deck, speed: knots through the water, luff: 0 to 1, chop: 0 to 1 }, or null for silence. dt in seconds. */
+    /* s: { wind: knots over the deck, speed: knots through the water, luff: 0 to 1, chop: 0 to 1, sail: how much of the mainsail is up, 0 to 1 }, or null for silence. dt in seconds. */
     set(s, dt = 0.05) {
       if (!s) return go(bed.gain, 0, 0.09)
       t += dt
@@ -59,7 +59,7 @@ export function makeSounds(ctx) {
       go(singG.gain, 0.9 * clamp((s.wind - 14) / 14, 0, 1) ** 1.4 * sway, 0.4); go(singF.frequency, 520 + 420 * w * sway, 0.4)
       go(rushG.gain, 0.6 * v ** 1.6 * (1 + 0.2 * Math.sin(t * 2.3)) * room, 0.25); go(rushF.frequency, 520 + 800 * v, 0.25)
       go(lapG.gain, (0.12 + 0.5 * clamp(s.chop ?? 0, 0, 1)) * (0.35 + 0.65 * Math.max(0, Math.sin(t * 2.6) * Math.sin(t * 0.9 + 1))), 0.1)
-      go(flapG.gain, l ? (1.1 + 0.6 * l) * Math.min(1, 0.45 + l * 3) * push : 0, 0.07); go(flapH.frequency, 420 - 370 * l, 0.1); go(flapL.frequency, 2600 - 1100 * l, 0.1)
+      go(flapG.gain, l ? (1.1 + 0.6 * l) * Math.min(1, 0.45 + l * 3) * push * (s.sail ?? 1) : 0, 0.07); go(flapH.frequency, 420 - 370 * l, 0.1); go(flapL.frequency, 2600 - 1100 * l, 0.1)
       go(flaps.playbackRate, clamp(0.72 + s.wind / 32 + 0.18 * (1 - l), 0.7, 1.5), 0.2)
     },
     /* A short signal by name. */
@@ -83,6 +83,9 @@ export function makeSounds(ctx) {
         step: () => tone(784, 0, 0.3, 0.24, 'triangle'),
         click: () => { const f = 2300 + Math.random() * 500; puff(f, 0, 0.026, 1.5, 3, 0.001); puff(f * 0.5, 0.012, 0.03, 0.8, 2, 0.001) },   // a winch, hauling in
         rope: () => puff(1000, 0, 0.13, 0.32, 0.8, 0.03),                                                                                  // the sheet running out
+        // The halyard runs, the cloth comes down in folds, and the reef line is made fast. Going up it's the winch, then one snap.
+        reef: () => { puff(1500, 0, 0.7, 0.4, 0.9, 0.08, 'bandpass', 700); for (const [w, l] of [[0.25, 0.7], [0.62, 0.9], [1.05, 0.7], [1.5, 0.5]]) puff(520, w, 0.24, l, 0.7, 0.05, 'bandpass', 300); tone(150, 1.95, 0.12, 0.26, 'triangle', 95); puff(1300, 1.95, 0.05, 0.6) },
+        hoist: () => { for (let i = 0; i < 9; i++) puff(2300 + 60 * i, 0.19 * i, 0.026, 1.1, 3, 0.001); puff(480, 1.8, 0.3, 1.1, 0.7, 0.02, 'bandpass', 900) },
         swing: () => { puff(300, 0, 0.42, 0.75, 0.8, 0.2, 'bandpass', 700); tone(110, 0.34, 0.22, 0.4, 'triangle', 70); puff(800, 0.34, 0.11, 1.1) },
         slam: () => { puff(400, 0, 0.26, 1, 0.8, 0.14, 'bandpass', 900); for (const [w, l] of [[0.2, 1], [0.37, 0.45], [0.5, 0.25]]) { tone(120, w, 0.26, 0.38 * l, 'triangle', 60); puff(1000, w, 0.14, 1.35 * l) } },
         ground: () => { puff(190, 0, 0.8, 0.9, 0.8, 0.08); tone(98, 0, 0.5, 0.35, 'triangle', 55); puff(560, 0.05, 0.8, 1, 0.9, 0.1) },
