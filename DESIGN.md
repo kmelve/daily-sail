@@ -80,16 +80,15 @@ The first lessons have one sheet, and the jib follows the mainsail. “Trim two 
 - A position leaves the phone rounded to a tenth of a degree, in the body of a request, and only for the weather. It's never in an address, a log line, an error or the shared log. `test/places.test.ts` watches this.
 - Place names, weather and shore each have a credit in the "Where do you want to sail?" window.
 
-## Every action has a key
+## Few keys
 
-- What you use often has a letter, set as `data-press` on the element. Everything else you can see gets a number, in the order it stands (`game/keys.js`). So a new button has a key from the start, and it gets a letter only if people will use it a lot.
+- Keys are for sailing: steer, trim the main, trim the jib, both sheets with Shift, "Ready about?", reef, pause and the view. Besides those there's Enter for the main button, Esc for the way back, digits for the answers in a quiz, and `?` for the list. `game/keys.js` has all of them.
+- Nothing else gets a key. A new button gets one only if you'd press it while you sail. Everything can still be reached with Tab and Enter.
+- W and S are the main, I and K are the jib, whichever sail the rope on the screen shows. Keys that are held work together, so you can steer and trim both.
 - Only letters, digits, Space, Enter, Esc, the arrows and `?`. Signs like `/` and `;` sit elsewhere on a Norwegian keyboard. Letters go by what the key says.
-- Enter is the main button, Esc is the way back, and `?` lists the keys for where you are. A key for something in a closed panel opens the panel first.
 - Never a key together with Command, Control or Option: those belong to the browser and VoiceOver. No key works while someone types in a field. "Letters and numbers work as shortcuts" in the list turns them off, for people who dictate.
-- What signs out, leaves or deletes asks first, also from the keyboard.
-- The key stands beside the button on a computer only. A phone never shows one.
-- What you drag or tap on a drawing answers the arrows: it has a `data-press` with arrows in it, and listens for `arrow`.
-- The walk fails when two things in one place share a key, when a key isn't on every keyboard, and when something you can press or drag has none. It also presses the keys. `test/keys.test.ts` tries both keyboards.
+- A key's label is small and quiet, only while you sail, only on a computer, and gone after four uses.
+- The walk presses every sailing key with one sheet and with two, alone and together. `test/keys.test.ts` tries both keyboards and that no two clash.
 
 ## The check
 `game/layout-check.js` steps through every sailing state and every sheet, closed and with everything open, using the longest texts, and measures the real boxes. It fails when panels overlap, edges don't line up, something leaves the screen, text is cut off or a button is under 44 px. With `?check` on the address it also opens the lesson book and every small game, and reads the rope's colors back from the canvas.

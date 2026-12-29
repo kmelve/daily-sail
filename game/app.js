@@ -12,7 +12,7 @@ import { createMini } from './mini.js'
 import { createGames, GAMES, gameOfDay, knotOfDay, TIES } from './games.js'
 import { KNOTS } from './knots.js'
 import { createSound } from './sound.js'
-import { createKeys, actions, keyCheck, labelOf, plain, scope, short } from './keys.js'
+import { createKeys, HOLD, LIST, plain, PRESS } from './keys.js'
 import { IDEAS, KINDS, LONGER, QUESTIONS } from './ideas.js'
 
 const $ = (id) => document.getElementById(id)
@@ -29,7 +29,7 @@ const store = {
 }
 // The same files run as a page in Claude and as an app of their own. The app brings its own log and wind.
 const app = window.dailySail ?? null, bridge = app ?? window.claude
-const NAMES = { both: 'Together', knut: 'Knut', olga: 'Olga' }
+const NAMES = { both: 'Together', knut: 'Knut', olga: 'Olga', me: 'You' }
 const small = matchMedia('(pointer: coarse)').matches || innerWidth < 720, born = performance.now()
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -41,10 +41,12 @@ const shift = (date, n) => {
 }
 const clockText = (t) => `${Math.floor(t / 60)}:${pad(Math.floor(t % 60))}`
 
-let who = store.get('who', null), place = store.get('place', null), course, par, stageCourse = null
+// Nobody is asked who they are. A phone that's signed in knows, and any other one keeps a log of its own, as "me".
+let who = store.get('who', null) ?? 'me', place = store.get('place', null), course, par, stageCourse = null
 let today = dayOf(new Date())
 let mode = store.get('mode', null), lessonKey = null, forecast = store.get('forecast', null), hourAt = 0, call = null, getting = false, windNote = '', mcp = null
 /* What to sail: a lesson, today's course, or today's real wind and water. */
+const people = () => who === 'me' ? ['me'] : ['both', 'knut', 'olga']
 const doneLessons = () => new Set(entries().filter((e) => e.kind === 'lesson' && (e.who === who || e.who === 'both')).map((e) => e.lesson ?? ['steer', 'trim', 'tack'][e.level - 2]))
 const nextLesson = (after) => {
   const done = doneLessons(), from = after ? LESSONS.findIndex((l) => l.key === after) + 1 : 0
@@ -99,7 +101,7 @@ repaint()
 const log = new Map(store.get('log', []))
 let queue = new Map(store.get('queue', [])), db = null, canSave = 'waiting', flushing = false
 const entries = () => [...log.values()]
-const doneBy = (date, name) => entries().some((e) => e.date === date && (e.who === name || e.who === 'both'))
+const doneBy = (date, name) => entries().some((e) => e.date === date && (e.who === name || e.who === 'both')), doneOn = (date) => entries().some((e) => e.date === date)
 
 function save(id, entry) {
   if (entry) log.set(id, entry); else log.delete(id)
@@ -170,7 +172,7 @@ function renderSaving() {
 /* A streak forgives one missed day in any seven. */
 function streak() {
   let n = 0, missed = 99, day = today
-  const has = (d) => doneBy(d, 'knut') || doneBy(d, 'olga')
+  const has = doneOn
   if (!has(day)) day = shift(day, -1)
   for (let i = 0; i < 1000; i++, day = shift(day, -1)) {
     missed++
@@ -181,17 +183,19 @@ function streak() {
   return n
 }
 function renderLog() {
-  const n = streak(), k = doneBy(today, 'knut'), o = doneBy(today, 'olga')
+  const n = streak(), alone = who === 'me', k = doneBy(today, alone ? 'me' : 'knut'), o = !alone && doneBy(today, 'olga')
   $('streak').textContent = n === 0 ? 'Day one is waiting' : n === 1 ? 'One day on the log' : `${n} days on the log`
-  $('streakNote').textContent = k && o ? 'You’ve both sailed today.' : k ? 'Knut’s done for today. Olga’s dot is open.' : o ? 'Olga’s done for today. Knut’s dot is open.'
+  $('streakNote').textContent = alone && k ? 'You’re done for today.' : k && o ? 'You’ve both sailed today.' : k ? 'Knut’s done for today. Olga’s dot is open.' : o ? 'Olga’s done for today. Knut’s dot is open.'
     : 'Anything counts: a lap, a knot, a call on the wind. One missed day a week is shore leave and keeps the run alive.'
   const box = $('days'), said = []
   box.replaceChildren(...Array.from({ length: 14 }, (_, i) => {
-    const date = shift(today, i - 13), a = doneBy(date, 'knut'), b = doneBy(date, 'olga')
-    if (a || b) said.push(`${date}: ${a && b ? 'both' : a ? 'Knut' : 'Olga'}`)
-    return el('div', { className: date === today ? 'now' : '' }, 'SMTWTFS'[S.weekday(date)], el('i', { className: 'k' + (a ? ' on' : '') }), el('i', { className: 'o' + (b ? ' on' : '') }), String(+date.slice(8)))
+    const date = shift(today, i - 13), a = doneBy(date, alone ? 'me' : 'knut'), b = !alone && doneBy(date, 'olga')
+    if (a || b) said.push(alone ? date : `${date}: ${a && b ? 'both' : a ? 'Knut' : 'Olga'}`)
+    return el('div', { className: date === today ? 'now' : '' }, 'SMTWTFS'[S.weekday(date)], el('i', { className: 'k' + (a ? ' on' : '') }), ...(alone ? [] : [el('i', { className: 'o' + (b ? ' on' : '') })]), String(+date.slice(8)))
   }))
   box.setAttribute('aria-label', 'Last 14 days. ' + (said.join(', ') || 'Nothing logged yet.'))
+  $('whose').hidden = $('who').hidden = alone
+  if (!alone) for (const p of ['knut', 'olga', 'both']) { $('who-' + p).checked = p === who; $('who-' + p).closest('label').hidden = !!app?.me && p !== app.me && p !== 'both' }
   renderSaving(); renderGames()
 }
 
@@ -209,18 +213,18 @@ function renderPicks() {
     ? 'Pack 6 feet of cord each, about 2 meters. ' + (app ? 'The app works without a signal once you’ve opened it on wifi.' : 'Open the game once on wifi and leave the tab open. The chart keeps working if the signal goes.')
     : 'Keep 6 feet of cord each by the sofa, about 2 meters.'
   const held = document.activeElement?.id, idea = pick(), ticks = el('div', { className: 'ticks' })
-  const alone = who === 'knut' || who === 'olga', mate = who === 'knut' ? 'olga' : who === 'olga' ? 'knut' : null
+  const alone = who !== 'both', mate = who === 'knut' ? 'olga' : who === 'olga' ? 'knut' : null
   for (const name of alone ? [who] : ['knut', 'olga']) {
     const id = `${today}-${idea.id}-${name}`, on = log.has(id)
     const b = el('button', { type: 'button', id: 'tick-' + name, textContent: alone ? (on ? 'Done' : 'I did it') : on ? `${NAMES[name]} did it` : NAMES[name] })
-    b.setAttribute('aria-pressed', String(on)); if (alone || name === 'knut') b.dataset.press = 'f'
+    b.setAttribute('aria-pressed', String(on))
     b.setAttribute('aria-label', `${NAMES[name]} did ${idea.name}`)
     b.onclick = () => save(id, on ? null : { date: today, kind: idea.kind, who: name, idea: idea.id })
     ticks.append(b)
   }
   if (mate && log.has(`${today}-${idea.id}-${mate}`)) ticks.append(el('span', { textContent: `${NAMES[mate]} did it` }))
   const swap = el('button', { type: 'button', className: 'link', id: 'swap', textContent: 'Another one' })
-  swap.dataset.press = 'z'; swap.onclick = () => { skipped++; renderPicks() }
+  swap.onclick = () => { skipped++; renderPicks() }
   ticks.append(swap)
   $('pick').replaceChildren(el('span', { className: 'kind', textContent: `${KINDS[idea.kind]}, ${idea.min} min` }), el('h3', { textContent: idea.name }), el('p', { textContent: idea.how }), ticks)
   if (held) $(held)?.focus({ preventScroll: true })
@@ -248,7 +252,7 @@ const games = createGames({
   closed: () => { renderGames() }, hear: (name) => sound.play(name),
 })
 function renderGames() {
-  const g = gameOfDay(today), said = (key) => ['knut', 'olga', 'both'].filter((n) => gameLog(key, n)).map((n) => key === 'tie' ? `${NAMES[n]} tied one` : `${NAMES[n]} ${gameLog(key, n).score} of ${gameLog(key, n).of}`).join(', ')
+  const g = gameOfDay(today), said = (key) => [...people()].reverse().filter((n) => gameLog(key, n)).map((n) => key === 'tie' ? `${NAMES[n]} tied one` : `${NAMES[n]} ${gameLog(key, n).score} of ${gameLog(key, n).of}`).join(', ')
   $('smallName').textContent = (g.key === 'tie' ? `Tie a ${KNOTS[knotOfDay(today)].name.toLowerCase()}` : g.name.replace(/\?$/, '')) + '.'
   $('smallLine').textContent = said(g.key) ? `Today: ${said(g.key)}.` : g.line
   $('smallGo').textContent = gameLog(g.key, who) ? 'Play again' : 'Play'
@@ -419,9 +423,8 @@ const lapId = (name) => `${today}-lap-${name}`
 const lap = (name) => log.get(lapId(name))
 function renderMenu() {
   if (state !== 'menu') return
-  $('hello').hidden = !!who
-  $('ready').hidden = !who
-  if (!who) return
+  $('hello').hidden = who !== 'me' || entries().length > 0
+  $('ready').hidden = false
   const what = modeNow(), done = doneLessons()
   $('mode-' + what).checked = true
   $('kicker').textContent = course.lesson ? `Lesson ${course.lesson} of ${LESSONS.length}` : what === 'real' ? '' : 'Today’s course'
@@ -445,8 +448,7 @@ function renderMenu() {
   if (casting) $('start').dataset.word = go; else $('start').textContent = go
   $('openBook').hidden = !course.lesson
   $('openBook').textContent = `All ${LESSONS.length} lessons`
-  $('change').textContent = who === 'both' ? 'Not sharing any more' : `Not ${NAMES[who]}?`
-  const best = ['both', 'knut', 'olga'].filter((n) => lap(n)?.ms).map((n) => `${NAMES[n]} ${clockText(lap(n).ms / 1000)}${lap(n).two ? ' with both sails' : ''}`)
+  const best = people().filter((n) => lap(n)?.ms).map((n) => `${NAMES[n]} ${clockText(lap(n).ms / 1000)}${lap(n).two ? ' with both sails' : ''}`)
   $('target').textContent = `You sail ${course.spot.name}. Wind ${course.wind.speed} knots from the ${compassWord(course.from)}${course.shifty ? ', shifty' : ''}. ${C.seaWord(course.sea)}`
     + (par ? ` Beat ${clockText(par)}.` : '') + (who === 'both' ? ' One of you steers, the other trims.' : '') + (what === 'daily' && best.length ? ` Today: ${best.join(', ')}.` : '')
   drawMap(); renderScene()
@@ -462,8 +464,7 @@ for (const m of ['learn', 'daily', 'real']) $('mode-' + m).onchange = () => { sh
 addEventListener('online', windNow); addEventListener('ashore', windNow)
 // The sun moves on while you're ashore, too.
 setInterval(() => { if (document.hidden) return; windNow(); if (state === 'menu' && stageCourse?.sky && !hourAt) { stageCourse.sky = skyOf(stageCourse); repaint() } }, 5 * 6e4)
-for (const n of ['both', 'knut', 'olga']) $('who-' + n).onchange = () => { who = n; store.set('who', n); lessonKey = null; setCourse(); demo(); renderMenu(); renderPicks(); $('start').focus({ preventScroll: true }) }
-$('change').onclick = () => { who = null; store.set('who', null); for (const n of ['both', 'knut', 'olga']) $('who-' + n).checked = false; setCourse(); demo(); renderMenu(); renderPicks() }
+for (const n of ['both', 'knut', 'olga']) $('who-' + n).onchange = () => { who = n; store.set('who', n); lessonKey = null; setCourse(); demo(); renderMenu(); renderPicks(); renderLog() }
 
 /* Somewhere else. The phone works out the shore and the water itself, and asks the server only for the weather. */
 const metric = () => !!there && there.country !== 'US'
@@ -556,7 +557,7 @@ $('bookClose').onclick = () => $('book').close()
 /* Sailing */
 function setState(next) {
   state = next; free = null; since = performance.now(); resetPace()
-  stage.dataset.state = next
+  stage.dataset.state = next; label()
   $('menu').hidden = next !== 'menu'
   $('paused').hidden = next !== 'paused'
   $('done').hidden = next !== 'done'
@@ -600,7 +601,7 @@ function start() {
   if (shows('both')) input.jib = input.sheet
   allTwo = shows('both'); hold(course.key === 'both' ? 'jib' : 'main')
   // Race the best lap somebody else has sailed today, or your own.
-  const rivals = (course.lesson || course.real ? [] : ['knut', 'olga', 'both']).filter((n) => Array.isArray(lap(n)?.track)).sort((a, b) => (a === who) - (b === who) || lap(a).ms - lap(b).ms)
+  const rivals = (course.lesson || course.real ? [] : people()).filter((n) => Array.isArray(lap(n)?.track)).sort((a, b) => (a === who) - (b === who) || lap(a).ms - lap(b).ms)
   ghost = rivals[0] ? { name: rivals[0] === 'both' ? 'Last lap' : NAMES[rivals[0]], track: lap(rivals[0]).track } : null
   applyOptions(); showInput(); resetCall(); renderAct(); renderTask(); reefSaid = 0
   coached = ''; coachAt = 0; scold = 0
@@ -856,7 +857,7 @@ function hold(sail) {
   hand = sail; sheetWas = rope(); hauled = 0
   const jib = sail === 'jib'
   $('which').setAttribute('aria-pressed', String(jib)); $('which').setAttribute('aria-label', jib ? 'You trim the jib. Switch to the mainsail' : 'You trim the mainsail. Switch to the jib')
-  $('sheetName').textContent = jib ? 'Jib sheet' : 'Mainsheet'; $('sheet').setAttribute('aria-label', jib ? 'Jib sheet' : 'Mainsheet')
+  label(); $('sheetName').textContent = jib ? 'Jib sheet' : 'Mainsheet'; $('sheet').setAttribute('aria-label', jib ? 'Jib sheet' : 'Mainsheet')
 }
 const swap = () => { if (state === 'race' && shows('both')) { hold(hand === 'jib' ? 'main' : 'jib'); sound.play('click') } }
 press('which', swap)
@@ -905,39 +906,44 @@ for (const type of ['touchstart', 'touchmove', 'touchend', 'selectstart', 'conte
 const HEARD = { tack: 'swing', 'called-tack': 'swing', jibe: 'swing', 'crash-jibe': 'slam', mark: 'mark', aground: 'ground', step: 'step', again: 'wrong', scramble: 'slam', overboard: 'splash', rescued: 'done', 'picked-up': 'mark', rail: 'rail', 'round-up': 'letgo', knockdown: 'letgo' }
 const NOTED = ['scramble', 'overboard', 'rescued', 'picked-up', 'round-up', 'knockdown']
 const buzz = (ms) => { try { if (small && !calm) navigator.vibrate?.(ms) } catch { /* not here */ } }
-const KEY = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'out', w: 'out', ArrowDown: 'in', s: 'in' }
-const shortcuts = createKeys({
-  state: () => state, held: keys, letters: () => options.letters !== false, list: () => openKeys(),
-  // On the water the tiller and the sheet move for as long as you hold the key. True when the key is taken.
+// How often each key was used, so that its label can go once you know it.
+const known = store.get('keys', {}), learned = (name) => { if ((known[name] ?? 0) < 4) { known[name] = (known[name] ?? 0) + 1; store.set('keys', known); label() } }
+let shifted = false
+var shortcuts = createKeys({
+  state: () => state, held: keys, letters: () => options.letters !== false, list: () => openKeys(), used: (name) => known[name] ?? 0,
+  // On the water the tiller and the sheets move for as long as you hold the key. True when the key is taken.
   race(key, e, target) {
-    if (KEY[key]) { keys.add(KEY[key]); e.preventDefault(); return true }
-    if (key === 'Space') { if (target.closest('button')) return true; e.preventDefault(); if (!e.repeat) callTack(); return true }
-    if (key === '?') { setState('paused'); openKeys('race'); return true }
-    return false
+    const move = HOLD[key]
+    if (move) {
+      e.preventDefault(); if (e.repeat && keys.has(move)) return true
+      const jib = move.startsWith('jib'), steer = move === 'left' || move === 'right'
+      if (!steer && shows('sheet') && (jib || shows('both'))) { if (!shows('both')) { flash('“Trim both sails” is off. It’s under Pause.'); return true } if (!e.shiftKey) hold(jib ? 'jib' : 'main'); label() }
+      keys.add(move); learned(steer ? 'steer' : jib ? 'jib' : 'main'); return true
+    }
+    if (key === 'Space' && target.closest('button')) return true
+    if (key === '?') { setState('paused'); openKeys(); return true }
+    if (!PRESS[key]) return false
+    e.preventDefault(); if (e.repeat) return true
+    const b = $(PRESS[key]); learned(PRESS[key])
+    if (key === 'Space') callTack(); else if (b.checkVisibility?.() ?? true) b.click()
+    return true
   },
 })
-addEventListener('keyup', (e) => { const k = KEY[plain(e)]; if (k) keys.delete(k) })
+// What the labels say depends on the state and on which sheets are yours. A page that's still starting has none.
+function label() { shortcuts?.mark(shows('both'), hand === 'jib') }
+addEventListener('blur', () => { shifted = false })
+for (const type of ['keydown', 'keyup']) addEventListener(type, (e) => { shifted = e.shiftKey })
+addEventListener('keyup', (e) => { const k = HOLD[plain(e)]; if (k) keys.delete(k) })
 // After a click with the mouse the button lets go again, so that Space goes on calling the tack.
 $('hud').addEventListener('click', (e) => { if (e.detail > 0) e.target.closest('button')?.blur() })
-/* The list of keys for where you are. */
-const OFTEN = [['Move the tiller', '← →', 'A D'], ['Let the sheet out', '↑', 'W'], ['Haul the sheet in', '↓', 'S']]
-function openKeys(from = null) {
-  const list = $('keysList'), row = (name, ...keys) => el('div', {}, el('dt', { textContent: name }), el('dd', {}, ...keys.map((k) => el('kbd', { textContent: k }))))
-  const stand = state; if (from) state = stage.dataset.state = from   // read off the water itself, not the pause over it
-  const here = scope(), all = actions(here).filter((a) => !a.el.matches('#tiller, #sheet')); if (from) state = stage.dataset.state = stand
-  const NAME = { mini: 'Change the small map', act: $('actWord').textContent, which: 'Swap between the main and the jib', hour: 'Pick an hour', call: 'Ready about?', look: 'Cockpit, and out again', view: 'Chart or 3D', playArt: 'Move along the drawing' }
-  const lettered = all.filter((a) => !a.n && !/^\?/.test(a.keys[0])).map((a) => row(NAME[a.el.id] ?? labelOf(a.el), ...a.keys.map(short)))
-  const numbers = all.filter((a) => a.n), few = numbers.length < 10
-  $('keysWhere').textContent = here.name === 'race' ? 'On the water.' : 'On this screen.'
-  list.replaceChildren(...(here.name === 'race' ? OFTEN.filter((_, i) => !i || shows('sheet')).map((r) => row(...r)) : []), ...lettered,
-    ...(few ? numbers.map((a) => row(labelOf(a.el), a.keys[0])) : [row('Everything else, by the number beside it', '1', `${numbers.length}`)]), row('This list', '?'))
+function openKeys() {
+  $('keysList').replaceChildren(...LIST.flatMap(([title, rows]) => [el('h3', { textContent: title }), el('dl', {}, ...rows.map(([name, ...all]) => el('div', {}, el('dt', { textContent: name }), el('dd', {}, ...all.flatMap((k) => k === 'with either' ? [` ${k}`] : [el('kbd', { textContent: k })])))))]))
   $('opt-letters').checked = options.letters !== false
   $('keys').showModal(); $('keys').focus({ preventScroll: true }); $('keys').scrollTop = 0
 }
-$('allKeys').onclick = $('keysRow').onclick = () => openKeys()
+$('allKeys').onclick = $('keysRow').onclick = openKeys
 $('keysClose').onclick = () => $('keys').close()
-$('opt-letters').onchange = () => { options.letters = $('opt-letters').checked; store.set('options', options); shortcuts.mark() }
-$('hour').addEventListener('arrow', (e) => { const i = hourAt + (e.detail === 'ArrowRight' ? 1 : -1); if (!$('hour').disabled && i >= 0 && i <= +$('hour').max) pickHour(i, true) })
+$('opt-letters').onchange = () => { options.letters = $('opt-letters').checked; store.set('options', options); label() }
 let stick = 0
 function readInput(dt) {
   const k = (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0)
@@ -948,8 +954,10 @@ function readInput(dt) {
     const goal = S.sheetFor(S.inIrons(boat) ? 80 : boat.ideal)
     return setSheet(input.sheet + S.clamp(goal - input.sheet, -0.6 * dt, 0.6 * dt))
   }
-  if (keys.has('out')) setSheet(rope() + 0.55 * dt)
-  if (keys.has('in')) setSheet(rope() - 0.55 * dt)
+  // Each sail by its own keys, whichever one the rope on the screen is showing.
+  const main = keys.has('out') - keys.has('in'), jib = keys.has('jib-out') - keys.has('jib-in'), both = shows('both') && shifted ? S.clamp(main + jib, -1, 1) : 0
+  const ease = (sail, by) => { if (by) input[sail] = S.clamp(input[sail] + by * 0.55 * dt, 0, 1) }
+  ease('sheet', both || main); if (shows('both')) ease('jib', both || jib)
 }
 // Touch the page only when something moved. In words for whoever listens to the screen, in steps of five.
 const spoken = {}
@@ -1233,7 +1241,9 @@ if (walks) {
   window.tour = {
     lessons: LESSONS.map((l) => l.key), knots: TIES,
     who(name) { who = name; setState('menu'); setCourse(); renderMenu() },
-    show(what) { setState('menu'); set(what) }, state: setState, now: () => state, keys: openKeys, keyCheck,
+    show(what) { setState('menu'); set(what) }, state: setState, now: () => state, keys: openKeys,
+    /** A moment of holding whatever keys are down, and where the tiller and the sheets are after it. */
+    hold(dt = 0.4) { readInput(dt); return { tiller: stick, main: input.sheet, jib: input.jib, view: stage.dataset.view, helm: !!helm, reef: !!boat.reef, called: $('call').dataset.on ?? '' } },
     pick: go, day: (d) => refreshDay(shift(first, d)),
     hours(kn) { setState('menu'); mode = 'real'; const now = Date.now(); useForecast({ source: 'NWS', at: now, alerts: [], hours: Array.from({ length: 12 }, (_, i) => ({ t: Math.floor(now / 36e5) * 36e5 + i * 36e5, kn: kn + i, gust: kn + 5 + i, from: 200 + i * 9, dark: i > 4, words: 'Mostly cloudy', miles: 9 })) }) },
     wind(kn) { setState('menu'); mode = 'real'; useForecast(C.byHand(kn, 247.5, Date.now())) },

@@ -28,7 +28,7 @@ html = swap(html, '      <div class="row share"><claude-share></claude-share></d
 html = swap(html, 'Realistic uses AccuWeather’s hourly wind for Richmond, or wind you enter yourself.', 'Realistic uses the National Weather Service’s hourly wind for Richmond, or wind you enter yourself.')
 // Signing in has a screen of its own, opened from a line on the page, or from the first screen.
 html = swap(html, '<dialog id="book"', `<dialog id="crewBox" tabindex="-1" aria-labelledby="crewTitle">
-  <header><strong id="crewTitle"></strong><button id="crewClose" type="button" data-press="Escape">Close</button></header>
+  <header><strong id="crewTitle"></strong><button id="crewClose" type="button">Close</button></header>
   <form id="crew" hidden>
     <p>Enter your code to race each other and keep the streak together. It works once, and this phone stays signed in.</p>
     <label for="crewCode">Code</label>
@@ -48,18 +48,18 @@ html = swap(html, '<dialog id="book"', `<dialog id="crewBox" tabindex="-1" aria-
 </dialog>
 <dialog id="book"`)
 html = swap(html, '  <section id="rest">\n', `  <section id="rest">
-    <button id="crewOpen" type="button" data-press="s"></button>
+    <button id="crewOpen" type="button"></button>
 `)
 // The daily reminder needs the app's server, so the page in Claude doesn't have it.
 html = swap(html, '    <details id="log">\n', `    <details id="remind">
-      <summary data-press="t">Daily reminder <small id="remindIs"></small></summary>
+      <summary>Daily reminder <small id="remindIs"></small></summary>
       <p id="remindWhy"></p>
       <div id="remindSet" class="row"><label for="remindHour">Every day at</label><select id="remindHour"></select><button id="remindOn" type="button" class="main">Turn it on</button><button id="remindTest" type="button">Send a test</button><button id="remindOff" type="button" class="link">Turn it off</button></div>
       <p id="remindSay" role="status"></p>
     </details>
     <details id="log">
 `)
-html = swap(html, '      </fieldset>\n    </div>\n    <div id="ready" hidden>', '      </fieldset>\n      <button id="crewFirst" type="button" class="link">I have a code</button>\n    </div>\n    <div id="ready" hidden>')
+html = swap(html, '    </div>\n    <div id="ready" hidden>', '      <button id="crewFirst" type="button" class="link">I have a code</button>\n    </div>\n    <div id="ready" hidden>')
 const made = new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 html = swap(html, '<footer>\n', `<footer>
   <p id="version">Version from ${made}. <button id="upNow" type="button" class="link">Check for a newer one</button> <span id="upSay" role="status"></span></p>

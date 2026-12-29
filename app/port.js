@@ -84,6 +84,7 @@ addEventListener('online', again)
 document.addEventListener('visibilitychange', again)
 
 window.dailySail = {
+  get me() { return me },
   // Before a code is in, the game keeps its own log on this phone, and brings it along when you join.
   async use(name) { return name === 'user' ? { can: async () => true } : name === 'db' && me ? log : null },
   wind: () => call('/api/wind'),
@@ -112,8 +113,11 @@ $('crew').onsubmit = async (e) => {
   try {
     const { who } = await call('/api/join', { code: $('crewCode').value })
     // Entries made as someone else on this phone can't be saved under this name, so they keep to this phone.
+    // What was sailed here before anybody said who they are goes with whoever signs in, unless their log has that already.
     const mine = (id) => id.endsWith('-' + who) || id.endsWith('-both')
-    write('queue', [...new Map([...read('log', []), ...read('queue', [])])].filter(([id, e]) => mine(id) && !(e?.kind === 'lap' && !e.track)))   // a lap without its track was saved before
+    const kept = new Map([...read('log', []), ...read('queue', [])])
+    for (const [id, e] of [...kept]) if (id.endsWith('-me')) { const own = id.slice(0, -2) + who; if (e && !kept.has(own)) kept.set(own, { ...e, who }) }
+    write('queue', [...kept].filter(([id, e]) => mine(id) && !(e?.kind === 'lap' && !e.track)))   // a lap without its track was saved before
     setMe(who); location.reload()
   } catch (err) {
     say.textContent = err.code === 'slow_down' ? 'That was a lot of tries. Wait ten minutes, then type it again.' : err.code === 'wrong_code' ? 'That code isn’t right, or it was used already. A phone or computer that’s signed in as you can make a new one, under Phones and Claude.' : navigator.onLine === false ? 'You need a connection to enter the code.' : 'That didn’t go through. Try again in a minute.'
