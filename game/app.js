@@ -27,6 +27,7 @@ import * as A from './again.js'
 import { ideasFor, IDEAS, KINDS, LONGER, QUESTIONS } from './ideas.js'
 import { QUIZ } from './quiz.js'
 import * as Ask from './ask.js'
+import { createGaze } from './gaze.js'
 
 const $ = (id) => document.getElementById(id)
 const el = (tag, props = {}, ...kids) => {
@@ -938,7 +939,7 @@ function callTack() {
     return
   }
   $('call').dataset.on = 'ready'; $('callWord').textContent = 'Helm’s a-lee'; $('callWhy').textContent = 'Now turn through the wind'
-  boat.calledUntil = boat.t + 9
+  boat.calledUntil = boat.t + 9; if (boat.t >= glanced && boat.t - glanced < 8) { boat.looked = (boat.looked ?? 0) + 1; glanced = -99 }
 }
 // The second button: a reef, or a jib left cleated for heaving to.
 let atBerth = false
@@ -988,7 +989,7 @@ function finish() {
   sound.play('done')
   const n = starsNow(), trim = S.trimScore(boat), ms = Math.round(boat.t * 1000)
   hadThen = Rk.badges(entries(), who)
-  brack({ lesson: !!course.lesson, mobs: boat.risk?.mobs, broaches: boat.risk?.broaches, crashes: boat.crashes, aground: boat.aground, port: !!course.port, knocks: boat.knocks, tows: boat.tows, tight: boat.tight > boat.loose, tacks: boat.tacks, called: boat.called, trim, pennants: n, t: boat.t, par, kn: course.hour?.kn ?? course.wind.speed, flow: course.hour ? Math.abs(course.water.v) : 0, night: (course.sky?.height ?? 90) < -6 })
+  brack({ lesson: !!course.lesson, mobs: boat.risk?.mobs, broaches: boat.risk?.broaches, crashes: boat.crashes, aground: boat.aground, port: !!course.port, knocks: boat.knocks, tows: boat.tows, tight: boat.tight > boat.loose, looked: boat.looked, tacks: boat.tacks, called: boat.called, trim, pennants: n, t: boat.t, par, kn: course.hour?.kn ?? course.wind.speed, flow: course.hour ? Math.abs(course.water.v) : 0, night: (course.sky?.height ?? 90) < -6 })
   if (!course.lesson) {   // what this sail showed goes on the day's own line, since a lap that's beaten is replaced
     const id = `${today}-feat-${who}`, did = Rk.shown(boat, { trim, two: allTwo, pennants: n, beat: !!par && boat.t <= par, dark: (course.sky?.height ?? 90) < -6, ...(course.real ? { knots: course.hour.kn, flow: Math.abs(course.water.v) } : {}) }), old = log.get(id)?.did ?? []
     if (did.some((d) => !old.includes(d))) save(id, { date: today, kind: 'feat', who, did: [...new Set([...old, ...did])] })
@@ -1181,11 +1182,32 @@ drag($('sheet'), (e, first) => {
   if (first) from = e.pointerType === 'mouse' && Math.abs(at - rope()) > 0.22 ? 0 : at - rope()
   setSheet(at - from)
 })
-// Thumbs drift off the controls, so the open water works too: left half steers, right half trims.
-const fingers = new Map()
+// Thumbs drift off the controls, so the water close to them works too: left half steers, right half trims. In 3D the rest of the
+// water and the sky are for looking around, also with a second finger while you steer. On the chart all of it steers and trims.
+const fingers = new Map(), gaze = createGaze(calm); let glanced = -99
+const beside = (id, e, r = 52) => { const b = $(id).getBoundingClientRect(); return b.width > 0 && e.clientX > b.left - r && e.clientX < b.right + r && e.clientY > b.top - r && e.clientY < b.bottom + r }
+const inWater = (e) => e.target.tagName === 'CANVAS' || e.target === stage || e.target.id === 'hud'
+const canLook = () => state === 'race' && stage.dataset.view === 'water' && !!deck
 for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) stage.addEventListener(type, (e) => {
   if (type === 'pointerdown') {
-    if (state !== 'race' || e.pointerType === 'mouse' || !(e.target.tagName === 'CANVAS' || e.target === stage || e.target.id === 'hud')) return
+    if (!canLook() || !inWater(e) || e.button > 0 || beside('tiller', e) || (shows('sheet') && beside('sheet', e))) return
+    if (gaze.down(e.pointerId, e.clientX, e.clientY)) { stage.dataset.looking = ''; try { stage.setPointerCapture(e.pointerId) } catch { /* gone already */ } }
+  } else if (type === 'pointermove') gaze.move(e.pointerId, e.clientX, e.clientY, stage.clientWidth, atHelm)
+  else { gaze.up(e.pointerId); delete stage.dataset.looking }
+})
+/* Once a frame. A look to the side shortly before a call is what a good helm does, and Brack may say so. */
+function lookAround(dt) {
+  if (!canLook()) { if (gaze.away) gaze.clear() } else {
+    gaze.turn(keys.has('look-left') ? -1 : keys.has('look-right') ? 1 : 0); gaze.step(dt); if (Math.abs(gaze.yaw) > 50) glanced = boat.t
+    // Said once, in a quiet moment.
+    if (!store.get('lookHint', false) && !walks && boat.t > 14 && !$('note').textContent) { store.set('lookHint', true); note(matchMedia('(pointer: fine)').matches ? 'Drag the water, or hold Q or E, to look around. Let go and you look ahead again.' : 'Drag the water to look around. Let go and you look ahead again.', 9) }
+  }
+  if (deck) Object.assign(deck.look ?? {}, { yaw: gaze.yaw, pitch: gaze.pitch })
+}
+for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) stage.addEventListener(type, (e) => {
+  if (type === 'pointerdown') {
+    if (state !== 'race' || e.pointerType === 'mouse' || !inWater(e) || gaze.away && stage.dataset.looking === '') return
+    if (canLook() && !beside('tiller', e) && !(shows('sheet') && beside('sheet', e))) return
     const steer = !shows('sheet') || e.clientX < stage.clientWidth / 2
     if ([...fingers.values()].some((f) => f.steer === steer)) return
     fingers.set(e.pointerId, { steer, x: e.clientX, y: e.clientY, sheet: rope() })
@@ -1215,6 +1237,7 @@ var shortcuts = createKeys({
     const move = HOLD[key]
     if (move) {
       e.preventDefault(); if (e.repeat && keys.has(move)) return true
+      if (move.startsWith('look')) { keys.add(move); return true }
       const jib = move.startsWith('jib'), steer = move === 'left' || move === 'right'
       if (!steer && shows('sheet') && (jib || shows('both'))) { if (!shows('both')) { flash('“Trim both sails” is off. It’s under Pause.'); return true } if (!e.shiftKey) hold(jib ? 'jib' : 'main'); label() }
       keys.add(move); learned(steer ? 'steer' : jib ? 'jib' : 'main'); return true
@@ -1467,7 +1490,7 @@ function frame(now) {
   const dt = Math.min(0.25, ms / 1000)
   if (state !== 'paused' && state !== 'done' && !(calm && state === 'menu' && shown > 2)) advance(dt)
   if (state === 'done' && boat.done && (boat.lowered ?? 1) < 1) { S.settle(boat, calm ? 9 : dt); clock += dt }   // tied up, the sails come down and she stands up
-  hear(dt); if (race) reefWord(dt)
+  hear(dt); if (race) reefWord(dt); lookAround(dt)
   shown++
   const tall = stage.clientHeight, wide = stage.clientWidth
   // Ease towards the free water the layout leaves, so a tip that comes or goes doesn't make the chart jump.
