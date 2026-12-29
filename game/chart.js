@@ -240,7 +240,7 @@ export function createChart(canvas) {
     if (kind === 'person') return
     g.save(); g.translate(x, y); g.rotate(head * rad - Math.PI / 2)
     const fan = (from, to, rgb) => {
-      const f = g.createRadialGradient(0, 0, r * 0.3, 0, 0, r * 1.7); f.addColorStop(0, `rgba(${rgb},.75)`); f.addColorStop(1, `rgba(${rgb},0)`)
+      const f = g.createRadialGradient(0, 0, r * 0.3, 0, 0, r * 1.7); f.addColorStop(0, `rgba(${rgb},.55)`); f.addColorStop(1, `rgba(${rgb},0)`)
       g.fillStyle = f; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r * 1.7, from * rad, to * rad); g.closePath(); g.fill()
     }
     fan(0, 112.5, '36,224,106'); fan(-112.5, 0, '255,59,48'); fan(112.5, 247.5, '255,243,214')
@@ -276,7 +276,7 @@ export function createChart(canvas) {
     hull(x, y, o.h, 1.35, pal.ghost, pal.ink)
     const twa = ((((-o.h) % 360) + 540) % 360) - 180, side = twa >= 0 ? -1 : 1, boom = side * Math.max(9, Math.min(80, (Math.abs(twa) - 38) * 0.8))
     g.save(); g.translate(x, y); g.rotate(o.h * rad); g.scale(1.35, 1.35); g.translate(0, -8); g.rotate(-boom * rad)
-    g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(side * 6, 14, 0, 30); g.strokeStyle = pal.ink; g.lineWidth = 5.4; g.stroke(); g.strokeStyle = pal.sail; g.lineWidth = 3; g.stroke(); g.restore()
+    g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(side * 6, 14, 0, 30); g.strokeStyle = pal.dark ? '#0b1a26' : pal.ink; g.lineWidth = 5.4; g.stroke(); g.strokeStyle = pal.sail; g.lineWidth = 3; g.stroke(); g.restore()
   }
   function boatShape(x, y, b, pal, clock, size) {
     hull(x, y, b.h, size, pal.hull, pal.ink)
@@ -300,7 +300,7 @@ export function createChart(canvas) {
         const u = i / 14, shake = luff * 5 * Math.exp(-u * (3.6 - 3 * luff)) * Math.sin(16 * u - 20 * clock + k)
         g.lineTo(b.side * belly * (1 - 0.8 * luff) * Math.sin(Math.PI * u) + shake, length * u)
       }
-      g.strokeStyle = pal.ink; g.lineWidth = 5.4; g.stroke()
+      g.strokeStyle = pal.dark ? '#0b1a26' : pal.ink; g.lineWidth = 5.4; g.stroke()
       g.strokeStyle = pal.sail; g.lineWidth = 3; g.stroke()
       g.restore()
     }

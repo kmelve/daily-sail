@@ -317,5 +317,5 @@ fieldset span[data-tag]{grid-auto-flow:column;align-content:center;justify-conte
 #rest>button[data-tag]>span{margin-inline-start:auto}
 #keys dl div{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-top:1px solid color-mix(in srgb,var(--soft) 40%,transparent)}#keys dl{gap:0}#keys dd{margin:0;white-space:nowrap;font-weight:600}#keys kbd{font:600 14px/1 Barlow,Arial,sans-serif;display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 6px;border:1.5px solid var(--soft);border-radius:6px;margin-inline-start:5px}
 .desk{display:none!important}@media(hover:hover) and (pointer:fine){.desk{display:flex!important}}#allKeys{justify-self:start;align-items:center}
-/* The three modes share a narrow row, so their keys sit on the corner and take no room from the words. */
-#modes label{position:relative}#modes span[data-tag]::after{position:absolute;right:-5px;top:-8px;margin:0;opacity:1;background:var(--panel);color:var(--soft)}
+/* A row of choices has no room for a key beside the word, so it sits on the corner. */
+fieldset:not(#x) label{position:relative}fieldset:not(#x) span[data-tag]::after{position:absolute;right:-5px;top:-8px;margin:0;opacity:1;background:var(--panel);color:var(--soft)}
