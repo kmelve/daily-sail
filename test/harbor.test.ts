@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { harborAt, harborFrom, harborOf, landFrom, namesFrom } from "../agent/lib/harbors";
-import { cleanHarbor, findBerth, helpFor, makeHarbor, openHarbor, pilot, SAY, takeHelp } from "../game/harbor.js";
+import { afloat, cleanHarbor, findBerth, helpFor, makeHarbor, openHarbor, pilot, SAY, takeHelp } from "../game/harbor.js";
 import { berthOf, gapTo, HULL, REACH } from "../game/dock.js";
 import { blocked } from "../game/geo.js";
 import * as S from "../game/sim.js";
@@ -91,4 +91,12 @@ test("nobody throws a line at speed, from too far or across the dock", () => {
 });
 test("the berth is marked on the dock, and never where the boat goes", () => {
   for (const from of [0, 90, 200, 300]) { const p = port(), c: any = makeHarbor(hour(from), "2027-05-06", there(p), p), s = berthOf(c)!; assert.ok(s); for (const [ex, ez] of s.edge) assert.ok(c.yard.gap(ex, ez) < 0.05 && Math.hypot(ex - c.berth.x, ez - c.berth.z) < 6.5); assert.ok(Math.hypot(s.edge[0][0] - s.edge[1][0], s.edge[0][1] - s.edge[1][1]) > 5); }
+});
+
+test("the docks of a marina float, and a pier on its own stands on legs", () => {
+  const row = (x: number, long = 60) => ({ kind: "pier", line: [[x, 0], [x, long]] });
+  const kinds = (walls: any[]) => afloat(walls).map((w: any) => w.kind);
+  assert.deepEqual(kinds([row(0), row(30), row(60), row(400)]), ["pontoon", "pontoon", "pontoon", "pier"]);
+  assert.deepEqual(kinds([row(0), row(30), row(60, 500)]), ["pontoon", "pontoon", "pier"], "too long to float");
+  assert.equal(afloat([row(0), row(30), row(60)])[0].half, 1.5, "as wide as before, for the boat that bumps into it");
 });
