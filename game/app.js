@@ -765,7 +765,7 @@ function pickLesson(key) { lessonKey = key; picked = true; if (state !== 'menu')
 const BUOY = { flag: '<path class="p" d="M20 13V-1"/><path class="f" d="M20 -1v9l10-4.5Z"/>', done: '<path class="b" d="M10 34 14 13h12l4 21Z"/><path class="t" d="M16.5 24.5l3 3 5-6.5"/><path class="w" d="M4 36q4-3 8 0t8 0 8 0 8 0"/>', next: '<path class="b" d="M10 34 14 13h12l4 21Z"/><path class="p" d="M20 13V6"/><circle class="l" cx="20" cy="5" r="3"/><path class="w" d="M4 36q4-3 8 0t8 0 8 0 8 0"/>' }
 function openBook() {
   const done = doneLessons(), n = LESSONS.filter((l) => done.has(l.key)).length, next = nextLesson(), back = new Set(dueLessons())
-  $('bookCount').textContent = `${n} of ${LESSONS.length} done`
+  $('bookCount').textContent = `${n} of ${LESSONS.length} done`; $('bookNext').textContent = `Next: ${lessonOf(next).title.toLowerCase()}`; $('bookNext').onclick = () => { $('book').close(); pickLesson(next) }
   const way = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); way.setAttribute('aria-hidden', 'true'); way.setAttribute('class', 'way')
   $('bookList').replaceChildren(way, ...GROUPS.map((group, g) => {
     const mine = LESSONS.filter((l) => l.group === g), got = mine.filter((l) => done.has(l.key)).length
@@ -781,7 +781,7 @@ function openBook() {
     })))
   }))
   $('book').showModal(); drawWay()
-  $('lesson-' + next)?.scrollIntoView({ block: 'center' })
+  if (n) $('lesson-' + next)?.scrollIntoView({ block: 'center' })
 }
 // The dotted line from buoy to buoy, laid through wherever they ended up. It's a full line as far as you've sailed without a gap.
 function drawWay() {

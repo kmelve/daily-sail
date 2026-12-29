@@ -78,7 +78,7 @@ export function createGames(api) {
     title.textContent = 'One more time'; show()
   }
   const along = (n, of) => $('playWay').style.setProperty('--at', of ? n / of : 1)
-  function clear() { stop(); stop = () => {}; art.replaceChildren(); keys.replaceChildren(); say.textContent = ''; say.className = ''; ask.textContent = ''; best = '' }
+  function clear() { stop(); stop = () => {}; art.replaceChildren(); keys.replaceChildren(); say.textContent = ''; say.classList.remove('no'); ask.textContent = ''; best = '' }
   function show() {
     clear(); waiting = true
     count.textContent = `${at + 1} of ${order.length}`; along(at, order.length)
@@ -95,7 +95,7 @@ export function createGames(api) {
     // In words too, for whoever can't see the colors or listens to the screen.
     // Whether it was right comes first, in a color of its own. What there is to learn follows in plain ink.
     const lead = ok ? 'Right.' : best ? `Not this time. The answer is “${best}”.` : miss
-    say.className = ''; say.replaceChildren(...(lead ? [el('span', { className: ok ? 'yes' : 'no', textContent: lead }), ' '] : []), text)
+    say.classList.remove('no'); say.replaceChildren(...(lead ? [el('span', { className: ok ? 'yes' : 'no', textContent: lead }), ' '] : []), text)
     const more = at + 1 < order.length; along(at + 1, order.length)
     const next = button(more ? 'Next' : 'See how you did', () => { at++; if (more) show(); else finish(right, order.length) }, 'main')
     keys.append(next); next.focus({ preventScroll: true })
@@ -168,7 +168,7 @@ export function createGames(api) {
       if (hit === key) { glow(svg, part, 'found'); reveal.remove(); answer(tries === 0, key, part.what, part.name.toLowerCase()); return }
       tries++
       glow(svg, set.parts[hit], 'other')
-      say.className = 'no'; say.textContent = `That’s the ${set.parts[hit].name.toLowerCase()}. ${tries > 1 ? 'Here it is.' : 'Try once more.'}`
+      say.classList.add('no'); say.textContent = `That’s the ${set.parts[hit].name.toLowerCase()}. ${tries > 1 ? 'Here it is.' : 'Try once more.'}`
       if (tries === 1) api.hear?.('wrong')
       if (tries > 1) { glow(svg, part, 'found'); reveal.remove(); answer(false, key, `The ${part.name.toLowerCase()} is lit up now. ${part.what}`, part.name.toLowerCase(), `That’s the ${set.parts[hit].name.toLowerCase()}.`) }
     }
@@ -180,7 +180,7 @@ export function createGames(api) {
     const c = el('canvas', { className: 'knot' })
     c.setAttribute('role', 'img'); c.setAttribute('aria-label', label)
     // Drawn when it has its room, and again when a phone turns round.
-    new ResizeObserver(() => { if (c.clientWidth && c.clientHeight) drawKnot(c, key, pal(), { turn, upright: !turn }) }).observe(c)
+    new ResizeObserver(() => requestAnimationFrame(() => { if (c.clientWidth && c.clientHeight) drawKnot(c, key, pal(), { turn, upright: !turn }) })).observe(c)
     return c
   }
   function spot(q) {
@@ -231,7 +231,7 @@ export function createGames(api) {
     }
     stop = () => { live = false }
     function next() {
-      keys.replaceChildren(); say.textContent = ''; say.className = ''
+      keys.replaceChildren(); say.textContent = ''; say.classList.remove('no')
       if (n >= knot.steps.length) return tied()
       const step = knot.steps[n]
       count.textContent = `${n + 1} of ${knot.steps.length}`; along(n, knot.steps.length)
@@ -247,7 +247,7 @@ export function createGames(api) {
       const row = el('div', { className: 'choices one' })
       for (const [i, text] of shuffle(step.pick.map((t, i) => [i, t]), Math.random)) row.append(button(text, (e) => {
         if (goal !== null) return
-        if (i !== 0) { e.currentTarget.classList.add('wrong'); e.currentTarget.disabled = true; api.hear?.('wrong'); clean = false; say.className = 'no'; say.textContent = 'Not that way. Try the other.'; return }
+        if (i !== 0) { e.currentTarget.classList.add('wrong'); e.currentTarget.disabled = true; api.hear?.('wrong'); clean = false; say.classList.add('no'); say.textContent = 'Not that way. Try the other.'; return }
         if (clean) right++
         for (const b of row.children) b.disabled = true
         e.currentTarget.classList.add('right'); api.hear?.('right'); say.textContent = ''
