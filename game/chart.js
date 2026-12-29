@@ -191,7 +191,8 @@ export function createChart(canvas) {
       if (m.show === undefined) buoy(x, y, now || !past ? pal.mark : pal.soft, pal.ink)
       g.fillStyle = pal.ink; g.font = '600 14px Barlow, sans-serif'
       g.textAlign = 'center'; g.textBaseline = 'middle'
-      if (Math.hypot(x - cx, y - cy) > 52) g.fillText(course.labels ? course.labels[i] : course.marks.length === 1 ? (course.ring ? 'Stop here' : 'Mark') : i < course.marks.length - 1 ? String(i + 1) : course.ring ? 'Stop here' : 'Finish', x, m.r ? y + m.r * scale + 14 : y + 20)
+      const under = m.r ? y + m.r * scale + 14 : y + 20, first = !past && course.marks.slice(b.next, i).some((q) => Math.abs(X(q.x) - x) < 84 && Math.abs(Y(q.z) - y) < 44)   // the nearer mark keeps its words
+      if (Math.hypot(x - cx, y - cy) > 52 && !first) g.fillText(course.labels ? course.labels[i] : course.marks.length === 1 ? (course.ring ? 'Stop here' : 'Mark') : i < course.marks.length - 1 ? String(i + 1) : course.ring ? 'Stop here' : 'Finish', x, under)
       g.globalAlpha = 1
     })
 
