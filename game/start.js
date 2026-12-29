@@ -13,7 +13,7 @@ export function drawWater(svg, { width, height: tall, room, course, keep = [] })
   const { water: w, from, spot } = course, [e0, n0] = spot.at, near = !spot.world
   const wide = room.right - room.left, high = room.bottom - room.top, port = course.port, way = port ? [[e0, n0], ...course.marks.map((m) => spot.back(m.x, m.z))] : [], span = (c) => { const v = way.map((p) => p[c]); return [(Math.min(...v) + Math.max(...v)) / 2, Math.max(...v) - Math.min(...v)] }
   // Into a harbor the map shows the whole way in. Otherwise it shows the water around.
-  const [me, we] = port ? span(0) : [], [mn, wn] = port ? span(1) : [], k = port ? Math.min((wide - 90) / Math.max(420, we), (high - 90) / Math.max(420, wn)) : Math.min(wide / 4300, high / 2500)   // points per meter
+  const [me, we] = port ? span(0) : [], [mn, wn] = port ? span(1) : [], k = port ? Math.min((wide - 90) / Math.max(420, we), (high - 90) / Math.max(420, wn)) : Math.min(wide / 4300, high / 2500) / (near ? 1 : 2.6)   // points per meter. Other shores are drawn from fewer points, so they're seen from further away.
   const mid = port ? [me, mn] : near ? [e0 + 230, n0 - 120] : [e0, n0], cx = (room.left + room.right) / 2, cy = (room.top + room.bottom) / 2
   const X = (e) => cx + (e - mid[0]) * k, Y = (n) => cy - (n - mid[1]) * k
   const path = (points, close) => 'M' + points.map(([e, n]) => `${X(e).toFixed(1)} ${Y(n).toFixed(1)}`).join('L') + (close ? 'Z' : '')
