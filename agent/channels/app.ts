@@ -138,15 +138,6 @@ export default defineChannel({
       const b = await body(r, 200), one = b?.close === true ? harborOf(b) : null, near = one ? null : placeOf(b); if (!one && !near) return json({ error: "bad_request" }, 400);
       const a = one ? await harborAt(one, appOrigin()) : await harborsNear(near!, appOrigin()); return a ? json(one ? a : { harbors: a }) : json({ error: "busy" }, 429, { "retry-after": "60" });
     })),
-    // Only on this throwaway preview: a harbor's public map, for the picture tool.
-    GET("/api/look", async (r) => {
-      if (process.env.VERCEL_ENV !== "preview") return json({}, 404);
-      const out: any = {};
-      for (const [key, near, like] of [["marina", { lat: 37.91, lon: -122.36 }, "Marina Bay"], ["ryc", { lat: 37.91, lon: -122.36 }, "Richmond Yacht"], ["getxo", { lat: 43.34, lon: -3.01 }, "Getxo"]] as const) {
-        const l = await harborsNear(near, appOrigin()), h = l?.find((x) => x.name.includes(like)); out[key] = h ? { ...h, data: await harborAt({ lat: h.lat, lon: h.lon }, appOrigin()) } : { names: l?.map((x) => x.name) };
-      }
-      return json({ ...out, pad: " ".repeat(90_000) });
-    }),
     GET("/.well-known/oauth-authorization-server", async (r) => metadata(originOf(r))),
     POST("/oauth/register", guard("claude", (r) => register(r))),
     GET("/oauth/authorize", guard("claude", (r) => authorize(r, originOf(r), store()))),

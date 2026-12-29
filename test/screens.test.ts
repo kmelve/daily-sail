@@ -1,0 +1,29 @@
+// Screens that fill the window: Back closes the one on top, and all of them share one frame.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { steps } from "../game/screens.js";
+
+const read = (f: string) => readFileSync(join(import.meta.dirname, "..", f), "utf8");
+/** A phone's history. Going back takes a moment, as in a real browser. */
+function phone() {
+  let at = 0; const soon: (() => void)[] = [], h = { pushState() { at++; }, go(n: number) { soon.push(() => { at += n; way.back(); }); } }, way = steps(h as any, ((f: any) => soon.push(f)) as any);
+  const run = () => { while (soon.length) soon.shift()!(); }, box = (name: string) => { const b = { name, open: false, show() { b.open = true; way.opened(b as any); }, close() { if (!b.open) return; b.open = false; soon.push(() => way.closed(b as any)); } }; return b; };
+  return { box, run, back() { if (!at) return "left the app"; at--; way.back(); run(); }, at: () => at };
+}
+test("the phone's Back closes the screen on top, then the one below it, and then leaves the app", () => {
+  const p = phone(), points = p.box("points"), name = p.box("name"); points.show(); name.show();
+  p.back(); assert.deepEqual([points.open, name.open], [true, false]); p.back(); assert.equal(points.open, false); assert.equal(p.back(), "left the app");
+});
+test("a screen closed with the cross leaves no step behind, and closes nothing else", () => {
+  const p = phone(), a = p.box("a"), b = p.box("b"); a.show(); b.show(); b.close(); p.run(); assert.equal(a.open, true); assert.equal(p.at(), 1); a.close(); p.run(); assert.equal(p.at(), 0);
+  for (let i = 0; i < 5; i++) { a.show(); a.close(); p.run(); } assert.equal(p.at(), 0);
+  a.show(); a.close(); b.show(); p.run(); assert.equal(b.open, true); assert.equal(p.at(), 1); p.back(); assert.equal(b.open, false);
+});
+test("one frame: every dialog uses it, and none has a size or a layout of its own", () => {
+  const html = read("game/index.html") + read("scripts/build-web.mjs"), css = read("game/style.css"), ids = [...html.matchAll(/<dialog id="(\w+)"([^>\n`']*)>/g)];
+  assert.ok(ids.length >= 8); for (const [, id, rest] of ids) assert.match(rest, /data-frame="(task|form|page)"/, id);
+  const names = ids.map(([, id]) => id).join("|"), own = new RegExp(`#(${names})(\\[[^\\]]*\\])*$`);
+  for (const [, pick, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) if (pick.split(",").some((s) => own.test(s.trim()))) assert.doesNotMatch(body, /(^|;)(display|width|height|max-width|grid|padding|margin|position|inset|overflow)/, pick.trim());
+});

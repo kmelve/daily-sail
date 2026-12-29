@@ -20,9 +20,16 @@ export function seaScene(sea, kn) {
 }
 // What the sails and the tiller look like, from what the boat is doing. Whatever a control changes has to show here (test/drawn.test.ts).
 export const rigOf = (b, time) => ({
-  boom: b.boom, side: b.side, luff: b.luff, furled: b.furled ?? 0, reef: b.reefing ?? 0, tiller: b.tiller ?? 0, time,
+  boom: b.boom, side: b.side, luff: b.luff, furled: b.furled ?? 0, lowered: b.lowered ?? 0, reef: b.reefing ?? 0, tiller: b.tiller ?? 0, time,
   jibLuff: b.two ? b.jibLuff : b.luff, jib: jibAngle(b), backed: jibAback(b), collapsed: b.jib === 'held' ? 0 : clamp((b.a - 160) / 12, 0, 1),
 })
+// Fenders on the side of the dock, and once a line is ashore one from the bow and one from the stern, to the two posts of the
+// berth. In the boat's own metres: to starboard, up, ahead.
+export function moored(b, slot) {
+  const a = b.h * rad, sin = Math.sin(a), cos = Math.cos(a), side = slot.out[0] * cos - slot.out[1] * sin > 0 ? -1 : 1, top = 0.85 + (slot.kind === 'pontoon' ? 0.5 : slot.kind === 'pier' ? 2.1 : 1.8)
+  const posts = slot.edge.map(([x, z]) => { const dx = x - slot.out[0] * 0.24 - b.x, dz = z - slot.out[1] * 0.24 - b.z; return [dx * cos - dz * sin, top, dx * sin + dz * cos] }).sort((p, q) => q[2] - p[2])
+  return { side, out: b.tied?.fast ? 1 : b.furled ?? 0, posts: b.lines || b.tied?.fast ? posts : null }
+}
 // A clear afternoon on the Bay: brighter and warmer than the footage nalu's boat scene was matched to,
 // with the green-blue of the Bay's water and the small wake of a sailboat at five knots.
 const SKY = { exposure: -4.2, colour: 1, warmth: -0.1, lowCover: 0.55, haze: 0.1, sunAzimuth: -20, sunElevation: 48 }
@@ -153,7 +160,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {} }
       if (insetLeft) scene.camera.yaw -= Math.atan(270 * insetLeft / h / scene.focal)   // the menu stands on the left, so the boat goes right
       if (this.helm) fromHelm(b, aspect, dt)
       scene.heel = b.heel ?? 0
-      scene.rig = rigOf(b, clock)
+      scene.rig = { ...rigOf(b, clock), moor: slot && moored(b, slot) }
       scene.marks = course.marks.map((m, i) => ({ x: m.show?.[0] ?? m.x, z: m.show?.[1] ?? m.z, lit: i === b.next, off: m.show === false || Array.isArray(m.show) })).filter((m, i) => i >= b.next && !m.off)
       scene.others = (b.others ?? []).map((o) => ({ ...o, side: norm(-o.h) >= 0 ? -1 : 1 }))
       lamps(scene, b, course, fps === 30 && (falls > 0 || share < 0.45))

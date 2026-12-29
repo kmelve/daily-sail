@@ -23,6 +23,11 @@ test("with someone in the water, or the boom flying, it helps and doesn't joke",
 });
 test("it talks about what happened", () => {
   assert.deepEqual(about({ trim: 40 }), ["flutter", "round"]); assert.deepEqual(about({ tacks: 4, called: 1 }), ["silent", "round"]); assert.deepEqual(about({ kn: 18, flow: 1, night: true }), ["strong", "current", "night", "round"]);
+  assert.deepEqual(about({ trim: 40, tight: true }), ["tight", "round"], "hauled in too far isn't fluttering");
+  // A clean landing gets the last word, and only a landing gets one about the dock.
+  assert.deepEqual(about({ port: true, pennants: 3, broaches: 1 }), ["recovered"]); assert.deepEqual(about({ port: true, pennants: 2, broaches: 1 }), ["broach"]); assert.deepEqual(about({ port: true, pennants: 3, broaches: 1, mobs: 1 }), ["rescue"]);
+  assert.deepEqual(about({ port: true, pennants: 2, knocks: 1, trim: 30 }), ["bumped"]); assert.deepEqual(about({ port: true, pennants: 3 }), ["shipshape", "docked"]); assert.ok(!about({ tacks: 4, trim: 20, night: true }).some((k: string) => ["docked", "bumped", "helped", "recovered"].includes(k)));
+  for (const k of ["broach", "recovered"]) for (const s of (LINES as any)[k].say) assert.doesNotMatch(s, /gust/i, "it can lean over in a steady wind too");
   assert.deepEqual(about({ lesson: true, trim: 20, tacks: 5 }), ["lesson"], "a lesson isn't graded"); assert.match(speak({ kn: 17.6, trim: 80 }, ["strong:1", "strong:3", "strong:4", "strong:5"], () => 0.9).text, /18 knots/);
 });
 test("praise is rare and lines don't come back quickly", () => {

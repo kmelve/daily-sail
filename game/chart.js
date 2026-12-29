@@ -364,16 +364,16 @@ export function createChart(canvas) {
     }
     g.lineCap = 'round'
     // From above a reef shows as a shorter sail on the same boom, with the lowered cloth tied along it.
-    const r = b.reefing ?? 0
+    const down = b.lowered ?? 0, r = Math.max(b.reefing ?? 0, down)
     if (r > 0) {
       g.save(); g.translate(0, -8); g.rotate(-b.boom * rad)
       const along = (width, color) => { g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 31); g.lineWidth = width; g.strokeStyle = color; g.stroke() }
       along(2.4 + 4.6 * r, pal.ink); along(0.6 + 4.2 * r, pal.hull)
-      g.globalAlpha = r; g.strokeStyle = pal.mark; g.lineWidth = 1.5
+      g.globalAlpha = r * (1 - down); g.strokeStyle = pal.mark; g.lineWidth = 1.5
       for (const y of [5, 11, 17, 23, 29]) { g.beginPath(); g.moveTo(-3.2, y); g.lineTo(3.2, y); g.stroke() }
       g.globalAlpha = 1; g.restore()
     }
-    sail(0, -8, b.boom + b.side * 7 * r, 30 * (1 - REEF * 1.3 * r), 5 * (1 - 0.4 * r), 0)
+    if (down < 0.95) sail(0, -8, b.boom + b.side * 7 * r, 30 * (1 - REEF * 1.3 * r) * (1 - down), 5 * (1 - 0.4 * r) * (1 - down), 0)
     const jibLong = 21 * (1 - 0.94 * (b.furled ?? 0))
     if (jibAback(b)) sail(0, -29, jibAngle(b), 21, -4, 2, 0)
     else sail(0, -29, b.a > 165 && b.jib !== 'held' ? b.boom * 0.3 : jibAngle(b), jibLong, 4, 2, b.two ? b.jibLuff : b.luff)
