@@ -1,15 +1,16 @@
 // The view from above, drawn like a nautical chart. The wind always comes from the
 // top, so the picture is the clock face from the course: no-sail zone at 12.
 import { colorsOf } from './colors.js'
+import { lit } from './sky.js'
 import { ROUND, PACE, REEF, bearingTo, clamp, goalOf, overGround, jibAngle, jibAback } from './sim.js'
 const rad = Math.PI / 180, TAU = Math.PI * 2
 
 const hash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s) }
 
-export function palette(el) {
+export function palette(el, night = false) {
   // Light water or dark water? The background is the one color the browser has already worked out.
   const [red = 255, green = 255, blue = 255] = (getComputedStyle(el).backgroundColor ?? '').match(/[\d.]+/g)?.map(Number) ?? []
-  return { dark: red * 0.3 + green * 0.59 + blue * 0.11 < 110, ...colorsOf(el, ['water', 'shoal', 'deep', 'flats', 'chartland', 'line', 'ink', 'soft', 'wind', 'mark', 'good', 'sail', 'hull', 'ghost', 'flow']) }
+  return { dark: night || red * 0.3 + green * 0.59 + blue * 0.11 < 110, ...colorsOf(el, ['water', 'shoal', 'deep', 'flats', 'chartland', 'line', 'ink', 'soft', 'wind', 'mark', 'good', 'sail', 'hull', 'ghost', 'flow']) }
 }
 
 export function createChart(canvas) {
@@ -92,6 +93,9 @@ export function createChart(canvas) {
 
     g.fillStyle = pal.water
     g.fillRect(0, 0, w, h)
+
+    const low = course.sky ? clamp((10 - course.sky.height) / 10, 0, 1) : 0
+    if (low) { g.globalAlpha = 0.22 * low; g.fillStyle = pal.dark ? '#05101c' : course.sky.height > -0.8 ? '#ff9c4a' : '#5a4a86'; g.fillRect(0, 0, w, h); g.globalAlpha = 1 }
 
     // The shore off Richmond, turned so the wind comes from the top.
     const spot = course.spot
@@ -178,6 +182,12 @@ export function createChart(canvas) {
       g.globalAlpha = 1
     })
 
+    // The light of the hour lies over the water, and under everything you have to read.
+    if (lit(course.sky)) {
+      for (const o of b.others ?? []) lamps(X(o.x), Y(o.z), o.h, o.kind, o.kind === 'ship' ? 90 * scale : 38)
+      lamps(cx, cy, b.h, 'sloop', 46)
+      const m = course.marks[b.next]; if (m && b.t % 2.5 < 1.1) glow(X(m.x), Y(m.z) - 6, 26, '255,179,92')
+    }
     for (const o of b.others ?? []) other(o, X(o.x), Y(o.z), pal, clock)
 
     if (ghost) {
@@ -221,6 +231,22 @@ export function createChart(canvas) {
     g.fillStyle = fill; g.fill(); g.strokeStyle = ink; g.lineWidth = 1.2; g.stroke()
     g.beginPath(); g.arc(x, y + 5, 2.4, 0, TAU); g.stroke()
   }
+  function glow(x, y, r, rgb) {
+    const f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, `rgba(${rgb},.95)`); f.addColorStop(0.25, `rgba(${rgb},.5)`); f.addColorStop(1, `rgba(${rgb},0)`)
+    g.fillStyle = f; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill()
+  }
+  // What each light covers: green and red from straight ahead to a little behind the beam, white the rest.
+  function lamps(x, y, head, kind, r) {
+    if (kind === 'person') return
+    g.save(); g.translate(x, y); g.rotate(head * rad - Math.PI / 2)
+    const fan = (from, to, rgb) => {
+      const f = g.createRadialGradient(0, 0, r * 0.3, 0, 0, r * 1.7); f.addColorStop(0, `rgba(${rgb},.75)`); f.addColorStop(1, `rgba(${rgb},0)`)
+      g.fillStyle = f; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r * 1.7, from * rad, to * rad); g.closePath(); g.fill()
+    }
+    fan(0, 112.5, '36,224,106'); fan(-112.5, 0, '255,59,48'); fan(112.5, 247.5, '255,243,214')
+    g.restore()
+    if (kind !== 'sloop') glow(x, y, 9, '255,243,214')
+  }
   function hull(x, y, head, k, fill, ink) {
     g.save(); g.translate(x, y); g.rotate(head * rad); g.scale(k, k)
     g.beginPath(); g.moveTo(0, -30); g.bezierCurveTo(9, -16, 11, 2, 7.5, 24); g.lineTo(-7.5, 24); g.bezierCurveTo(-11, 2, -9, -16, 0, -30); g.closePath()
@@ -245,6 +271,7 @@ export function createChart(canvas) {
       g.restore()
       return
     }
+    if (o.kind === 'motor') return void hull(x, y, o.h, 1.35, pal.ghost, pal.ink)   // sails down, engine on
     // Another sloop, its boom on the side away from the wind.
     hull(x, y, o.h, 1.35, pal.ghost, pal.ink)
     const twa = ((((-o.h) % 360) + 540) % 360) - 180, side = twa >= 0 ? -1 : 1, boom = side * Math.max(9, Math.min(80, (Math.abs(twa) - 38) * 0.8))

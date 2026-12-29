@@ -7,7 +7,7 @@ import { capeDory } from './dory.js'
 import { uploadBoat } from './boat-mesh.js'
 import { resources } from './resources.js'
 import { glsl } from './shaders.js'
-import { sailsFor, otherSails, swimmer, cargoShip, markBuoy, liveMesh } from './sails.js'
+import { sailsFor, otherSails, swimmer, cargoShip, markBuoy, liveMesh, lampMesh } from './sails.js'
 import { linkSky, underSky } from './sky-link.js'
 import { N, bandTiles, microTile, trainTile, epochOf, randomSequence, spectrum } from './spectrum.js'
 
@@ -365,6 +365,7 @@ void main(){
         vessel.sails = liveMesh(gl, gpu)
         vessel.buoy = [true, false].map((lit) => uploadBoat(gl, gpu, markBuoy(lit)))
         vessel.sloop = [-1, 1].map((side) => uploadBoat(gl, gpu, otherSails(side)))
+        vessel.lamps = liveMesh(gl, gpu)
         vessel.person = uploadBoat(gl, gpu, swimmer())
         vessel.ship = uploadBoat(gl, gpu, cargoShip())
         vessel.flat = map(1, 1, gl.RGBA32F, false, false, false)
@@ -766,9 +767,11 @@ void main(){
       for (const o of p.others ?? []) {
         const there = { yacht: [o.x, o.z, o.h * Math.PI / 180, 0], hullPose: vessel.flat, boatEnabled: false }
         if (o.kind === 'sloop') { draw(vessel.sailing, scene, there, hull); draw(vessel.sailing, scene, there, vessel.sloop[o.side > 0 ? 1 : 0]) }
+        else if (o.kind === 'motor') draw(vessel.sailing, scene, there, hull)
         else draw(vessel.sailing, scene, there, o.kind === 'ship' ? vessel.ship : vessel.person)
       }
       draw(vessel.sailing, scene, {}, hull)
+      if (p.lamps?.length) { vessel.lamps.update(lampMesh(p.lamps)); draw(vessel.sailing, scene, { ...still(0, 0), lamp: p.lamp ?? 1 }, vessel.lamps) }
       gl.disable(gl.BLEND)
       if (p.foam > 0 && p.breaking > 0) {
         stage?.('Spray')

@@ -114,6 +114,17 @@ export function liveMesh(gl, gpu) {
 // Another sloop's sails, set for its own course. Side is where the boom is.
 export const otherSails = (side) => sailsFor({ boom: side * 32, side, luff: 0, time: 0 })
 
+// Lamps, as { at, color, size } in the world's metres. Always as many globes, so the buffer never changes size.
+const LAMPS = 14
+export function lampMesh(lamps) {
+  const mesh = boatMesh()
+  for (let i = 0; i < LAMPS; i++) {
+    const l = lamps[i], r = l?.size ?? 0
+    mesh.globe(l?.at ?? [0, -50, 0], [r, r, r], [...(l?.color ?? [0, 0, 0]), 40])
+  }
+  return mesh
+}
+
 // Someone in the water, in an orange lifejacket, waving.
 export function swimmer() {
   const mesh = boatMesh(), { tube, globe } = mesh, jacket = [0.95, 0.33, 0.05, 6], skin = [0.72, 0.5, 0.38, 6]

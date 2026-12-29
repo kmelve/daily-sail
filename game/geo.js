@@ -24,6 +24,7 @@ export const NAMES = [
 const SPOTS = {
   steer: ['off Keller Beach', [440, 345]], trim: ['off Keller Beach', [436, 362]], tack: ['off Ferry Point', [408, 420]],
   reach: ['off Keller Beach', [434, 312]], beat: ['off Ferry Point', [410, 412]], triangle: ['off Point Richmond', [440, 345]], irons: ['off Keller Beach', [440, 296]],
+  lights: ['off Ferry Point', [352, 400]],
   wager: ['off Ferry Point', [418, 388]], jibe: ['off Point Richmond', [380, 322]], eye: ['off Keller Beach', [430, 284]],
   channel: ['at the ship channel off Ferry Point', [233, 452]], open: ['off Point Richmond', [392, 338]],
 }

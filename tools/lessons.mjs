@@ -8,7 +8,7 @@ export const wantFor={
  jibe:[[140],[140,.3],[-150,.3],[-140],[150,.3]],
  both:[[86],[86],[86],[86],[48]],
  stop:[[66],[66,1],[66],'stop'],rules:['behind','hold','behind','over'],
- mob:[[90],[90],[-60],'below','stopP'],hove:[[49],[49,,'jib'],[-49],[-55,1],['hove',1]],
+ lights:['over','behind','hold2','slow'],mob:[[90],[90],[-60],'below','stopP'],hove:[[49],[49,,'jib'],[-49],[-55,1],['hove',1]],
  gusts:[[49],[49]],reef:[[60],[60,1,'reef'],[60],'mark'],current:['point','crab','crab'],channel:['ship'],check:['mark','mark','mark','stop']}
 export function robot(course){
  const auto=S.autopilot();let sheet=.5,jib=.5,wait=0
@@ -27,8 +27,10 @@ export function robot(course){
    if(course.key==='check'&&Math.abs(rel)<50){const n=auto(b,course,dt);out.tiller=n.tiller;goal=n.sheet;rel=null}
    if(course.key==='check'&&rel!==null&&Math.abs(rel)>85&&d>40)rel=rel; if(d<b.v*4.6)goal=1;else if(b.v<1.3)goal=S.sheetFor(S.idealBoom(b.a))}
   else if(plan==='below'){rel=b.memo.keepRel??=(b.side>0?-1:1)*140}
-  else if(plan==='behind'){rel=b.memo.t<13?(b.stage?64:112):(b.stage?100:78);if(b.stage)goal=b.memo.t<12?1:goal}
+  else if(plan==='behind'){const high=course.key==='rules'&&b.stage;rel=b.memo.t<13?(high?64:112):(high?100:78);if(high)goal=b.memo.t<12?1:goal}
   else if(plan==='hold')rel=-78
+  else if(plan==='hold2')rel=78
+  else if(plan==='slow'){rel=-52;goal=1}
   else if(plan==='over'){const o=b.others[0];const d=o.x-b.x;rel=d>24?62:d>-15&&b.z-o.z<28?66:88}
   else if(plan==='ship'){const o=b.others[0],a=o.h*Math.PI/180,s=(b.x-o.x)*Math.sin(a)+(b.z-o.z)*Math.cos(a);rel=to(mark);if(s>-110)goal=1}
   sheet+=clamp(goal-sheet,-.55*dt,.55*dt);if(rel!==null)out.tiller=steer(b,rel);out.sheet=sheet;if(course.shows?.includes('both')){const j=[goal,1,0,goal,goal][b.stage];jib+=clamp(j-jib,-.55*dt,.55*dt);out.jib=jib}return out}

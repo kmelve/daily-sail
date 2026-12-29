@@ -1,6 +1,7 @@
 // The view from behind the boat, on nalu.js water. Loaded only when asked for,
 // and dropped again if the device can't keep up.
 import { clamp, norm, PACE, jibAngle, jibAback } from './sim.js'
+import { lightsOf, lit } from './sky.js'
 const rad = Math.PI / 180, KN = 0.514444
 
 // The sea in nalu's own terms. It takes the steepness of a band of waves, not their height, and
@@ -25,6 +26,10 @@ export const rigOf = (b, time) => ({
 // with the green-blue of the Bay's water and the small wake of a sailboat at five knots.
 const SKY = { exposure: -4.2, colour: 1, warmth: -0.1, lowCover: 0.55, haze: 0.1, sunAzimuth: -20, sunElevation: 48 }
 const WATER = { bodyColor: [0.002, 0.022, 0.043], glint: 0.1, foam: 0.42, foamLifetime: 1.7, wakeTurbulence: 0.15, wakeWidth: 0.6, wakeHeight: 0.5 }
+// After dusk a camera would show next to nothing, and you have to see to sail. So the night is lit like one with a high moon:
+// the light of day, much weaker and bluer.
+const DUSK = -9, MOON = { sunElevation: 55, exposure: -7.2, warmth: -0.6, colour: 0.8, lowCover: 0.3, haze: 0.03 }
+const LINEAR = Object.fromEntries(['#ff3b30', '#24e06a', '#fff3d6', '#ffb35c'].map((c) => [c, [1, 3, 5].map((i) => (parseInt(c.slice(i, i + 2), 16) / 255) ** 2.2)]))
 const MAST = 10.6, SIDE = 0.75   // the top of the mast in metres, and how far round from the stern you stand ashore
 const PACES = { 60: 13, 30: 25 }   // milliseconds of work a frame may take, with room to spare
 
@@ -32,7 +37,7 @@ const PACES = { 60: 13, 30: 25 }   // milliseconds of work a frame may take, wit
 export async function createDeck(canvas, { small, kept = null, keep = () => {} }) {
   const born = performance.now()
   const { landMesh } = await import('./nalu/land.js')
-  const { createOcean, createScene } = await import('./nalu/nalu.js')
+  const { createOcean, createScene, places } = await import('./nalu/nalu.js')
   const ocean = await createOcean(canvas, { wakeSize: small ? 512 : 1024, thrift: small })
   const scene = createScene('boats')
   Object.assign(scene, {
@@ -45,6 +50,37 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {} }
   const focal = scene.focal
   await ocean.prepare(scene)
 
+  // The sun, the stars and the light of the hour. North and the sun turn with the course, whose wind always comes from the top.
+  let skyOf = undefined
+  const noon = { ...scene.sim }
+  function light(sky) {
+    skyOf = sky
+    Object.assign(scene.sim, noon); delete scene.sim.hour; delete scene.sim.north
+    if (!sky) return
+    if (sky.height < DUSK) return void Object.assign(scene.sim, MOON, { sunAzimuth: noon.sunAzimuth })
+    const at = new Date(sky.t), day = (Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()) - Date.UTC(at.getUTCFullYear(), 0, 1)) / 864e5 + 1
+    places.here = { name: 'Here', where: '', latitude: sky.lat, longitude: sky.lon, zone: 0 }
+    Object.assign(scene.sim, { place: 'here', day, exposure: noon.exposure - 0.7 * clamp((9 - Math.abs(sky.height - 2)) / 9, 0, 1), hour: at.getUTCHours() + at.getUTCMinutes() / 60, north: sky.north + scene.simHeading, sunElevation: sky.height, sunAzimuth: sky.bearing + scene.simHeading })
+  }
+  // Every boat's lights as this camera would see them. They're drawn larger with the distance, as a lamp looks at night.
+  function lamps(b, course) {
+    if (!lit(course.sky)) return []
+    const [cx, cz] = scene.camera.pos, out = []
+    const put = (x, z, h, y, heel, list) => {
+      const s = Math.sin(h * rad), c = Math.cos(h * rad), ch = Math.cos(heel), sh = Math.sin(heel)
+      for (const { color, at } of list) {
+        const side = at[0] * ch + at[1] * sh, px = x + side * c + at[2] * s, pz = z - side * s + at[2] * c, far = Math.hypot(px - cx, pz - cz)
+        out.push({ at: [px, y + at[1] * ch - at[0] * sh, pz], color: LINEAR[color], size: Math.max(0.09, far * 0.0048) })
+      }
+    }
+    const seen = (x, z) => Math.atan2(cx - x, cz - z) / rad
+    put(b.x, b.z, b.h, 0, (b.heel ?? 0) * rad, lightsOf('sloop', b.h, seen(b.x, b.z)))
+    for (const o of b.others ?? []) put(o.x, o.z, o.h, 0, 0, lightsOf(o.kind, o.h, seen(o.x, o.z)))
+    // The mark you sail for flashes, as buoys do.
+    const m = course.marks[b.next]
+    if (m && b.t % 2.5 < 1.1) put(m.x, m.z, 0, 0, 0, [{ color: '#ffb35c', at: [0, 5.3, 0] }])
+    return out
+  }
   let shoreOf = null, seaOf = null, trail = [], yaw = null
   // How many lines to draw. Measured before the first sail, then watched while you sail.
   // full stands in for the canvas's own size while measuring, because the picture ashore is smaller.
@@ -103,6 +139,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {} }
     draw({ boat: b, course, clock, dt, insetTop = 0, insetBottom = 0, insetLeft = 0 }) {
       scene.aboard = this.helm
       if (shoreOf !== course.spot) { shoreOf = course.spot; scene.land = shoreOf ? landMesh(shoreOf, course.green) : null }
+      if (skyOf !== (course.sky ?? null)) light(course.sky ?? null)
       if (seaOf !== course) {
         seaOf = course
         Object.assign(scene, seaScene(course.sea, course.wind.speed))
@@ -128,6 +165,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {} }
       scene.rig = rigOf(b, clock)
       scene.marks = course.marks.map((m, i) => ({ x: m.x, z: m.z, lit: i === b.next })).filter((m, i) => i >= b.next)
       scene.others = (b.others ?? []).map((o) => ({ ...o, side: norm(-o.h) >= 0 ? -1 : 1 }))
+      scene.lamps = lamps(b, course); scene.lamp = 2.5
       const height = Math.max(2, Math.round(share * sharp())), width = Math.max(2, Math.round(height * aspect))
       const up = Math.min(sharp(), height * 2.2) / height
       ocean.render(clock, scene, { width, height, picture: up > 1.08 ? [Math.round(width * up), Math.round(height * up)] : null })
