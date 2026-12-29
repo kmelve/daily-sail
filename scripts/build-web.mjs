@@ -10,6 +10,7 @@ cpSync(site, out, { recursive: true })
 cpSync(join(src, 'fonts'), join(out, 'fonts'), { recursive: true })
 for (const f of ['port.js', 'remind.js']) cpSync(join(src, f), join(out, f))
 cpSync(join(icons, 'icon-512.png'), join(out, 'icon-512.png'))
+cpSync(join(root, 'shore'), join(out, 'shore'), { recursive: true })   // the world's shoreline: a phone fetches the piece it needs
 
 const swap = (text, from, to) => { if (text.split(from).length !== 2) throw new Error('Not found once: ' + from.slice(0, 80)); return text.replace(from, () => to) }
 let html = readFileSync(join(out, 'index.html'), 'utf8')
@@ -87,7 +88,7 @@ writeFileSync(join(out, 'manifest.webmanifest'), JSON.stringify({
 writeFileSync(join(out, 'robots.txt'), 'User-agent: *\nDisallow: /\n')
 
 const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p] })
-const files = walk(out).map((p) => relative(out, p)).filter((f) => !/(\.md|\.txt)$/.test(f)).sort()
+const files = walk(out).map((p) => relative(out, p)).filter((f) => !/(\.md|\.txt)$|^shore/.test(f)).sort()
 const hash = createHash('sha256'); for (const f of files) hash.update(f).update(readFileSync(join(out, f)))
 const version = 'daily-sail-' + hash.digest('hex').slice(0, 12)
 writeFileSync(join(out, 'sw.js'), readFileSync(join(src, 'sw.js'), 'utf8').replace('__VERSION__', version).replace('__FILES__', JSON.stringify(Object.fromEntries(files.map((f) => [f === 'index.html' ? '/' : '/' + f, createHash('sha256').update(readFileSync(join(out, f))).digest('hex').slice(0, 12)])))))

@@ -13,7 +13,7 @@ run([at('node_modules/eve/bin/eve.js'), 'build'], { VERCEL: '1' })
 for (const d of ['eve', 'index.func', '.well-known/workflow']) { if (!existsSync(`${out}/functions/${d}`)) throw new Error('Not there: ' + d); rmSync(`${out}/functions/${d}`, { recursive: true }) }
 const made = JSON.parse(readFileSync(out + '/config.json')), ours = /^\/(api\/|oauth\/|mcp$|\.well-known\/oauth-)/
 const paths = made.routes.filter((r) => r.src && ours.test(r.dest ?? ''))
-if (paths.length !== 13) throw new Error('Expected 13 addresses on the server, found ' + paths.length)
+if (paths.length !== 15) throw new Error('Expected 15 addresses on the server, found ' + paths.length)
 // The timer for the daily reminder. Its function takes calls from Vercel's scheduler and nobody else, and has no address here.
 const timers = Object.values(made.schedules ?? {}), private_ = JSON.parse(readFileSync(`${out}/functions/${timers[0]?.function}.func/.vc-config.json`))
 if (timers.length !== 1 || private_.experimentalTriggers?.length !== 1 || private_.experimentalTriggers[0].type !== 'schedule/v1beta') throw new Error('The timer is not private')

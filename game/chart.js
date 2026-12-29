@@ -97,7 +97,7 @@ export function createChart(canvas) {
     const low = course.sky ? clamp((10 - course.sky.height) / 10, 0, 1) : 0
     if (low) { g.globalAlpha = 0.22 * low; g.fillStyle = pal.dark ? '#05101c' : course.sky.height > -0.8 ? '#ff9c4a' : '#5a4a86'; g.fillRect(0, 0, w, h); g.globalAlpha = 1 }
 
-    // The shore off Richmond, turned so the wind comes from the top.
+    // The shore, turned so the wind comes from the top.
     const spot = course.spot
     if (spot) {
       const shape = (points, fill, edge, close = true) => {
@@ -106,6 +106,12 @@ export function createChart(canvas) {
         if (edge) { g.strokeStyle = edge; g.stroke() }
       }
       g.lineJoin = g.lineCap = 'round'
+      if (spot.world) {
+        g.lineWidth = 170 * scale; for (const l of spot.shores) shape(l, null, pal.shoal, false)
+        if (course.sea) waves(b, course.sea, cx, cy, pal, s.still)
+        g.beginPath(); for (const r of spot.land) { r.forEach((p, i) => i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1]))); g.closePath() }
+        g.fillStyle = pal.chartland; g.fill('evenodd'); g.lineWidth = 1.5; for (const l of spot.shores) shape(l, null, pal.line, false)
+      } else {
       g.lineWidth = 175 * scale; shape(spot.channel, null, pal.deep, false)
       g.lineWidth = 170 * scale; shape(spot.shore, null, pal.shoal, false)
       if (course.sea) waves(b, course.sea, cx, cy, pal, s.still)
@@ -114,6 +120,7 @@ export function createChart(canvas) {
       shape(spot.mainland, pal.chartland, pal.line); shape(spot.brooks, pal.chartland, pal.line)
       g.setLineDash([7, 5]); g.lineWidth = 3; shape(spot.wall, null, pal.soft, false); g.setLineDash([])
       g.lineWidth = 3; shape(spot.pier, null, pal.soft, false)
+      }
       g.textAlign = 'center'; g.textBaseline = 'middle'
       for (const n of spot.names) {
         const x = X(n.at[0]), y = Y(n.at[1])
@@ -207,6 +214,7 @@ export function createChart(canvas) {
   function landmark(spot, b, cx, cy, scale, top, bottom, pal) {
     const far = (n) => Math.hypot(n.at[0] - b.x, n.at[1] - b.z)
     const n = spot.names.filter((p) => p.on !== 'water').sort((p, q) => far(p) - far(q))[0]
+    if (!n) return
     const dx = (n.at[0] - b.x) * scale, dy = (b.z - n.at[1]) * scale, x = cx + dx, y = cy + dy
     if (x > -80 && x < w + 80 && y > top - 62 && y < bottom + 12) return   // then its name stands on the chart already
     g.font = '600 15px Barlow, sans-serif'

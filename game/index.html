@@ -76,7 +76,7 @@
         <label><input type="radio" name="mode" id="mode-daily" data-press="d" value="daily"><span>Daily course</span></label>
         <label><input type="radio" name="mode" id="mode-real" data-press="r" value="real"><span>Realistic</span></label>
       </fieldset>
-      <div id="drill"><p id="kicker"></p><h2 id="title"></h2><p id="idea"></p></div>
+      <div id="drill"><p id="kicker"></p><h2 id="title"></h2><button id="whereGo" type="button" class="link" data-press="w" hidden>Change place</button><p id="idea"></p></div>
       <p id="needs" class="small" hidden></p>
       <p id="stakes" hidden></p>
       <p id="rival" hidden></p>
@@ -194,6 +194,15 @@
 <footer>
   <p>Water by <a href="https://github.com/kylemcdonald/nalu.js">nalu.js</a>, © 2026 Kyle McDonald, <a href="https://github.com/kylemcdonald/nalu.js/blob/main/LICENSE">MIT License</a>, changed for this game.</p>
 </footer>
+<dialog id="where" tabindex="-1" aria-labelledby="whereTitle">
+  <header><strong id="whereTitle">Where do you want to sail?</strong><button id="whereClose" type="button" data-press="Escape">Close</button></header>
+  <form id="whereForm"><label for="whereName">A town by the sea</label><div class="row"><input id="whereName" type="search" autocomplete="off" autocapitalize="words" enterkeyhint="search" spellcheck="false" maxlength="60" required><button type="submit" class="main">Search</button></div></form>
+  <p id="whereSay" role="status"></p>
+  <div id="whereList"></div>
+  <div class="row"><button id="whereNear" type="button">Near me</button><button id="whereHome" type="button">Richmond, where your class sails</button></div>
+  <p class="small">“Near me” asks your phone where it is, and rounds that to about 6 miles right away. Only the rounded place goes to our server, to get the wind and the tide. It isn’t kept with your name or in your log.</p>
+  <p class="small">The shore is from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, wind, tide and current from <a href="https://open-meteo.com/">Open-Meteo</a>, and place names from <a href="https://www.geonames.org/">GeoNames</a>. The shore can be 100 meters or more off, depths and marks are missing, and the current is a rough estimate. Not for navigation.</p>
+</dialog>
 <dialog id="book" tabindex="-1" aria-labelledby="bookTitle">
   <header><strong id="bookTitle">All lessons</strong><span id="bookCount"></span><button id="bookClose" data-press="Escape" type="button">Close</button></header>
   <p>Take them in order, or open the one you want.</p>

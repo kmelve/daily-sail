@@ -15,13 +15,13 @@ export function landMesh(spot, green) {
   const rise = [[0, -1.5], [10, 1.4], [70, 6], [260, 11]]
   // Trees and roofs along the top, so a low shore isn't a ruled line.
   const rough = (s) => 1 + 0.32 * sin(5.3 * s) + 0.24 * sin(13.7 * s + 1) + 0.2 * sin(31 * s + 2) + 0.16 * sin(67 * s)
-  const bank = (points, colour, tall = 1) => {
+  const bank = (points, colour, tall = 1, fine = 10) => {
     const n = points.length
     const normal = points.map((_, i) => {
       const a = points[Math.max(0, i - 1)], b = points[min(n - 1, i + 1)], d = hypot(b[0] - a[0], b[1] - a[1]) || 1
       return [-(b[1] - a[1]) / d, (b[0] - a[0]) / d]
     })
-    surface((n - 1) * 10, 3, (u, v) => {
+    surface((n - 1) * fine, 3, (u, v) => {
       const s = min(n - 1.0001, u * (n - 1)), i = floor(s), k = s - i, r = min(2.9999, v * 3), j = floor(r), q = r - j
       const mix = (a, b, t) => a + (b - a) * t
       const inland = mix(rise[j][0], rise[j + 1][0], q), y = mix(rise[j][1], rise[j + 1][1], q)
@@ -48,6 +48,18 @@ export function landMesh(spot, green) {
     }, colour)
   }
 
+  // Somewhere else: the real shore, as low land. Nobody knows the hills, so there are none.
+  if (spot.world) {
+    const near = []
+    for (const l of spot.shores) {
+      let run = []
+      l.forEach((p, i) => { if ([l[i - 1] ?? p, p, l[i + 1] ?? p].some(([x, z]) => hypot(x, z) < 14000)) run.push(p); else { if (run.length > 1) near.push(run); run = [] } })
+      if (run.length > 1) near.push(run)
+    }
+    const fine = Math.max(2, min(10, floor(5000 / near.reduce((n, l) => n + l.length, 1))))
+    for (const l of near) bank(l, town, 1.5, fine)
+    return mesh
+  }
   bank(spot.shore, town)
   bank([...spot.brooks, spot.brooks[0]].reverse(), grass, 0.6)
   bank([...spot.flats, spot.flats[0]], mud, 0.05)

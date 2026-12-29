@@ -1,7 +1,7 @@
 // The two pictures on the Realistic start screen: a map of the water with arrows for wind and current,
 // and the tide through the day, where you also pick the hour. Both are drawn in the screen's own points.
 import { MAINLAND, BROOKS, FLATS, WALL, PIER, CHANNEL, NAMES, blocked, compassWord } from './geo.js'
-import { height, nextTide } from './tide.js'
+import { height as tide, nextTide as nextHere } from './tide.js'
 const NS = 'http://www.w3.org/2000/svg', rad = Math.PI / 180, HOUR = 3600e3
 const make = (tag, attrs = {}, ...kids) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); n.append(...kids); return n }
 const LETTERS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW']
@@ -10,14 +10,14 @@ export const letters = (d) => LETTERS[Math.round((((d % 360) + 360) % 360) / 22.
 /* The map, north up. room: the part of the picture that nothing lies on. */
 export function drawWater(svg, { width, height: tall, room, course, keep = [] }) {
   if (!width || !tall) return
-  const { water: w, from, spot } = course, [e0, n0] = spot.at
+  const { water: w, from, spot } = course, [e0, n0] = spot.at, near = !spot.world
   const wide = room.right - room.left, high = room.bottom - room.top, k = Math.min(wide / 4300, high / 2500)   // points per meter
-  const mid = [e0 + 230, n0 - 120], cx = (room.left + room.right) / 2, cy = (room.top + room.bottom) / 2
+  const mid = near ? [e0 + 230, n0 - 120] : [e0, n0], cx = (room.left + room.right) / 2, cy = (room.top + room.bottom) / 2
   const X = (e) => cx + (e - mid[0]) * k, Y = (n) => cy - (n - mid[1]) * k
   const path = (points, close) => 'M' + points.map(([e, n]) => `${X(e).toFixed(1)} ${Y(n).toFixed(1)}`).join('L') + (close ? 'Z' : '')
   svg.setAttribute('viewBox', `0 0 ${width} ${tall}`); svg.setAttribute('role', 'img')
-  svg.setAttribute('aria-label', `Map of the water off Richmond, north up. Wind from the ${compassWord(from)}. ${w.slack ? 'The current is slack.' : `The current runs to the ${w.way === 'flood' ? 'north-northwest' : 'southeast'} at ${Math.abs(w.v).toFixed(1)} knots.`}`)
-  const out = [make('path', { class: 'deep', d: path(CHANNEL), 'stroke-width': 190 * k }), make('path', { class: 'flats', d: path(FLATS, true) }),
+  svg.setAttribute('aria-label', `Map of the water ${near ? 'off Richmond' : spot.name}, north up. Wind from the ${compassWord(from)}. ${w.slack ? 'There’s hardly any current.' : `The current runs to the ${compassWord(w.to)} at ${Math.abs(w.v).toFixed(1)} knots.`}`)
+  const out = !near ? [make('path', { class: 'land', 'fill-rule': 'evenodd', d: spot.rings.map((r) => path(r, true)).join('') })] : [make('path', { class: 'deep', d: path(CHANNEL), 'stroke-width': 190 * k }), make('path', { class: 'flats', d: path(FLATS, true) }),
     ...[MAINLAND, BROOKS].map((p) => make('path', { class: 'land', d: path(p, true) })), make('path', { class: 'wall', d: path(WALL) }), make('path', { class: 'pier', d: path(PIER) })]
   const bx = X(e0), by = Y(n0), a = from * rad, up = [Math.sin(a), -Math.cos(a)]
   // Keep the wind arrow's far end on the picture.
@@ -26,8 +26,8 @@ export function drawWater(svg, { width, height: tall, room, course, keep = [] })
   const free = (b) => !taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1])
   // Names, where there's room for them.
   const names = []
-  for (const [name, dx, dy] of [['Point Richmond', 430, 60], ['Ferry Point', 330, 170], ['Brooks Island', 60, -330], ['Marina Bay', 0, 0], ['Potrero Reach', 0, 0]]) {
-    const [e, n] = NAMES.find((q) => q.name === name).at, x = X(e + dx), y = Y(n + dy), half = name.length * 3.4 + 4, b = [x - half, y - 9, x + half, y + 9]
+  for (const [name, dx, dy] of !near ? spot.names.map((p) => [p.name, 0, 0]) : [['Point Richmond', 430, 60], ['Ferry Point', 330, 170], ['Brooks Island', 60, -330], ['Marina Bay', 0, 0], ['Potrero Reach', 0, 0]]) {
+    const [e, n] = near ? NAMES.find((q) => q.name === name).at : [0, 0], x = X(e + dx), y = Y(n + dy), half = name.length * 3.4 + 4, b = [x - half, y - 9, x + half, y + 9]
     if (b[0] < room.left + 4 || b[2] > room.right - 4 || b[1] < room.top + 4 || b[3] > room.bottom - 4 || !free(b)) continue
     taken.push(b); names.push(make('text', { class: 'place', x, y: y + 4 }, name))
   }
@@ -52,7 +52,8 @@ export function drawWater(svg, { width, height: tall, room, course, keep = [] })
 }
 
 /* The tide from three hours ago to the last hour with wind. */
-export function tideDay({ now, hours, at, width, time }) {
+// level, next and unit: the water somewhere else. With no tide to show, level is the wind.
+export function tideDay({ now, hours, at, width, time, level: height = tide, next: nextTide = nextHere, unit = 'ft' }) {
   const tall = 112, top = 30, foot = tall - 22, from = now - 3 * HOUR, to = Math.max(hours.at(-1).t, now + 9 * HOUR) + HOUR / 2
   const x = (t) => (t - from) / (to - from) * width
   const line = []; for (let t = from; t <= to; t += 600e3) line.push([t, height(t)])
@@ -74,7 +75,7 @@ export function tideDay({ now, hours, at, width, time }) {
   // High and low water, away from the marker's own label.
   for (let t = from, n = 0; n < 5; n++) {
     const next = nextTide(t); if (!next || next.t > to) break
-    const word = `${next.kind === 'high' ? 'High' : 'Low'} ${(Math.round(next.v * 10) / 10 || 0).toFixed(1)} ft`, half = word.length * 3.1 + 2, clear = half + 9
+    const word = `${next.kind === 'high' ? 'High' : 'Low'} ${(Math.round(next.v * 10) / 10 || 0).toFixed(1)} ${unit}`, half = word.length * 3.1 + 2, clear = half + 9
     let at = Math.max(half, Math.min(width - half, x(next.t)))
     if (Math.abs(at - near) < clear) at = near + clear + half < width && x(next.t) >= near || near - clear < half ? near + clear : near - clear
     // Never on the other side of now: a high that has been would read as one to come.

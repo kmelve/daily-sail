@@ -8,7 +8,7 @@ export const LIMITS = {
   join: 10,       // typing a code: a guess has one chance in hundreds of billions, and gets ten
   code: 12,       // making one
   claude: 60,     // Claude signing in: its page, its registration and its tokens
-  save: 240, read: 400, remind: 60, wind: 60, look: 200,
+  save: 240, read: 400, remind: 60, wind: 60, look: 200, place: 40,
 } as const;
 export type Limit = keyof typeof LIMITS;
 

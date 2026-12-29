@@ -34,8 +34,9 @@ export function meetCurrent({ H, T }, along) {
 }
 
 // kn and from: the wind. set: the current as [across, upwind], knots, in the game's own frame.
-export function seaFor(kn, from, set = [0, 0]) {
-  const wave = meetCurrent(grow(kn + set[1], fetchFrom(from)), -set[1] * KN)
+// open: how far the water goes and how deep it is, for a place that isn't Richmond.
+export function seaFor(kn, from, set = [0, 0], open = null) {
+  const wave = meetCurrent(open ? grow(kn + set[1], open.metres, open.depth) : grow(kn + set[1], fetchFrom(from)), -set[1] * KN)
   const steep = wave.H / wave.L, against = set[1] > 0.4 && wave.H > 0.08
   const feel = wave.H / 0.3048 * Math.sqrt(steep / 0.045)      // steep waves feel bigger than they are
   const rough = [0.3, 0.75, 1.5, 2.4].filter((v) => feel >= v).length
@@ -46,7 +47,7 @@ export function seaFor(kn, from, set = [0, 0]) {
   }
 }
 export const SEA = ['Nearly flat', 'Small waves', 'Choppy', 'Rough', 'Very rough']
-export const heightWord = (m) => { const ft = m / 0.3048; return ft < 0.25 ? 'a couple of inches' : ft < 0.95 ? `${Math.round(ft * 12)} inches` : `${(Math.round(ft * 2) / 2)} ${Math.round(ft * 2) === 2 ? 'foot' : 'feet'}` }
+export const heightWord = (m, metric = false) => { if (metric) return m < 0.08 ? 'a few centimeters' : m < 0.95 ? `${Math.round(m * 20) * 5} centimeters` : `${m.toFixed(1)} meters`; const ft = m / 0.3048; return ft < 0.25 ? 'a couple of inches' : ft < 0.95 ? `${Math.round(ft * 12)} inches` : `${(Math.round(ft * 2) / 2)} ${Math.round(ft * 2) === 2 ? 'foot' : 'feet'}` }
 
 // Six waves of nearly the same length, from slightly different directions. Together they come in groups, as real ones do.
 const MIX = [[1, 0, 1], [0.86, 0.3, 0.75], [1.17, -0.24, 0.8], [0.7, -0.52, 0.45], [1.34, 0.42, 0.5], [1.9, 0.12, 0.3]]

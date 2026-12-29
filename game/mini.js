@@ -11,8 +11,8 @@ export function createMini(canvas) {
   const g = canvas.getContext('2d')
   let base = null, made = ''
   // The land only needs drawing again when the view, the size or the colors change.
-  function land(mode, size, ratio, pal, mid) {
-    const [, , span] = VIEW[mode], key = [mode, size, ratio, pal.water, pal.dark, ...mid].join()
+  function land(mode, size, ratio, pal, mid, spot) {
+    const [, , span] = VIEW[mode], key = [mode, size, ratio, pal.water, pal.dark, spot.world ? spot.name : '', ...mid].join()
     if (made === key) return
     made = key
     const px = Math.round(size * ratio)
@@ -23,7 +23,11 @@ export function createMini(canvas) {
     const X = (e) => size / 2 + (e - mid[0]) * k, Y = (n) => size / 2 - (n - mid[1]) * k
     const path = (points, close) => { c.beginPath(); for (const [e, n] of points) c.lineTo(X(e), Y(n)); if (close) c.closePath() }
     c.fillStyle = pal.shoal; c.fillRect(0, 0, size, size); c.lineJoin = c.lineCap = 'round'
-    if (mode === 'bay') {
+    if (spot.world) {
+      c.fillStyle = pal.chartland; c.strokeStyle = pal.line; c.lineWidth = mode === 'bay' ? 0.8 : 1; c.beginPath()
+      for (const ring of spot.rings) { ring.forEach(([e, n], i) => i ? c.lineTo(X(e), Y(n)) : c.moveTo(X(e), Y(n))); c.closePath() }
+      c.fill('evenodd'); for (const line of spot.lines) { path(line); c.stroke() }
+    } else if (mode === 'bay') {
       c.fillStyle = pal.chartland; c.strokeStyle = pal.line; c.lineWidth = 0.8
       for (const ring of BAY) { path(ring, true); c.fill(); c.stroke() }
     } else {
@@ -33,7 +37,7 @@ export function createMini(canvas) {
       for (const p of [MAINLAND, BROOKS]) { path(p, true); c.fill(); c.stroke() }
       c.strokeStyle = pal.soft; c.lineWidth = 2; path(PIER); c.stroke(); c.setLineDash([5, 4]); path(WALL); c.stroke(); c.setLineDash([])
     }
-    const small = size < 130, names = small ? [] : mode === 'bay' ? size < 180 ? [['Richmond', 3900, 3300], ['S.F.', -2300, -14000]] : TOWNS : CLOSE.slice(0, 2)
+    const small = size < 130, names = small ? [] : spot.world ? spot.names.map((n) => [n.name, 0, 0]) : mode === 'bay' ? size < 180 ? [['Richmond', 3900, 3300], ['S.F.', -2300, -14000]] : TOWNS : CLOSE.slice(0, 2)
     c.font = `600 ${small ? 11 : 12}px Barlow, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 3
     const taken = mode === 'near' ? [[size / 2 - 13, size / 2 - 13, size / 2 + 13, size / 2 + 13]] : []
     for (const [name, e, n, on] of names) {
@@ -56,8 +60,8 @@ export function createMini(canvas) {
       if (canvas.width !== px || canvas.height !== px) canvas.width = canvas.height = px
       const at = spot.back(boat.x, boat.z), span = VIEW[mode][2], k = size / span
       // Close up, the map jumps along with the boat rather than being drawn again for every meter.
-      const hop = span / 5, mid = mode === 'bay' ? VIEW.bay.slice(0, 2) : at.map((v) => Math.round(v / hop) * hop)
-      land(mode, size, ratio, pal, mid)
+      const hop = span / 5, mid = mode === 'bay' ? spot.world ? spot.at : VIEW.bay.slice(0, 2) : at.map((v) => Math.round(v / hop) * hop)
+      land(mode, size, ratio, pal, mid, spot)
       const X = (e) => size / 2 + (e - mid[0]) * k, Y = (n) => size / 2 - (n - mid[1]) * k
       g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(base, 0, 0); g.setTransform(ratio, 0, 0, ratio, 0, 0)
       if (mode === 'near') {
