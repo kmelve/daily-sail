@@ -1,5 +1,5 @@
-// Harbors from OpenStreetMap: which ones are near, and what one looks like up close. Asked for from the Overpass server of Private.coffee,
-// which is open to any project. The main one, overpass-api.de, is for people who edit the map and asks apps to stay away, so don't move there.
+// Harbors from OpenStreetMap: which ones are near, and what one looks like up close. Asked for from two Overpass servers that
+// are open to apps. The main one, overpass-api.de, is for people who edit the map and asks apps to stay away, so don't move there.
 // The data is © OpenStreetMap contributors, under the Open Database License. A phone keeps each harbor it has sailed into, so it asks once.
 // Nothing about who asks goes along, and nothing is written down here. Never for navigation: there are no depths, and docks change.
 export interface Named { name: string; lat: number; lon: number; /** Metres across. */ wide: number }
@@ -101,17 +101,25 @@ export function harborFrom(answer: any, at: { lat: number; lon: number }, half =
 }
 
 const known = new Map<string, { at: number; asked: Promise<any> }>(); let minute = 0, asks = 0;
-const pause = 2500;
-async function ask<T>(key: string, words: string, make: (answer: any) => T, app: string, get: Fetch, now: number): Promise<T | null> {
+// Both of these are free and open to apps that say who they are. The second has the world in parts.
+function servers({ lat, lon }: { lat: number; lon: number }) {
+  const part = lon > -32 && lon < 45 && lat > 35 ? "api" : lon < -30 ? (lat > 14.5 ? "api-na" : lat > 7 && lon < -58 ? "api-ca" : "api-sa") : lat < 37 && lon < 52 ? "api-af" : lat < -8 || lon > 141 && lat < 20 ? "api-oc" : "api-as";
+  return ["https://overpass.private.coffee/api/interpreter", `https://ovp.dresel.systems/${part}/interpreter`];
+}
+async function ask<T>(key: string, at: { lat: number; lon: number }, words: string, make: (answer: any) => T, app: string, get: Fetch, now: number): Promise<T | null> {
   const had = known.get(key); if (had && now - had.at < DAY && had.at <= now) return had.asked;
   const m = Math.floor(now / MINUTE); if (m !== minute) { minute = m; asks = 0; } if (asks++ >= ASKS) return null;
   const asked = (async () => {
-    // A small question gets a place in the queue sooner than a big one. Busy is common there, so it's asked once more after a moment.
-    for (let again = false; ; again = true) {
-      const r = await get("https://overpass.private.coffee/api/interpreter", { method: "POST", headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded", "user-agent": `daily-sail/1.0 (${app})` }, body: new URLSearchParams({ data: words }), signal: AbortSignal.timeout(14_000), redirect: "error" });
-      if (!r.ok) { const said = (await r.text().catch(() => "")).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").slice(-240); if (!again && (r.status === 504 || r.status === 429)) { await new Promise((go) => setTimeout(go, pause)); continue; } throw new Error(`overpass.private.coffee answered ${r.status}: ${said}`); }
-      const a = await r.json(); if (a?.remark && !a?.elements?.length) throw new Error("overpass.private.coffee gave up"); return make(a);
+    const why: string[] = [];
+    for (const url of servers(at)) {
+      const host = new URL(url).host;
+      try {
+        const r = await get(url, { method: "POST", headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded", "user-agent": `daily-sail/1.0 (${app})` }, body: new URLSearchParams({ data: words }), signal: AbortSignal.timeout(14_000), redirect: "error" });
+        if (!r.ok) { why.push(`${host} answered ${r.status}`); continue; }
+        const a = await r.json(); if (a?.remark && !a?.elements?.length) why.push(`${host} gave up`); else return make(a);
+      } catch (e) { why.push(`${host}: ${(e as Error).name}`); }
     }
+    throw new Error(why.join(", "));
   })();
   known.set(key, { at: now, asked }); while (known.size > KEPT) known.delete(known.keys().next().value!);
   try { return await asked; } catch (e) { if (known.get(key)?.asked === asked) known.delete(key); throw e; }
@@ -119,10 +127,10 @@ async function ask<T>(key: string, words: string, make: (answer: any) => T, app:
 const boxOf = (at: { lat: number; lon: number }, metres: number) => { const a = metres / DEG, o = metres / DEG / Math.cos(at.lat * rad); return [at.lat - a, at.lon - o, at.lat + a, at.lon + o].map((v) => v.toFixed(4)).join(","); };
 /** Harbors near a rounded place, the nearest first. Null when this minute's questions are used up. */
 export async function harborsNear(at: { lat: number; lon: number }, app: string, { get = fetch, now = Date.now() }: { get?: Fetch; now?: number } = {}) {
-  return ask(`near ${at.lat},${at.lon}`, `[out:json][timeout:10][maxsize:16777216];nwr["leisure"="marina"]["name"](${boxOf(at, 13_000)});out tags bb center 80;`, (a) => namesFrom(a, at), app, get, now);
+  return ask(`near ${at.lat},${at.lon}`, at, `[out:json][timeout:10][maxsize:16777216];nwr["leisure"="marina"]["name"](${boxOf(at, 13_000)});out tags bb center 80;`, (a) => namesFrom(a, at), app, get, now);
 }
 /** One harbor up close: its shore, breakwaters, piers, pontoons and entrance lights. */
 export async function harborAt(at: { lat: number; lon: number }, app: string, { get = fetch, now = Date.now() }: { get?: Fetch; now?: number } = {}) {
   const b = boxOf(at, HALF), words = `[out:json][timeout:12][maxsize:33554432];(way["natural"="coastline"](${b});way["man_made"~"^(pier|breakwater|groyne|quay|pontoon)$"](${b});way["floating"="yes"](${b});relation["man_made"~"^(pier|breakwater|quay)$"](${b});node["seamark:type"~"^(light_minor|light_major|beacon_lateral)$"](${b}););out tags geom;`;
-  return ask(`at ${at.lat},${at.lon}`, words, (a) => harborFrom(a, at), app, get, now);
+  return ask(`at ${at.lat},${at.lon}`, at, words, (a) => harborFrom(a, at), app, get, now);
 }
