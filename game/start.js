@@ -19,7 +19,7 @@ export function drawWater(svg, { width, height: tall, room, course, keep = [] })
   const path = (points, close) => 'M' + points.map(([e, n]) => `${X(e).toFixed(1)} ${Y(n).toFixed(1)}`).join('L') + (close ? 'Z' : '')
   svg.setAttribute('viewBox', `0 0 ${width} ${tall}`); svg.setAttribute('role', 'img')
   svg.setAttribute('aria-label', `Map of the water ${near ? 'off Richmond' : spot.name}, north up. Wind from the ${compassWord(from)}. ${w.known === false ? 'The current isn’t known here.' : w.slack ? 'There’s hardly any current.' : `The current runs to the ${compassWord(w.to)} at ${Math.abs(w.v).toFixed(1)} knots.`}`)
-  const out = !near ? [make('path', { class: 'land', 'fill-rule': 'evenodd', d: spot.rings.map((r) => path(r, true)).join('') })] : [make('path', { class: 'deep', d: path(CHANNEL), 'stroke-width': 190 * k }), make('path', { class: 'flats', d: path(FLATS, true) }),
+  const out = !near ? [make('path', { class: 'land', 'fill-rule': 'evenodd', ...(port ? { style: 'stroke:none' } : {}), d: spot.rings.map((r) => path(r, true)).join('') }), ...(port ? [make('path', { class: 'land', style: 'fill:none', d: spot.lines.map((r) => path(r)).join('') })] : [])] : [make('path', { class: 'deep', d: path(CHANNEL), 'stroke-width': 190 * k }), make('path', { class: 'flats', d: path(FLATS, true) }),
     ...[MAINLAND, BROOKS].map((p) => make('path', { class: 'land', d: path(p, true) })), make('path', { class: 'wall', d: path(WALL) }), make('path', { class: 'pier', d: path(PIER) })]
   const bx = X(e0), by = Y(n0), a = from * rad, up = [Math.sin(a), -Math.cos(a)]
   // Keep the wind arrow's far end on the picture.
