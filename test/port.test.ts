@@ -15,7 +15,7 @@ function phone(kept: Record<string, unknown> = {}) {
     document: { hidden: false, addEventListener() {}, getElementById: (id: string) => parts.get(id) ?? parts.set(id, part()).get(id) },
     fetch: async (path: string, o: any = {}) => { const body = o.body && JSON.parse(o.body); if (body?.changes) sent.push(body.changes); server.signals.push([path, !!o.signal]); const r = server.answer(path, body); return { ok: !r.error, status: r.status ?? (r.error ? 400 : 200), json: async () => r }; },
   });
-  return { sail: window.dailySail, ls: (k: string) => JSON.parse(ls.get("daily-sail-" + k) ?? "null"), sent, server };
+  return { sail: window.dailySail, el: (id: string) => parts.get(id) ?? parts.set(id, part()).get(id), ls: (k: string) => JSON.parse(ls.get("daily-sail-" + k) ?? "null"), sent, server };
 }
 const lap = (date: string, who = "knut") => ({ date, who, kind: "lap", ms: 90_000, track: Array.from({ length: 900 }, (_, i) => i) });
 
@@ -39,6 +39,13 @@ test("the phone keeps old laps without their tracks, and a hanging request ends"
   await new Promise((r) => db.collection("log").onSnapshot((s: any) => { if (!s.metadata.fromCache) r(0); }, () => {}));
   const kept = new Map<string, any>(p.ls("shared")); assert.equal(kept.get("2026-01-01-lap-knut").track, undefined); assert.equal(kept.get("2026-01-01-lap-knut").ms, 90_000); assert.equal(kept.get(today + "-lap-olga").track.length, 900);
   assert.ok(p.server.signals.every((s: any) => s[1]), "every request has an end");
+});
+
+test("what was sailed before anyone signed in goes along, and never over your own", async () => {
+  const p = phone({ log: [["2026-12-28-lap-me", lap("2026-12-28", "me")], ["2026-12-29-lap-me", lap("2026-12-29", "me")], ["2026-12-29-lap-olga", { ...lap("2026-12-29", "olga"), ms: 1 }], ["2026-12-27-x-knut", { date: "2026-12-27", who: "knut", kind: "x" }]] });
+  p.server.answer = () => ({ who: "olga" }); p.el("crewCode")!.value = "x"; await p.el("crew")!.onsubmit({ preventDefault() {} });
+  const queue = new Map<string, any>(p.ls("queue")); assert.deepEqual([...queue.keys()].sort(), ["2026-12-28-lap-olga", "2026-12-29-lap-olga"]);
+  assert.equal(queue.get("2026-12-28-lap-olga").who, "olga"); assert.equal(queue.get("2026-12-29-lap-olga").ms, 1); assert.equal(p.sail.me, "olga");
 });
 
 test("no two things on the page share a name", () => {

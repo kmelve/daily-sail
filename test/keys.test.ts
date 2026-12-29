@@ -1,10 +1,10 @@
-// Every action has a key, and the keys hold on a Norwegian keyboard as on an American one. Whether each key really does
-// something is tried in Chrome, in every place the walk goes (keyCheck and the Keys part of game/walk.js).
+// The few keys there are hold on a Norwegian keyboard as on an American one. Whether each one really does something, with
+// one sheet and with two, is tried in Chrome (the Keys part of game/walk.js).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { ALLOWED, keyOf } from "../game/keys.js";
+import { ALLOWED, HOLD, keyOf, LIST, PRESS } from "../game/keys.js";
 
 const press = (key: string, code: string, more = {}) => keyOf({ key, code, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...more } as any);
 
@@ -22,10 +22,14 @@ test("the browser's and VoiceOver's own keys are left alone", () => {
   for (const k of ["Tab", "F5", "Home", "PageDown", "Backspace", "Escape2", "Shift", "Dead"]) assert.equal(press(k, k), "", k);
 });
 
-test("the letters on the page are on every keyboard, and no two in one place are the same", () => {
-  const html = readFileSync(join(import.meta.dirname, "../web/index.html"), "utf8"), cut = (from: string, to: string) => html.slice(html.indexOf(from), html.indexOf(to, html.indexOf(from)));
-  const keys = (part: string) => [...part.matchAll(/data-press="([^"]+)"/g)].flatMap((m) => m[1].split(" ")), page = cut("<main>", "</footer>");
-  for (const k of keys(html)) assert.match(k, ALLOWED);
-  const places = { water: cut('<div id="hud">', '<div id="menu"'), pause: cut('<div id="paused"', '<div id="done"'), start: cut('<div id="menu"', '<div id="paused"') + page + ' data-press="v" data-press="f z"', done: cut('<div id="done"', "</section>") + page + ' data-press="f z"' };
-  for (const [name, part] of Object.entries(places)) { const all = keys(part); assert.ok(all.length > 5, name); assert.deepEqual(all.filter((k, i) => all.indexOf(k) !== i), [], name); }
+test("every sailing key is on every keyboard, does one thing, and is in the list", () => {
+  const all = [...Object.keys(HOLD), ...Object.keys(PRESS)], said = LIST.flatMap(([, rows]: any) => rows.flatMap((r: string[]) => r.slice(1))), shown: Record<string, string> = { ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", Escape: "Esc" };
+  assert.equal(new Set(all).size, all.length);
+  for (const k of all) { assert.match(k, ALLOWED); assert.ok(said.includes(shown[k] ?? (k.length === 1 ? k.toUpperCase() : k)), `${k} isn't in the list`); }
+  for (const what of ["left", "right", "out", "in", "jib-out", "jib-in"]) assert.ok(Object.values(HOLD).includes(what), what);
+});
+
+test("nothing on the page has a letter of its own", () => {
+  const html = readFileSync(join(import.meta.dirname, "../web/index.html"), "utf8");
+  for (const [, k] of html.matchAll(/data-press="([^"]+)"/g)) assert.match(k, /^(Enter|Escape)$/);
 });

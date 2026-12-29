@@ -30,7 +30,7 @@ for (const step of steps.split(',')) { const [k, v] = step.split(':')
   if (k === 'more') { await $('crewMore').onclick(); await tick(50); kept.code = $('crewNew').querySelector('strong')?.textContent; console.log('new code:', $('crewNew').textContent.replace(kept.code, 'XXXX-XXXX')) }
   if (k === 'here') { console.log('Safari: install shown', !$('install').hidden, '| form hidden', $('crew').hidden); $('crewHere').onclick(); console.log('after tap: install shown', !$('install').hidden, '| form hidden', $('crew').hidden) }
   if (k === 'joinfrom') { $('crewCode').value = JSON.parse(fs.readFileSync(v)).code; $('crew').onsubmit({ preventDefault() {} }); await tick(1200); console.log('say:', $('crewSay').textContent) }
-  if (k === 'who') { $('change').onclick(); $('who-' + v).onchange(); await tick(50) }
+  if (k === 'who') { $('who-' + v).onchange(); await tick(50) }
   if (k === 'out') { kept.cookie = ''; w.dispatchEvent(new w.Event('online')); await tick(500) }   // the phone forgot who it is
   if (k === 'remind') { $('remindHour').value = v; await $('remindOn').onclick(); await tick(50) }
   if (k === 'hour') { $('remindHour').value = v; $('remindHour').onchange(); await tick(300) }

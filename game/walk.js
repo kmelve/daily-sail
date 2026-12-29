@@ -92,7 +92,7 @@ const pressIt = (el) => { for (const type of ['pointerdown', 'pointerup']) el.di
 export async function walk({ only = '', n = Infinity } = {}) {
   const t = window.tour, bad = new Set(), saw = { panels: 0, questions: 0, wrong: 0 }; let places = 0, from = performance.now()
   const stage = $('stage'), page = document.body, wants = (part) => !only || only.split(',').includes(part)
-  const at = async (where, root = page) => { places++; for (const b of inspect(where, root)) bad.add(b); for (const b of t.keyCheck()) bad.add(`${where}: ${b}`); if (performance.now() - from > 60) { await rest(); from = performance.now() } }
+  const at = async (where, root = page) => { places++; for (const b of inspect(where, root)) bad.add(b); if (performance.now() - from > 60) { await rest(); from = performance.now() } }
   const openAll = async (where, root) => {   // one by one, then all together
     const list = [...root.querySelectorAll('details')].filter((d) => visible(d))
     for (const d of list) { d.open = true; saw.panels++; await at(`${where}, ${d.id ? '#' + d.id : words(d.querySelector('summary').textContent)} open`, d); d.open = false }
@@ -101,7 +101,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     for (const d of list) d.open = false
   }
   if (wants('start')) {
-    t.who(null); await at('Whose phone', page); t.who('knut')
+    t.who('me'); await at('Someone new', page); t.who('knut')
     for (const mode of ['learn', 'daily', 'real']) { t.show(mode); await at(`Start, ${mode}`); await openAll(`Start, ${mode}`, $('menu')) }
     for (const key of t.lessons) { t.pick(key); await at(`Start, ${key}`, stage) }
     for (let d = 0; d < 7; d++) { t.day(d); t.show('daily'); await at(`Start, daily course ${d + 1}`, stage) }
@@ -111,22 +111,30 @@ export async function walk({ only = '', n = Infinity } = {}) {
     for (let i = 0; i <= +$('hour').max; i++) { $('hour').value = i; $('hour').dispatchEvent(new Event('input')); await at(`Realistic, hour ${i + 1}`, stage) }
     t.show('learn'); $('openBook').click(); await at('Lesson book', $('book')); $('book').close()
   }
-  // Every action has a key: really press them, as typed in America and in Norway.
+  // The keys for sailing, really pressed, as typed in America and in Norway, with one sheet and with two.
   if (wants('keys')) {
-    const hit = (key, more = {}) => (document.activeElement ?? page).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more })), press = async (key, more) => { hit(key, more); await rest(40) }
+    const hit = (key, more = {}, type = 'keydown') => (document.activeElement ?? page).dispatchEvent(new KeyboardEvent(type, { key, bubbles: true, cancelable: true, ...more })), press = async (key, more) => { hit(key, more); hit(key, more, 'keyup'); await rest(40) }
     const must = (what, ok) => { places++; if (!ok) bad.add(`Keys: ${what} didn’t work`) }, open = () => document.querySelector('dialog[open]')?.id
-    document.activeElement?.blur(); t.show('learn')
-    await press('d'); must('D for the daily course', $('mode-daily').checked); await press('R', { shiftKey: true }); must('R for Realistic', $('mode-real').checked)
-    await press('d', { metaKey: true }); must('leaving Command and D alone', $('mode-real').checked)
-    t.hours(6); await press('ArrowRight'); must('the right arrow for the next hour', $('hour').value === '1'); await press('y'); must('Y for going out', $('verdict').textContent)
-    await press('l'); await press('b'); must('B for the lesson book', open() === 'book'); await press('7'); must('7 for lesson seven', !open() && $('kicker').textContent.includes('Lesson 7 '))
-    await press('b'); hit('1'); await press('2');   // in one go, because a slow machine can take longer than a person between the two
-    must('1 and 2 for lesson twelve', $('kicker').textContent.includes('Lesson 12 '))
-    for (const [land, more] of [['an American', { code: 'Slash' }], ['a Norwegian', { code: 'Minus' }]]) { await press('?', { shiftKey: true, ...more }); must(`? on ${land} keyboard`, open() === 'keys'); await at(`The list of keys, ${t.now()}`, $('keys')); $('keys').close() }
-    $('games').open = false; await press('a'); must('A for the small games', $('games').open); await press('a')
-    t.sail('real'); await press('p'); must('P for a pause', t.now() === 'paused'); await press('Escape'); must('Esc to sail on', t.now() === 'race')
-    await press('?', { shiftKey: true }); must('? on the water', t.now() === 'paused' && open() === 'keys'); await at('The list of keys, on the water', $('keys')); $('keys').close()
-    $('opt-letters').click(); await press('x'); must('turning the letters off', t.now() === 'paused'); $('opt-letters').click(); await press('x'); must('X for the dock', t.now() === 'menu')
+    // Holds some keys down, and says how far the tiller and the sheets went.
+    const go = (list, more = {}) => { for (const k of ['a', 'd', 'w', 's', 'i', 'k']) hit(k, {}, 'keyup'); const from = t.hold(0); for (const k of list) hit(k, more); const to = t.hold(0.15); for (const k of list) hit(k, more, 'keyup'); hit('Shift', {}, 'keyup'); return { tiller: Math.sign(to.tiller - from.tiller), main: Math.sign(Math.round((to.main - from.main) * 100)), jib: from.jib == null ? 0 : Math.sign(Math.round((to.jib - from.jib) * 100)) } }
+    const two = $('opt-two').checked, is = (got, tiller, main, jib) => got.tiller === tiller && got.main === main && got.jib === jib, half = () => { t.hold(0); go(['s', 'k'], { shiftKey: true }); go(['w']) }
+    for (const both of [false, true]) {
+      const name = both ? ' with two sheets' : ''; if ($('opt-two').checked !== both) $('opt-two').click(); t.sail('real'); document.activeElement?.blur(); half()
+      for (const [k, tiller, main] of [['ArrowLeft', -1, 0], ['a', -1, 0], ['ArrowRight', 1, 0], ['d', 1, 0], ['ArrowUp', 0, 1], ['w', 0, 1], ['ArrowDown', 0, -1], ['s', 0, -1]]) { for (let i = 0; i < 12; i++) t.hold(0.1); must(`${k}${name}`, is(go([k]), tiller, main, 0)) }
+      for (let i = 0; i < 12; i++) t.hold(0.1)
+      if (both) { must('I for the jib', is(go(['i']), 0, 0, 1)); must('K for the jib', is(go(['k']), 0, 0, -1)); must('W and K together', is(go(['w', 'k']), 0, 1, -1)); must('steering and the jib', is(go(['a', 'k']), -1, 0, -1)); for (let i = 0; i < 12; i++) t.hold(0.1); must('Shift and W for both', is(go(['W'], { shiftKey: true }), 0, 1, 1)); must('Shift and K for both', is(go(['K'], { shiftKey: true }), 0, -1, -1)) }
+      else { must('K with one sheet', is(go(['k']), 0, 0, 0)); must('steering and the sheet', is(go(['a', 's']), -1, -1, 0)) }
+      await at(`On the water with the keys beside them${name}`, $('hud'))
+      await press(' ', { code: 'Space' }); must(`Space${name}`, t.hold(0).called); await press('v'); must('V', t.now() === 'race'); await press('v')
+      await press('p'); must(`P for a pause${name}`, t.now() === 'paused'); await press('p'); await press('Escape')
+      if (t.now() !== 'race') t.state('race')
+      await press('p'); document.activeElement?.blur(); await press('Enter'); must('Enter to sail on', t.now() === 'race'); await press('r', { metaKey: true }); must('leaving Command and R alone', !t.hold(0).reef)
+    }
+    if ($('opt-two').checked !== two) $('opt-two').click()
+    for (const [land, more] of [['an American', { code: 'Slash' }], ['a Norwegian', { code: 'Minus' }]]) { t.sail('real'); await press('?', { shiftKey: true, ...more }); must(`? on ${land} keyboard`, t.now() === 'paused' && open() === 'keys'); await at('The list of keys', $('keys')); $('keys').close() }
+    t.show('learn'); document.activeElement?.blur(); for (const k of ['l', 'd', 'b', '1', 'q', 'x']) await press(k); must('leaving the other letters alone', t.now() === 'menu' && !open() && $('mode-learn').checked)
+    t.sail('real'); t.state('paused'); $('opt-letters').click(); await press('p'); must('turning the letters off', t.now() === 'paused'); $('opt-letters').click(); await press('p'); must('and on again', t.now() === 'race'); t.state('menu')
+    t.open('quiz'); await press('2'); must('2 for the second answer', $('playKeys').querySelector('.main')); $('play').close()
     t.open('parts'); await press('ArrowDown'); must('an arrow for the first part', $('playArt').querySelector('.aim') || $('playKeys').querySelector('.choices')); $('play').close()
     t.tie(t.knots[0], false); const first = $('playCount').textContent; for (let i = 0; i < 90 && $('playCount').textContent === first; i++) await press('ArrowRight'); must('the right arrow along the rope', $('playCount').textContent !== first); $('play').close()
   }

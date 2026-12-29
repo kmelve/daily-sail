@@ -310,15 +310,11 @@ footer{border-top:1px solid var(--rule);padding:18px max(16px,5vw,var(--sr)) cal
 #bookList{display:grid;gap:18px}#bookList h3{margin:0 0 4px}#bookList li{border-top:1px solid color-mix(in srgb,var(--soft) 40%,transparent)}
 #bookList button{border:0;border-radius:0;width:100%;text-align:start;display:grid;grid-template-columns:26px minmax(0,1fr);gap:2px 10px;padding:10px 0;font-weight:600}
 #bookList button svg{width:22px;height:22px;grid-row:span 2}#bookList button small{grid-column:2;font-weight:400;font-size:15px;line-height:1.35;color:var(--soft)}
-/* The key beside a button, on a computer. keys.js sets data-tag, and never on a phone. */
-[data-tag]:not(summary,#pause,#mini,#which,#tiller,#sheet,#bookList button,svg,canvas)::after,summary[data-tag]::before{content:attr(data-tag);display:inline-grid;place-items:center;min-width:20px;height:20px;margin:0 0 0 8px;padding:0 4px;border:1.5px solid currentColor;border-radius:5px;font:600 12px/1 Barlow,Arial,sans-serif;opacity:.6;transform:none;width:auto;text-decoration:none;vertical-align:1px}
-summary[data-tag]::before{order:1;margin-inline-start:auto;flex:none}summary[data-tag]::after{order:2}summary[data-tag] small{margin-inline-start:0}
-fieldset span[data-tag]{grid-auto-flow:column;align-content:center;justify-content:center}#acts button[data-tag]{grid-template-columns:auto auto;column-gap:4px}#acts button[data-tag] small{grid-column:1/-1;grid-row:2}
-#rest>button[data-tag]>span{margin-inline-start:auto}
-#keys dl div{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-top:1px solid color-mix(in srgb,var(--soft) 40%,transparent)}#keys dl{gap:0}#keys dd{margin:0;white-space:nowrap;font-weight:600}#keys kbd{font:600 14px/1 Barlow,Arial,sans-serif;display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 6px;border:1.5px solid var(--soft);border-radius:6px;margin-inline-start:5px}
+/* The keys for sailing, on a computer: small, quiet, and gone once you've used them a few times (keys.js). */
+[data-tag]::after{content:attr(data-tag);margin-inline-start:7px;font:600 12px/1 Barlow,Arial,sans-serif;letter-spacing:.04em;opacity:.55;white-space:nowrap}#tiller[data-tag]::after{position:absolute;inset:7px 0 auto;margin:0;text-align:center}
+#keys dl div{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-top:1px solid color-mix(in srgb,var(--soft) 40%,transparent)}#keys dl{gap:0;margin:0}#keysList{display:grid;gap:14px}#keys h3{margin:0 0 4px}#keys dd{margin:0;white-space:nowrap;font-weight:600}#keys kbd{font:600 14px/1 Barlow,Arial,sans-serif;display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 6px;border:1.5px solid var(--soft);border-radius:6px;margin-inline-start:5px}
 .desk{display:none!important}@media(hover:hover) and (pointer:fine){.desk{display:flex!important}}#allKeys{justify-self:start;align-items:center}
 /* A row of choices has no room for a key beside the word, so it sits on the corner. */
-fieldset:not(#x) label{position:relative}fieldset:not(#x) span[data-tag]::after{position:absolute;right:-5px;top:-8px;margin:0;opacity:1;background:var(--panel);color:var(--soft)}
 /* Somewhere else than Richmond. */
 #drill{grid-template-columns:minmax(0,1fr) auto;align-items:baseline;column-gap:12px}#drill>:not(#title,#whereGo){grid-column:1/-1}#title:has(+[hidden]){grid-column:1/-1}#whereGo{font-size:15px;margin:0;padding-inline:0}
 #whereForm{display:grid;gap:6px}#whereForm label{font-weight:600}#whereForm .row{flex-wrap:nowrap}#whereName{flex:1;min-width:0;font:500 17px/1 Barlow,Arial,sans-serif;padding:12px;border-radius:8px;border:1.5px solid var(--landsoft);background:var(--panel);color:var(--ink)}
