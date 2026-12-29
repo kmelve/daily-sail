@@ -64,6 +64,7 @@
       <p>Two minutes a day on the water. Lessons, a new course every day, and today’s real wind.</p>
     </div>
     <div id="ready" hidden>
+      <button id="tally" type="button"><span class="fairway" aria-hidden="true"></span><b id="tallyNow"></b><span id="tallyDays"></span></button>
       <fieldset id="modes">
         <legend class="unseen">What do you want to sail?</legend>
         <label><input type="radio" name="mode" id="mode-learn" value="learn"><span>Lessons</span></label>
@@ -124,6 +125,7 @@
   <div id="done" class="sheet" hidden>
     <h2 id="result"></h2>
     <p id="score" role="img"></p>
+    <div id="earned" hidden><span id="earnedWay" class="fairway" aria-hidden="true"></span><p><b id="earnedNow"></b> <span id="earnedWord"></span></p></div>
     <p id="versus" hidden></p>
     <p id="line"></p>
     <div class="row go"><button id="next" data-press="Enter" type="button" class="main"></button><button id="again" data-press="Enter" type="button">Sail it again</button><button id="book2" type="button">All lessons</button><button id="ashore" data-press="Escape" type="button">Back to the dock</button></div>
@@ -201,6 +203,15 @@
   <div class="row"><button id="whereNear" type="button">Near me</button><button id="whereHome" type="button">Richmond, where your class sails</button></div>
   <p class="small">“Near me” asks your phone where it is, and rounds that to about 6 miles right away. Only the rounded place goes to our server, to get the wind and the tide. It isn’t kept with your name or in your log.</p>
   <p class="small">The shore is from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, wind, tide and current from <a href="https://open-meteo.com/">Open-Meteo</a>, and place names from <a href="https://www.geonames.org/">GeoNames</a>. The shore can be 100 meters or more off, depths and marks are missing, and the current is a rough estimate. Not for navigation.</p>
+</dialog>
+<dialog id="points" tabindex="-1" aria-labelledby="pointsTitle">
+  <header><strong id="pointsTitle">Points</strong><button id="pointsClose" type="button">Close</button></header>
+  <span id="pointsWay" class="fairway" aria-hidden="true"></span>
+  <p id="pointsNow"></p>
+  <dl id="pointsToday"></dl>
+  <fieldset id="goals"></fieldset>
+  <dl id="pointsAll"></dl>
+  <p class="small">A new lesson gives 20 points and an old one 10. A lap gives 15 to 25, with 5 for each pennant. Small games give 5 to 10, and something off the screen gives 10. One missed day in seven keeps your days in a row.</p>
 </dialog>
 <dialog id="book" tabindex="-1" aria-labelledby="bookTitle">
   <header><strong id="bookTitle">All lessons</strong><span id="bookCount"></span><button id="bookClose" type="button">Close</button></header>

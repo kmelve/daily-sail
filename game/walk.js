@@ -109,6 +109,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     for (const kn of [0, 8, 17, 34]) for (const yes of ['wouldGo', 'wouldStay']) { t.wind(kn); await at(`Realistic, ${kn} knots`, stage); $(yes).click(); await at(`Realistic, ${kn} knots, ${yes}`, stage) }
     t.hours(6); await at('Realistic, a whole day'); await openAll('Realistic, a whole day', $('menu'))
     for (let i = 0; i <= +$('hour').max; i++) { $('hour').value = i; $('hour').dispatchEvent(new Event('input')); await at(`Realistic, hour ${i + 1}`, stage) }
+    t.points(); $('tally').click(); await at('Points', $('points')); for (const g of $('points').querySelectorAll('input')) { g.click(); await at('Points, another goal', $('points')) } $('points').close(); await at('Start, with points', stage)
     t.show('learn'); $('openBook').click(); await at('Lesson book', $('book')); $('book').close()
   }
   // The keys for sailing, really pressed, as typed in America and in Norway, with one sheet and with two.

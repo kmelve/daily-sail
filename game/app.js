@@ -13,6 +13,7 @@ import { createGames, GAMES, gameOfDay, knotOfDay, TIES } from './games.js'
 import { KNOTS } from './knots.js'
 import { createSound } from './sound.js'
 import { createKeys, HOLD, LIST, plain, PRESS } from './keys.js'
+import * as P from './points.js'
 import { IDEAS, KINDS, LONGER, QUESTIONS } from './ideas.js'
 
 const $ = (id) => document.getElementById(id)
@@ -101,15 +102,25 @@ repaint()
 const log = new Map(store.get('log', []))
 let queue = new Map(store.get('queue', [])), db = null, canSave = 'waiting', flushing = false
 const entries = () => [...log.values()]
-const doneBy = (date, name) => entries().some((e) => e.date === date && (e.who === name || e.who === 'both')), doneOn = (date) => entries().some((e) => e.date === date)
+const doneBy = (date, name) => entries().some((e) => e.date === date && !P.aside(e) && (e.who === name || e.who === 'both'))
+// Whoever else is in the log. Nobody, until someone joins.
+const mates = () => who === 'me' ? [] : [...new Set(entries().map((e) => e.who))].filter((n) => n !== 'both' && n !== 'me' && n !== who)
 
+// Gives back how many points came with it. Something you did better a second time today only adds the difference.
 function save(id, entry) {
+  const before = who ? P.tally(entries(), who, today) : null
   if (entry) log.set(id, entry); else log.delete(id)
   queue.set(id, entry)
   keep()
   renderLog(); renderPicks()
   flush()
+  if (!before) return 0
+  const now = P.tally(entries(), who, today)
+  if (now.reached && !before.reached) setTimeout(() => sound.play('goal'), entry?.kind === 'lap' || entry?.kind === 'real' || entry?.kind === 'lesson' ? 1100 : 300)
+  return now.today - before.today
 }
+const inARow = () => P.streak(entries(), today)
+
 // What waits goes first, so it still fits if the phone's storage for the app runs full. A lap's track is only for racing
 // it the same day, and it is by far the biggest part, so older ones stay in the shared log and not on the phone.
 function keep() {
@@ -169,21 +180,52 @@ function renderSaving() {
   }[canSave]
 }
 
-/* A streak forgives one missed day in any seven. */
-function streak() {
-  let n = 0, missed = 99, day = today
-  const has = doneOn
-  if (!has(day)) day = shift(day, -1)
-  for (let i = 0; i < 1000; i++, day = shift(day, -1)) {
-    missed++
-    if (has(day)) n++
-    else if (missed >= 7 && has(shift(day, -1))) missed = 0
-    else break
-  }
-  return n
+/* Points for the day. A small boat sails to the buoy, which is the goal you picked. */
+function fairway(box, t) {
+  const at = Math.min(1, t.today / t.goal)
+  if (!box.firstChild) box.innerHTML = '<svg class="sea" viewBox="0 0 120 8" preserveAspectRatio="none"><path d="M0 4q5-4 10 0t10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0"/></svg><svg class="tiny" viewBox="0 0 26 26"><path class="s" d="M12 2v15H3Q9 11 12 2Z"/><path class="s j" d="M14 5v12h7Q19 9 14 5Z"/><path class="b" d="M2 19h22q-2 5-6 5H8q-4 0-6-5Z"/></svg><svg class="buoy" viewBox="0 0 20 26"><path class="f" d="M10 1v11l9-5.5Z"/><path class="p" d="M10 1v14"/><path class="b" d="M4 24 7 13h6l3 11Z"/></svg>'
+  box.style.setProperty('--at', at); box.classList.toggle('there', t.reached)
+}
+const days = (n) => n === 1 ? '1 day' : `${n} days`
+function renderTally() {
+  const t = P.tally(entries(), who, today), n = inARow()
+  fairway($('tally').querySelector('.fairway'), t)
+  $('tallyNow').textContent = t.reached ? `${t.today} points` : `${t.today} of ${t.goal}`
+  $('tallyDays').textContent = days(n); $('tallyDays').hidden = !n
+  $('tally').setAttribute('aria-label', `${t.today} of ${t.goal} points today${t.reached ? ', goal reached' : ''}. ${n ? `${days(n)} in a row. ` : ''}Points and your goal`)
+}
+const WHAT = (e) => e.kind === 'lap' ? 'Daily course' : e.kind === 'real' ? 'Realistic' : e.kind === 'lesson' ? `Lesson: ${(LESSONS.find((l) => l.key === e.lesson)?.title ?? 'one').toLowerCase()}` : e.kind === 'game' ? GAMES.find((g) => g.key === e.game)?.name ?? 'Small game' : IDEAS.find((i) => i.id === e.idea)?.name ?? 'Off the screen'
+function renderPoints() {
+  const list = entries(), t = P.tally(list, who, today), mate = who === 'both' ? null : mates()[0], row = (a, b) => el('div', {}, el('dt', { textContent: a }), el('dd', { textContent: b }))
+  fairway($('pointsWay'), t)
+  $('pointsNow').textContent = t.reached ? `${t.today} points today. That’s your goal.` : `${t.today} of ${t.goal} points today.`
+  const mine = P.counted(list, who).filter((c) => c.e.date === today)
+  $('pointsToday').replaceChildren(...mine.map(({ e, points }) => row(WHAT(e), `${points}`))); $('pointsToday').hidden = !mine.length
+  $('goals').replaceChildren(el('legend', { textContent: 'Your goal for a day' }), ...P.GOALS.map((g) => {
+    const input = el('input', { type: 'radio', name: 'goal', id: 'goal-' + g.key, checked: g.points === t.goal })
+    input.onchange = () => { save(`${today}-goal-${who}`, { date: today, kind: 'goal', who, points: g.points }); renderPoints(); $('goal-' + g.key).focus({ preventScroll: true }) }
+    return el('label', {}, input, el('span', {}, el('b', { textContent: g.name }), el('small', { textContent: `${g.points} points, about ${g.min} minutes` })))
+  }))
+  const theirs = mate && P.tally(list, mate, today)
+  $('pointsAll').replaceChildren(row('This week', theirs ? `You ${t.week}, ${NAMES[mate]} ${theirs.week}` : `${t.week}`), row('All together', theirs ? `You ${t.all}, ${NAMES[mate]} ${theirs.all}` : `${t.all}`), row('Days in a row', `${inARow()}`))
+}
+$('tally').onclick = () => { renderPoints(); $('points').showModal(); $('points').focus({ preventScroll: true }) }
+$('pointsClose').onclick = () => $('points').close()
+// The end of a sail: the points count up, and the little boat sails on.
+let counting = 0
+function earn(got) {
+  const t = P.tally(entries(), who, today), n = inARow(), box = $('earnedWay'); clearInterval(counting)
+  $('earned').hidden = false
+  fairway(box, { ...t, today: t.today - got, reached: t.today - got >= t.goal })
+  const said = got ? t.reached && t.today - got < t.goal ? `That’s your goal for today. ${n > 1 ? `${days(n)} in a row.` : 'See you tomorrow.'}` : t.reached ? `${t.today} today, past your goal.` : `${t.today} of ${t.goal} today.` : 'You had the points for this one already. A better result adds more.'
+  $('earnedWord').textContent = said
+  const show = (v) => { $('earnedNow').textContent = got ? `+${v} points` : `${t.today} points today` }, end = () => { clearInterval(counting); show(got); fairway(box, t) }
+  if (calm || walks || !got) return end()
+  let v = 0; show(0); setTimeout(() => fairway(box, t), 350)
+  counting = setInterval(() => { v++; show(v); if (v % 5 === 0) sound.play('count'); if (v >= got) end() }, Math.max(18, 800 / got))
 }
 function renderLog() {
-  const n = streak(), alone = who === 'me', k = doneBy(today, alone ? 'me' : 'knut'), o = !alone && doneBy(today, 'olga')
+  const n = inARow(), alone = who === 'me', k = doneBy(today, alone ? 'me' : 'knut'), o = !alone && doneBy(today, 'olga')
   $('streak').textContent = n === 0 ? 'Day one is waiting' : n === 1 ? 'One day on the log' : `${n} days on the log`
   $('streakNote').textContent = alone && k ? 'You’re done for today.' : k && o ? 'You’ve both sailed today.' : k ? 'Knut’s done for today. Olga’s dot is open.' : o ? 'Olga’s done for today. Knut’s dot is open.'
     : 'Anything counts: a lap, a knot, a call on the wind. One missed day a week is shore leave and keeps the run alive.'
@@ -196,7 +238,7 @@ function renderLog() {
   box.setAttribute('aria-label', 'Last 14 days. ' + (said.join(', ') || 'Nothing logged yet.'))
   $('whose').hidden = $('who').hidden = alone
   if (!alone) for (const p of ['knut', 'olga', 'both']) { $('who-' + p).checked = p === who; $('who-' + p).closest('label').hidden = !!app?.me && p !== app.me && p !== 'both' }
-  renderSaving(); renderGames()
+  renderSaving(); renderGames(); renderTally()
 }
 
 /* One thing off the screen, picked by the date. The kind changes from day to day. */
@@ -219,6 +261,7 @@ function renderPicks() {
     const b = el('button', { type: 'button', id: 'tick-' + name, textContent: alone ? (on ? 'Done' : 'I did it') : on ? `${NAMES[name]} did it` : NAMES[name] })
     b.setAttribute('aria-pressed', String(on))
     b.setAttribute('aria-label', `${NAMES[name]} did ${idea.name}`)
+    if (on && alone) b.textContent = 'Done, 10 points'
     b.onclick = () => save(id, on ? null : { date: today, kind: idea.kind, who: name, idea: idea.id })
     ticks.append(b)
   }
@@ -247,7 +290,7 @@ const games = createGames({
   },
   save(key, score, of, ms) {
     const before = gameLog(key, who)
-    if (who && (!before || score / of > before.score / before.of)) save(`${today}-game-${key}-${who}`, { date: today, kind: 'game', who, game: key, score, of, ms })
+    return who && (!before || score / of > before.score / before.of) ? save(`${today}-game-${key}-${who}`, { date: today, kind: 'game', who, game: key, score, of, ms }) : 0
   },
   closed: () => { renderGames() }, hear: (name) => sound.play(name),
 })
@@ -732,7 +775,7 @@ function finish() {
     $('versus').hidden = true
     $('result').textContent = course.learned
     $('line').textContent = `On the real boat: ${course.real}`
-    save(`${today}-lesson-${course.key}-${who}`, { date: today, kind: 'lesson', who, lesson: course.key, ms })
+    earn(save(`${today}-lesson-${course.key}-${who}`, { date: today, kind: 'lesson', who, lesson: course.key, ms }))
     const left = LESSONS.filter((l) => !doneLessons().has(l.key)).length, key = nextLesson(course.key)
     $('next').textContent = left ? `Next: ${lessonOf(key).title.toLowerCase()}` : 'Sail in realistic conditions'
     ask()
@@ -758,12 +801,14 @@ function finish() {
   $('versus').hidden = !race
   $('versus').textContent = !race ? '' : gap === 0 ? `Dead heat with ${race.name}.` : `${Math.abs(gap)} ${Math.abs(gap) === 1 ? 'second' : 'seconds'} ${gap < 0 ? 'ahead of' : 'behind'} ${race.name}.${course.wager ? ' ' + course.wager : ''}`
   if (course.real) {
-    save(`${today}-real-${who}`, { date: today, kind: 'real', who, ms, par, pennants: n, trim, kn: course.hour.kn, from: course.from, flow: Math.round(course.water.v * 10) / 10, ...two })
+    // The best one of the day stays, like the daily course.
+    const old = log.get(`${today}-real-${who}`), entry = { date: today, kind: 'real', who, ms, par, pennants: n, trim, kn: course.hour.kn, from: course.from, flow: Math.round(course.water.v * 10) / 10, ...two }
+    earn(!old || n > (old.pennants ?? 0) || (n === old.pennants && ms < old.ms) ? save(`${today}-real-${who}`, entry) : 0)
     $('detail').textContent = bits.filter(Boolean).join(' '); ask(); $('copy').textContent = 'Copy result'
     return
   }
   const before = lap(who)
-  if (!before || ms < before.ms) save(lapId(who), { date: today, kind: 'lap', who, ms, par, pennants: n, trim, tacks: boat.tacks, called: boat.called, ...two, track: record })
+  earn(!before || ms < before.ms ? save(lapId(who), { date: today, kind: 'lap', who, ms, par, pennants: n, trim, tacks: boat.tacks, called: boat.called, ...two, track: record }) : 0)
   ask()
   $('copy').textContent = 'Copy result'
 }
@@ -1266,6 +1311,7 @@ if (walks) {
       setState('menu'); mode = 'real'
       useForecast({ source: 'Open-Meteo', at: now, alerts: [], hours: Array.from({ length: 12 }, (_, i) => ({ t: t0 + i * 36e5, kn: 9 + i % 5, gust: 15, from: 290, miles: 6, words: 'Partly cloudy' })), ...(sea ? { level: list(34, (i) => ({ m: Math.sin(i / 2) * 1.6 })), current: list(34, (i) => ({ kn: Math.abs(Math.sin(i / 2)), to: 120 })) } : {}) })
     },
+    points() { const put = (kind, name, more) => log.set(`${today}-${kind}-${name}`, { date: today, kind, who: name, ...more }); for (const p of ['knut', 'olga']) { put('lap', p, { pennants: 3, ms: 9e4 }); put('real', p, { pennants: 2, ms: 9e4 }); for (const g of GAMES) log.set(`${today}-game-${g.key}-${p}`, { date: today, kind: 'game', who: p, game: g.key, score: 1, of: 1 }) } for (let i = 1; i < 130; i++) log.set(`${shift(today, -i)}-lap-knut`, { date: shift(today, -i), kind: 'lap', who: 'knut', pennants: 3, ms: 9e4 }); renderLog() },
     where(list) { openWhere(); if (list) $('whereList').replaceChildren(...list.map(placeRow)) }, home() { goHome(); set('real') },
     done(key, n) { go(key); setCourse(); stageCourse = course; place0(); boat.t = 252; boat.tacks = 3; asked = n; finish() },
     ...games.tour(),

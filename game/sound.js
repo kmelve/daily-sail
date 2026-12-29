@@ -80,6 +80,7 @@ export function makeSounds(ctx) {
         mark: () => bell(0), done: () => { bell(0); bell(0.24, 0.9) },
         right: () => { tone(659, 0, 0.22, 0.24, 'triangle'); tone(988, 0.1, 0.4, 0.25, 'triangle') },
         wrong: () => { tone(330, 0, 0.15, 0.3, 'triangle', 262); tone(277, 0.13, 0.22, 0.3, 'triangle', 220); puff(700, 0, 0.04, 0.4); puff(620, 0.13, 0.04, 0.36) },
+        count: () => tone(1175, 0, 0.09, 0.1, 'triangle'), goal: () => { for (const [i, f] of [523, 659, 784, 1047].entries()) tone(f, 0.11 * i, 0.34 + 0.12 * i, 0.22, 'triangle'); bell(0.46, 0.7) },   // the goal of the day
         step: () => tone(784, 0, 0.3, 0.24, 'triangle'),
         click: () => { const f = 2300 + Math.random() * 500; puff(f, 0, 0.026, 1.5, 3, 0.001); puff(f * 0.5, 0.012, 0.03, 0.8, 2, 0.001) },   // a winch, hauling in
         rope: () => puff(1000, 0, 0.13, 0.32, 0.8, 0.03),                                                                                  // the sheet running out

@@ -99,12 +99,11 @@ export function createGames(api) {
     const ms = Math.round(performance.now() - began), mate = api.rival(game)
     count.textContent = ''
     ask.textContent = score === of ? 'All of them' : `${score} of ${of}`
-    const lines = [extra]
+    const got = api.save(game, score, of, ms), lines = [got > 0 ? `+${got} points.` : '', extra]
     if (missed.length) lines.push(`Worth another look: ${[...new Set(missed)].join(', ')}`.replace(/([^?”])$/, '$1.'))
     if (mate) lines.push(game === 'tie' ? `${mate.name} has tied one today too.` : `${mate.name} got ${mate.score} of ${mate.of} today.`)
     lines.push(api.who() ? 'It’s in the log for today.' : 'Say whose phone this is at the top of the page, and it counts for the day.')
     art.append(el('div', { className: 'sum' }, ...lines.filter(Boolean).map((text) => el('p', { textContent: text }))))
-    api.save(game, score, of, ms)
     const rest = el('div', { className: 'row' }, button('Another game', chooseGame), button('Done', () => box.close()))
     const main = again ?? button('Play again', () => open(game), 'main')
     keys.append(main, rest); main.focus({ preventScroll: true })

@@ -131,6 +131,15 @@ How a change goes live is in the README.
 - Play in Silent Mode is a switch of its own, off until they turn it on, and only where the phone has `navigator.audioSession`. It asks for the `playback` kind, which stops their music, so the game asks for it only when a sound is due and goes back to `ambient` when it sleeps.
 - After a change, run `tools/sound-check.mjs`. It plays every sound into numbers: a trimmed boat shows no beats, a fluttering edge shows about ten a second, and nothing goes over 0 dB. It can't say whether it sounds good. That takes ears.
 
+## Points
+
+- Points say what you did today. They never judge: no lives, no guilt, no nagging, nothing to buy, and nothing is locked.
+- They're counted from the log, in `game/points.js`, by the app and by what Claude reads. Nothing is stored beside the log, so old laps count, both phones agree, and one thing can't count twice.
+- One missed day in any seven keeps the days in a row. Travel days count too: a small game or something off the screen is enough.
+- Each picks a goal for the day. It can change at any time, on any phone.
+- The finish counts the points up. With reduced motion they just stand there, and the sound follows the sound switch.
+- Someone in the water is never a joke, and neither is anything else about safety.
+
 ## The daily reminder
 
 - Off until someone turns it on, on that phone, at an hour they pick. Turning it off takes one tap, right beside.
