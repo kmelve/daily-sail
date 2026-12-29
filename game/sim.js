@@ -226,6 +226,8 @@ export function step(b, course, { tiller = 0, sheet = 0.4, jib = null }, dt) {
   if (b.backed) target = b.hove ? 1.1 : Math.min(target, 2)
   if (b.risk) target *= b.risk.broach ? 0.25 : b.t < b.risk.scramble ? 0.55 : 1
   b.v += (target - b.v) * (1 - Math.exp(-dt / (target > b.v ? 3.2 : course.harbor ? 8 : 4.6))) + shove * dt
+  // Nearly stopped at a dock, the rudder can row her on like a fish's tail.
+  if (course.harbor) { if (b.v < 1.2 && b.v > -0.6) b.v += Math.min(1.2 * dt, Math.abs(tiller - (b.oar ?? tiller)) * 0.16); b.oar = tiller }
   const m = b.v * KN * PACE * dt
   b.x += Math.sin(b.h * rad) * m
   b.z += Math.cos(b.h * rad) * m
@@ -284,7 +286,9 @@ export function step(b, course, { tiller = 0, sheet = 0.4, jib = null }, dt) {
   }
   if (course.steps) return walk(b, course, dt, { tiller, sheet })
   const mark = b.risk?.rescue ? null : course.marks[b.next]   // someone in the water comes before any mark
-  if (mark && Math.hypot(mark.x - b.x, mark.z - b.z) < ROUND) {
+  // The last one in a harbor is a berth: you're there when you lie alongside.
+  const there = mark && Math.hypot(mark.x - b.x, mark.z - b.z) < (course.berth && b.next === course.marks.length - 1 ? 24 : mark.r ?? ROUND)
+  if (there && (!course.berth || b.next < course.marks.length - 1 || b.along > 0.8)) {
     b.next++
     b.done = b.next === course.marks.length
     b.events.push(b.done ? 'finish' : 'mark')

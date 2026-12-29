@@ -54,6 +54,11 @@ export function touch(b, course, dt) {
       b.knocks = (b.knocks ?? 0) + 1; b.knockedUntil = b.t + 3; b.hardest = Math.max(b.hardest ?? 0, into); b.events.push('knock'); b.v *= Math.abs(head) > 0.6 ? -0.25 : 0.4
     } else b.v *= 1 - head * head * Math.min(1, dt * 12)
     if (!felt) b.v *= Math.exp(-dt * 0.8)   // fenders rub
+    // Nearly there and nearly still: the crew takes hold of the dock and pulls her in beside it.
+    if (!felt && w.kind !== 'rock' && w.kind !== 'quay' && Math.abs(b.v) < 1) {
+      const way = Math.atan2(w.dx, w.dz) / rad, off = turned(way - b.h), least = Math.abs(off) > 90 ? turned(off + 180) : off
+      if (Math.abs(least) < 48) b.h = turned(b.h + clamp(least, -16 * dt, 16 * dt))
+    }
     felt = true
   }
   // Alongside: the middle and both ends close to one dock, and hardly moving.
