@@ -35,6 +35,10 @@ A preview keeps its own log, under `preview/` in the store, so it never touches 
 - A preview's timer is off, and a preview has its own key and its own list of phones, so it can't reach a real phone.
 - If the store loses that file, everyone turns the reminder on again. Nothing else is lost.
 
+## Limits on calls
+
+`agent/lib/limit.ts` counts calls per address and per signed-in person, in the server's memory, for ten minutes at a time: ten codes typed, and more for the rest. Over that, the server answers 429 and the game goes on: entries wait on the phone, the last wind stays, and the lessons need no server at all. Each server that Vercel runs has its own count, so this stops a loop or a script. Against a flood, add a rate limit rule in Vercel's firewall, which costs $0.50 per million allowed calls, and a spending limit for the account.
+
 ## On your own computer
 
 ```sh

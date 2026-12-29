@@ -115,7 +115,7 @@ $('crew').onsubmit = async (e) => {
     write('queue', [...new Map([...read('log', []), ...read('queue', [])])].filter(([id, e]) => mine(id) && !(e?.kind === 'lap' && !e.track)))   // a lap without its track was saved before
     setMe(who); location.reload()
   } catch (err) {
-    say.textContent = err.code === 'wrong_code' ? 'That code isn’t right, or it was used already. A phone or computer that’s signed in as you can make a new one, under Phones and Claude.' : navigator.onLine === false ? 'You need a connection to enter the code.' : 'That didn’t go through. Try again in a minute.'
+    say.textContent = err.code === 'slow_down' ? 'That was a lot of tries. Wait ten minutes, then type it again.' : err.code === 'wrong_code' ? 'That code isn’t right, or it was used already. A phone or computer that’s signed in as you can make a new one, under Phones and Claude.' : navigator.onLine === false ? 'You need a connection to enter the code.' : 'That didn’t go through. Try again in a minute.'
   }
   go.disabled = false
 }
