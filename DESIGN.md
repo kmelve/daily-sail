@@ -149,6 +149,13 @@ How a change goes live is in the README.
 - Only sources whose terms let an app show their boats are used (`sourceOf` in `agent/lib/boats.ts`), each with its credit under Pause and on the water. A new source stays out until somebody has read its terms.
 - The page always says which kind you're looking at, that not every boat is shown, and that it's never for navigation. No answer means made-up boats only, and it says so.
 
+## Docks and harbors
+
+- `dock.js` knows what a dock does to a boat, and nothing about where docks are. A wall is a line with a width, and its kind: pontoon, pier, quay, rock, or an entrance light.
+- Up to about 1 knot straight into a dock is what fenders are for. Faster counts as a bump and takes most of your speed. No gore, no broken boats: it's a repair, and you try again.
+- Close to a dock the chart comes in and the boats shrink to their real size, so what you see is what you'd touch. 3D has always been at real size.
+- Practice comes in four lessons, in the order a keelboat course teaches it: a mooring, coming alongside, leaving, and an entrance with a ferry on its way out. Nothing here has a button or a key of its own: you do it all with the sheet and the tiller.
+
 ## The pelican
 
 - It's ours: drawn in `pelican.js` in the app's own line and colors, and not a likeness of any known pelican. Its name stands in one place.

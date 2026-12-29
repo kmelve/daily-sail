@@ -3,6 +3,7 @@
 // degrees. The wind blows from about north, the "12 o'clock" of the clock-face model.
 
 import { seaFor, waveAt } from './sea.js'
+import { touch, blown, tie } from './dock.js'
 
 export const PACE = 1.7            // the world runs a little faster than real life
 const KN = 0.514444
@@ -190,6 +191,7 @@ export function step(b, course, { tiller = 0, sheet = 0.4, jib = null }, dt) {
   const flow = clamp(b.v / 4, -0.42, 1.15)
   let rate = -tiller * 27 * flow
   if (b.a < 40 && b.v < 0.8) rate += -Math.sign(b.twa || 1) * 1.6   // the wind pushes a stalled bow away
+  else if (course.harbor && b.a < 86 && b.v < 0.8) rate += -Math.sign(b.twa || 1) * 2.4   // and on, until she lies side to it
   const tilt = Math.abs(b.heel ?? 0)
   if (course.strong && tilt > 18) rate += Math.sign(b.twa) * (tilt - 18) * 0.75 * Math.max(0, flow)   // weather helm
 
@@ -223,15 +225,17 @@ export function step(b, course, { tiller = 0, sheet = 0.4, jib = null }, dt) {
   if (course.strong && tilt > 20) target *= Math.max(0.55, 1 - (tilt - 20) * 0.02)
   if (b.backed) target = b.hove ? 1.1 : Math.min(target, 2)
   if (b.risk) target *= b.risk.broach ? 0.25 : b.t < b.risk.scramble ? 0.55 : 1
-  b.v += (target - b.v) * (1 - Math.exp(-dt / (target > b.v ? 3.2 : 4.6))) + shove * dt
+  b.v += (target - b.v) * (1 - Math.exp(-dt / (target > b.v ? 3.2 : course.harbor ? 8 : 4.6))) + shove * dt
   const m = b.v * KN * PACE * dt
   b.x += Math.sin(b.h * rad) * m
   b.z += Math.cos(b.h * rad) * m
   // The current carries the boat whichever way it points.
   b.drift = course.current ? course.current(b.x, b.z) : [0, 0]
+  if (course.harbor) { const w = blown(b); b.drift = [b.drift[0] + w[0], b.drift[1] + w[1]] }
   b.x += b.drift[0] * KN * PACE * dt
   b.z += b.drift[1] * KN * PACE * dt
   for (const o of b.others) { o.x += (Math.sin(o.h * rad) * o.v + (o.floats ? b.drift[0] : 0)) * KN * PACE * dt; o.z += (Math.cos(o.h * rad) * o.v + (o.floats ? b.drift[1] : 0)) * KN * PACE * dt }
+  if (b.tied) tie(b, dt); else if (course.yard) touch(b, course, dt)
   // The bow and the stern count too, so no part of the boat lies on the land you see.
   const ends = 3.9 * Math.sin(b.h * rad), endz = 3.9 * Math.cos(b.h * rad)
   if (course.blocked && (course.blocked(b.x, b.z) || course.blocked(b.x + ends, b.z + endz) || course.blocked(b.x - ends, b.z - endz))) aground(b, course)
@@ -367,7 +371,7 @@ export function rescueTip(b) {
 
 // A lesson is a list of steps, one thing at a time. ok() has to stay true for `hold` seconds.
 // fail() gives a reason, and the step starts over from where it began.
-export const KEEP = ['x', 'z', 'h', 'v', 'side', 'boom', 'heel', 'turn', 'reef', 'reefing', 'jib', 'jibSide', 'jibAt', 'jibBoom']
+export const KEEP = ['x', 'z', 'h', 'v', 'side', 'boom', 'heel', 'turn', 'reef', 'reefing', 'jib', 'jibSide', 'jibAt', 'jibBoom', 'tied', 'along']
 function walk(b, course, dt, input) {
   const step = course.steps[b.stage]
   if (b.memo?.at !== b.stage) begin(b, course)
@@ -395,7 +399,7 @@ function walk(b, course, dt, input) {
 }
 function begin(b, course) {
   const step = course.steps[b.stage]
-  const memo = { at: b.stage, t: 0, held: 0, tacks: b.tacks, jibes: b.jibes, crashes: b.crashes, near: Infinity, keep: {}, others: b.others.map((o) => ({ ...o })) }
+  const memo = { at: b.stage, t: 0, held: 0, tacks: b.tacks, jibes: b.jibes, crashes: b.crashes, knocks: b.knocks ?? 0, near: Infinity, keep: {}, others: b.others.map((o) => ({ ...o })) }
   b.memo = memo
   step.start?.(b, memo, course)
   // Kept after start(), so a retry begins from the same spot.
