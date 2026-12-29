@@ -44,12 +44,12 @@ export const LINES = {
   slow: { mood: 'unimpressed', say: ['A jellyfish passed. It wasn’t in a hurry either.', 'The clock got bored and started counting buoys.', 'There’s a faster way round. It has fewer corners in it.', 'The tide turned while I was watching. Twice, I think.', 'I had time for a nap. The herring woke me.', 'Bear off a little and the boat speeds up. It’s nearly free.'] },
   light: { mood: 'unimpressed', say: ['{kn} knots. I’ve had more wind from a mussel.', 'Call that a breeze? The flag’s asleep.', '{kn} knots, and most of it was going somewhere else.', 'Barely any wind. I’d complain, but nothing would carry it.', 'The water’s so flat the fish can see me coming.'] },
   strong: { mood: 'suspicious', say: ['{kn} knots. My hat has filed a complaint.', 'The fish went downstairs. Sensible animals.', '{kn} knots, straight up the feathers.', 'White caps everywhere. None of them knitted.', 'In this much wind I sit down. Notice that I’m sitting.', 'That’s a proper blow. The pilings are humming.'] },
-  current: { mood: 'suspicious', say: ['The water was going somewhere else. It didn’t ask.', 'Aim above the mark and let the current do the rest. It will anyway.', 'You point one way, the Bay goes another. That’s ferry business.', 'The current took a herring off me once. I haven’t forgotten.'] },
+  current: { mood: 'suspicious', say: ['The water was going somewhere else. It didn’t ask.', 'Aim above the mark and let the current do the rest. It will anyway.', 'You point one way, the water goes another. That’s ferry business.', 'The current took a herring off me once. I haven’t forgotten.'] },
   night: { mood: 'suspicious', say: ['Lovely night. Can’t see a single fish.', 'Red to port, green to starboard, and dinner nowhere.', 'That buoy flashes all night. Nobody asked the neighbors.', 'It’s dark. The herring know it’s dark.', 'White light means a stern. Or the moon. The moon’s slower.'] },
   called: { mood: 'proud', say: ['Every tack called. They heard it at the fish market.', '“Ready about?”, every time. The cormorants are taking notes.', 'Called, answered, turned. Almost like a crew.'] },
   looked: { mood: 'proud', say: ['A look round, then the call. That’s the right way round.', 'You looked before you turned. Nobody was there. Now you know.', 'Checked behind the sail first. Every ferry thanks you.'] },
   trim: { mood: 'proud', say: ['Fine. That was good trim. I’m saying it once.', 'The sail didn’t flutter. I checked twice.', 'I had a speech ready about that sheet. Wasted.', 'The telltales streamed straight back. Don’t tell them I noticed.'] },
-  shipshape: { mood: 'proud', say: ['Three pennants. I’m not smiling, that’s how the bill goes.', 'Shipshape. Let’s not make a thing of it.', 'Even the wind looked organized for a minute.', 'Hm. I’ve got nothing. That’s new.'] },
+  shipshape: { mood: 'proud', say: ['Fast and tidy. I’m not smiling, that’s how the bill goes.', 'Shipshape. Let’s not make a thing of it.', 'Even the wind looked organized for a minute.', 'Hm. I’ve got nothing. That’s new.'] },
   // In a harbor the landing is what counts, and the last thing that happened.
   recovered: { mood: 'steady', say: ['The wind had you leaning out there. In here you’d never know.', 'A wild bit outside, a quiet landing. The dock only saw the second part.', 'She got away from you once on the way. Not at the dock, and that’s the one that costs.'] },
   bumped: { mood: 'suspicious', say: ['You’re in. The dock has made a note of how.', 'That’s a landing. The fender would like a day off.', 'Slower at the end. Docks are patient, and very hard.', 'I felt that from up here. Let the sheet go a little earlier.'] },
@@ -61,7 +61,7 @@ export const LINES = {
 /** What this sail gave it to talk about, the most telling thing first. */
 export function about({ lesson = false, mobs = 0, broaches = 0, crashes = 0, aground = 0, tacks = 0, called = 0, trim = 80, pennants = 1, t = 0, par = 0, kn = 10, flow = 0, night = false, tight = false, looked = 0, port = false, knocks = 0, tows = 0 } = {}) {
   if (mobs) return ['rescue']
-  // Three pennants in a harbor can follow a wild moment outside it. Then it's the landing that gets the last word.
+  // A tidy landing in a harbor can follow a wild moment outside it. Then it's the landing that gets the last word.
   if (port && pennants >= 3 && (broaches || crashes)) return ['recovered']
   if (broaches) return ['broach']
   if (crashes) return ['crash']

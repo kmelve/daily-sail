@@ -37,7 +37,7 @@ html = swap(html, '<dialog id="book"', `<dialog id="crewBox" data-frame="page" t
     <button id="crewHere" type="button" class="link">I want to use it in this browser</button>
   </div>
   <div id="crewOut" class="two" hidden>
-    <p class="lead">A crew shares one log: the same daily course, a week you sail together and a friendly match. Everything also works alone, with a log on this phone.</p>
+    <p class="lead">A crew shares one log: the same daily course, everyone’s laps and points, and one goal for the week. Everything also works alone, with a log on this phone.</p>
     <div class="rest"><form id="crew">
       <label for="crewCode">Invite or code</label>
       <input id="crewCode" autocomplete="off" autocapitalize="characters" spellcheck="false" required maxlength="40">
@@ -66,13 +66,12 @@ html = swap(html, '  <section id="rest">\n', `  <section id="rest">
     <button id="crewOpen" type="button"></button>
 `)
 // The daily reminder needs the app's server, so the page in Claude doesn't have it.
-html = swap(html, '    <details id="log">\n', `    <details id="remind">
-      <summary>Daily reminder <small id="remindIs"></small></summary>
+html = swap(html, '<p id="soundWhy" class="small"></p></section>\n', `<p id="soundWhy" class="small"></p></section>
+  <section id="remind"><h3>Daily reminder <small id="remindIs"></small></h3>
       <p id="remindWhy"></p>
       <div id="remindSet" class="row"><label for="remindHour">Every day at</label><select id="remindHour"></select><button id="remindOn" type="button" class="main">Turn it on</button><button id="remindTest" type="button">Send a test</button><button id="remindOff" type="button" class="link">Turn it off</button></div>
       <p id="remindSay" role="status"></p>
-    </details>
-    <details id="log">
+  </section>
 `)
 html = swap(html, 'Show me everything</button></div>', 'Show me everything</button><button id="crewFirst" type="button" class="link">I have an invite</button></div>')
 const made = new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })

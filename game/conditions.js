@@ -87,7 +87,7 @@ export function makeReal(h, date, there = null) {
   // Nobody has the depth everywhere, so elsewhere the sea counts as 20 metres deep.
   const set = setOf(w, h.from), open = there ? { metres: fetchTo(there.world.rings, there.world.at, h.from), depth: 20 } : null
   return {
-    date, key: 'real', real: true, title: 'Real conditions', goal: 'Every point of sail, in this wind and this current.', wager: null, from: h.from, spot, water: w, hour: h, sea: seaFor(kn, h.from, set, open), there,
+    date, key: 'real', real: true, title: 'Real conditions', goal: 'Every point of sail, in this wind and this current.', from: h.from, spot, water: w, hour: h, sea: seaFor(kn, h.from, set, open), there,
     start: { x: 0, z: 0, h: 60 * flip, stopped: false }, marks: [[10 * flip, 170 + 25 * bend], [160 * flip, 85], [10 * flip, -20]].map(([x, z]) => ({ x, z })),
     wind: { speed: kn, shift: 6, gust: 0.07, a: r() * 6, b: r() * 6, puff: puffs > 2 ? { first: 9 + 5 * r(), every: 17, length: 6, add: puffs } : null },
     shifty: false, blind: false, strong: true, reefed: kn > 13, capped: h.kn > TOP,

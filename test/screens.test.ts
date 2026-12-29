@@ -1,6 +1,6 @@
 // Screens that fill the window: Back closes the one on top, and all of them share one frame.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { steps } from "../game/screens.js";
@@ -26,4 +26,14 @@ test("one frame: every dialog uses it, and none has a size or a layout of its ow
   assert.ok(ids.length >= 8); for (const [, id, rest] of ids) assert.match(rest, /data-frame="(task|form|page)"/, id);
   const names = ids.map(([, id]) => id).join("|"), own = new RegExp(`#(${names})(\\[[^\\]]*\\])*$`);
   for (const [, pick, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) if (pick.split(",").some((s) => own.test(s.trim()))) assert.doesNotMatch(body, /(^|;)(display|width|height|max-width|grid|padding|margin|position|inset|overflow)/, pick.trim());
+});
+test("nothing here is written for one crew: no names, no school, no trips, no class", () => {
+  const game = new URL("../game/", import.meta.url), files = [...readdirSync(game).filter((f) => /\.(js|html)$/.test(f) && f !== "walk.js").map((f) => new URL(f, game)), ...["app/port.js", "app/remind.js", "scripts/build-web.mjs", "agent/tools/sailing_stats.ts", "agent/tools/sailing_log.ts", "agent/tools/sailing_wind.ts", "agent/channels/mcp.ts"].map((f) => new URL("../" + f, import.meta.url))];
+  for (const f of files) {
+    const text = readFileSync(f, "utf8").replace(/https?:\/\/[^"\s]+/g, "");
+    for (const no of [/\b(Knut|Olga|Jara)\b/i, /Tradewinds/i, /(your|the|our) class\b/i, /Bilbao|Oslo|Berkeley Marina|Lake Merritt/, /for two and|both of you|you two/i, /date night|dog walk/i]) {
+      const found = f.pathname.endsWith("mini.js") || f.pathname.endsWith("app.js") && /Bilbao/.test(no.source) ? null : no.exec(text.replace(/^\s*\/\/.*$/gm, ""));
+      assert.equal(found && `${f.pathname.split("/").at(-1)}: ${text.slice(Math.max(0, found.index - 60), found.index + 60)}`, null);
+    }
+  }
 });

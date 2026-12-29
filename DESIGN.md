@@ -70,6 +70,10 @@ Sizes: 16 px at the sides, at most 1180 px of content. The large side is 1.35 ti
 
 There are none. A box floating over the page is a small window on a small screen, with two things to scroll and a way out in the corner. Something new is a screen in the frame, a step, or part of the page you're on. Pause is a sheet over the water, because you stop for a moment and the boat waits behind it. “Sign out here?” and “Delete for good?” are the phone's own question: rare, and they should stop you.
 
+**One place for each thing.** Settings are one screen, opened from the page and from Pause, and a switch stands nowhere else. Pause itself has only the ways on: sail on, settings, help and back to the dock. A switch earns its place when people really differ on it. Ideas for off the screen are one part of the page.
+
+**Written for anyone.** Nothing on a screen, in a reminder or in what Claude reads assumes who somebody is: no names, no school, no class, no trips, no home town and no number of people. `test/screens.test.ts` looks for the words we once had.
+
 ## Tokens
 Set on `#stage`: space `--s1` 4, `--s2` 8, `--s3` 12, `--s4` 16; corners `--r2` 14, `--r3` 20; text `--t1` 13, `--t2` 15, `--t3` 17; `--tap` 44; `--dialsize`, `--ctl`, `--rope` for the instruments; `--glass`, `--edge`, `--text`, `--dim` for the panel style. Colours for wind, marks and good trim are on `:root`.
 
@@ -78,7 +82,6 @@ Every panel uses the one glass style: `--glass`, a 1 px `--edge` line and the sa
 ## The 3D picture
 - It loads behind the start screen, so a lesson can open in it. A wait shows on the button, never as a tip, and after 12 seconds you can start on the chart.
 - Sharpness comes first. It never draws less than half of the screen's real pixels, it doesn't judge speed while it warms up, and it goes back up when there's room.
-- "How it runs here", under Pause, shows what the phone does. Ask for a picture of it before you guess.
 - Before every merge, walk through it all: `bench.html?walk=1&app=1` at each size, and once more with `&text=1.3`. GitHub does this on every pull request (`tools/walk.mjs`), and you can do it on a preview. `game/walk.js` opens every panel, answers every question wrongly and then rightly, reads every step and tip on the water, and fails when words or buttons are cut off, covered, lie on each other or can't be scrolled to and pressed. A new panel or question goes into the walk in the same change.
 - `app=1` matters. The app on the Home Screen has its own rules (`display-mode: standalone`), and an ordinary window never shows them. A fixed height there once hid the last answers.
 - What the walk can't tell: Safari's own drawing, the real 3D, the iPhone keyboard, and whether it looks good. Those need a phone and eyes.
@@ -105,7 +108,7 @@ If a control changes the boat, the picture changes with it: in 3D (`rigOf` in `d
 
 ## Two sheets
 
-The first lessons have one sheet, and the jib follows the mainsail. “Trim two sails” gives the jib a sheet of its own, and “Trim both sails” under Pause does the same for Daily course and Realistic. It's off until someone picks it. There's still one rope on the screen: the switch above it says which sail it moves, and a thin line shows where the other one stands. Two sails that are both right are as fast as one sheet, so times compare. A lap with both sails is marked in the log.
+The first lessons have one sheet, and the jib follows the mainsail. “Trim two sails” gives the jib a sheet of its own, and “Trim both sails” in Settings does the same for Daily course and Realistic. It's off until someone picks it. There's still one rope on the screen: the switch above it says which sail it moves, and a thin line shows where the other one stands. Two sails that are both right are as fast as one sheet, so times compare. A lap with both sails is marked in the log.
 
 ## Mistakes have consequences
 
@@ -119,7 +122,7 @@ The first lessons have one sheet, and the jib follows the mainsail. “Trim two 
 
 ## The light of the hour
 
-- `sky.js` works out where the sun stands, from the clock and the place. Daily course uses now, Realistic the hour you pick, and lessons keep daylight, except “Lights at night”. "Always daylight" under Pause turns it off.
+- `sky.js` works out where the sun stands, from the clock and the place. Daily course uses now, Realistic the hour you pick, and lessons keep daylight, except “Lights at night”. “Always daylight” in Settings turns it off.
 - By day and at dusk the 3D view uses nalu's own sky. After that a true night would show nothing, so the game lights it as if the moon stood high. What you have to read wins over what's true, and the page says so.
 - The chart turns dark at dusk by itself. Menus and words keep the phone's own theme.
 - Boats show lights from sunset to sunrise, by [rules 20 to 25](https://navcen.uscg.gov/navigation-rules-amalgamated): `lightsOf()` gives the ones you'd see from where you are, and both pictures use the same sectors. The mark you sail for flashes.
@@ -131,7 +134,8 @@ The first lessons have one sheet, and the jib follows the mainsail. “Trim two 
 
 ## Sail anywhere
 
-- Only Realistic moves. Daily course and the lessons stay in Richmond, so laps compare.
+- Only Realistic moves. Daily course and the lessons stay off Richmond, California, so laps compare. That’s everyone’s water and nobody’s home: say where it is, and never that it’s yours.
+- The places in `places.js` are good water for anybody, spread over the world, and a test sails each one. Where someone has been stays on their phone and comes first in the list.
 - The phone does the geography: it fetches one piece of `shore/` (a 5 by 5 degree square), finds the nearest water with room (`world.js`), and turns it the way `spotFor()` does for Richmond. Anything that draws or steers by the shore handles both, by `spot.world`.
 - Never make up a shore, a depth or a hill. What we don't know is left out, and the page says so.
 - A position leaves the phone rounded to a tenth of a degree, in the body of a request, and only for the weather. It's never in an address, a log line, an error or the shared log. `test/places.test.ts` watches this.
@@ -181,7 +185,7 @@ How a change goes live is in the README.
 - `game/sound.js` makes every sound from noise and tones, so there are no files, no licences and nothing to load.
 - The sound teaches. Wind follows the wind over the deck, water follows the boat's speed, and the sail flutters at the front edge, flogs when it's far out, and goes quiet when it's trimmed. The winch clicks while you haul in.
 - Sound never tells anything alone. What it signals also stands on the screen.
-- It starts after a tap, plays only while you sail or answer, and sleeps under Pause, in the background and ashore. One switch, under Pause and on the page, is remembered.
+- It starts after a tap, plays only while you sail or answer, and sleeps under Pause, in the background and ashore. One switch, in Settings, is remembered.
 - It asks iOS for the `ambient` kind: Silent Mode mutes it, and the person's own music plays on. A web page can't see that switch, so the page says so in words. [What WebKit says](https://bugs.webkit.org/show_bug.cgi?id=237322).
 - Play in Silent Mode is a switch of its own, off until they turn it on, and only where the phone has `navigator.audioSession`. It asks for the `playback` kind, which stops their music, so the game asks for it only when a sound is due and goes back to `ambient` when it sleeps.
 - After a change, run `tools/sound-check.mjs`. It plays every sound into numbers: a trimmed boat shows no beats, a fluttering edge shows about ten a second, and nothing goes over 0 dB. It can't say whether it sounds good. That takes ears.
@@ -197,7 +201,7 @@ How a change goes live is in the README.
 
 ## Other boats
 
-- Only in Realistic, with a switch under Pause. A lesson shows only the boats it is about, so its course is never `real`. Made-up boats (`traffic.js`) are always there, also offline. They keep the rules of the road, stay off land and look out for each other, and the same day gives everyone the same ones.
+- Only in Realistic. A lesson shows only the boats it is about, so its course is never `real`. Made-up boats (`traffic.js`) are always there, also offline. They keep the rules of the road, stay off land and look out for each other, and the same day gives everyone the same ones.
 - What you hear is the rule and what to do about it, for the boat that matters most. Everyone has to avoid a collision, also the one with right of way.
 - Real boats show for right now only. The phone asks our own server, for a place rounded like the weather. The server asks Open Waters at most once in two minutes for one area, keeps the answer in memory and writes nothing down.
 - A real boat is a kind, a place to the nearest 50 meters, a way and a speed. Never a name, a number, a time or a track. Navy, police, rescue and boats that say nothing about themselves stay out.
@@ -225,7 +229,7 @@ How a change goes live is in the README.
 - A landing has an ending. Within 12 m of the berth, slow and roughly along the dock, the crew throws a line and pulls the boat in, and the app says “You’re docked”. You never have to lie exactly right yourself.
 - Near the berth only the landing tips speak. A tip about being stuck into the wind is wrong there, since stopping into the wind is how you land.
 - The crew rolls up the jib near the berth, so the boat goes at a walk downwind too.
-- Whoever gets into trouble gets help, never a dead end: “Land again” from a little way back (20 seconds), or “Take a tow” when the wind won’t let you in (a minute, and one pennant less). Both are under Pause as well.
+- Whoever gets into trouble gets help, never a dead end: “Land again” from a little way back (20 seconds), or “Take a tow” when the wind won’t let you in (a minute, and no points for a clean landing). Both are under Pause as well.
 - A berth is drawn as an orange edge on the dock and a dashed boat beside it, with its name on the clear side. No buoy and no ring, since those stand where the boat has to go.
 - Arrows drawn on the water move with the water, never with the clock or the zoom, so they can’t jump when you steer.
 - A robot that sails perfectly proves little. `bench/harbor-person.js` steers late and unevenly, and has to get in from every wind.
@@ -242,21 +246,21 @@ After a sail comes one question. Every question the app has comes round once bef
 - It grumbles about the wind, the fish and the gear. Never about who sailed, days that were missed, or how two people compare.
 - After someone was in the water, a boom that came over by itself or a boat that rounded up, it drops the jokes and says what helps.
 - Praise is rare, so it means something. A line waits as long as there's something else to say about the sail.
-- A switch under Pause keeps it quiet. With reduced motion it sits still.
+- A switch in Settings keeps it quiet. With reduced motion it sits still.
 
-## Badges, ranks and the week
+## Badges and the week
 
 - A badge is for something you can do on a real boat. It never comes from luck, from days in a row or from beating somebody, and once you have it, it stays. `game/ranks.js` counts them from the log, for the app and for Claude.
 - Each badge flies the real signal flag of its first letter (`flags.js`). One you don't have is shown gray with the way to earn it, never as a lock.
 - The jokes are about wind, gear and sailors in general. Getting someone out of the water has no joke in it.
-- The week's goal is shared by whoever is in the log: five days at the goal each picked. Alone it's your own, and the match doesn't show.
-- The match is friendly: a chore or a treat, picked by the week, the same on every phone. Last week shows only when both sailed, so a week away is nobody's loss.
+- The week's goal is shared by whoever is in the log: five days at the goal each picked. Alone it's your own.
+- Points, days in a row and badges are all the scoring there is. The log still keeps how well a lap went as `pennants`, 1 to 3, because old laps have it and the points come from it. The page never says the word.
 - Names and the number of people come from the log.
 
 ## The daily reminder
 
 - Off until someone turns it on, on that phone, at an hour they pick. Turning it off takes one tap, right beside.
-- It says what today's course is and how much wind Richmond gets. No streaks, no scores, no names, no guilt: it stands on a lock screen.
+- It says what today's course is. No places, no streaks, no scores, no names, no guilt: it stands on a lock screen.
 - One a day at most, and none on a day with something logged.
 - A tap opens today's course. It never reloads a game that's under way.
 - iOS sends only to the app on the Home Screen, and shows its question only straight after a tap. The page says so before it asks. Whether it really arrives, only a phone can tell: that's what Send a test is for.

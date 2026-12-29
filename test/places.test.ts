@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { test } from "node:test";
 import * as W from "../game/world.js";
+import { GOOD } from "../game/places.js";
+import { stretch } from "../game/routes.js";
 import * as G from "../game/geo.js";
 import * as C from "../game/conditions.js";
 import * as S from "../game/sim.js";
@@ -45,6 +47,13 @@ test("a robot can sail the lap off Bilbao and Oslo", () => {
     const c: any = C.makeReal({ t: NOW, kn: 11, gust: 14, from: 300 }, "2027-05-06", { world: at(name, lat, lon), f: fromOpenMeteo(wind, sea, { lat, lon }, NOW), name } as any); c.blocked = (x: number, z: number) => G.blocked(c.spot, x, z);
     const b: any = S.newBoat(c), helm = S.autopilot(); while (!b.done && b.t < 600) { S.step(b, c, helm(b, c, 1 / 20), 1 / 20); b.events.length = 0; }
     assert.ok(b.done, name); assert.ok(!b.aground, `${name}: ${b.aground}, ${b.aground_ ?? ""}`);
+  }
+});
+test("every good place we suggest can be sailed, short, medium and long, whatever the wind", () => {
+  for (const { name, lat, lon, country, where } of GOOD) for (const far of ["short", "medium", "long"]) for (const from of [0, 90, 180, 270]) {
+    const w = at(name, lat, lon); assert.ok(w && country && where, name); const c: any = stretch(C.makeReal({ t: NOW, kn: 11, gust: 14, from }, "2027-05-06", { world: w, f: null, name } as any), far); c.blocked = (x: number, z: number) => G.blocked(c.spot, x, z);
+    const b: any = S.newBoat(c), helm = S.autopilot(); while (!b.done && b.t < 4000) { S.step(b, c, helm(b, c, 1 / 20), 1 / 20); b.events.length = 0; }
+    assert.ok(b.done && !b.aground, `${name}, ${far}, wind from ${from}`); assert.ok(!c.short, `${name} has room for ${far}`);
   }
 });
 test("tide and current come from the sea model, and are left out where it has none", () => {

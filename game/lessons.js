@@ -138,7 +138,7 @@ export const LESSONS = [
   { key: 'both', group: 1, title: 'Trim two sails', shows: ['call', 'sheet', 'both'], needs: ['tack'],
     idea: 'The jib has its own sheet. Its wind flows on to the mainsail, so the two work together, and each one turns the boat its own way.',
     how: 'Tap “Main” or “Jib” above the sheet to pick the sail. Trim the jib first, then the mainsail.', head: 82, learned: 'You can trim two sails',
-    aboard: 'The jib has a sheet on each side. In a tack one is let go and the other hauled in. To trim both here every day, turn it on under Pause.',
+    aboard: 'The jib has a sheet on each side. In a tack one is let go and the other hauled in. To trim both here every day, turn it on in Settings.',
     steps: [
       { say: 'Beam reach. Trim the jib until it’s quiet, then the mainsail.', hold: 3, ok: (b) => b.a > 72 && b.a < 105 && quiet(b), tip: twoTip },
       { say: 'Let the jib right out and hold the course. Feel the bow pull up into the wind.', hold: 3, ok: (b) => b.jibLuff > 0.6 && b.a > 60 && b.a < 115, tip: (b) => b.jibLuff < 0.6 ? 'Pick “Jib” and let its sheet right out.' : 'Only the mainsail pulls now, and it turns you up.' },
@@ -189,7 +189,7 @@ export const LESSONS = [
   { key: 'mob', group: 2, title: 'Man overboard', shows: ALL, needs: ['stop', 'tack'],
     idea: 'You sail away first, to get room to come back slowly. It feels wrong, and it works.',
     how: 'Beam reach away, tack, broad reach back, then a close reach to stop beside them. A figure eight, with no jibe.', head: 88, learned: 'You got them back',
-    aboard: 'One person does nothing but point at them. The Bay is cold all year, so every minute counts.',
+    aboard: 'One person does nothing but point at them. Cold water takes your strength fast, so every minute counts.',
     steps: [
       sail('Sail along on a beam reach.', 78, 104, 3),
       { say: 'Man overboard! Shout, throw something that floats, and sail away on a beam reach.', start: (b) => { b.others = [{ kind: 'person', x: b.x - 4 * Math.sin(b.h * rad), z: b.z - 4 * Math.cos(b.h * rad), h: 0, v: 0, floats: true }] }, ok: (b) => far(b, b.others[0]) > 48, tip: () => 'Four to six boat lengths. Keep someone pointing at them.' },
@@ -288,7 +288,7 @@ export const LESSONS = [
     ] },
 
   { key: 'current', group: 4, title: 'Sail across a current', shows: ALL, needs: ['points'], flow: [0, -1.5],
-    idea: 'The water itself moves, and carries you with it. Off Richmond it runs up to about 1.5 knots, and changes direction about four times a day.',
+    idea: 'The water itself moves, and carries you with it. In this water it runs up to about 1.5 knots, and changes direction about four times a day.',
     how: 'Aim upstream of where you want to go, so the mark stays still against the land behind it.', marks: [[260, 0]], head: 90, learned: 'You can cross a current',
     aboard: 'Line the mark up with something behind it. If they slide apart, so do you.',
     steps: [
@@ -298,7 +298,7 @@ export const LESSONS = [
     ] },
 
   { key: 'channel', group: 4, title: 'Cross the ship channel', shows: ALL, needs: ['stop', 'rules'], from: 300, channel: true,
-    idea: 'Ships in the channel off Richmond can’t turn or stop for you. Here a sailboat is the one that gives way.',
+    idea: 'Ships in a narrow channel can’t turn or stop for you. Here a sailboat is the one that gives way.',
     how: 'Let the ship pass first. Then cross behind it, straight over, as quickly as you can.', learned: 'You crossed behind a ship',
     aboard: 'Look both ways, and again. A ship does a mile in about 6 minutes.',
     steps: [
@@ -311,7 +311,7 @@ export const LESSONS = [
   { key: 'check', group: 4, title: 'Skipper’s check', shows: ALL, needs: ['groove', 'jibe', 'stop'], quiet: true, blind: true, shifty: true,
     idea: 'Everything together, without advice: upwind, a reach, a jibe, and a stop at the buoy.',
     how: 'No green mark and no coach. Say your calls out loud.', marks: [[15, 180], [150, 70], [-20, -55], [70, -20]], ring: 13, head: 55, learned: 'Skipper',
-    aboard: 'Next stop: the real thing. Swap roles, and let the other one be skipper.',
+    aboard: 'Next stop: the real thing. Try every job on board, not only the tiller.',
     steps: [
       round(0, 'Upwind to the first mark.'), round(1, 'Reach to the second.'),
       round(2, 'Downwind to the third. You’ll need a jibe.', { fail: slam }),
@@ -326,7 +326,7 @@ export const lessonOf = (key) => LESSONS.find((l) => l.key === key)
 export function makeLesson(key, spotFor) {
   const l = lessonOf(key), from = l.from ?? 247
   const course = {
-    ...l, date: 'lesson', lesson: LESSONS.indexOf(l) + 1, goal: l.how, wager: null, from, steps: l.steps,
+    ...l, date: 'lesson', lesson: LESSONS.indexOf(l) + 1, goal: l.how, from, steps: l.steps,
     start: { x: 0, z: 0, h: l.head ?? 60, stopped: !!l.stopped }, marks: (l.marks ?? []).map(([x, z, r, show]) => r ? { x, z, r, show } : { x, z }),
     wind: { speed: 9, shift: l.shifty ? 7 : 2, gust: l.shifty ? 0.12 : 0.04, a: 1, b: 2, ...l.wind }, shifty: !!l.shifty, blind: !!l.blind, strong: !!l.strong,
   }

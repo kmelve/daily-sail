@@ -9,7 +9,6 @@ import { FIRST, type Me } from "./crews";
 import { entries, type Entry } from "./log";
 import { newPushKey, push, subscription, type PushKey, type Sent, type Subscription } from "./push";
 import type { Store } from "./store";
-import { wind, type Forecast } from "./wind";
 
 interface Phone extends Subscription { crew?: string; who: string; mark: string; hour: number; zone: string; last: string; at: number }
 /** Tests are counted per person, so turning the reminder off and on again doesn't start the count over. */
@@ -49,21 +48,17 @@ export const turnOff = (s: Store, me: Me, endpoint: unknown) => s.change(FILE, e
 /** Every phone of somebody who leaves the crew. */
 export const turnAllOff = (s: Store, me: Me) => s.change(FILE, empty(), (d) => { for (const [id, p] of Object.entries(d.phones)) if (theirs(p, me)) delete d.phones[id]; delete d.tests?.[by(me)]; });
 
-const RICHMOND = "America/Los_Angeles", timeThere = (t: number) => new Intl.DateTimeFormat("en-US", { timeZone: RICHMOND, hour: "numeric" }).format(t);
-/** What it says: the day's course, and the most wind Richmond still gets today, if there's a forecast. It stands on a lock screen, so nothing about scores or people. */
-export function message(day: string, zone: string, forecast: Forecast | null, origin: string, now: number) {
-  const course = makeCourse(day), there = clockIn(RICHMOND, now).day;
-  const best = forecast?.hours.filter((h) => !h.dark && h.t > now - 3_600_000 && clockIn(RICHMOND, h.t).day === there).sort((a, b) => b.kn - a.kn)[0];
-  const here = clockIn(zone, now), home = here.day === there && here.hour === clockIn(RICHMOND, now).hour;
-  const air = !best ? "" : best.kn < 4 ? " Richmond is nearly calm today." : ` Richmond gets up to ${best.kn} knots from the ${compassWord(best.from)}, around ${timeThere(Math.max(best.t, now))}${home ? "" : " there"}.`;
+/** What it says: the day's course and what to do in it. It stands on a lock screen, so nothing about scores, people or where anyone is. */
+export function message(day: string, zone: string, origin: string) {
+  const course = makeCourse(day);
   // Safari can show this by itself. Where the app's service worker gets it first, it shows the same (app/sw.js).
-  return { web_push: 8030, mutable: true, notification: { title: `Today’s course: ${course.title}`, body: course.goal + air, lang: "en-US", tag: "daily", silent: false, navigate: `${origin}/?daily`, data: { zone } } };
+  return { web_push: 8030, mutable: true, notification: { title: `Today’s course: ${course.title}`, body: course.goal, lang: "en-US", tag: "daily", silent: false, navigate: `${origin}/?daily`, data: { zone } } };
 }
 const sailed = (list: Entry[], p: Phone, day: string) => list.some((e) => e.date === day && (e.who === p.who || e.who === "both"));
-type How = { origin: string; now?: number; get?: typeof fetch; forecast?: () => Promise<Forecast> };
+type How = { origin: string; now?: number; get?: typeof fetch };
 
 /** Everything that's due right now. Safe to call twice: a phone is ticked off in the store before its message goes out. */
-export async function remind(s: Store, { origin, now = Date.now(), get, forecast = () => wind(s, "open") }: How) {
+export async function remind(s: Store, { origin, now = Date.now(), get }: How) {
   const due = (p: Phone) => { const c = clockIn(p.zone, now); return p.last !== c.day && c.hour >= p.hour && c.hour <= p.hour + LATE; };
   const first = await s.read(FILE, empty()), count: Record<Sent | "sailed", number> = { sent: 0, gone: 0, later: 0, refused: 0, sailed: 0 };
   if (!first.key || !Object.values(first.phones).some(due)) return count;
@@ -76,17 +71,17 @@ export async function remind(s: Store, { origin, now = Date.now(), get, forecast
     if (p.mark !== is) { delete d.phones[id]; return []; } // signed out, or not in the crew any more
     p.last = clockIn(p.zone, now).day; return [{ id, ...p }];
   }));
-  const air = list.length ? await forecast().catch(() => null) : null, redo: string[] = [], gone: string[] = [];
+  const redo: string[] = [], gone: string[] = [];
   await Promise.all(list.map(async (p) => {
     if (sailed(logs.get(p.crew ?? FIRST) ?? [], p, p.last)) { count.sailed++; return; }
-    const r = await push(first.key!, p, message(p.last, p.zone, air, origin, now), { origin, topic: "daily", minutes: 240, get });
+    const r = await push(first.key!, p, message(p.last, p.zone, origin), { origin, topic: "daily", minutes: 240, get });
     count[r]++; if (r === "gone") gone.push(p.id); if (r === "later") redo.push(p.id);
   }));
   if (gone.length || redo.length) await s.change(FILE, empty(), (d) => { for (const id of gone) delete d.phones[id]; for (const id of redo) if (d.phones[id]) d.phones[id].last = ""; });
   return count;
 }
 /** The same message, now, to the one phone that asks. One every 15 seconds and 20 a day for each person. */
-export async function test(s: Store, me: Me, endpoint: unknown, { origin, now = Date.now(), get, forecast = () => wind(s, "open"), wait = 0 }: How & { wait?: number }): Promise<Sent | "unknown" | "wait"> {
+export async function test(s: Store, me: Me, endpoint: unknown, { origin, now = Date.now(), get, wait = 0 }: How & { wait?: number }): Promise<Sent | "unknown" | "wait"> {
   const id = idOf(String(endpoint));
   const got = await s.change(FILE, empty(), (d) => {
     const p = d.phones[id]; if (!p || !theirs(p, me) || !d.key) return "unknown" as const;
@@ -95,8 +90,8 @@ export async function test(s: Store, me: Me, endpoint: unknown, { origin, now = 
     (d.tests ??= {})[by(me)] = { at: now, day, n: n + 1 }; return { key: d.key, p: { ...p } };
   });
   if (typeof got === "string") return got;
-  const [air] = await Promise.all([forecast().catch(() => null), new Promise((r) => setTimeout(r, wait))]);
-  const m = message(clockIn(got.p.zone, now).day, got.p.zone, air, origin, now); m.notification.title = "Test. " + m.notification.title;
+  await new Promise((r) => setTimeout(r, wait));
+  const m = message(clockIn(got.p.zone, now).day, got.p.zone, origin); m.notification.title = "Test. " + m.notification.title;
   const r = await push(got.key, got.p, m, { origin, topic: "test", minutes: 10, get });
   if (r === "gone") await turnOff(s, me, endpoint);
   return r;

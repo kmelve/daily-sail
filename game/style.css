@@ -224,10 +224,10 @@ body[data-new] :is(main,.coast,#tally,#modes,#more){display:none}
 #tide .mark{stroke:var(--ink);stroke-width:2}#tide .dot{fill:var(--panel);stroke:var(--ink);stroke-width:2.6}#tide .pill{fill:var(--ink)}#tide .when{fill:var(--panel);font-weight:600;font-size:13px}
 select,input[type=number]{font:500 16px/1.2 Barlow,Arial,sans-serif;min-height:44px;padding:8px 10px;border-radius:8px;border:1.5px solid var(--soft);background:var(--panel);color:inherit;max-width:100%}
 input[type=number]{width:84px}#real{display:grid;gap:12px}
-dl{margin:0;display:grid;gap:8px}#stats{font-variant-numeric:tabular-nums}#stats div{display:grid;grid-template-columns:104px minmax(0,1fr);gap:10px}#stats dt{color:var(--soft)}#stats dd{margin:0}#water div{display:grid;grid-template-columns:74px minmax(0,1fr);gap:10px}#water dt{color:var(--soft);font-weight:600}#water dd{margin:0}
+dl{margin:0;display:grid;gap:8px}#water div{display:grid;grid-template-columns:74px minmax(0,1fr);gap:10px}#water dt{color:var(--soft);font-weight:600}#water dd{margin:0}
 #verdict:empty{display:none}#verdict{font-weight:500}
 #needs button{padding:0;min-height:32px;font-size:15px}
-#stakes,#rival,#versus{color:var(--wind);font-weight:600}
+#rival,#versus{color:var(--wind);font-weight:600}
 fieldset{border:0;margin:0;padding:0;display:flex;gap:8px;flex-wrap:wrap}
 legend{font-weight:600;padding:0 0 6px}
 fieldset label{flex:1 1 84px;position:relative}
@@ -236,7 +236,6 @@ fieldset span{display:grid;place-items:center;min-height:44px;border:1.5px solid
 fieldset input:checked+span{background:var(--wind);border-color:var(--wind);color:var(--panel)}
 .check{display:flex;gap:10px;align-items:center;min-height:44px}.check input{width:22px;height:22px;accent-color:var(--wind);flex:none}
 .row{display:flex;flex-wrap:wrap;gap:8px}
-#score{display:flex;gap:6px}#score svg{width:38px;height:38px}
 #answers{display:grid;gap:8px;margin-top:8px}
 #answers button{text-align:start;font-weight:500;border-color:var(--soft)}
 #answers button.right{background:var(--good);color:var(--panel);border-color:var(--good)}
@@ -267,8 +266,7 @@ ol,ul{list-style:none;margin:0;padding:0}
 #saving{margin-top:8px;max-width:64ch}.share{margin-top:10px}
 #groups{display:grid;gap:28px 36px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
 main details{border-top:1px solid var(--rule)}#rest>details:last-child{border-bottom:1px solid var(--rule)}
-#rest>.turn::after{display:none}.turn>span{font-size:17px;font-weight:600;text-decoration:underline;text-underline-offset:4px}#soundWhy{margin:-6px 0 14px;max-width:64ch}
-#rest>details>summary,#rest>button{font-size:20px;min-height:60px}#rest>button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;border:0;border-top:1px solid var(--rule);border-radius:0;padding:0;text-align:start}#rest>button::after{content:"";width:9px;height:9px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg);margin-inline-end:8px;flex:none}#rest>details>:not(summary){margin-bottom:14px;max-width:70ch}#rest #groups,#rest #trips{max-width:none}
+#rest>details>summary,#rest>button{font-size:20px;min-height:60px}#rest>button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;border:0;border-top:1px solid var(--rule);border-radius:0;padding:0;text-align:start}#rest>button::after{content:"";width:9px;height:9px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg);margin-inline-end:8px;flex:none}#rest>details>:not(summary){margin-bottom:14px;max-width:70ch}#all{margin-top:20px;border-bottom:1px solid var(--rule)}#all>:not(summary){margin-bottom:14px}
 summary::after{content:"";width:9px;height:9px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 6px 4px;flex:none}details[open]>summary::after{transform:rotate(-135deg);margin-bottom:-4px}
 .sheet details>:not(summary){margin-top:10px}#hello,#ready{display:grid;gap:12px}#ready[hidden]{display:none}
 #map svg{display:block;width:100%;height:auto;border-radius:8px}
@@ -277,8 +275,6 @@ summary::-webkit-details-marker{display:none}
 summary small{font-weight:400;font-size:14px;color:var(--landsoft);flex:none;margin-inline-start:auto}
 #groups details p{padding-bottom:14px}
 #groups h3{margin-bottom:8px}
-#trips{display:grid;gap:22px 36px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
-#trips h3{margin-bottom:4px}
 footer{border-top:1px solid var(--rule);padding:18px max(16px,5vw,var(--sr)) calc(32px + var(--sb)) max(16px,5vw,var(--sl));font-size:14px;color:var(--landsoft)}footer p{max-width:80ch;margin:auto 0}
 /* Phones, upright or sideways: the water gets the screen, and the controls stay under your thumbs. */
 @media(prefers-reduced-motion:reduce){#flash,#coach{transition:none}#scene .flow:not(.slack){animation:none}}
@@ -382,7 +378,7 @@ dialog[data-frame]{--gap:20px}dialog[data-frame][open]{padding-bottom:max(10px,v
 @keyframes blink{0%,2.6%,100%{opacity:0}.4%,2.2%{opacity:1}}@keyframes nod{0%,62%,100%{transform:none}70%,84%{transform:rotate(-4deg)}}@keyframes ruffle{25%{transform:rotate(-4deg) scale(1.05)}65%{transform:rotate(3deg)}}
 /* Badges fly the signal flag of their first letter. What you don't have yet is a hoist without its colors, never a lock. */
 .flag{width:42px;height:32px;flex:none}#won{display:grid;gap:8px}#won p{display:flex;gap:12px;align-items:center;margin:0}#won .flag{width:52px;height:40px}
-#points section{display:grid;gap:6px}#points h3{margin:10px 0 0}#points section p{margin:0}#matchBox{display:grid;gap:4px}#matchBox[hidden]{display:none}
+#points section{display:grid;gap:6px}#points h3{margin:10px 0 0}#points section p{margin:0}#settings section{display:grid;gap:4px;justify-items:start}#settings h3{margin:0 0 4px}#settings .rest{display:grid;gap:22px;align-content:start}#settings p{margin:0;max-width:60ch}#allKeys{margin-top:10px}
 #badges{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:0 24px}#badges li{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid color-mix(in srgb,var(--soft) 35%,transparent)}
 #badges li>span{display:grid;min-width:0}#badges small{font-size:15px;line-height:1.35;color:var(--soft)}#badges li:not(.on) .flag{filter:grayscale(1);opacity:.35}
 #weekWay{appearance:none;width:100%;height:12px;border:0;border-radius:6px;overflow:hidden;background:color-mix(in srgb,var(--flow) 22%,transparent)}#weekWay::-webkit-progress-bar{background:color-mix(in srgb,var(--flow) 22%,transparent)}#weekWay::-webkit-progress-value{background:var(--good)}#weekWay::-moz-progress-bar{background:var(--good)}

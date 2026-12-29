@@ -1,10 +1,10 @@
 // Streaks and bests, counted the way the game counts them.
 import type { Entry } from "./log";
 import { aside, goalOf, streak as run, tally } from "../../game/points.js";
-import { BADGES, badges, match, rank, week } from "../../game/ranks.js";
+import { BADGES, badges, week } from "../../game/ranks.js";
 
 export const shift = (day: string, n: number) => new Date(Date.parse(day + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
-/** Today's date where they sail, or in the time zone the asker names. */
+/** Today's date in a time zone. */
 export const dayIn = (zone: string, now = Date.now()) => new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 
 /** Days in a row with something done by anyone in the crew, counted by the game's own file. */
@@ -28,18 +28,17 @@ export function stats(list: Entry[], today: string, names: Record<string, string
     const rows = ids.map((id) => ({ name: called[id], ms: laps.find((e) => e.date === date && e.who === id)?.ms })).filter((r): r is { name: string; ms: number } => typeof r.ms === "number").sort((a, b) => a.ms - b.ms);
     return rows.length < 2 ? null : { date, winner: rows[0].ms === rows[1].ms ? "tie" : rows[0].name, times: Object.fromEntries(rows.map((r) => [r.name, time(r.ms)])) };
   }).filter((r) => r !== null);
-  const m = match(all, ids, today), rows = (w: any) => w && { ...w, rows: w.rows.map((r: any) => ({ ...r, who: called[r.who] ?? r.who })), winner: w.winner && (called[w.winner] ?? w.winner) };
   return {
     today, streakDays: streak(list, today), daysLogged: new Set(list.map((e) => e.date)).size,
     races: { sailed: races.length, won: Object.fromEntries(ids.map((id) => [called[id], races.filter((r) => r.winner === called[id]).length])), latest: races.at(-1) ?? null },
-    weekTogether: week(all, ids, today), weeklyMatch: m && { ...m, now: rows(m.now), last: rows(m.last) },
+    weekTogether: week(all, ids, today),
     people: Object.fromEntries(ids.map((p) => {
       const mine = list.filter(did(p)), lap = laps.filter(did(p));
       const best: Record<string, { score: number; of: number; date: string }> = {};
       for (const e of mine) if (e.kind === "game" && typeof e.game === "string" && typeof e.score === "number" && typeof e.of === "number" && (!best[e.game] || e.score / e.of > best[e.game].score / best[e.game].of)) best[e.game] = { score: e.score, of: e.of, date: e.date };
-      const at = rank(all, p), has: Map<string, string> = badges(all, p);
+      const has: Map<string, string> = badges(all, p);
       return [called[p], {
-        rank: at.name, badges: BADGES.filter((b: any) => has.has(b.key)).map((b: any) => ({ name: b.name, for: b.how, since: has.get(b.key) })), nextRank: at.next,
+        badges: BADGES.filter((b: any) => has.has(b.key)).map((b: any) => ({ name: b.name, for: b.how, since: has.get(b.key) })),
         points: (({ today: day, week, all: total, goal, reached }) => ({ today: day, goalToday: goal, goalReached: reached, thisWeek: week, allTime: total }))(tally(all, p, today)), dailyGoal: goalOf(all, p, today).name,
         loggedToday: mine.some((e) => e.date === today), daysLogged: new Set(mine.map((e) => e.date)).size, lastDay: mine.map((e) => e.date).sort().at(-1) ?? null,
         lessonsDone: [...new Set(mine.filter((e) => e.kind === "lesson" && e.lesson).map((e) => String(e.lesson)))],

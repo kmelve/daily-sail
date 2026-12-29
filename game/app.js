@@ -6,7 +6,7 @@ import { layoutCheck, viewCheck } from './layout-check.js'
 import { skyFor, crossing, lit } from './sky.js'
 import { drawWater, tideDay, letters } from './start.js'
 import { worldAt, pieceOf, roughly } from './world.js'
-import { spotFor, blocked, compassWord, TRADEWINDS, ORIGIN, MAINLAND, BROOKS, FLATS, WALL, PIER, CHANNEL, NAMES as PLACES } from './geo.js'
+import { spotFor, blocked, compassWord, HOME, ORIGIN, MAINLAND, BROOKS, FLATS, WALL, PIER, CHANNEL, NAMES as PLACES } from './geo.js'
 import { heightWord, SEA } from './sea.js'
 import { createMini } from './mini.js'
 import { createGames, GAMES, gameOfDay, knotOfDay, question, TIES } from './games.js'
@@ -25,6 +25,7 @@ import { createEdges } from './edges.js'
 import { createScreens } from './screens.js'
 import * as A from './again.js'
 import { ideasFor, IDEAS, KINDS, LONGER, QUESTIONS } from './ideas.js'
+import { GOOD } from './places.js'
 import { QUIZ } from './quiz.js'
 import * as Ask from './ask.js'
 import { createGaze } from './gaze.js'
@@ -92,16 +93,17 @@ function setCourse() {
   par = course.lesson ? 0 : course.berth?.par ?? (course.far && course.par || S.parFor(course))
 }
 // The light of the hour: now for the daily course, the hour you picked for Realistic. Lessons have daylight, but for the one about lights.
-const herePlace = () => there?.world.here ?? TRADEWINDS
+const herePlace = () => there?.world.here ?? HOME
 function skyOf(c) {
-  if (c.night) return skyFor(Date.UTC(2026, 11, 30, 5), TRADEWINDS, c.from)
+  if (c.night) return skyFor(Date.UTC(2026, 11, 30, 5), HOME, c.from)
   if (c.steps || options.daylight) return null
-  return skyFor(c.real && hourAt ? c.hour.t : Date.now(), c.real ? herePlace() : TRADEWINDS, c.from)
+  return skyFor(c.real && hourAt ? c.hour.t : Date.now(), c.real ? herePlace() : HOME, c.from)
 }
 function showControls() {
   stage.dataset.shows = (course.shows ?? ['call', 'sheet', ...(course.real && course.wind.speed + (course.wind.puff?.add ?? 0) > 12 ? ['reef'] : []), ...(options.two ? ['both'] : [])]).join(' ')
 }
-const options = { wheel: false, two: false, risk: true, daylight: false, spot: true, mini: true, brack: true, far: 'medium', sound: true, silent: false, ...store.get('options', {}) }
+const options = { wheel: false, two: false, risk: true, daylight: false, brack: true, far: 'medium', sound: true, silent: false, ...store.get('options', {}) }
+for (const gone of ['spot', 'mini', 'boats']) delete options[gone]   // switches from before: the green mark, the small map and other boats are always there now
 const sound = createSound({ on: options.sound, loud: options.silent, able: !asks })
 let water = [72, 170], free = null   // the open water above and below, as the layout leaves it
 let state = 'menu', boat, helm, input, trail, ghost, record, last = 0, clock = 100, pal, deck = null, deckLoading = false
@@ -232,33 +234,26 @@ function renderPoints() {
     input.onchange = () => { save(`${today}-goal-${who}`, { date: today, kind: 'goal', who, points: g.points }); renderPoints(); $('goal-' + g.key).focus({ preventScroll: true }) }
     return el('label', {}, input, el('span', {}, el('b', { textContent: g.name }), el('small', { textContent: `${g.points} points, about ${g.min} minutes` })))
   }))
-  renderWeek(list); renderRank(list)
+  renderWeek(list); renderBadges(list)
   $('pointsAll').replaceChildren(row(others.length ? 'You, all together' : 'All together', `${t.all}`), ...others.map((m) => row(nameOf(m), `${P.tally(list, m, today).all}`)), row('Days in a row', `${inARow()}`))
 }
-// The week you share, or your own, and the friendly match where there are two of you.
+// The week you share, or your own.
 function renderWeek(list) {
-  const names = who === 'both' ? mates() : [who, ...mates()], w = Rk.week(list, names.length ? names : [who], today), m = Rk.match(list, names, today), name = (n) => n === who ? 'You' : nameOf(n), two = names.length > 1
+  const names = who === 'both' ? mates() : [who, ...mates()], w = Rk.week(list, names.length ? names : [who], today), two = names.length > 1
   $('weekTitle').textContent = two ? 'This week, together' : 'This week'
   $('weekWay').max = w.target; $('weekWay').value = Math.min(w.sum, w.target); $('weekWay').setAttribute('aria-label', `${w.sum} of ${w.target} points`)
   $('weekNow').textContent = w.reached ? `${w.sum} points, and ${w.target} was the goal. Well sailed${names.length === 2 ? ', both' : two ? ', everyone' : ''}.` : `${w.sum} of ${w.target} points by Sunday. ${two ? 'It counts whoever sails them.' : 'That’s five days at your goal.'}`
-  $('matchBox').hidden = !m; if (!m) return
-  $('matchNow').textContent = m.now.rows.map((r) => `${name(r.who)} ${r.points}`).join(', ') + '.'
-  $('matchStakes').textContent = `${Rk.stakes(today)}${m.last ? ` Last week: ${m.last.winner ? `${name(m.last.winner)}, ${m.last.rows.map((r) => r.points).join(' to ')}` : 'a dead heat'}.` : ''}`
 }
-function renderRank(list) {
-  const r = Rk.rank(list, who), has = Rk.badges(list, who)
-  $('rankName').textContent = r.name; $('rankLine').textContent = r.line
-  $('rankNext').textContent = r.next ? `${r.next.left} more ${r.next.left === 1 ? 'badge' : 'badges'} to ${r.next.name}.` : 'That’s all of them.'
+function renderBadges(list) {
+  const has = Rk.badges(list, who)
+  $('badgeCount').textContent = has.size ? `Badges, ${has.size} of ${Rk.BADGES.length}` : 'Badges'
   $('badges').replaceChildren(...[...Rk.BADGES].sort((a, b) => has.has(b.key) - has.has(a.key)).map((b) => {
     const li = el('li', { className: has.has(b.key) ? 'on' : '' }); li.innerHTML = flag(b.flag)
     li.append(el('span', {}, el('b', { textContent: b.name }), el('small', { textContent: has.has(b.key) ? b.said : b.how }))); return li
   }))
 }
-/** What's new since: badges, and a new rank if they made one. */
-function wonSince(had) {
-  const now = Rk.badges(entries(), who), list = Rk.BADGES.filter((b) => now.has(b.key) && !had.has(b.key)), r = Rk.rankFor(now.size)
-  return { list, rank: r !== Rk.rankFor(had.size) ? r : null }
-}
+/** The badges that are new since then. */
+function wonSince(had) { const now = Rk.badges(entries(), who); return Rk.BADGES.filter((b) => now.has(b.key) && !had.has(b.key)) }
 let hadThen = new Map()
 /* The pelican. It speaks once after a sail, and once more if you tap it. */
 let sailed = null
@@ -285,9 +280,8 @@ function renderCalls() {
 }
 $('brackName').textContent = Pel.NAME; $('brackWho').textContent = Pel.NAME
 function showWon(won = wonSince(hadThen)) {
-  $('won').hidden = !won.list.length
-  $('won').replaceChildren(...won.list.map((b) => { const p = el('p'); p.innerHTML = flag(b.flag); p.append(el('span', {}, el('b', { textContent: `New badge: ${b.name}.` }), ` ${b.said}`)); return p }),
-    ...(won.rank ? [el('p', { className: 'up' }, el('span', {}, el('b', { textContent: `You’re ${/^[AEIOU]/.test(won.rank.name) ? 'an' : 'a'} ${won.rank.name.toLowerCase()} now.` }), ` ${won.rank.line}`))] : []))
+  $('won').hidden = !won.length
+  $('won').replaceChildren(...won.map((b) => { const p = el('p'); p.innerHTML = flag(b.flag); p.append(el('span', {}, el('b', { textContent: `New badge: ${b.name}.` }), ` ${b.said}`)); return p }))
 }
 $('tally').onclick = () => { renderPoints(); renderCalls(); $('points').showModal() }
 $('pointsClose').onclick = () => $('points').close()
@@ -363,9 +357,8 @@ function renderPicks() {
 }
 function renderIdeas() {
   const all = ideasFor(solo(), onRoad())
-  $('groups').replaceChildren(...Object.entries(KINDS).filter(([kind]) => all.some((i) => i.kind === kind)).map(([kind, title]) => el('div', {}, el('h3', { textContent: title }),
-    ...all.filter((i) => i.kind === kind).map((i) => el('details', {}, el('summary', {}, i.name, el('small', { textContent: `${i.min} min` })), el('p', { textContent: i.how }))))))
-  $('trips').replaceChildren(...LONGER.filter((t) => !t.bay || !there).map((t) => el('li', {}, el('h3', { textContent: t.name }), el('p', {}, t.how + ' ', ...(t.url ? [el('a', { href: t.url, textContent: 'Check dates and rules' })] : [])))))
+  const group = (title, list) => el('div', {}, el('h3', { textContent: title }), ...list.map((i) => el('details', {}, el('summary', {}, i.name, ...(i.min ? [el('small', { textContent: `${i.min} min` })] : [])), el('p', { textContent: i.how }))))
+  $('groups').replaceChildren(...Object.entries(KINDS).filter(([kind]) => all.some((i) => i.kind === kind)).map(([kind, title]) => group(title, all.filter((i) => i.kind === kind))), group('For a free afternoon', LONGER))
 }
 $('road').onchange = () => { place = $('road').checked ? 'road' : 'home'; store.set('place', place); skipped = 0; renderPicks(); renderIdeas() }
 
@@ -430,7 +423,7 @@ function drawMap() {
 }
 
 /* Realistic: the day's wind, tide and current */
-const bayTime = (t, more = {}) => new Date(t).toLocaleTimeString('en-US', { timeZone: there?.zone ?? TRADEWINDS.zone, hour: 'numeric', minute: '2-digit', ...more })
+const bayTime = (t, more = {}) => new Date(t).toLocaleTimeString('en-US', { timeZone: there?.zone ?? HOME.zone, hour: 'numeric', minute: '2-digit', ...more })
 // Away from home the phone's clock and the water's clock differ, so the screen says whose time it is.
 const abroad = () => { const now = Date.now(); return bayTime(now) !== new Date(now).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) }
 const feet = (v) => (Math.round(v * 10) / 10 || 0).toFixed(1)
@@ -597,8 +590,6 @@ function renderMenu() {
   $('whereGo').hidden = what !== 'real' || !app?.place
   $('needs').hidden = !missing.length
   $('needs').replaceChildren('Easier after ', ...missing.flatMap((k, i) => [i ? ' and ' : '', el('button', { type: 'button', className: 'link', textContent: `“${lessonOf(k).title}”`, onclick: () => pickLesson(k) })]), '.')
-  $('stakes').hidden = !course.wager
-  $('stakes').textContent = course.wager ?? ''
   const race = what === 'daily' ? rival() : null
   $('rival').hidden = !race
   $('rival').textContent = race ? `${race.name} sailed it in ${clockText(race.ms / 1000)}. Race that lap.` : ''
@@ -633,7 +624,7 @@ const CREDIT = {
 // Asked for by the water you sail on, rounded to about 10 km like the weather.
 const waterAt = () => { const [e, n] = course.spot.at, o = there ? there.world : ORIGIN; return { o, lat: roughly(o.lat + n / 111195), lon: roughly(o.lon + e / 111195 / Math.cos(o.lat * Math.PI / 180)) } }
 async function lookAround() {
-  if (haven || !app?.boats || !who || modeNow() !== 'real' || state !== 'menu' || hourAt || options.boats === false || navigator.onLine === false) return
+  if (haven || !app?.boats || !who || modeNow() !== 'real' || state !== 'menu' || hourAt || navigator.onLine === false) return
   const { o, lat, lon } = waterAt(), key = `${lat},${lon}`
   if (around?.key === key && Date.now() - around.at < (around.failed ? 6e4 : 2.5 * 6e4)) return
   const mine = around = { key, at: Date.now(), boats: around?.key === key ? around.boats : [], from: around?.key === key ? around.from : [], waiting: true }
@@ -649,13 +640,12 @@ const realBoats = () => {
 }
 function boatWord() {
   if (course.port) return 'None in the harbor. You have it to yourself, and so do the docks.'
-  if (options.boats === false) return 'None. You can turn them on under Pause.'
   const n = realBoats().length, made = 'made-up ones that keep the rules, to practice with'
   return n ? `${n} real ${n === 1 ? 'one' : 'ones'} near you with a signal, and a few ${made}. Many small boats send no signal, so not every boat is shown.`
     : `A few ${made}. ${hourAt ? 'Real ones show only for right now.' : around?.waiting ? 'Looking for real ones…' : around?.failed || !app?.boats ? 'Real ones can’t be reached right now.' : 'No boat near you sends a signal right now.'}`
 }
 function putBoats() {
-  const on = course.real && !course.port && options.boats !== false, real = on ? realBoats() : []
+  const on = course.real && !course.port, real = on ? realBoats() : []
   boat.others = boat.others.filter((o) => o === S.swimmer(boat)); boat.traffic = null
   if (on) { boat.traffic = T.makeTraffic(course, today, real); boat.others.push(...boat.traffic.others) }
   const from = real.length ? around.from.filter((k) => CREDIT[k]) : []
@@ -691,7 +681,7 @@ async function goThere(p) {
   const world = worldAt(p, bytes)
   if (!world) return `There’s no sea with room to sail near ${p.name === 'Near you' ? 'you' : p.name}. Try a town by the coast.`
   haven = null
-  there = { name: p.name, lat: p.lat, lon: p.lon, country: p.country ?? '', zone: p.zone ?? TRADEWINDS.zone, world, f: p.f ?? null }
+  there = { name: p.name, lat: p.lat, lon: p.lon, country: p.country ?? '', zone: p.zone ?? HOME.zone, world, f: p.f ?? null }
   hourAt = 0; call = null; windNote = ''; there.note = note; keepThere()
   return ''
 }
@@ -707,16 +697,19 @@ async function pickPlace(p) {
   if (p.name !== 'Near you') store.set('been', been)
   settle()
 }
+let been4 = null   // the walk's own, so nothing of yours is touched
 const placeRow = (p) => { const b = el('button', { type: 'button' }, el('strong', { textContent: p.name }), el('small', { textContent: p.where || '' })); b.onclick = () => pickPlace(p); return b }
 function openWhere() {
   $('whereSay').textContent = ''; $('whereName').value = ''; $('whereNear').hidden = !navigator.geolocation
-  $('whereList').replaceChildren(...store.get('been', [{ name: 'Bilbao', where: 'Basque Country, Spain', country: 'ES', lat: 43.263, lon: -2.925 }, { name: 'Oslo', where: 'Norway', country: 'NO', lat: 59.913, lon: 10.746 }]).map(placeRow))
+  // Where you've been comes first, and is only on this phone. Then the water the lessons are on, and good places elsewhere.
+  const been = been4 ?? store.get('been', []), more = GOOD.filter((p) => !been.some((q) => q.name === p.name)), home = el('button', { type: 'button', id: 'whereHome' }, el('strong', { textContent: 'Richmond' }), el('small', { textContent: 'California, USA, where the lessons are' }))
+  home.onclick = () => { goHome(); settle() }
+  $('whereList').replaceChildren(...(been.length ? [el('h3', { textContent: 'Where you’ve sailed' }), ...been.map(placeRow)] : []), el('h3', { textContent: 'Good places to sail' }), home, ...more.map(placeRow))
   $('where').showModal()
 }
 $('whereGo').onclick = openWhere
 $('whereClose').onclick = () => $('where').close()
 for (const id of ['where', 'havens']) $(id).addEventListener('close', () => { if (!$(id).open) seeking++ })   // a search you left doesn't come back
-$('whereHome').onclick = () => { goHome(); settle() }
 $('whereForm').onsubmit = async (e) => {
   e.preventDefault(); const name = $('whereName').value.trim(), mine = ++seeking; if (name.length < 2) return
   $('whereSay').textContent = 'Searching…'
@@ -735,11 +728,11 @@ $('whereNear').onclick = () => {
 
 /* Harbors, from OpenStreetMap. The phone keeps the last few, so they work without a signal, and works out the way in by itself. */
 const havenKey = (h) => `${h.lat},${h.lon}`, havens = () => { const l = store.get('havens', []); return Array.isArray(l) ? l.filter((h) => h && num(h.lat) && num(h.lon) && typeof h.name === 'string' && cleanHarbor(h.data)) : [] }
-const farOf = (h) => { const o = there ?? TRADEWINDS; return Math.hypot((h.lat - o.lat) * 111195, (h.lon - o.lon) * 111195 * Math.cos(o.lat * Math.PI / 180)) }, farTo = (h) => { const m = farOf(h); return metric() ? (m < 950 ? `${Math.max(1, Math.round(m / 100))}00 meters away` : `${(m / 1000).toFixed(m < 9500 ? 1 : 0)} km away`) : m < 400 ? 'Right here' : `${(m / 1609).toFixed(m < 15000 ? 1 : 0)} miles away` }
+const farOf = (h) => { const o = there ?? HOME; return Math.hypot((h.lat - o.lat) * 111195, (h.lon - o.lon) * 111195 * Math.cos(o.lat * Math.PI / 180)) }, farTo = (h) => { const m = farOf(h); return metric() ? (m < 950 ? `${Math.max(1, Math.round(m / 100))}00 meters away` : `${(m / 1000).toFixed(m < 9500 ? 1 : 0)} km away`) : m < 400 ? 'Right here' : `${(m / 1609).toFixed(m < 15000 ? 1 : 0)} miles away` }
 const havenRow = (h) => { const b = el('button', { type: 'button' }, el('strong', { textContent: h.name }), el('small', { textContent: farTo(h) })); b.onclick = () => pickHaven(h); return b }
 let havenList = { key: '', list: [] }
 async function openHavens() {
-  const mine = ++seeking, at = there?.world.here ?? TRADEWINDS, lat = roughly(at.lat), lon = roughly(at.lon), key = `${lat},${lon}`, close = (h) => Math.hypot(h.lat - at.lat, (h.lon - at.lon) * Math.cos(at.lat * Math.PI / 180)) < 0.25
+  const mine = ++seeking, at = there?.world.here ?? HOME, lat = roughly(at.lat), lon = roughly(at.lon), key = `${lat},${lon}`, close = (h) => Math.hypot(h.lat - at.lat, (h.lon - at.lon) * Math.cos(at.lat * Math.PI / 180)) < 0.25
   const show = (list) => $('havenList').replaceChildren(...list.map(havenRow)), kept = havens().filter(close)
   $('havenSay').textContent = ''; $('havens').showModal()
   if (havenList.key === key) return show(havenList.list)
@@ -827,7 +820,7 @@ async function stayAwake() {
   if (state !== 'race') { awake?.release().catch(() => {}); awake = null; return }
   try { const lock = await navigator.wakeLock?.request('screen'); if (state === 'race' && !awake) awake = lock ?? null; else lock?.release() } catch { /* the battery is low, or the phone can't */ }
 }
-// In a harbor the pennants are for landing, for landing without a bump, and for the clock.
+// How well it went, from 1 to 3: all the way round, the clock, and a tidy sail. In a harbor: landing, no bumps, and the clock. The log calls it pennants.
 const starsNow = () => course.port ? 1 + (boat.knocks || boat.aground || boat.tows ? 0 : 1) + (boat.t <= par ? 1 : 0) : S.stars(boat, par)
 function place0() { boat = S.newBoat(course); trail = []; record = []; input = { tiller: 0, sheet: course.start.stopped ? 0.12 : 0.62 }; chart.reset(); deck?.restart(); clock += 20 }
 // Behind the menu a steady helmsman sails today's course, or the realistic one.
@@ -836,6 +829,7 @@ function demo() {
   if (course.lesson) {
     const sea = S.makeCourse(today)
     sea.spot = spotFor(sea.key, sea.from); sea.blocked = (x, z) => blocked(sea.spot, x, z); sea.green = keep.green
+    sea.quiet = true   // no marks behind a lesson's card: these would be the daily course's, not its own
     course = sea
   }
   stageCourse = course; repaint()
@@ -935,7 +929,7 @@ function hud() {
   } else if (key === coached && $('coach').textContent && $('coach').textContent !== line) $('coach').textContent = line
   // On a phone, advice you have had time to read makes room for the view.
   $('coach').classList.toggle('gone', tight.matches && !course.steps && boat.t - coachAt > 5 && !['irons', 'shore', 'heel', 'giveway', 'standon'].includes(coached) && !boat.risk?.rescue)
-  const spot = options.spot && !course.blind
+  const spot = !course.blind
   $('spot').hidden = !spot || boat.a < 40
   $('spot').style.setProperty('--at', (1 - S.sheetFor(boat.ideal)) * 100 + '%')
   const ready = boat.t < boat.calledUntil
@@ -1007,7 +1001,7 @@ function finish() {
   $('brackWho').textContent = calledMe() ? `${Pel.NAME}, to ${calledMe()}` : Pel.NAME
   setState('done'); showStep('got')
   const lesson = course.lesson
-  for (const id of ['score', 'toHow']) $(id).hidden = !!lesson
+  $('toHow').hidden = !!lesson
   $('again').className = lesson ? '' : 'main'
   if (lesson) {
     $('versus').hidden = true
@@ -1020,8 +1014,6 @@ function finish() {
     return
   }
   $('result').textContent = n === 3 ? 'Shipshape' : par && boat.t <= par ? 'Beat the clock' : 'You made it round'
-  $('score').replaceChildren(...[1, 2, 3].map((i) => pennant(i <= n)))
-  $('score').setAttribute('aria-label', `${n} of 3 pennants`)
   if (course.port) $('result').textContent = n === 3 ? 'Docked, and shipshape' : `You’re docked in ${course.port.name}`
   $('line').textContent = par ? `${clockText(boat.t)}, against ${clockText(par)} to beat.` : `${clockText(boat.t)}, in conditions that beat our own helmsman.`
   const bits = course.port ? [] : [allTwo ? `Both sails in trim ${trim}% of the time.` : `Sail in trim ${trim}% of the time.`], two = allTwo ? { two: true } : {}
@@ -1035,8 +1027,8 @@ function finish() {
   if (course.port && boat.tows) bits.push('The harbor launch gave you a tow. In that wind, most people start the engine.')
   if (course.port && boat.tries) bits.push(`${boat.tries === 1 ? 'Once' : `${boat.tries} times`} you came round and landed again. That’s what good sailors do.`)
   if (boat.aground) bits.push(`Aground ${boat.aground === 1 ? 'once' : boat.aground + ' times'}.`)
-  if (n < 3 && course.port) bits.push(boat.knocks || boat.aground || boat.tows ? 'For another pennant, sail all the way in and touch nothing but your own dock.' : 'For the third pennant, beat the clock.')
-  else if (n < 3) bits.push(trim < 75 ? 'For the third pennant, keep the sail in trim 75% of the time and beat the clock.' : boat.t > par ? 'For more pennants, beat the clock.' : '')
+  if (n < 3 && course.port) bits.push(boat.knocks || boat.aground || boat.tows ? 'Sail all the way in and touch nothing but your own dock, for 5 more points.' : 'Beat the clock for 5 more points.')
+  else if (n < 3) bits.push(boat.t > par ? 'Beat the clock for 5 more points.' : trim < 75 ? 'Keep the sail in trim 75% of the time for 5 more points.' : 'The same with nothing going wrong gives 5 more points.')
   if (slips.length) bits.push(`${slips.map((k) => `“${lessonOf(k).title}”`).join(' and ').replace(/ and (?=.* and )/g, ', ')} ${slips.length === 1 ? 'comes' : 'come'} back tomorrow.`)
   $('detail').replaceChildren(...bits.filter(Boolean).map((b) => el('li', { textContent: b })))
   if (course.real) {
@@ -1045,7 +1037,7 @@ function finish() {
   }
   const race = course.real ? null : rival(), gap = race ? Math.round((ms - race.ms) / 1000) : 0
   $('versus').hidden = !race
-  $('versus').textContent = !race ? '' : gap === 0 ? `Dead heat with ${race.name}.` : `${Math.abs(gap)} ${Math.abs(gap) === 1 ? 'second' : 'seconds'} ${gap < 0 ? 'ahead of' : 'behind'} ${race.name}.${course.wager ? ' ' + course.wager : ''}`
+  $('versus').textContent = !race ? '' : gap === 0 ? `Dead heat with ${race.name}.` : `${Math.abs(gap)} ${Math.abs(gap) === 1 ? 'second' : 'seconds'} ${gap < 0 ? 'ahead of' : 'behind'} ${race.name}.`
   if (course.real) {
     // The best one of the day stays, like the daily course.
     const old = log.get(`${today}-real-${who}`), entry = { date: today, kind: 'real', who, ms, par, pennants: n, trim, kn: course.hour.kn, from: course.from, flow: Math.round(course.water.v * 10) / 10, ...(course.port ? {} : { far: course.far ?? 'short', miles: Math.round(milesOf(course) * 10) / 10 }), ...two }
@@ -1067,16 +1059,6 @@ function showStep(which, focus = false) {
   if (focus) $(which).querySelector('h2').focus({ preventScroll: true })
 }
 $('toQuiz').onclick = () => { showStep('quiz', true); sawIt() }; $('toHow').onclick = () => showStep('how', true); $('back').onclick = () => showStep('got', true)
-function pennant(on) {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-  svg.setAttribute('viewBox', '0 0 40 40')
-  for (const [d, fill] of [['M6 3v34', 'none'], ['M6 5 37 15 6 25Z', on ? 'var(--mark)' : 'none']]) {
-    const p = document.createElementNS(svg.namespaceURI, 'path')
-    p.setAttribute('d', d); p.setAttribute('style', `fill:${fill};stroke:var(${on ? '--ink' : '--soft'});stroke-width:2.5;stroke-linejoin:round`)
-    svg.append(p)
-  }
-  return svg
-}
 // Every question comes round once before one comes back, except those you missed: see ask.js.
 let asked = null, asking = null   // the walk picks its own
 const askedYet = () => Ask.moved(store.get('asked', null), QUESTIONS)
@@ -1102,8 +1084,7 @@ function ask() {
   }))
 }
 $('copy').onclick = () => {
-  const n = starsNow()
-  const text = `Daily sail, ${course.title.toLowerCase()}: ${clockText(boat.t)} in ${course.wind.speed} knots, ${n} of 3 pennants, sail in trim ${S.trimScore(boat)}%. Your turn.`
+  const text = `Daily sail, ${course.title.toLowerCase()}: ${clockText(boat.t)} in ${course.wind.speed} knots, sail in trim ${S.trimScore(boat)}%. Your turn.`
   navigator.clipboard.writeText(text).then(() => { $('copy').textContent = 'Copied' }, () => { $('copy').textContent = 'Couldn’t copy' })
 }
 $('start').onclick = $('again').onclick = () => { sound.ready(); cast() }
@@ -1121,7 +1102,7 @@ for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { si
 
 /* Controls: two pointers at once, or the keyboard */
 function applyOptions() {
-  options.wheel = $('opt-wheel').checked; options.two = $('opt-two').checked; options.spot = $('opt-spot').checked; options.mini = $('opt-mini').checked
+  options.wheel = $('opt-wheel').checked; options.two = $('opt-two').checked
   options.daylight = $('opt-day').checked
   store.set('options', options); showMini(); showControls()
   if (stageCourse && !stageCourse.steps) { stageCourse.sky = skyOf(stageCourse); repaint() }
@@ -1129,32 +1110,31 @@ function applyOptions() {
   options.brack = $('opt-brack').checked
   options.risk = $('opt-risk').checked; store.set('options', options)
   if (boat && state !== 'menu' && !course.steps) { if (!options.risk) { boat.others = boat.others.filter((o) => o !== S.swimmer(boat)); boat.risk = null } else boat.risk ??= S.risks(today) }
-  options.boats = $('opt-boats').checked; store.set('options', options)
-  if (state !== 'menu' && !course.port && !options.boats !== !boat?.traffic) putBoats()
   // Turned on or off in the middle of a sail: the jib goes on from where it was.
   if (input && state !== 'menu') { input.jib = shows('both') ? input.jib ?? input.sheet : null; if (!shows('both')) hold('main') }
   $('helmName').textContent = options.wheel ? 'Wheel' : 'Tiller'
   $('helmHint').textContent = options.wheel ? 'Right turns right' : 'Push right, bow goes left'
 }
-// One switch for all sound, under Pause and on the page. It works at once and is remembered.
+// Settings are one screen, from the page and from Pause. A switch works at once and is remembered.
 // Silent Mode gets a switch of its own where the phone can do it, because it costs your music.
 function showSound() {
   const can = sound.canLoud || walks, on = options.sound, silent = can && options.silent
-  $('opt-sound').checked = on; $('soundIs').textContent = on ? 'On' : 'Off'
-  $('silentBox').hidden = $('silentRow').hidden = !can || !on
-  $('opt-silent').checked = silent; $('silentIs').textContent = silent ? 'On' : 'Off'
+  $('opt-sound').checked = on
+  $('silentBox').hidden = !can || !on
+  $('opt-silent').checked = silent
   $('soundWhy').textContent = 'Wind, water and the sail while you sail, and short signals in the games. ' + (silent
     ? 'You hear it in Silent Mode too. Your own music stops when it plays, and you start that again yourself.'
     : `${can ? 'In' : 'On an iPhone in'} Silent Mode you hear nothing. Your own music plays on.`)
 }
-function turnSilent(to) { options.silent = to; store.set('options', options); showSound(); sound.turnLoud(to); if ($('runs').open) renderStats() }
+function turnSilent(to) { options.silent = to; store.set('options', options); showSound(); sound.turnLoud(to) }
 $('opt-silent').onchange = () => turnSilent($('opt-silent').checked)
-$('silentRow').onclick = () => turnSilent(!options.silent)
-function turnSound(on) { options.sound = on; store.set('options', options); showSound(); sound.turn(on); if ($('runs').open) renderStats() }
+function turnSound(on) { options.sound = on; store.set('options', options); showSound(); sound.turn(on) }
 $('opt-sound').onchange = () => turnSound($('opt-sound').checked)
-$('soundRow').onclick = () => turnSound(!options.sound)
 showSound()
-$('opt-wheel').checked = options.wheel; $('opt-two').checked = options.two; $('opt-risk').checked = options.risk !== false; $('opt-brack').checked = options.brack !== false; $('opt-day').checked = options.daylight; $('opt-boats').checked = options.boats !== false; $('opt-spot').checked = options.spot; $('opt-mini').checked = options.mini
+$('opt-wheel').checked = options.wheel; $('opt-two').checked = options.two; $('opt-risk').checked = options.risk !== false; $('opt-brack').checked = options.brack !== false; $('opt-day').checked = options.daylight
+for (const id of ['wheel', 'two', 'risk', 'brack', 'day']) $('opt-' + id).onchange = applyOptions
+$('setGo').onclick = $('tune').onclick = () => { app?.remind?.show?.(); $('settings').showModal() }
+$('settingsClose').onclick = () => $('settings').close()
 const keys = new Set()
 let steerTo = 0, held = false
 // One rope for your thumb. With two sheets you pick which sail it moves.
@@ -1249,7 +1229,7 @@ var shortcuts = createKeys({
       e.preventDefault(); if (e.repeat && keys.has(move)) return true
       if (move.startsWith('look')) { keys.add(move); return true }
       const jib = move.startsWith('jib'), steer = move === 'left' || move === 'right'
-      if (!steer && shows('sheet') && (jib || shows('both'))) { if (!shows('both')) { flash('“Trim both sails” is off. It’s under Pause.'); return true } if (!e.shiftKey) hold(jib ? 'jib' : 'main'); label() }
+      if (!steer && shows('sheet') && (jib || shows('both'))) { if (!shows('both')) { flash('“Trim both sails” is off. It’s in Settings.'); return true } if (!e.shiftKey) hold(jib ? 'jib' : 'main'); label() }
       keys.add(move); learned(steer ? 'steer' : jib ? 'jib' : 'main'); return true
     }
     if (key === 'Space' && target.closest('button')) return true
@@ -1273,7 +1253,7 @@ function openKeys() {
   $('opt-letters').checked = options.letters !== false
   $('keys').showModal()
 }
-$('allKeys').onclick = $('keysRow').onclick = openKeys
+$('allKeys').onclick = openKeys
 $('keysClose').onclick = () => $('keys').close()
 $('opt-letters').onchange = () => { options.letters = $('opt-letters').checked; store.set('options', options); label() }
 let stick = 0
@@ -1328,7 +1308,7 @@ function dropDeck(why) {
   const fresh = $('sea').cloneNode(); $('sea').replaceWith(fresh)
 }
 /* The 3D water is made ready behind the start screen, so a lesson opens in it at once. */
-let water3d = '', loaded = 0, scene = null
+let water3d = '', scene = null
 const wants3d = () => store.get('opens', '3d') === '3d' && store.get('tries3d', 0) < 3
 function showWater() {
   if (deck) { stage.dataset.view = 'water'; deck.settle(); setView(); return }
@@ -1345,7 +1325,6 @@ async function loadWater() {
     sea.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (deck) dropDeck('The 3D view stopped, so you’re back on the chart.') })
     while (!scene || document.hidden) await new Promise((r) => setTimeout(r, 200))
     await made.tune(() => scene, [innerWidth, innerHeight])
-    loaded = Math.round(performance.now() - born)
     deck = made; deckLoading = false; look()
     if (wants3d() && state !== 'race' && state !== 'paused') showWater()
     showSeat(); cast(true)
@@ -1372,36 +1351,15 @@ function cast(now = false) {
 }
 $('onChart').onclick = () => cast(true)
 function calmCast() { if (casting) { clearTimeout(casting); casting = 0; delete $('start').dataset.word; $('start').disabled = false; $('onChart').hidden = true } }
-/* How the 3D view runs on this phone, to look at and to take a picture of. It stays on the phone. */
-function renderStats() {
-  const s = deck?.stats()
-  const rows = !s ? [['Sound', sound.state()], ['3D view', deckLoading ? 'Still loading' : 'Off']] : [
-    ['Sound', sound.state()],
-    ['Lines drawn', `${s.lines} of ${s.screen}`], ['Pace', `${s.mean ? Math.round(1000 / s.mean) : '–'} of ${s.fps} frames a second`],
-    ['Ready after', `${(loaded / 1000).toFixed(1)} seconds`], ['Screen', `${innerWidth} × ${innerHeight}, ${devicePixelRatio}×`],
-    ...(s.tuned ? [['Test frames', `${s.tuned.low.toFixed(0)} and ${s.tuned.high.toFixed(0)} ms`]] : []),
-    ...s.steps.slice(-5).map((c) => [`After ${c.s} s`, `${c.lines} lines, ${c.fps} a second: ${c.why}`]),
-  ]
-  $('stats').replaceChildren(...rows.map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v }))))
-}
-$('runs').addEventListener('toggle', () => { if ($('runs').open) renderStats() })
-/* The small map: the whole Bay, or close up. The M key also hides it. */
+/* The small map: a wide view, or close up. */
 let atHelm = store.get('helm', false) === true   // looking from the helm in 3D, or from behind the boat
 let miniMode = store.get('mini', 'bay') === 'near' ? 'near' : 'bay'
 function showMini() {
-  $('mini').hidden = !options.mini
-  $('miniWord').textContent = miniMode === 'bay' ? 'The Bay' : 'Close up'
-  $('mini').setAttribute('aria-label', miniMode === 'bay' ? 'Small map of the Bay with your boat. Switch to close up.' : 'Small map around your boat. Switch to the whole Bay.')
+  $('miniWord').textContent = miniMode === 'bay' ? 'Wide view' : 'Close up'
+  $('mini').setAttribute('aria-label', miniMode === 'bay' ? 'Small map of the water around, with your boat. Switch to close up.' : 'Small map close to your boat. Switch to the wide view.')
 }
-function turnMap(hides = false) {
-  if (state !== 'race') return
-  if (!options.mini) { options.mini = true; miniMode = 'bay' }
-  else if (miniMode === 'bay') miniMode = 'near'
-  else { miniMode = 'bay'; if (hides) options.mini = false }
-  $('opt-mini').checked = options.mini
-  store.set('options', options); store.set('mini', miniMode); showMini()
-}
-press('mini', () => turnMap())
+function turnMap() { if (state !== 'race') return; miniMode = miniMode === 'bay' ? 'near' : 'bay'; store.set('mini', miniMode); showMini() }
+press('mini', turnMap)
 showMini()
 function switchView() {
   if (deckLoading) return
@@ -1524,7 +1482,7 @@ function frame(now) {
     } catch (e) { console.error(e); dropDeck(`The 3D view stopped: ${reason(e)} You’re back on the chart.`) }
     if (state === 'race') dial({ ...scene, pal: glass })
   }
-  if (state === 'race' && options.mini) mini.draw({ ...scene, pal: glass }, miniMode)
+  if (state === 'race') mini.draw({ ...scene, pal: glass }, miniMode)
   plotted += dt
   if (stage.dataset.view === 'chart' && !covered && (race || plotted > 0.028)) { chart.draw({ ...scene, dt: plotted }); plotted = 0 }
   if (state === 'race') { hud(); showInput() }
@@ -1609,7 +1567,7 @@ if (walks) {
     },
     points(all = ['ana', 'bo']) { const put = (kind, name, more) => log.set(`${today}-${kind}-${name}`, { date: today, kind, who: name, ...more }); for (const p of all) { put('lap', p, { pennants: 3, ms: 9e4 }); put('real', p, { pennants: 2, ms: 9e4 }); for (const g of GAMES) log.set(`${today}-game-${g.key}-${p}`, { date: today, kind: 'game', who: p, game: g.key, score: 1, of: 1 }) } for (let i = 1; i < 130; i++) log.set(`${shift(today, -i)}-lap-ana`, { date: shift(today, -i), kind: 'lap', who: 'ana', pennants: 3, ms: 9e4 }); log.set(`${shift(today, -7)}-lap-bo`, { date: shift(today, -7), kind: 'lap', who: 'bo', pennants: 3, ms: 9e4 }); put('feat', 'ana', { did: ['called', 'trim', 'jibe', 'rescue', 'night'] }); renderLog() },
     /** The finish with new badges on it, a few at a time. */
-    win(from, to) { $('earned').hidden = false; showWon({ list: Rk.BADGES.slice(from, to), rank: Rk.RANKS[from % Rk.RANKS.length] }) }, badges: Rk.BADGES.length,
+    win(from, to) { $('earned').hidden = false; showWon(Rk.BADGES.slice(from, to)) }, badges: Rk.BADGES.length,
     /** Other boats: every rule you can hear, with real ones and their credits, or without. */
     boats(real) {
       this.sail('real'); const w = waterAt()
@@ -1623,7 +1581,7 @@ if (walks) {
     missed() { const d = shift(today, -1), miss = ['lesson:tack', 'lesson:mob', ...new Set(games.tour().games().map((g) => g.id).filter((id, i) => i % 9 === 0))]; for (const k of ['tack', 'mob']) log.set(`${d}-lesson-${k}-ana`, { date: d, kind: 'lesson', who: 'ana', lesson: k }); log.set(`${d}-again-ana`, { date: d, kind: 'again', who: 'ana', miss, ok: [] }); lessonKey = null; this.who('ana'); this.show('learn'); renderGames() },
     /** A harbor nobody has to ask for: open water to the west, two breakwaters and a few docks. */
     haven(name = 'Marina Bay Yacht Harbor') {
-      setState('menu'); mode = 'real'; const at = there ?? TRADEWINDS, line = (...p) => p.map((v) => v * 2), data = { half: 1300, land: [line(300, 1300, 300, 160, 620, 160, 620, -160, 300, -160, 300, -1300, 1300, -1300, 1300, 1300)], coast: [line(300, 1300, 300, 160, 620, 160, 620, -160, 300, -160, 300, -1300)], walls: [['rock', ...line(300, 160, 180, 120, 180, 30)], ['rock', ...line(300, -160, 180, -120, 180, -30)], ['pontoon', ...line(420, 160, 420, 60)], ['pontoon', ...line(620, 0, 520, 0)], ['pier', ...line(420, -160, 420, -60)]], lights: [['red', 360, -60], ['green', 360, 60]] }
+      setState('menu'); mode = 'real'; const at = there ?? HOME, line = (...p) => p.map((v) => v * 2), data = { half: 1300, land: [line(300, 1300, 300, 160, 620, 160, 620, -160, 300, -160, 300, -1300, 1300, -1300, 1300, 1300)], coast: [line(300, 1300, 300, 160, 620, 160, 620, -160, 300, -160, 300, -1300)], walls: [['rock', ...line(300, 160, 180, 120, 180, 30)], ['rock', ...line(300, -160, 180, -120, 180, -30)], ['pontoon', ...line(420, 160, 420, 60)], ['pontoon', ...line(620, 0, 520, 0)], ['pier', ...line(420, -160, 420, -60)]], lights: [['red', 360, -60], ['green', 360, 60]] }
       haven = openHarbor({ name, lat: at.lat, lon: at.lon }, null, cleanHarbor(data)); set('real'); return haven
     },
     /** A real harbor, by its place. And a robot that sails into it in eight winds, to see which ones work. */
@@ -1645,6 +1603,7 @@ if (walks) {
     help(kind) { setCourse(); stageCourse = course; place0(); boat.next = kind === 'again' ? course.marks.length - 1 : 0; boat.missed = kind === 'again'; boat.trouble = 2; if (kind === 'again') S.putBoat(boat, { x: course.berth.x + 30, z: course.berth.z }); setState('race'); hud(); return Object.values(SAY) },
     port: () => haven, pilot: () => Object.values(SAY), docked() { setCourse(); stageCourse = course; place0(); boat.t = 252; boat.tacks = 3; boat.knocks = 2; asked = 2; finish() },
     havens(list, say) { if (!$('havens').open) $('havens').showModal(); $('havenSay').textContent = say ?? ''; $('havenList').replaceChildren(...list.map(havenRow)) },
+    been(list = ['Llanfairpwllgwyngyll', 'Oslo', 'Bilbao', 'Sydney'].map((name) => ({ name, where: 'Somewhere by the sea', country: 'NO', lat: 0, lon: 0 }))) { been4 = list },
     where(list) { openWhere(); if (list) $('whereList').replaceChildren(...list.map(placeRow)) }, home() { goHome(); set('real') },
     done(key, n) { go(key); setCourse(); stageCourse = course; place0(); boat.t = 252; boat.tacks = 3; asked = n; finish() },
     ...games.tour(),
