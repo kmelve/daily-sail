@@ -25,7 +25,7 @@ Live at https://daily-sail.vercel.app. Not for navigation.
 
 If something breaks, open the last good deployment in Vercel and choose Instant Rollback, then fix it in a new pull request. Vercel keeps new merges off the live address until you undo the rollback.
 
-A preview keeps its own log, under `preview/` in the store, so it never touches the real one. Its first codes are `PREVIEW-KNUT` and `PREVIEW-OLGA`, and they work nowhere else.
+A preview keeps its own log, under `preview/` in the store, so it never touches the real one. Its first codes are `PREVIEW-KNUT` and `PREVIEW-OLGA`. They work on every preview, more than once, and nowhere else.
 
 ## The daily reminder
 
