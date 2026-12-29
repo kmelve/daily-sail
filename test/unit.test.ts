@@ -27,6 +27,8 @@ test("codes, tokens and cookies", async () => {
   const n = await newCode(s, "olga"); assert.match(n.code, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/); assert.ok(!JSON.stringify(await s.read("sign-ins", {})).includes(n.code.replace("-", "")), "only its hash is kept");
   assert.equal(await useCode(s, n.code.toLowerCase()), "olga"); assert.equal(await useCode(s, n.code), null);
   const late = await newCode(s, "olga"), clock = Date.now; Date.now = () => clock() + 11 * 60_000; assert.equal(await useCode(s, late.code), null, "ten minutes"); Date.now = clock;
+  assert.equal(await useCode(s, "PREVIEW-KNUT"), null, "a preview's code opens nothing real");
+  process.env.VERCEL_ENV = "preview"; assert.equal(await useCode(s, "PREVIEW-KNUT"), "knut"); assert.equal(await useCode(s, "PREVIEW-KNUT"), "knut"); assert.equal(await useCode(s, "OLGA-CODE-2222"), null); delete process.env.VERCEL_ENV;
   const t = sign("phone", { sub: "olga", mark: mark("olga") }, 60);
   assert.equal(personOf(open("phone", t)), "olga"); assert.equal(open("access", t), null, "one kind never passes for another");
   assert.equal(open("phone", t.slice(0, -2) + "aa"), null); assert.equal(open("phone", t, Date.now() + 61_000), null);

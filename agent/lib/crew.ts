@@ -1,7 +1,7 @@
 // Who is asking. There are no accounts. Each of the two gets a first code, which works once, and a phone that is
 // signed in can make the next one, for another phone or for Claude.
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { hashCode, PEOPLE, plain, settings, useSecret, type Person } from "./config";
+import { hashCode, isPreview, PEOPLE, plain, settings, useSecret, type Person } from "./config";
 import { signIns, type Store } from "./store";
 
 const b64 = (v: string | Buffer) => Buffer.from(v).toString("base64url");
@@ -51,6 +51,7 @@ export async function newCode(s: Store, person: Person) {
 export async function useCode(s: Store, code: unknown): Promise<Person | null> {
   if (typeof code !== "string" || code.length > 60 || plain(code).length < 8) return null;
   const hash = hashCode(code), { codes } = settings(), first = PEOPLE.find((p) => same(hash, codes[p])), by = randomUUID();
+  if (first && isPreview()) return first; // the made-up codes of a preview open every preview, and only its own test log
   return signIns(s, (d) => {
     const made = d.codes[hash], who = first ?? (made && made.exp > Date.now() / 1000 ? made.who : null);
     if (!who) return null;

@@ -17,7 +17,6 @@ function phone({ session = true } = {}) {
 const S = { wind: 8, speed: 2, luff: 0, chop: 0.2 };
 
 test("sound: Silent Mode's switch", async () => {
-  // @ts-expect-error plain JavaScript
   const { createSound } = await import("../game/sound.js");
   let p = phone(), s = createSound();
   assert.equal(s.canLoud, true); p.tap(); s.sail(S, 0.1); assert.equal(p.now(), "ambient", "off until you turn it on"); assert.ok(!p.asked.includes("playback"));

@@ -29,3 +29,20 @@ self.addEventListener('fetch', (e) => {
     return await cache.match(path) ?? fetch(e.request)
   })())
 })
+
+// The daily reminder. The server sent it, and it always shows: iOS takes the permission away from an app that stays silent.
+self.addEventListener('push', (e) => {
+  let n = {}; try { n = e.data.json().notification } catch { /* then it's the short one */ }
+  const { title = 'Daily sail', body = 'Today’s course is ready.', data } = n, zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  // On a trip the first one can still come by the old clock. It tells the server where the phone is now.
+  const moved = async () => { if (!data?.zone || data.zone === zone) return; const sub = await self.registration.pushManager.getSubscription(); await fetch('/api/remind', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint, zone }) }) }
+  e.waitUntil(Promise.all([self.registration.showNotification(title, { body, data, tag: 'daily', lang: 'en-US', icon: '/icon-192.png' }), moved().catch(() => {})]))
+})
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close()
+  e.waitUntil((async () => {
+    const [open] = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    if (!open) return self.clients.openWindow('/?daily')
+    open.postMessage('daily'); return open.focus()   // never reloads a game that's under way
+  })())
+})

@@ -133,7 +133,7 @@ $('crewMore').onclick = async () => {
 }
 $('crewLeave').onclick = async () => {
   if (read('queue', []).length && !confirm('Some entries haven’t been saved yet, and they would stay on this phone only. Sign out anyway?')) return
-  try { await call('/api/leave', {}) } catch { $('crewWho').textContent = 'You need a connection to sign out.'; return }
+  try { await window.dailySail.remind?.leave(); await call('/api/leave', {}) } catch { $('crewWho').textContent = 'You need a connection to sign out.'; return }
   docs.clear(); rev = 0; keep(); setMe(null); location.reload()
 }
 renderCrew()
