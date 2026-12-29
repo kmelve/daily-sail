@@ -16,7 +16,7 @@ export function palette(el, night = false) {
 
 export function createChart(canvas) {
   const g = canvas.getContext('2d')
-  let small = 1, scale = 0, w = 0, h = 0, ratio = 0
+  let float = null, small = 1, scale = 0, w = 0, h = 0, ratio = 0
   function fit() {
     const r = Math.min(2, devicePixelRatio || 1), cw = canvas.clientWidth, ch = canvas.clientHeight
     if (cw !== w || ch !== h || r !== ratio) {
@@ -150,22 +150,23 @@ export function createChart(canvas) {
     }
     g.globalAlpha = 1
 
-    // The current: rows of small arrows drifting with the water.
-    const set = Math.hypot(...b.drift)
+    // The current: rows of small arrows drifting with the water. They show the water alone, not how the wind pushes the
+    // boat, and they move on from where they were. Worked out from the clock, a small change in the current or the zoom threw them across the picture.
+    const [sx, sz] = b.stream ?? b.drift, set = Math.hypot(sx, sz), step = 74, wrap = (v) => ((v % step) + step) % step
+    float = float ? { x: b.x, z: b.z, dx: wrap(float.dx - (b.x - float.x) * scale + sx * 9 * dt), dy: wrap(float.dy + (b.z - float.z) * scale - sz * 9 * dt) } : { x: b.x, z: b.z, dx: 0, dy: 0 }
     if (set > 0.12) {
-      const step = 74, slip = clock * set * 9, ux = b.drift[0] / set, uz = b.drift[1] / set, ox = (((-b.x * scale + ux * slip) % step) + step) % step, oy = (((b.z * scale - uz * slip) % step) + step) % step
+      const ux = sx / set, uz = sz / set, ox = wrap(cx + float.dx), oy = wrap(cy + float.dy)
       g.strokeStyle = pal.flow; g.lineWidth = 2; g.lineCap = 'round'; g.globalAlpha = 0.55
       const long = 7 + 11 * Math.min(1.6, set)
       for (let x = ox - step; x < w + step; x += step) for (let y = oy - step; y < h + step; y += step) {
         g.save(); g.translate(x, y); g.rotate(Math.atan2(ux, uz)); g.beginPath(); g.moveTo(0, long / 2); g.lineTo(0, -long / 2); g.moveTo(-4, -long / 2 + 5); g.lineTo(0, -long / 2); g.lineTo(4, -long / 2 + 5); g.stroke(); g.restore()
       }
       g.globalAlpha = 1
-      // Where the boat really goes.
-      if (dial) {
-        const way = overGround(b), k = way.h * rad
-        g.setLineDash([1, 8]); g.strokeStyle = pal.good; g.lineWidth = 4
-        g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.sin(k) * room, cy - Math.cos(k) * room); g.stroke(); g.setLineDash([])
-      }
+    }
+    // Where the boat really goes. A boat that hardly moves has no way to show.
+    if (dial && Math.hypot(...b.drift) > 0.12) {
+      const way = overGround(b), k = way.h * rad
+      if (way.v > 0.5) { g.setLineDash([1, 8]); g.strokeStyle = pal.good; g.lineWidth = 4; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.sin(k) * room, cy - Math.cos(k) * room); g.stroke(); g.setLineDash([]) }
     }
 
     // The way still to go.
@@ -350,7 +351,7 @@ export function createChart(canvas) {
     else sail(0, -29, b.a > 165 && b.jib !== 'held' ? b.boom * 0.3 : jibAngle(b), 21, 4, 2, b.two ? b.jibLuff : b.luff)
     g.restore()
   }
-  return { draw, reset() { scale = 0 } }
+  return { draw, reset() { scale = 0; float = null } }
 }
 
 // The clock face: wind at 12, the no-sail zone, where you point and where the mark is.
