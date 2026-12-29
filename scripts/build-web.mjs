@@ -74,7 +74,7 @@ html = swap(html, '    <details id="log">\n', `    <details id="remind">
     </details>
     <details id="log">
 `)
-html = swap(html, '    </div>\n    <div id="ready" hidden>', '      <button id="crewFirst" type="button" class="link">I have an invite</button>\n    </div>\n    <div id="ready" hidden>')
+html = swap(html, 'Show me everything</button></div>', 'Show me everything</button><button id="crewFirst" type="button" class="link">I have an invite</button></div>')
 const made = new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 html = swap(html, '<footer>\n', `<footer>
   <p id="version">Version from ${made}. <button id="upNow" type="button" class="link">Check for a newer one</button> <span id="upSay" role="status"></span></p>
@@ -94,7 +94,7 @@ writeFileSync(join(out, 'app.css'), `/* Only in the app: the crew, the reminder 
 #crewSay:empty,#dataSay:empty,#crewNew:empty,#inviteNew:empty{display:none}#crewSay{font-weight:600;color:var(--wind)}#dataSay,#crewBack{font-weight:600}
 #crewNew,#inviteNew{display:grid;gap:8px;max-width:460px;justify-items:start;overflow-wrap:anywhere}#crewNew strong,#inviteNew strong,#installCode strong{font:600 22px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.05em}
 #version button{font:inherit;color:inherit;min-height:44px;padding:0;border:0;margin:0}#upSay:not(:empty){display:block;margin-bottom:8px}
-#crewFirst{justify-self:start}
+body:not([data-new]) #crewFirst{display:none}
 #remindSet{align-items:center}#remindSet[hidden]{display:none}#remindSay:empty{display:none}#remindSay{font-weight:600}
 `)
 writeFileSync(join(out, 'manifest.webmanifest'), JSON.stringify({

@@ -168,9 +168,11 @@ How a change goes live is in the README.
 ## The start screen
 
 - One picture on top, one headline, one main button. Everything else is under a tap, and Start stays in reach.
-- Realistic: a north-up map with one bold arrow for the wind and small ones for the current, three big numbers, and the tide through the day. You pick the hour on the curve, with a finger, the arrow keys or VoiceOver. `game/start.js` draws both in the screen's own points.
+- The very first time there is one lesson and one button. The modes, the points and the page below show after the first sail, or on “Show me everything”. Nobody has to skip anything to get to what they came for.
+- Realistic: a north-up map with one bold arrow for the wind and small ones for the current, and three big numbers. The tide through the day is under “Tide, current and another hour”. You pick the hour on the curve, with a finger, the arrow keys or VoiceOver. `game/start.js` draws both in the screen's own points.
 - Lessons and Daily course: the 3D picture shows the whole boat from the side, from the top of the mast to the wake, in whatever room the panel leaves. `fromShore` in `game/deck.js` works out the view from that room.
-- The question “Would you take the boat out in this?” comes before the button. The sentences and the buttons for the wind are under “More about this water”, unless the wind is a guess.
+- Realistic is one way in: “Where to?” is a short, medium or long way round, or a harbor. Whatever you pick, the button says “Cast off”.
+- The question “Would you go out in this?” comes right before the button. The sentences and the buttons for the wind are under “Tide, current and another hour”, unless the wind is a guess.
 - “Not for navigation” and where the wind comes from are always in sight.
 - Signing in has a screen of its own.
 
@@ -217,7 +219,7 @@ How a change goes live is in the README.
 - Up to about 1 knot straight into a dock is what fenders are for. Faster counts as a bump and takes most of your speed. No gore, no broken boats: it's a repair, and you try again.
 - Close to a dock the chart comes in and the boats shrink to their real size, so what you see is what you'd touch. 3D has always been at real size.
 - Practice comes in four lessons, in the order a keelboat course teaches it: a mooring, coming alongside, leaving, and an entrance with a ferry on its way out. Nothing here has a button or a key of its own: you do it all with the sheet and the tiller.
-- Real harbors are in Realistic only, one tap from the start: “Sail into a harbor”. Their shores and docks come from OpenStreetMap, credited where you pick one. The phone sends a rounded place to get the list, and then the harbor's own place, never its own.
+- Real harbors are in Realistic only, as the fourth choice under “Where to?”. Their shores and docks come from OpenStreetMap, credited where you pick one. The phone sends a rounded place to get the list, and then the harbor's own place, never its own.
 - The way in and the berth are worked out on the phone, from what's on the map and today's wind. If no way in is wide enough to sail, the app says so and doesn't pretend.
 - What the map doesn't know, we say: no depths, no other boats, and docks that may have changed.
 - A landing has an ending. Within 12 m of the berth, slow and roughly along the dock, the crew throws a line and pulls the boat in, and the app says “You’re docked”. You never have to lie exactly right yourself.

@@ -168,7 +168,7 @@ grid-template-areas:"bar bar bar bar" "mini task dial sheet" ". open open sheet"
 @media(prefers-contrast:more){:root{--soft:var(--ink);--landsoft:var(--landink);--rule:var(--landink)}#stage{--glass:rgb(4 16 26/.97);--edge:rgb(255 255 255/.7);--dim:var(--text)}}
 
 .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--panel);padding:22px max(16px,5vw,var(--sr)) calc(8px + var(--sb)) max(16px,5vw,var(--sl));display:grid;gap:12px;max-height:calc(100% - var(--top) - 8px);overflow:auto;overscroll-behavior:contain}
-@media(min-width:720px){.sheet{left:32px;right:auto;bottom:32px;max-height:calc(100% - 98px);width:400px;border-radius:14px;padding:26px 28px 14px}}
+@media(min-width:720px){.sheet{left:32px;right:auto;bottom:32px;max-height:calc(100% - 98px);width:420px;border-radius:14px;padding:26px 28px 14px}}
 @media(max-height:560px) and (min-aspect-ratio:1/1){.sheet{left:calc(8px + var(--sl));right:auto;bottom:8px;width:min(400px,54%);max-height:calc(100% - 16px);border-radius:14px;padding:16px 18px 8px;gap:8px}.sheet h1{font-size:30px}}
 #stage[data-state=race] .sheet{display:none}
 /* The main button stays in reach, whatever is open above it. */
@@ -187,14 +187,17 @@ grid-template-areas:"bar bar bar bar" "mini task dial sheet" ". open open sheet"
 /* Once you're known, the name of the game gives its room to what you came for. */
 #menu:has(#ready:not([hidden])) h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
-.sheet:has(#ready:not([hidden])) h1{font-size:27px}
+.sheet:has(#ready:not([hidden])) h1{font-size:27px}#stage[data-scene=map] #title{font-size:28px}
 #modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#modes legend{grid-column:1/-1}#modes span{text-align:center;line-height:1.15;padding-inline:2px}@media(max-width:400px),(max-height:560px) and (max-width:860px){#modes{gap:6px}#modes span{font-size:14.5px}}
-#lengths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#lengths legend{grid-column:1/-1}#lengths label span{text-align:center;line-height:1.15;padding-inline:2px}#lengths #farSay{display:inline;border:0;padding:0;min-height:0;font-weight:400;font-size:15px}
+#lengths{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}@media(max-width:400px),(max-height:560px) and (max-width:860px){#lengths{gap:6px}#lengths label span{font-size:14.5px}}#havenGo{padding:0;min-height:32px;font:inherit;font-weight:600;text-align:start;overflow-wrap:anywhere}#when{display:grid;gap:12px;padding-bottom:8px}#lengths legend{grid-column:1/-1}#lengths label span{text-align:center;line-height:1.15;padding-inline:2px}#lengths #farSay{display:inline;border:0;padding:0;min-height:0;font-weight:400;font-size:15px}
 #hand{display:flex;gap:10px;align-items:center;flex-wrap:wrap}#hand:not([hidden]){margin-top:10px}#hand label{font-weight:600}#askWind:not(:has(>:not([hidden]))){display:none}
 /* THE START SCREEN. A picture on top, one headline, one main button. The rest is under a tap. */
 .unseen{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #drill{display:grid;gap:4px}#kicker{font-size:15px;color:var(--soft);font-weight:600}#idea:empty{display:none}#idea{margin-top:4px}
 #scene,#legend{display:none}
+/* The very first time: one lesson, one button. Everything else waits until you've sailed, or ask for it. */
+body[data-new] :is(main,.coast,#tally,#modes,#more){display:none}
+@media(max-width:719px) and (max-aspect-ratio:1/1){body[data-new] #menu:has(#ready:not([hidden])) h1{position:static;width:auto;height:auto;clip-path:none;overflow:visible}}
 #stage[data-state=menu][data-scene=map] #scene{display:block;position:absolute;inset:0;width:100%;height:100%;background:var(--shoal)}
 #stage[data-state=menu][data-scene=map] :is(canvas#chart,canvas#sea,#tools){visibility:hidden}
 #scene path{fill:none;stroke-linejoin:round;stroke-linecap:round}#scene .deep{stroke:var(--deep)}#scene .flats{fill:var(--flats)}#scene .land{fill:var(--chartland);stroke:var(--line);stroke-width:1}
@@ -212,7 +215,7 @@ grid-template-areas:"bar bar bar bar" "mini task dial sheet" ". open open sheet"
 #tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}#tiles div{padding:0 10px;border-inline-start:1px solid color-mix(in srgb,var(--soft) 40%,transparent)}#tiles div:first-child{padding-inline-start:0;border:0}
 #tiles dt{font-size:14px;font-weight:600;color:var(--soft)}#tiles dd{margin:0;font-size:15px}#tiles b{font:700 38px/1 "Barlow Semi Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums}#tiles small{display:block;font-size:14px;line-height:1.3}
 #tiles.guess b{color:var(--soft)}
-#wouldYou{display:grid;gap:8px}#source{font-size:14px}
+#wouldYou{display:flex;flex-wrap:wrap;align-items:center;gap:8px}#wouldYou p{flex:1 1 auto;font-weight:600}#wouldYou button{min-width:58px}#source{font-size:14px}
 #tideWord{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:14px;font-weight:600;color:var(--soft);margin-bottom:-6px}#tideWord span{font-weight:400}#tideWord:has(+.one) span{display:none}#kicker:empty{display:none}
 #tide{position:relative;height:112px;touch-action:pan-y;cursor:ew-resize}#tide.one{cursor:auto}#tide svg{display:block;width:100%;height:100%;overflow:visible}
 #tide input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}html[data-keys] #tide:focus-within{outline:3px solid var(--wind);outline-offset:4px;border-radius:6px}
