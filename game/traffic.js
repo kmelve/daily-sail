@@ -76,9 +76,11 @@ export function think(b, course, dt) {
   const T = b.traffic; if (!T) return
   const wind = b.wind.from, kn = b.wind.speed, spot = course.spot, me = { kind: 'sloop', x: b.x, z: b.z, h: b.h, v: Math.max(0, b.v), you: true }
   const land = (x, z) => spot ? blocked(spot, x, z) || clearance(spot, x, z) < 30 : false
+  // On a longer way round they sail where you're going, so you still meet them out there.
+  const to = course.far && course.far !== 'short' && course.marks[b.next], mid = to ? { x: (b.x + to.x) / 2, z: (b.z + to.z) / 2 } : { x: 40, z: 80 }
   for (const o of T.others) {
     if (o.straight) { if (o.kind !== 'person' && !o.gone && land(o.x + Math.sin(o.h * rad) * 60, o.z + Math.cos(o.h * rad) * 60)) o.v = Math.max(0, o.v - 3 * dt); continue }
-    if (Math.hypot(o.to.x - o.x, o.to.z - o.z) < 28) { for (let i = 0; i < 12; i++) { const a = T.roll() * Math.PI * 2, d = 50 + 170 * T.roll(), x = 40 + Math.sin(a) * d, z = 80 + Math.cos(a) * d; if (!land(x, z) && Math.hypot(x - o.x, z - o.z) > 90) { o.to = { x, z }; break } } }
+    if (Math.hypot(o.to.x - o.x, o.to.z - o.z) < 28) { for (let i = 0; i < 12; i++) { const a = T.roll() * Math.PI * 2, d = 50 + 170 * T.roll(), x = mid.x + Math.sin(a) * d, z = mid.z + Math.cos(a) * d; if (!land(x, z) && Math.hypot(x - o.x, z - o.z) > 90) { o.to = { x, z }; break } } }
     const want = wish(o, wind, kn, dt), cruise = (h) => o.kind === 'sloop' ? windSpeed(Math.abs(norm(h - wind)), kn) * o.skill * 0.92 : 5.5 * o.skill
     // Look at everyone near: whoever has to give way looks for a course that passes behind, with room.
     let goal = want, slow = 1; const near = []
@@ -105,7 +107,7 @@ export function think(b, course, dt) {
       if (best) { goal = best.h; if (best.cost > 3) slow = 0.45; o.away = { h: best.h, q: near[0].q } }
       const last = near.find((n) => n.q.you && !n.gives); if (last) T.met.get(o) && (T.met.get(o).dodged = true)
     } else o.away = null
-    if (land(o.x + Math.sin(goal * rad) * 40, o.z + Math.cos(goal * rad) * 40)) { o.to = { x: 40, z: 80 }; goal = o.h + 40; slow = 0.6 }
+    if (land(o.x + Math.sin(goal * rad) * 40, o.z + Math.cos(goal * rad) * 40)) { o.to = { ...mid }; goal = o.h + 40; slow = 0.6 }
     const turn = norm(goal - o.h), most = (o.kind === 'motor' ? 26 : 20) * dt
     o.h = norm(o.h + clamp(turn, -most, most))
     const a = Math.abs(norm(o.h - wind)), v = (o.kind === 'sloop' && a < 40 ? 1.6 : cruise(o.h)) * slow

@@ -103,6 +103,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
   if (wants('start')) {
     t.who('me'); await at('Someone new', page); t.who('ana')
     for (const mode of ['learn', 'daily', 'real']) { t.show(mode); await at(`Start, ${mode}`); await openAll(`Start, ${mode}`, $('menu')) }
+    for (const key of ['short', 'long', 'medium']) { t.far(key); await at(`Start, realistic, ${key}`); if (key !== 'medium') { t.sail('real'); for (const view of ['chart', 'water']) { stage.dataset.view = view; await at(`On the water, realistic, ${key}, ${view}`, $('hud')) } t.state('menu') } }
     for (const key of t.lessons) { t.pick(key); await at(`Start, ${key}`, stage) }
     for (let d = 0; d < 7; d++) { t.day(d); t.show('daily'); await at(`Start, daily course ${d + 1}`, stage) }
     t.day(0); t.show('real'); $('byHand').click(); await at('Realistic, by hand'); $('byHand').click()

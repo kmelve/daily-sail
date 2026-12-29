@@ -92,7 +92,7 @@ export function createChart(canvas) {
     // In a real harbor there's always a dock near. There the chart comes in for the berth, and a little where it's narrow.
     const landing = course.berth && b.next === course.marks.length - 1 && Math.hypot(course.berth.x - b.x, course.berth.z - b.z) < 60, slot = slotOf(course)
     const tight = !course.harbor ? 0 : course.berth ? Math.max(clamp((80 - Math.hypot(course.berth.x - b.x, course.berth.z - b.z)) / 45, 0, 1), 0.45 * clamp((34 - closeTo(b, course)) / 20, 0, 1)) : clamp((62 - closeTo(b, course)) / 40, 0, 1)
-    const wish = clamp(room / Math.max(40, far), 0.75, 2.6) * (1 - tight) + 7.5 * tight
+    const wish = clamp(room / Math.max(40, far), course.far && course.far !== 'short' ? 0.55 : 0.75, 2.6) * (1 - tight) + 7.5 * tight
     scale = scale ? scale + (wish - scale) * Math.min(1, dt * 1.2) : wish
     const real = clamp((scale - 2.6) / 3.4, 0, 1), sized = (k) => k + (scale * 7.8 / 54 - k) * real; small = sized(1.35) / 1.35
     const X = (x) => cx + (x - b.x) * scale, Y = (z) => cy - (z - b.z) * scale
@@ -181,6 +181,13 @@ export function createChart(canvas) {
       g.beginPath(); points.forEach((p) => g.lineTo(X(p.x), Y(p.z))); g.stroke()
     }
     if (trail.length > 1) { g.globalAlpha = 0.55; track(trail, pal.ink, 1.5); g.globalAlpha = 1 }
+
+    // A mark outside the picture: an arrow at the edge, and how far there's left.
+    const aim = !landing && !b.risk?.rescue && course.marks[b.next]
+    if (aim && dial) {
+      const dx = X(aim.x) - cx, dy = Y(aim.z) - cy, half = [(w - insetLeft) / 2 - 22, (h - insetTop - insetBottom) / 2 - 16], out = Math.max(Math.abs(dx) / half[0], Math.abs(dy) / half[1])
+      if (out > 1.04) { const x = cx + dx / out, y = cy + dy / out, a = Math.atan2(dx, -dy); g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, -11); g.lineTo(9, 7); g.lineTo(-9, 7); g.closePath(); g.lineJoin = 'round'; g.strokeStyle = pal.ink; g.lineWidth = 3; g.stroke(); g.fillStyle = pal.mark; g.fill(); g.restore() }
+    }
 
     course.marks.forEach((m, i) => {
       const x = X(m.x), y = Y(m.z), now = i === b.next, past = i < b.next

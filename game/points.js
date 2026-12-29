@@ -10,10 +10,12 @@ export const USUAL = GOALS[1]
 export const aside = (e) => e.kind === 'goal' || e.kind === 'again' || e.kind === 'feat'
 const did = (e, who) => who === 'both' || e.who === who || e.who === 'both'
 
+/** What a longer Realistic sail gives on top, because it takes longer. */
+export const FARTHER = { medium: 5, long: 10 }
 /** What one entry is worth. again: that lesson was done on an earlier day. */
 export function worth(e, again = false) {
   if (aside(e)) return 0
-  if (e.kind === 'lap' || e.kind === 'real') return 10 + 5 * Math.min(3, Math.max(1, Math.round(n(e.pennants))))
+  if (e.kind === 'lap' || e.kind === 'real') return 10 + 5 * Math.min(3, Math.max(1, Math.round(n(e.pennants)))) + (e.kind === 'real' && Object.hasOwn(FARTHER, e.far ?? '') ? FARTHER[e.far] : 0)
   if (e.kind === 'lesson') return again ? 10 : 20
   if (e.kind === 'game') return 5 + (n(e.of) > 0 ? Math.round(5 * Math.min(1, Math.max(0, n(e.score) / e.of))) : 0)
   return 10   // something off the screen

@@ -3,12 +3,12 @@
 import { blocked, clearance } from './geo.js'
 import { sailBot, seeded } from './sim.js'
 const rad = Math.PI / 180, MILE = 1852
-/** more: points on top of what a lap gives, because it takes longer. legs: metres from one mark to the next, before they're fitted to
+/** legs: metres from one mark to the next, before they're fitted to
     the wind. time: seconds the robot should need, so a light day gets shorter legs and nobody sits there for half an hour. */
 export const LENGTHS = [
-  { key: 'short', name: 'Short', more: 0 },
-  { key: 'medium', name: 'Medium', more: 5, time: 260, legs: [190, 310], out: 560, kinds: ['beat', 'broad', 'close', 'run'] },
-  { key: 'long', name: 'Long', more: 10, time: 520, legs: [270, 440], out: 1050, kinds: ['beat', 'reach', 'close', 'broad', 'beat', 'run', 'close'] },
+  { key: 'short', name: 'Short' },
+  { key: 'medium', name: 'Medium', time: 260, legs: [190, 310], out: 560, kinds: ['beat', 'broad', 'close', 'run'] },
+  { key: 'long', name: 'Long', time: 520, legs: [270, 440], out: 1050, kinds: ['beat', 'reach', 'close', 'broad', 'beat', 'run', 'close'] },
 ]
 export const lengthOf = (key) => LENGTHS.find((l) => l.key === key) ?? LENGTHS[0]
 // Which way a leg goes, in degrees from the wind.
@@ -67,8 +67,9 @@ function find(course, how) {
   if (best) return best
   return how.key === 'long' ? find(course, lengthOf('medium')) : null
 }
-/** The other boats sail where you do: round the middle of what's left of the way, and near enough to meet. */
-export function roomOf(course) {
-  const xs = course.marks.map((m) => m.x), zs = course.marks.map((m) => m.z), x = (Math.min(...xs) + Math.max(...xs)) / 2, z = (Math.min(...zs) + Math.max(...zs)) / 2
-  return course.far && course.far !== 'short' ? { x, z, out: Math.max(...course.marks.map((m) => Math.hypot(m.x - x, m.z - z))) } : { x: 40, z: 80, out: 0 }
+/** Which of two sails on one day stays in the log: the one worth more, then the longer one, then the faster one. */
+export function better(a, b, worth) {
+  if (!b) return true
+  const far = (e) => Math.max(0, LENGTHS.findIndex((l) => l.key === e.far))
+  return worth(a) !== worth(b) ? worth(a) > worth(b) : far(a) !== far(b) ? far(a) > far(b) : a.ms < b.ms
 }
