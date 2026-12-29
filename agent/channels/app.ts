@@ -3,6 +3,7 @@ import { originOf } from "../lib/config";
 import { newCode, phoneCookie, phonePerson, ready, useCode } from "../lib/crew";
 import { since, write } from "../lib/log";
 import { authorize, metadata, register, token } from "../lib/oauth";
+import { follow, pushKey, test, turnOff, turnOn } from "../lib/reminders";
 import { store } from "../lib/store";
 import { wind } from "../lib/wind";
 
@@ -46,6 +47,18 @@ export default defineChannel({
       const changes = (await body(r, 500_000))?.changes;
       if (!Array.isArray(changes) || changes.length > 200) return json({ error: "bad_request" }, 400);
       return json(await write(store(), changes, me));
+    })),
+    // The daily reminder: the key a phone needs to sign up, and signing up, trying it out and signing off.
+    GET("/api/remind", guard(async (r) => phonePerson(r, originOf(r)) ? json({ key: await pushKey(store()) }) : json({ error: "join" }, 401))),
+    POST("/api/remind", guard(async (r) => {
+      if (!ours(r)) return json({ error: "forbidden" }, 403);
+      const me = phonePerson(r, originOf(r)), b = await body(r, 4000);
+      if (!me) return json({ error: "join" }, 401);
+      if (b?.off) { await turnOff(store(), me, b.endpoint); return json({ on: false }); }
+      if (b?.zone && b.hour === undefined) return json({ on: await follow(store(), me, b.endpoint, b.zone) });
+      // The test waits a few seconds, so there's time to lock the phone.
+      if (b?.test) return json({ result: await test(store(), me, b.endpoint, { origin: originOf(r), wait: 8000 }) });
+      return (await turnOn(store(), me, b)) ? json({ on: true }) : json({ error: "bad_request" }, 400);
     })),
     // The free forecast is for anyone who opens the game. Vercel keeps the answer for five minutes, so most calls never get here.
     GET("/api/wind", guard(async (r) => json(await wind(store(), phonePerson(r, originOf(r)) ? "game" : "open"), 200, process.env.ACCUWEATHER_API_KEY ? {} : { "vercel-cdn-cache-control": "public, s-maxage=300" }))),

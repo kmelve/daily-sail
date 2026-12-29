@@ -115,6 +115,8 @@ export async function walk({ only = '', n = Infinity } = {}) {
     await openAll('Page', document.querySelector('main'))
     $('silentRow').click(); await at('Sound in Silent Mode, switched'); $('silentRow').click()
     $('soundRow').click(); await at('Sound, switched'); $('soundRow').click()
+    const remind = $('remind')
+    if (remind) { remind.open = true; for (const state of window.dailySail.remind.every()) await at(`Daily reminder, ${state}`, remind); remind.open = false }
     const box = $('crewBox'), boxes = ['crew', 'install', 'crewIs'].map($).filter(Boolean), were = boxes.map((b) => b.hidden)
     if (box) {
       $('crewOpen').click(); await at('Sign in', box)

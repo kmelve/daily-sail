@@ -78,3 +78,11 @@ How a change goes live is in the README.
 - It asks iOS for the `ambient` kind: Silent Mode mutes it, and the person's own music plays on. A web page can't see that switch, so the page says so in words. [What WebKit says](https://bugs.webkit.org/show_bug.cgi?id=237322).
 - Play in Silent Mode is a switch of its own, off until they turn it on, and only where the phone has `navigator.audioSession`. It asks for the `playback` kind, which stops their music, so the game asks for it only when a sound is due and goes back to `ambient` when it sleeps.
 - After a change, run `tools/sound-check.mjs`. It plays every sound into numbers: a trimmed boat shows no beats, a fluttering edge shows about ten a second, and nothing goes over 0 dB. It can't say whether it sounds good. That takes ears.
+
+## The daily reminder
+
+- Off until someone turns it on, on that phone, at an hour they pick. Turning it off takes one tap, right beside.
+- It says what today's course is and how much wind Richmond gets. No streaks, no scores, no names, no guilt: it stands on a lock screen.
+- One a day at most, and none on a day with something logged.
+- A tap opens today's course. It never reloads a game that's under way.
+- iOS sends only to the app on the Home Screen, and shows its question only straight after a tap. The page says so before it asks. Whether it really arrives, only a phone can tell: that's what Send a test is for.

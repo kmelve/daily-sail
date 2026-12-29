@@ -7,11 +7,11 @@ Live at https://daily-sail.vercel.app. Not for navigation.
 ## What's where
 
 - `game/`: the game itself, plain JavaScript with no build step. The private page in Claude uses the same files.
-- `app/`: what only the app has: the shared log and sign-in on the phone, the service worker, the fonts.
+- `app/`: what only the app has: the shared log and sign-in on the phone, the daily reminder's switch, the service worker, the fonts.
 - `agent/`: the server, on [eve](https://vercel.com/docs): the log, the wind, sign-in and the MCP tools.
 - `scripts/build.mjs`: the whole build. Vercel runs it, and so can you.
 - `bench/`: a page that shows the app in frames of any size and runs the layout check. Only previews have it.
-- `test/`: the tests. They cover the log, two phones saving at once, sign-in, opening with no signal, and the sound.
+- `test/`: the tests. They cover the log, two phones saving at once, sign-in, opening with no signal, the daily reminder, and the sound.
 - `tools/`: a walk through every screen in Chrome, a robot that sails every lesson, two simulated phones, the sound as numbers, and pictures of the 3D view.
 - `.github/`: the checks that run on every pull request.
 - `DESIGN.md`: the design rules. Read it before you change how anything looks.
@@ -26,6 +26,14 @@ Live at https://daily-sail.vercel.app. Not for navigation.
 If something breaks, open the last good deployment in Vercel and choose Instant Rollback, then fix it in a new pull request. Vercel keeps new merges off the live address until you undo the rollback.
 
 A preview keeps its own log, under `preview/` in the store, so it never touches the real one. Its first codes are `PREVIEW-KNUT` and `PREVIEW-OLGA`, and they work nowhere else.
+
+## The daily reminder
+
+`agent/schedules/reminders.ts` runs every 15 minutes on [Vercel Schedules](https://vercel.com/docs/schedules), in a function with no address, so only Vercel's own timer can start it. `agent/lib/reminders.ts` picks the phones whose hour it is, skips whoever has already logged something that day, and `agent/lib/push.ts` seals and signs the message with nothing but Node.
+
+- The signing key and the phones' push addresses are in a file of their own in the private store. The MCP tools don't open it, and the server never writes an address in its logs.
+- A preview's timer is off, and a preview has its own key and its own list of phones, so it can't reach a real phone.
+- If the store loses that file, everyone turns the reminder on again. Nothing else is lost.
 
 ## On your own computer
 

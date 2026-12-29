@@ -25,8 +25,7 @@ export function settings(env: NodeJS.ProcessEnv = process.env) {
 }
 
 /** The app's own public address. It is fixed in production, so a forged Host header can't change it. */
-export function originOf(request: Request, env: NodeJS.ProcessEnv = process.env) {
-  if (env.APP_ORIGIN) return env.APP_ORIGIN.replace(/\/$/, "");
-  if (env.VERCEL_PROJECT_PRODUCTION_URL && env.VERCEL_ENV === "production") return `https://${env.VERCEL_PROJECT_PRODUCTION_URL}`;
-  return new URL(request.url).origin;
-}
+const fixed = (env: NodeJS.ProcessEnv) => env.APP_ORIGIN ? env.APP_ORIGIN.replace(/\/$/, "") : env.VERCEL_PROJECT_PRODUCTION_URL && env.VERCEL_ENV === "production" ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : null;
+export const originOf = (request: Request, env: NodeJS.ProcessEnv = process.env) => fixed(env) ?? new URL(request.url).origin;
+/** The same, for work that no request started. */
+export const appOrigin = (env: NodeJS.ProcessEnv = process.env) => fixed(env) ?? `https://${env.VERCEL_BRANCH_URL ?? env.VERCEL_URL ?? "localhost"}`;
