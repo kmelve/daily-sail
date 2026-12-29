@@ -189,6 +189,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     if (!$('how').hidden) { $('how').open = true; await at(where + ', all open', stage) }
   }
   if (wants('done')) { t.done('day0', 0); for (let i = 0; i < t.badges; i += 2) { t.win(i, i + 2); await at(`Done, new badges ${i + 1}`, stage) } t.win(0, 1); await at('Done, a first badge', stage) }
+  if (wants('done')) { t.done('day0', 0); for (const line of t.lines) { t.says(line); await at(`Done, the pelican, ${line.join(' ')}`, stage) } }
   if (wants('games')) {
     const box = $('play')
     for (const { key, name, item, go } of t.games()) for (const [k, wrong] of [['wrong', true], ['right', false]]) {

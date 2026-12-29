@@ -1,0 +1,31 @@
+// The pelican: what it may talk about, and what it never does.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { LINES, MOODS, NAME, about, pelican, speak } from "../game/pelican.js";
+import { seeded } from "../game/sim.js";
+
+const all = Object.entries(LINES as Record<string, { mood: string; say: string[] }>), SERIOUS = ["rescue", "broach", "crash"];
+
+test("every line is short, its own, and never about the person, missed days or who's better", () => {
+  const lines = all.flatMap(([, l]) => l.say); assert.ok(lines.length > 80); assert.equal(new Set(lines).size, lines.length);
+  for (const s of lines) {
+    assert.ok(s.length <= 95, s); assert.doesNotMatch(s, /[—–;]|!/, s);
+    assert.doesNotMatch(s, /\b(yesterday|streak|missed|miss you|been away|skipped|lazy|stupid|idiot|hopeless|Knut|Olga|partner|faster than|slower than|better than (him|her|them)|you(’re| are) (bad|slow|late|terrible))\b/i, s);
+    assert.ok(!s.includes(NAME), "the name lives in one place");
+  }
+});
+test("with someone in the water, or the boom flying, it helps and doesn't joke", () => {
+  for (const k of SERIOUS) { const l = LINES[k as "rescue"]; assert.equal(l.mood, "steady"); for (const s of l.say) assert.doesNotMatch(s, /\b(fish|herring|anchov\w*|pelican|feathers?|gulls?|hat|coffee)\b/i, s); }
+  for (const extra of [{}, { pennants: 3, trim: 95 }, { aground: 2, night: true, flow: 1 }]) for (let i = 0; i < 40; i++) assert.ok(speak({ mobs: 1, crashes: 1, ...extra }, [], seeded("r" + i)).id.startsWith("rescue"));
+  assert.deepEqual(about({ broaches: 1, crashes: 1 }), ["broach"]);
+});
+test("it talks about what happened", () => {
+  assert.deepEqual(about({ trim: 40 }), ["flutter", "round"]); assert.deepEqual(about({ tacks: 4, called: 1 }), ["silent", "round"]); assert.deepEqual(about({ kn: 18, flow: 1, night: true }), ["strong", "current", "night", "round"]);
+  assert.deepEqual(about({ lesson: true, trim: 20, tacks: 5 }), ["lesson"], "a lesson isn't graded"); assert.match(speak({ kn: 17.6, trim: 80 }, ["strong:1", "strong:3", "strong:4", "strong:5"], () => 0.9).text, /18 knots/);
+});
+test("praise is rare and lines don't come back quickly", () => {
+  const heard: string[] = [], proud: number[] = [], random = seeded("laps");
+  for (let i = 0; i < 40; i++) { const l = speak({ pennants: 3, trim: 95, tacks: 4, called: 4, kn: 8 + i % 10, night: i % 3 === 0, flow: (i % 4) / 4 }, heard, random); if (l.mood === "proud") proud.push(i); const at = heard.lastIndexOf(l.id); if (at >= 0) assert.ok(heard.length - at > 12, `${l.id} came back after ${heard.length - at}`); heard.push(l.id); }
+  for (let i = 1; i < proud.length; i++) assert.ok(proud[i] - proud[i - 1] > 4, "proud twice in a row"); assert.ok(proud.length >= 3 && proud.length <= 9, `${proud.length} times proud in 40 perfect laps`);
+});
+test("every mood can be drawn", () => { for (const m of [...Object.keys(MOODS), ...all.map(([, l]) => l.mood)]) { const s = pelican(m); assert.doesNotMatch(s, /undefined|NaN|\$\{/); assert.match(s, /^<svg.*<\/svg>$/s); } });
