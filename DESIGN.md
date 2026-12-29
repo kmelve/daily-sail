@@ -56,7 +56,7 @@ Every small game, and every screen that isn't the page or the water, fills the w
 | Wide: from 800 px, wider than high | the picture on the large side, the question and the answers beside it. Without a picture the question takes the large side | lead on the left, the list on the large side |
 | Low: a phone on its side, up to 560 px high | the same two sides, tighter. Answers you didn't pick make room for the reason | the same two sides |
 
-Sizes: 16 px at the sides, at most 1180 px of content. The large side is 1.35 times the small one, with a gap of 20 to 72 px. The main button is 54 px high, 46 px on a low phone, and nothing you press is less than 44 px. The question is 25 to 34 px narrow, 23 to 40 px wide, 20 to 28 px low. The picture takes all the room that's left, and never less than 150 px upright.
+Sizes: 16 px at the sides, at most 1180 px of content. The large side is 1.35 times the small one, with a gap of 20 to 72 px. The main button is 54 px high, 46 px on a low phone, and nothing you press is less than 44 px. The question is 25 to 34 px narrow, 23 to 40 px wide, 20 to 28 px low. The picture takes all the room that's left, and upright never less than 22% of the height, or a third with four pictures. The words always get the room they need. On an upright phone up to 660 px high, the reason takes the question's place once you've answered.
 
 - On top: how far along you are, and one way out, the cross. Esc and the phone's Back do the same, and close only the screen on top.
 - A task and a form show all of themselves at once. A page scrolls, with "More below" until the end.
