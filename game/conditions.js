@@ -23,7 +23,9 @@ export function readForecast(p, now) {
 export const byHand = (kn, from, now) => ({ source: 'hand', at: now, hours: [{ t: now, kn, gust: Math.round(kn * 1.25), from }], alerts: [] })
 // What is usual there at this time of year, when nothing better is at hand.
 export function usual(now, from) {
-  const d = new Date(now), m = d.getMonth(), summer = m > 3 && m < 9, h = d.getHours()
+  // By the clock and the calendar in Richmond, wherever the phone is.
+  const part = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', month: 'numeric', hour: 'numeric', hourCycle: 'h23' }).formatToParts(now).map((p) => [p.type, +p.value]))
+  const summer = part.month > 4 && part.month < 10, h = part.hour
   return { source: 'usual', at: now, hours: [{ t: now, kn: summer ? (h > 12 && h < 19 ? 14 : 9) : 8, gust: summer ? 17 : 10, from }], alerts: [] }
 }
 export const fresh = (f, now) => !!f && f.source !== 'usual' && f.at <= now + 6e4 && (f.source === 'hand' ? now - f.at < 3 * HOUR : f.hours.at(-1).t > now + HOUR / 2 && now - f.at < 8 * HOUR)
@@ -38,6 +40,15 @@ export function water(t) {
 // The current as the boat meets it: across the wind, and up into it. Knots.
 export const setOf = (w, from) => { const a = (w.to - from) * Math.PI / 180, v = Math.abs(w.v); return [Math.sin(a) * v, Math.cos(a) * v] }
 
+// Is the sun down off Richmond? Near enough to know day from night. The server works out the same (agent/lib/wind.ts).
+export function isDark(t, lat = 37.907, lon = -122.363) {
+  const rad = Math.PI / 180, days = t / 864e5 - 10957.5, g = (357.529 + 0.98560028 * days) * rad
+  const sun = (280.459 + 0.98564736 * days + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * rad, tilt = 23.439 * rad
+  const up = Math.asin(Math.sin(tilt) * Math.sin(sun)), along = Math.atan2(Math.cos(tilt) * Math.sin(sun), Math.cos(sun))
+  const turn = (18.697374558 + 24.06570982441908 * days) * 15 * rad + lon * rad - along
+  return Math.asin(Math.sin(lat * rad) * Math.sin(up) + Math.cos(lat * rad) * Math.cos(up) * Math.cos(turn)) < -0.0145
+}
+
 const WIND = /wind|gale|small craft|storm|thunder|hurricane|tornado|marine/i
 // Would a careful skipper take two new sailors out in this?
 export function judge(h, w, alerts) {
@@ -47,7 +58,7 @@ export function judge(h, w, alerts) {
   if (h.kn > 15) return { go: false, why: `${h.kn} knots is too much for now. Until you have more experience, stay ashore above 15.` }
   if (h.gust > 20) return { go: false, why: `The wind is fine at ${h.kn} knots, but gusts to ${h.gust} aren’t. It’s the gusts that knock you over.` }
   if (h.miles != null && h.miles < 2) return { go: false, why: `You’d see less than ${Math.max(1, Math.ceil(h.miles))} ${h.miles <= 1 ? 'mile' : 'miles'}, next to a ship channel.` }
-  if (h.dark) return { go: false, why: 'It’s dark at that hour. Leave night sailing for later.' }
+  if (h.dark || isDark(h.t)) return { go: false, why: 'It’s dark at that hour. Leave night sailing for later.' }
   if (h.kn < 4) return { go: false, why: `${h.kn} knots will hardly move you, and the current would decide where you go.` }
   if (sea.rough > 2) return { go: false, why: `The wind alone would be fine, but it blows against the current and the waves stand up. Wait for the current to turn.` }
   if (h.kn > 12) return { go: true, why: `Lively, with ${h.kn} knots. Reef before you leave, and turn back if you see whitecaps.` }

@@ -268,6 +268,8 @@ function drawMap() {
 
 /* Realistic: the day's wind, tide and current */
 const bayTime = (t, more = {}) => new Date(t).toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit', ...more })
+// Away from home the phone's clock and the water's clock differ, so the screen says whose time it is.
+const abroad = () => { const now = Date.now(); return bayTime(now) !== new Date(now).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) }
 const feet = (v) => (Math.round(v * 10) / 10 || 0).toFixed(1)
 const COMPASS = Array.from({ length: 16 }, (_, i) => i * 22.5)
 function cleanForecast(f) {
@@ -316,7 +318,7 @@ function renderReal() {
     tile('Gusts', h.gust, 'knots', h.gust > h.kn + 1 ? `${h.gust - h.kn} more` : 'steady', ''),
     ft < 0.95 ? tile('Waves', Math.max(1, Math.round(ft * 12)), 'inches', SEA[course.sea.rough].toLowerCase(), '') : tile('Waves', ft < 3 ? ft.toFixed(1) : Math.round(ft), 'feet', SEA[course.sea.rough].toLowerCase(), ''))
   $('tiles').classList.toggle('guess', !known)
-  renderTide(list)
+  renderTide(list); $('tideWord').firstChild.textContent = abroad() ? 'Tide today, Richmond time ' : 'Tide today '
   const row = (name, text) => el('div', {}, el('dt', { textContent: name }), el('dd', { textContent: text }))
   const knots = Math.abs(w.v).toFixed(1), next = w.peak
   $('water').replaceChildren(
@@ -653,9 +655,12 @@ function pennant(on) {
   }
   return svg
 }
-let asked = 0
+// Each course goes on from the question you had last time, also after the app was closed.
+let asked = null   // the walk picks its own
 function ask() {
-  const [q, choices, why] = QUESTIONS[course.key][asked++ % QUESTIONS[course.key].length]
+  const list = QUESTIONS[course.key], turns = store.get('asked', {}), turn = asked ?? turns[course.key] ?? 0
+  const [q, choices, why] = list[turn % list.length]
+  store.set('asked', { ...turns, [course.key]: (turn + 1) % list.length })
   $('ask').textContent = q; $('why').textContent = ''
   const order = choices.map((c, i) => [c, i]).sort((a, b) => S.seeded(today + a[0])() - S.seeded(today + b[0])())
   $('answers').replaceChildren(...order.map(([text, i], n) => {
@@ -666,7 +671,7 @@ function ask() {
       if (i !== 0) { b.className = 'wrong'; b.disabled = true; $('why').textContent = 'Not that one. Try again.'; return }
       b.className = 'right'
       for (const other of $('answers').children) other.disabled = true
-      $('why').textContent = why
+      $('why').textContent = `Right. ${why}`
     }
     return b
   }))
