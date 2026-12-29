@@ -51,12 +51,12 @@ export const GROUPS = ['First sail', 'Getting around', 'Good seamanship', 'In an
 export const LESSONS = [
   { key: 'steer', group: 0, title: 'Just steer', shows: [], from: 247,
     idea: 'A tiller works backwards. Push it right and the bow goes left.',
-    how: 'The crew looks after the sail. Find the orange marks.',
-    marks: [[135, 25], [235, -55]], head: 80, learned: 'You can steer', real: 'Pick something on the shore and steer for it. Small, slow moves.',
-    steps: [round(0, 'Steer to the orange mark.'), round(1, 'Now the next one.')] },
+    how: 'The crew looks after the sail. You steer, from one orange mark to the next.',
+    marks: [[100, 62], [215, 22], [310, 85]], head: 88, learned: 'You can steer', real: 'Pick something on the shore and steer for it. Small, slow moves.',
+    steps: [round(0, 'Steer to the orange mark.'), round(1, 'Now the next one, a little to the right.'), round(2, 'And the last one, back to the left.')] },
 
   { key: 'trim', group: 0, title: 'Trim the sail', shows: ['sheet'],
-    idea: 'The mainsheet sets the sail. Too loose and its front edge flutters. Too tight and it only looks right.',
+    idea: 'The mainsheet is the rope that lets the sail out and hauls it in. Too loose and the front edge flutters. Too tight and it only looks right.',
     how: 'Let the sheet out until the front edge flutters, then haul in until it just stops.',
     marks: [[125, 85], [245, 65], [320, -45]], head: 55, learned: 'You can trim', real: 'When in doubt, let it out.',
     steps: [round(0, 'Sail to the mark. Let out until it flutters, then haul in until it stops.'), round(1, 'A little further from the wind now, so let out a little.'), round(2, 'Further still. Let out more.')] },

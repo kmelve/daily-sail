@@ -61,7 +61,7 @@
   <div id="menu" class="sheet">
     <h1><img src="icon-192.png" width="40" height="40" alt="">Daily sail</h1>
     <div id="hello">
-      <p>Two minutes a day on the water. Lessons, a new course every day, and today’s real wind.</p>
+      <p>Learn to sail, two minutes a day. No account, and nothing to set up.</p>
     </div>
     <div id="ready" hidden>
       <button id="tally" type="button"><span class="fairway" aria-hidden="true"></span><b id="tallyNow"></b><span id="tallyDays"></span></button>
@@ -77,14 +77,6 @@
       <p id="rival" hidden></p>
       <div id="real" hidden>
         <dl id="tiles"></dl>
-        <fieldset id="lengths">
-          <legend>How far? <span id="farSay"></span></legend>
-          <label><input type="radio" name="far" value="short"><span>Short</span></label>
-          <label><input type="radio" name="far" value="medium"><span>Medium</span></label>
-          <label><input type="radio" name="far" value="long"><span>Long</span></label>
-        </fieldset>
-        <p id="tideWord">Tide today <span>Drag to pick an hour</span></p>
-        <div id="tide"><svg aria-hidden="true"></svg><input id="hour" type="range" min="0" step="1" aria-label="Hour to sail"></div>
         <p id="source" class="small" role="status"></p>
         <div id="askWind"><div id="windRow" class="row"><button id="getWind" type="button">Get today’s wind</button><button id="byHand" type="button" class="link">Enter the wind yourself</button></div>
         <form id="hand" hidden>
@@ -94,15 +86,25 @@
         </form></div>
         <div id="wouldYou"><p>Would you take the boat out in this?</p><div class="row"><button id="wouldGo" type="button">Yes, I’d go</button><button id="wouldStay" type="button">No, I’d stay in</button></div></div>
         <p id="verdict" role="status"></p>
+        <fieldset id="lengths">
+          <legend>Where to? <span id="farSay" role="status"></span></legend>
+          <label><input type="radio" name="far" value="short"><span>Short</span></label>
+          <label><input type="radio" name="far" value="medium"><span>Medium</span></label>
+          <label><input type="radio" name="far" value="long"><span>Long</span></label>
+          <label id="toHarbor" hidden><input type="radio" name="far" value="harbor"><span>Harbor</span></label>
+        </fieldset>
+        <button id="havenGo" type="button" class="link" hidden>Another harbor</button>
       </div>
       <details id="more">
         <summary id="moreWord">Where you’re sailing</summary>
+        <div id="when" hidden><p id="tideWord">Tide today <span>Drag to pick an hour</span></p>
+        <div id="tide"><svg aria-hidden="true"></svg><input id="hour" type="range" min="0" step="1" aria-label="Hour to sail"></div></div>
         <dl id="water" hidden></dl>
         <div id="moreWind"></div>
         <div id="map"></div>
         <p id="target" class="small"></p>
       </details>
-      <div class="row go"><button id="start" data-press="Enter" type="button" class="main">Cast off</button><button id="havenGo" type="button" class="link" hidden>Sail into a harbor</button><button id="onChart" type="button" class="link" hidden>Start on the chart</button><button id="openBook" type="button" class="link">All lessons</button></div>
+      <div class="row go"><button id="start" data-press="Enter" type="button" class="main">Cast off</button><button id="onChart" type="button" class="link" hidden>Start on the chart</button><button id="openBook" type="button" class="link">All lessons</button><button id="showAll" type="button" class="link" hidden>Show me everything</button></div>
     </div>
   </div>
 
@@ -206,12 +208,12 @@
   <p>Water by <a href="https://github.com/kylemcdonald/nalu.js">nalu.js</a>, © 2026 Kyle McDonald, <a href="https://github.com/kylemcdonald/nalu.js/blob/main/LICENSE">MIT License</a>, changed for this game.</p>
 </footer>
 <dialog id="havens" data-frame="page" tabindex="-1" aria-labelledby="havensTitle">
-  <header><strong id="havensTitle">Sail into a harbor</strong><button id="havenClose" type="button"></button></header>
+  <header><strong id="havensTitle">Which harbor?</strong><button id="havenClose" type="button"></button></header>
   <div class="two">
   <div class="lead"><p id="havenSay" role="status"></p>
-  <p>Your harbor becomes the finish: sail in, slow down and tie up at a real dock.</p></div>
+  <p>You start outside, in today’s wind. Sail in, slow down and tie up at a real dock.</p></div>
   <div id="havenList" class="rest"></div>
-  <div class="fine"><div class="row"><button id="havenOff" type="button" hidden>Open water</button></div>
+  <div class="fine">
   <p class="small">Shores and docks © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL. Docks change and depths are missing, so never for navigation.</p></div>
   </div>
 </dialog>

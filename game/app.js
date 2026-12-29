@@ -475,16 +475,21 @@ async function getWind(quiet = false) {
 }
 /* How long a Realistic sail is. */
 function renderFar() {
-  $('lengths').hidden = !!course.port; if (course.port) return
-  for (const r of $('lengths').querySelectorAll('input')) r.checked = r.value === lengthOf(options.far).key
+  $('toHarbor').hidden = !app?.harbors; $('havenGo').hidden = !haven
+  for (const r of $('lengths').querySelectorAll('input')) r.checked = r.value === (haven ? 'harbor' : lengthOf(options.far).key)
+  if (course.port) { $('farSay').textContent = `Into ${haven.name}, about ${Math.max(1, Math.round(par / 60))} min.`; return }
+  if (haven) { $('farSay').textContent = `No berth in ${haven.name} works in this wind, so you sail outside.`; return }
   const miles = milesOf(course), least = Math.max(1, Math.round(par / 60))
   $('farSay').textContent = `${course.marks.length} marks, ${miles.toFixed(1)} nautical ${miles.toFixed(1) === '1.0' ? 'mile' : 'miles'}${par ? `, ${least} min` : ''}.${course.short ? ' There’s no room for a longer one here in this wind.' : ''}`
 }
-for (const r of $('lengths').querySelectorAll('input')) r.onchange = () => { options.far = r.value; store.set('options', options); setCourse(); renderReal(); renderScene() }
+for (const r of $('lengths').querySelectorAll('input')) r.onchange = () => {
+  if (r.value === 'harbor') { openHavens(); return }   // it's yours once you've picked one
+  haven = null; options.far = r.value; store.set('options', options); setCourse(); demo(); renderMenu()
+}
 function renderReal() {
   if (modeNow() !== 'real' || !course.real) return
   const f = wind0(), list = hours(), h = course.hour, w = course.water, known = f.source !== 'usual', when = hourAt && list[hourAt] ? bayTime(h.t) : 'right now'
-  $('title').textContent = `${haven?.name ?? there?.name ?? 'Richmond'} ${hourAt ? 'at ' + when.replace(':00', '') : when}`
+  $('title').textContent = `${there?.name ?? 'Richmond'} ${hourAt ? 'at ' + when.replace(':00', '') : when}`
   // Three numbers to look at. The sentences are under “More about this water”.
   const ft = course.sea.H / 0.3048, tile = (name, value, unit, line, words) => el('div', {}, el('dt', { textContent: name }), el('dd', { title: words }, el('b', { textContent: value }), ' ' + unit, el('small', { textContent: line })))
   $('tiles').replaceChildren(
@@ -569,21 +574,26 @@ for (const [id, go] of [['wouldGo', true], ['wouldStay', false]]) $(id).onclick 
 /* The menu */
 const lapId = (name) => `${today}-lap-${name}`
 const lap = (name) => log.get(lapId(name))
+// Nobody has sailed here yet: one lesson and one button. The rest shows after the first sail, or when you ask for it.
+let newHere = !walks
+const isNew = () => newHere && who === 'me' && !entries().length && !store.get('seen', false)
+$('showAll').onclick = () => { store.set('seen', true); newHere = false; renderMenu(); scrollTo(0, 0); $('start').focus({ preventScroll: true }) }
+$('more').addEventListener('toggle', () => { if ($('more').open && modeNow() === 'real') renderReal() })   // the curve needs its width
 function renderMenu() {
   if (state !== 'menu') return
-  $('hello').hidden = who !== 'me' || entries().length > 0
+  const fresh = isNew(); $('hello').hidden = $('showAll').hidden = !fresh; if (fresh) document.body.dataset.new = ''; else delete document.body.dataset.new
   $('ready').hidden = false
   const what = modeNow(), done = doneLessons()
   $('mode-' + what).checked = true
   $('kicker').textContent = course.lesson ? `Lesson ${course.lesson} of ${LESSONS.length}${dueLessons().includes(course.key) ? ', worth sailing again' : ''}` : what === 'real' ? '' : 'Today’s course'
   if (what !== 'real') $('title').textContent = course.title
   $('idea').textContent = course.lesson ? `${course.idea} ${course.how}` : what === 'real' ? '' : course.goal
-  $('water').hidden = $('moreWind').hidden = what !== 'real'
+  $('water').hidden = $('moreWind').hidden = $('when').hidden = what !== 'real'
   $('map').hidden = $('target').hidden = what === 'real'
-  $('moreWord').textContent = what === 'real' ? 'More about this water' : 'Where you’re sailing'
-  const missing = (course.needs ?? []).filter((k) => !done.has(k))
+  $('moreWord').textContent = what === 'real' ? 'Tide, current and another hour' : 'Where you’re sailing'
+  // Out in real wind before you can turn round? Nobody stops you, but it says what helps.
+  const missing = (course.needs ?? (course.lesson || entries().some((e) => e.who === who && ['lap', 'real'].includes(e.kind)) ? [] : ['trim', 'tack'])).filter((k) => !done.has(k))
   $('whereGo').hidden = what !== 'real' || !app?.place
-  $('havenGo').hidden = what !== 'real' || !app?.harbors; $('havenGo').textContent = haven ? 'Another harbor, or open water' : 'Sail into a harbor'
   $('needs').hidden = !missing.length
   $('needs').replaceChildren('Easier after ', ...missing.flatMap((k, i) => [i ? ' and ' : '', el('button', { type: 'button', className: 'link', textContent: `“${lessonOf(k).title}”`, onclick: () => pickLesson(k) })]), '.')
   $('stakes').hidden = !course.wager
@@ -593,9 +603,9 @@ function renderMenu() {
   $('rival').textContent = race ? `${race.name} sailed it in ${clockText(race.ms / 1000)}. Race that lap.` : ''
   $('real').hidden = what !== 'real'
   if (what === 'real') renderReal()
-  const go = course.lesson ? (done.has(course.key) ? 'Sail it again' : 'Start this lesson') : what === 'real' ? (course.port ? 'Sail in' : 'Sail this water') : 'Cast off'
+  const go = course.lesson ? (done.has(course.key) ? 'Sail it again' : 'Start this lesson') : 'Cast off'
   if (casting) $('start').dataset.word = go; else $('start').textContent = go
-  $('openBook').hidden = !course.lesson
+  $('openBook').hidden = !course.lesson || fresh
   $('openBook').textContent = `All ${LESSONS.length} lessons`
   const best = people().filter((n) => lap(n)?.ms).map((n) => `${nameOf(n)} ${clockText(lap(n).ms / 1000)}${lap(n).two ? ' with both sails' : ''}`)
   $('target').textContent = `You sail ${course.spot.name}. Wind ${course.wind.speed} knots from the ${compassWord(course.from)}${course.shifty ? ', shifty' : ''}. ${C.seaWord(course.sea)}`
@@ -730,7 +740,7 @@ let havenList = { key: '', list: [] }
 async function openHavens() {
   const mine = ++seeking, at = there?.world.here ?? TRADEWINDS, lat = roughly(at.lat), lon = roughly(at.lon), key = `${lat},${lon}`, close = (h) => Math.hypot(h.lat - at.lat, (h.lon - at.lon) * Math.cos(at.lat * Math.PI / 180)) < 0.25
   const show = (list) => $('havenList').replaceChildren(...list.map(havenRow)), kept = havens().filter(close)
-  $('havenOff').hidden = !haven; $('havenOff').textContent = `Open water ${there ? `near ${there.name}` : 'off Richmond'}`; $('havenSay').textContent = ''; $('havens').showModal()
+  $('havenSay').textContent = ''; $('havens').showModal()
   if (havenList.key === key) return show(havenList.list)
   show(kept); $('havenSay').textContent = 'Looking for harbors…'
   try {
@@ -753,7 +763,7 @@ async function pickHaven(h) {
 }
 $('havenGo').onclick = openHavens
 $('havenClose').onclick = () => $('havens').close()
-$('havenOff').onclick = () => { haven = null; $('havens').close(); show('real'); $('start').focus({ preventScroll: true }) }
+$('havens').addEventListener('close', () => { if (modeNow() === 'real') renderFar() })   // closed without a harbor: back to what it was
 function harborWord() {
   const { a, beat, tight } = course.berth, wide = metric() ? `${Math.round(tight * 2)} meters` : `${Math.round(tight * 2 / 0.3048 / 10) * 10} feet`
   return `${a < 30 ? 'At your berth the wind blows along the dock, so you can stop into it.' : a < 60 ? 'At your berth the wind comes in at an angle, so be ready to stop.' : 'At your berth the wind comes from the side, so come in slowly.'} The narrowest part of the way in is about ${wide}.${beat > 4 ? ' You have to tack in there.' : ''} From OpenStreetMap, with no depths and no other boats. Never for navigation.`
@@ -1567,6 +1577,8 @@ if (walks) {
     lessons: LESSONS.map((l) => l.key), knots: TIES,
     /** Who's in the crew, by id, and the question that comes once: what to call you. */
     crew(names) { setNames(names); renderPicks(); renderIdeas(); renderLog(); renderMenu() }, named: askName, step: showStep,
+    /** Somebody who opens the app for the first time. */
+    fresh(on = true) { newHere = on; setState('menu'); lessonKey = null; set('learn') },
     who(name) { who = name; setState('menu'); setCourse(); renderMenu() },
     show(what) { setState('menu'); set(what) }, state: setState, now: () => state, keys: openKeys,
     /** A moment of looking round: how far the view is turned, and whether a finger holds it. */
@@ -1632,7 +1644,7 @@ if (walks) {
     far(key) { setState('menu'); mode = 'real'; options.far = key; set('real'); return course.far },
     help(kind) { setCourse(); stageCourse = course; place0(); boat.next = kind === 'again' ? course.marks.length - 1 : 0; boat.missed = kind === 'again'; boat.trouble = 2; if (kind === 'again') S.putBoat(boat, { x: course.berth.x + 30, z: course.berth.z }); setState('race'); hud(); return Object.values(SAY) },
     port: () => haven, pilot: () => Object.values(SAY), docked() { setCourse(); stageCourse = course; place0(); boat.t = 252; boat.tacks = 3; boat.knocks = 2; asked = 2; finish() },
-    havens(list, say) { if (!$('havens').open) $('havens').showModal(); $('havenOff').hidden = false; $('havenOff').textContent = 'Open water near Santa Cruz de la Sierra del Mar'; $('havenSay').textContent = say ?? ''; $('havenList').replaceChildren(...list.map(havenRow)) },
+    havens(list, say) { if (!$('havens').open) $('havens').showModal(); $('havenSay').textContent = say ?? ''; $('havenList').replaceChildren(...list.map(havenRow)) },
     where(list) { openWhere(); if (list) $('whereList').replaceChildren(...list.map(placeRow)) }, home() { goHome(); set('real') },
     done(key, n) { go(key); setCourse(); stageCourse = course; place0(); boat.t = 252; boat.tacks = 3; asked = n; finish() },
     ...games.tour(),
