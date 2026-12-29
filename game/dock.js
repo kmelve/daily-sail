@@ -51,10 +51,21 @@ export function touch(b, course, dt) {
     b.h = turned(b.h + clamp(deep * (cos * nx - sin * nz) * s * 9, -6, 6))   // a push at one end turns her
     const head = sin * nx + cos * nz
     if (!felt && into > (w.kind === 'rock' ? 0.5 : SOFT) && b.t > (b.knockedUntil ?? -1)) {
-      b.knocks = (b.knocks ?? 0) + 1; b.knockedUntil = b.t + 3; b.hardest = Math.max(b.hardest ?? 0, into); b.events.push('knock'); b.v *= Math.abs(head) > 0.6 ? -0.25 : 0.4
+      b.knocks = (b.knocks ?? 0) + 1; b.knockedUntil = b.t + 3; b.hardest = Math.max(b.hardest ?? 0, into); b.events.push('knock'); if (course.berth) { b.t += 10; b.knockedUntil = b.t + 3; b.note = 'Too fast for the fenders. That cost ten seconds.' } b.v *= Math.abs(head) > 0.6 ? -0.25 : 0.4
     } else b.v *= 1 - head * head * Math.min(1, dt * 12)
     if (!felt) b.v *= Math.exp(-dt * 0.8)   // fenders rub
+    // Nearly there and nearly still: the crew takes hold of the dock and pulls her in beside it.
+    if (!felt && w.kind !== 'rock' && w.kind !== 'quay' && Math.abs(b.v) < 1) {
+      const way = Math.atan2(w.dx, w.dz) / rad, off = turned(way - b.h), least = Math.abs(off) > 90 ? turned(off + 180) : off
+      if (Math.abs(least) < 48) b.h = turned(b.h + clamp(least, -16 * dt, 16 * dt))
+    }
     felt = true
+  }
+  // Within reach of a line from the berth and nearly still: the crew throws one and pulls her in.
+  if (!felt && course.berth && Math.abs(b.v) < 1.7 && Math.hypot(course.berth.x - b.x, course.berth.z - b.z) < 10) {
+    const off = turned(course.berth.h - b.h); let w = null
+    for (const s of at.near(b.x, b.z)) { const g = gapTo(s, b.x, b.z); if (s.kind !== 'rock' && s.kind !== 'quay' && Math.abs(Math.sin(course.berth.h * rad) * s.dx + Math.cos(course.berth.h * rad) * s.dz) > 0.98 && g.gap < 7 && (!w || g.gap < w.gap)) w = g }
+    if (w && Math.abs(off) < 70) { b.v *= Math.exp(-dt * 0.8); b.h = turned(b.h + clamp(off, -12 * dt, 12 * dt)); if (w.gap > 1.4) { b.x -= w.nx * 0.6 * dt; b.z -= w.nz * 0.6 * dt } }
   }
   // Alongside: the middle and both ends close to one dock, and hardly moving.
   const sin = Math.sin(b.h * rad), cos = Math.cos(b.h * rad)

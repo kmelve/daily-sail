@@ -12,7 +12,7 @@ export function createMini(canvas) {
   let base = null, made = ''
   // The land only needs drawing again when the view, the size or the colors change.
   function land(mode, size, ratio, pal, mid, spot) {
-    const [, , span] = VIEW[mode], key = [mode, size, ratio, pal.water, pal.dark, spot.world ? spot.name : '', ...mid].join()
+    const span = mode === 'near' && spot.port ? 1300 : VIEW[mode][2], key = [mode, size, ratio, pal.water, pal.dark, spot.world ? spot.name : '', ...mid].join()
     if (made === key) return
     made = key
     const px = Math.round(size * ratio)
@@ -27,6 +27,7 @@ export function createMini(canvas) {
       c.fillStyle = pal.chartland; c.strokeStyle = pal.line; c.lineWidth = mode === 'bay' ? 0.8 : 1; c.beginPath()
       for (const ring of spot.rings) { ring.forEach(([e, n], i) => i ? c.lineTo(X(e), Y(n)) : c.moveTo(X(e), Y(n))); c.closePath() }
       c.fill('evenodd'); for (const line of spot.lines) { path(line); c.stroke() }
+      if (spot.port && mode === 'near') for (const w of spot.port.walls) if (!w.shore) { c.strokeStyle = w.kind === 'rock' ? pal.soft : pal.ink; c.lineWidth = w.kind === 'rock' ? 3 : 1.5; path(w.line); c.stroke() }
     } else if (mode === 'bay') {
       c.fillStyle = pal.chartland; c.strokeStyle = pal.line; c.lineWidth = 0.8
       for (const ring of BAY) { path(ring, true); c.fill(); c.stroke() }
@@ -58,7 +59,7 @@ export function createMini(canvas) {
       if (!size || !spot) return
       const px = Math.round(size * ratio)
       if (canvas.width !== px || canvas.height !== px) canvas.width = canvas.height = px
-      const at = spot.back(boat.x, boat.z), span = VIEW[mode][2], k = size / span
+      const at = spot.back(boat.x, boat.z), span = mode === 'near' && spot.port ? 1300 : VIEW[mode][2], k = size / span
       // Close up, the map jumps along with the boat rather than being drawn again for every meter.
       const hop = span / 5, mid = mode === 'bay' ? spot.world ? spot.at : VIEW.bay.slice(0, 2) : at.map((v) => Math.round(v / hop) * hop)
       land(mode, size, ratio, pal, mid, spot)

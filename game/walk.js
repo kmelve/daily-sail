@@ -152,6 +152,12 @@ export async function walk({ only = '', n = Infinity } = {}) {
       t.where(); await at('Where to sail', $('where')); $('where').close()
       t.where([['Santa Cruz de la Sierra del Mar', 'Comunidad Autónoma de Canarias, Spain'], ['Bergen', 'Vestland, Norway'], ['A', '']].map(([name, where]) => ({ name, where, lat: 0, lon: 0 })))
       $('whereSay').textContent = 'There’s no sea with room to sail near Santa Cruz de la Sierra del Mar. Try a town by the coast.'; await at('Where to sail, places found', $('where')); $('whereSay').textContent = ''; $('where').close(); t.home()
+      // Into a harbor: the start, the list, and the way in with everything you can hear there.
+      for (const name of ['Marina Bay Yacht Harbor', 'Puerto Deportivo de Santa Cruz de la Palma']) { t.haven(name); await at(`Into ${name}`); $('more').open = true; await at(`Into ${name}, more`); $('more').open = false }
+      for (const say of [undefined, 'Puerto Deportivo de Santa Cruz de la Palma has no way in that’s wide enough to sail, or no dock on the map. Try another one.']) { t.havens(['Marina Bay Yacht Harbor', 'Puerto Deportivo de Santa Cruz de la Palma', 'A'].map((name, i) => ({ name, lat: 37.9 + i / 20, lon: -122.3 })), say); await at('The list of harbors', $('havens')) }
+      $('havens').close(); const tips = t.pilot()
+      for (const view of ['chart', 'water']) { t.sail('real'); stage.dataset.view = view; for (const [i, tip] of tips.entries()) { $('coach').textContent = tip; await at(`On the way in, ${view}, ${i + 1}`, $('hud')) } }
+      t.docked(); await at('Alongside'); t.state('menu'); t.home()
     }
     const box = $('crewBox'), boxes = ['crew', 'install', 'crewIs'].map($).filter(Boolean), were = boxes.map((b) => b.hidden)
     if (box) {

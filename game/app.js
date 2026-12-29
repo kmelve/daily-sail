@@ -12,6 +12,7 @@ import { createMini } from './mini.js'
 import { createGames, GAMES, gameOfDay, knotOfDay, question, TIES } from './games.js'
 import { KNOTS } from './knots.js'
 import * as T from './traffic.js'
+import { cleanHarbor, openHarbor, makeHarbor, pilot, SAY } from './harbor.js'
 import { createSound } from './sound.js'
 import { createKeys, HOLD, LIST, plain, PRESS } from './keys.js'
 import * as P from './points.js'
@@ -66,10 +67,13 @@ let there = null
 const heard = () => there ? there.f : forecast
 const wind0 = () => C.fresh(heard(), Date.now()) ? heard() : C.usual(Date.now(), S.windFrom(today, S.seeded(today + 'wind')))
 const hours = () => { const f = wind0(), left = C.ahead(f, Date.now()); return left.length ? left : [f.hours.at(-1)] }
+// Realistic, on open water or into the harbor you picked.
+let haven = null
+const realCourse = (i = Math.min(hourAt, hours().length - 1)) => (haven && makeHarbor(hours()[i], today, there, haven)) || C.makeReal(hours()[i], today, there)
 function setCourse() {
   const what = who ? modeNow() : 'daily'
   if (what === 'learn') course = makeLesson(lessonKey ??= nextLesson(), spotFor)
-  else if (what === 'real') course = C.makeReal(hours()[Math.min(hourAt, hours().length - 1)], today, there)
+  else if (what === 'real') course = realCourse()
   else course = S.makeCourse(today)
   course.spot ??= spotFor(course.key, course.from)
   const { spot } = course
@@ -78,7 +82,7 @@ function setCourse() {
   course.green = [12, 1, 2, 3, 4, 5].includes(+today.slice(5, 7))
   if (course.steps && course.group === 0) stage.dataset.first = ''; else delete stage.dataset.first
   showControls()
-  par = course.lesson ? 0 : S.parFor(course)
+  par = course.lesson ? 0 : course.berth?.par ?? S.parFor(course)
 }
 // The light of the hour: now for the daily course, the hour you picked for Realistic. Lessons have daylight, but for the one about lights.
 const herePlace = () => there?.world.here ?? TRADEWINDS
@@ -441,7 +445,7 @@ async function getWind(quiet = false) {
 function renderReal() {
   if (modeNow() !== 'real' || !course.real) return
   const f = wind0(), list = hours(), h = course.hour, w = course.water, known = f.source !== 'usual', when = hourAt && list[hourAt] ? bayTime(h.t) : 'right now'
-  $('title').textContent = `${there?.name ?? 'Richmond'} ${hourAt ? 'at ' + when.replace(':00', '') : when}`
+  $('title').textContent = `${haven?.name ?? there?.name ?? 'Richmond'} ${hourAt ? 'at ' + when.replace(':00', '') : when}`
   // Three numbers to look at. The sentences are under “More about this water”.
   const ft = course.sea.H / 0.3048, tile = (name, value, unit, line, words) => el('div', {}, el('dt', { textContent: name }), el('dd', { title: words }, el('b', { textContent: value }), ' ' + unit, el('small', { textContent: line })))
   $('tiles').replaceChildren(
@@ -459,7 +463,7 @@ function renderReal() {
     row('Current', there ? currentThere(w) : (w.slack ? 'Slack, hardly moving.' : `${knots} knots, ${C.wayWord(w)} to the ${w.way === 'flood' ? 'north-northwest' : 'southeast'}.`) + (next ? ` Strongest ${bayTime(next.t)}, ${Math.abs(next.v).toFixed(1)} knots.` : '') + (w.slackAt && !w.slack ? ` Slack ${bayTime(w.slackAt.t)}.` : '')),
     row('Waves', C.seaWord(course.sea, metric())),
     row('Sun', sunWord(h.t)),
-    row('Boats', boatWord()),
+    ...(course.port ? [row('Harbor', harborWord())] : []), row('Boats', boatWord()),
     ...(h.words ? [row('Sky', `${h.words}${h.miles != null ? `, you can see ${h.miles} miles` : ''}.`)] : []),
   )
   $('source').textContent = (getting ? 'Getting today’s wind…' : windNote ? `${windNote} These numbers are ${known ? `from ${bayTime(f.at)}` : 'a guess'}.` : { AccuWeather: `AccuWeather, ${bayTime(f.at)}.`, NWS: `National Weather Service, ${bayTime(f.at)}.`, hand: `Wind entered by hand, ${bayTime(f.at)}.`, 'Open-Meteo': `Open-Meteo, ${bayTime(f.at)}.`, usual: 'No forecast yet, so the wind is a guess.' }[f.source]) + (there?.note ? ' ' + there.note : '') + ' Not for navigation.'
@@ -494,7 +498,7 @@ function renderTide(list = hours()) {
 }
 // While a finger moves only the pictures and numbers follow. The rest waits until it lets go.
 function pickHour(i, done) {
-  if (i !== hourAt) { hourAt = i; call = null; course = C.makeReal(hours()[i], today, there); renderReal(); renderScene() }
+  if (i !== hourAt) { hourAt = i; call = null; course = realCourse(i); renderReal(); renderScene() }
   if (done) { setCourse(); demo(); renderMenu() }
 }
 $('hour').oninput = () => pickHour(+$('hour').value, true)
@@ -540,6 +544,7 @@ function renderMenu() {
   $('moreWord').textContent = what === 'real' ? 'More about this water' : 'Where you’re sailing'
   const missing = (course.needs ?? []).filter((k) => !done.has(k))
   $('whereGo').hidden = what !== 'real' || !app?.place
+  $('havenGo').hidden = what !== 'real' || !app?.harbors; $('havenGo').textContent = haven ? 'Another harbor, or open water' : 'Sail into a harbor'
   $('needs').hidden = !missing.length
   $('needs').replaceChildren('Easier after ', ...missing.flatMap((k, i) => [i ? ' and ' : '', el('button', { type: 'button', className: 'link', textContent: `“${lessonOf(k).title}”`, onclick: () => pickLesson(k) })]), '.')
   $('stakes').hidden = !course.wager
@@ -549,7 +554,7 @@ function renderMenu() {
   $('rival').textContent = race ? `${race.name} sailed it in ${clockText(race.ms / 1000)}. Race that lap.` : ''
   $('real').hidden = what !== 'real'
   if (what === 'real') renderReal()
-  const go = course.lesson ? (done.has(course.key) ? 'Sail it again' : 'Start this lesson') : what === 'real' ? 'Sail this water' : 'Cast off'
+  const go = course.lesson ? (done.has(course.key) ? 'Sail it again' : 'Start this lesson') : what === 'real' ? (course.port ? 'Sail in' : 'Sail this water') : 'Cast off'
   if (casting) $('start').dataset.word = go; else $('start').textContent = go
   $('openBook').hidden = !course.lesson
   $('openBook').textContent = `All ${LESSONS.length} lessons`
@@ -578,7 +583,7 @@ const CREDIT = {
 // Asked for by the water you sail on, rounded to about 10 km like the weather.
 const waterAt = () => { const [e, n] = course.spot.at, o = there ? there.world : ORIGIN; return { o, lat: roughly(o.lat + n / 111195), lon: roughly(o.lon + e / 111195 / Math.cos(o.lat * Math.PI / 180)) } }
 async function lookAround() {
-  if (!app?.boats || !who || modeNow() !== 'real' || state !== 'menu' || hourAt || options.boats === false || navigator.onLine === false) return
+  if (haven || !app?.boats || !who || modeNow() !== 'real' || state !== 'menu' || hourAt || options.boats === false || navigator.onLine === false) return
   const { o, lat, lon } = waterAt(), key = `${lat},${lon}`
   if (around?.key === key && Date.now() - around.at < (around.failed ? 6e4 : 2.5 * 6e4)) return
   const mine = around = { key, at: Date.now(), boats: around?.key === key ? around.boats : [], from: around?.key === key ? around.from : [], waiting: true }
@@ -587,19 +592,20 @@ async function lookAround() {
   if (mine === around && state === 'menu') renderReal()
 }
 const realBoats = () => {
-  if (!course.real || hourAt || !around || around.waiting || !around.origin || Date.now() - around.at > 10 * 6e4) return []
+  if (!course.real || course.port || hourAt || !around || around.waiting || !around.origin || Date.now() - around.at > 10 * 6e4) return []
   const w = waterAt(); if (around.key !== `${w.lat},${w.lon}`) return []
   const gone = (Date.now() - around.at) / 1000 * 0.514444
   return T.layIn(around.boats.map((b) => ({ ...b, e: b.e + Math.sin(b.h * Math.PI / 180) * b.v * gone, n: b.n + Math.cos(b.h * Math.PI / 180) * b.v * gone })), course, around.origin)
 }
 function boatWord() {
+  if (course.port) return 'None in the harbor. You have it to yourself, and so do the docks.'
   if (options.boats === false) return 'None. You can turn them on under Pause.'
   const n = realBoats().length, made = 'made-up ones that keep the rules, to practice with'
   return n ? `${n} real ${n === 1 ? 'one' : 'ones'} near you with a signal, and a few ${made}. Many small boats send no signal, so not every boat is shown.`
     : `A few ${made}. ${hourAt ? 'Real ones show only for right now.' : around?.waiting ? 'Looking for real ones…' : around?.failed || !app?.boats ? 'Real ones can’t be reached right now.' : 'No boat near you sends a signal right now.'}`
 }
 function putBoats() {
-  const on = course.real && options.boats !== false, real = on ? realBoats() : []
+  const on = course.real && !course.port && options.boats !== false, real = on ? realBoats() : []
   boat.others = boat.others.filter((o) => o === S.swimmer(boat)); boat.traffic = null
   if (on) { boat.traffic = T.makeTraffic(course, today, real); boat.others.push(...boat.traffic.others) }
   const from = real.length ? around.from.filter((k) => CREDIT[k]) : []
@@ -632,11 +638,12 @@ async function goThere(p) {
   try { const r = await fetch(`./shore/${pieceOf(p.lat, p.lon)}.bin`); if (r.ok) bytes = new Uint8Array(await r.arrayBuffer()); else if (r.status !== 404) throw Error() } catch { note = 'The shore couldn’t load, so this is open water for now.' }
   const world = worldAt(p, bytes)
   if (!world) return `There’s no sea with room to sail near ${p.name === 'Near you' ? 'you' : p.name}. Try a town by the coast.`
+  haven = null
   there = { name: p.name, lat: p.lat, lon: p.lon, country: p.country ?? '', zone: p.zone ?? TRADEWINDS.zone, world, f: p.f ?? null }
   hourAt = 0; call = null; windNote = ''; there.note = note; keepThere()
   return ''
 }
-function goHome() { there = null; hourAt = 0; call = null; windNote = ''; keepThere() }
+function goHome() { there = haven = null; hourAt = 0; call = null; windNote = ''; keepThere() }
 const settle = () => { $('where').close(); show('real'); windNow(); scrollTo(0, 0); $('start').focus({ preventScroll: true }) }
 let seeking = 0
 async function pickPlace(p) {
@@ -671,6 +678,43 @@ $('whereNear').onclick = () => {
   const mine = ++seeking; $('whereSay').textContent = 'Asking your phone where it is…'
   navigator.geolocation.getCurrentPosition(({ coords }) => { if (mine === seeking) pickPlace({ name: 'Near you', lat: roughly(coords.latitude), lon: roughly(coords.longitude), country: /^en-US/.test(navigator.language) ? 'US' : '' }) },
     (no) => { if (mine === seeking) $('whereSay').textContent = no.code === 1 ? 'Your phone didn’t allow it. You can search for a town instead.' : 'Your phone couldn’t find out where it is. You can search for a town instead.' }, { enableHighAccuracy: false, maximumAge: 6e5, timeout: 15000 })
+}
+
+/* Harbors, from OpenStreetMap. The phone keeps the last few, so they work without a signal, and works out the way in by itself. */
+const havenKey = (h) => `${h.lat},${h.lon}`, havens = () => { const l = store.get('havens', []); return Array.isArray(l) ? l.filter((h) => h && num(h.lat) && num(h.lon) && typeof h.name === 'string' && cleanHarbor(h.data)) : [] }
+const farOf = (h) => { const o = there ?? TRADEWINDS; return Math.hypot((h.lat - o.lat) * 111195, (h.lon - o.lon) * 111195 * Math.cos(o.lat * Math.PI / 180)) }, farTo = (h) => { const m = farOf(h); return metric() ? (m < 950 ? `${Math.max(1, Math.round(m / 100))}00 meters away` : `${(m / 1000).toFixed(m < 9500 ? 1 : 0)} km away`) : m < 400 ? 'Right here' : `${(m / 1609).toFixed(m < 15000 ? 1 : 0)} miles away` }
+const havenRow = (h) => { const b = el('button', { type: 'button' }, el('strong', { textContent: h.name }), el('small', { textContent: farTo(h) })); b.onclick = () => pickHaven(h); return b }
+let havenList = { key: '', list: [] }
+async function openHavens() {
+  const mine = ++seeking, at = there?.world.here ?? TRADEWINDS, lat = roughly(at.lat), lon = roughly(at.lon), key = `${lat},${lon}`, close = (h) => Math.hypot(h.lat - at.lat, (h.lon - at.lon) * Math.cos(at.lat * Math.PI / 180)) < 0.25
+  const show = (list) => $('havenList').replaceChildren(...list.map(havenRow)), kept = havens().filter(close)
+  $('havenOff').hidden = !haven; $('havenOff').textContent = `Open water ${there ? `near ${there.name}` : 'off Richmond'}`; $('havenSay').textContent = ''; $('havens').showModal(); $('havens').focus({ preventScroll: true })
+  if (havenList.key === key) return show(havenList.list)
+  show(kept); $('havenSay').textContent = 'Looking for harbors…'
+  try {
+    const list = (await app.harbors(lat, lon)).filter((h) => num(h?.lat) && num(h?.lon) && typeof h.name === 'string').map((h) => ({ name: h.name.slice(0, 48), lat: h.lat, lon: h.lon })).sort((a, b) => farOf(a) - farOf(b)).slice(0, 12); havenList = { key, list }; if (mine !== seeking) return
+    show(list); $('havenSay').textContent = list.length ? '' : 'The map has no harbor with a name near here. Try another place.'
+  } catch (e) { if (mine === seeking) $('havenSay').textContent = kept.length ? 'The map didn’t answer, so these are the harbors on this phone.' : navigator.onLine === false || e?.code === 'offline' ? 'You need a signal the first time you sail into a harbor.' : 'The map didn’t answer. Try again in a minute.' }
+}
+async function pickHaven(h) {
+  const mine = ++seeking; $('havenSay').textContent = `Looking at the docks in ${h.name}…`; await new Promise((r) => setTimeout(r, 30))
+  let data = havens().find((k) => havenKey(k) === havenKey(h))?.data, bytes = null
+  try {
+    if (!data) data = await app.harbor(h.lat, h.lon)
+    const r = await fetch(`./shore/${pieceOf(h.lat, h.lon)}.bin`); if (r.ok) bytes = new Uint8Array(await r.arrayBuffer()); else if (r.status !== 404) throw Error()
+  } catch (e) { if (mine === seeking) $('havenSay').textContent = navigator.onLine === false || e?.code === 'offline' ? 'You need a signal the first time you sail into a harbor.' : 'The map didn’t answer. Try again in a minute.'; return }
+  if (mine !== seeking) return
+  const good = cleanHarbor(data), open = good && openHarbor(h, bytes, good), was = haven; haven = open
+  if (!open || !makeHarbor(hours()[0], today, there, open)) { haven = was; $('havenSay').textContent = `${h.name} has no way in that’s wide enough to sail, or no dock on the map. Try another one.`; return }
+  try { store.set('havens', [{ name: h.name, lat: h.lat, lon: h.lon, data }, ...havens().filter((k) => havenKey(k) !== havenKey(h))].slice(0, 5)) } catch { /* then it asks again next time */ }
+  $('havens').close(); show('real'); scrollTo(0, 0); $('start').focus({ preventScroll: true })
+}
+$('havenGo').onclick = openHavens
+$('havenClose').onclick = () => { seeking++; $('havens').close() }
+$('havenOff').onclick = () => { haven = null; $('havens').close(); show('real'); $('start').focus({ preventScroll: true }) }
+function harborWord() {
+  const { a, beat, tight } = course.berth, wide = metric() ? `${Math.round(tight * 2)} meters` : `${Math.round(tight * 2 / 0.3048 / 10) * 10} feet`
+  return `${a < 30 ? 'At your berth the wind blows along the dock, so you can stop into it.' : a < 60 ? 'At your berth the wind comes in at an angle, so be ready to stop.' : 'At your berth the wind comes from the side, so come in slowly.'} The narrowest part of the way in is about ${wide}.${beat > 4 ? ' You have to tack in there.' : ''} From OpenStreetMap, with no depths and no other boats. Never for navigation.`
 }
 
 /* All the lessons, open in any order */
@@ -731,6 +775,8 @@ async function stayAwake() {
   if (state !== 'race') { awake?.release().catch(() => {}); awake = null; return }
   try { const lock = await navigator.wakeLock?.request('screen'); if (state === 'race' && !awake) awake = lock ?? null; else lock?.release() } catch { /* the battery is low, or the phone can't */ }
 }
+// In a harbor the pennants are for landing, for landing without a bump, and for the clock.
+const starsNow = () => course.port ? 1 + (boat.knocks || boat.aground ? 0 : 1) + (boat.t <= par ? 1 : 0) : S.stars(boat, par)
 function place0() { boat = S.newBoat(course); trail = []; record = []; input = { tiller: 0, sheet: course.start.stopped ? 0.12 : 0.62 }; chart.reset(); deck?.restart(); clock += 20 }
 // Behind the menu a steady helmsman sails today's course, or the realistic one.
 function demo() {
@@ -819,10 +865,11 @@ function hud() {
   // Nobody has been warned: the button says so while there's still time.
   const warn = !!boat.risk?.warn, on = $('call').dataset.on
   if (warn && !on) { $('call').dataset.on = 'warn'; $('callWhy').textContent = 'Nobody’s been warned' } else if (!warn && on === 'warn') resetCall()
+  if (course.port && !['irons', 'broach', 'warn'].includes(key)) { const say = pilot(boat, course); if (say) [key, line] = say }
   if (boat.traffic?.tip && !['irons', 'broach', 'warn'].includes(key)) [key, line] = boat.traffic.tip
   if (boat.note && boat.t < scold) [key, line] = ['note', boat.note]
   const h = (boat.h * Math.PI) / 180
-  if ([40, 75].some((d) => course.blocked(boat.x + d * Math.sin(h), boat.z + d * Math.cos(h)))) [key, line] = ['shore', 'Shallow water ahead. Turn away from the shore.']
+  if (!course.harbor && [40, 75].some((d) => course.blocked(boat.x + d * Math.sin(h), boat.z + d * Math.cos(h)))) [key, line] = ['shore', 'Shallow water ahead. Turn away from the shore.']
   if (key !== coached && boat.t - coachAt > (key === 'irons' || key === 'shore' || key === 'warn' || key === 'broach' || key === 'away' || key === 'note' || key === 'giveway' || key === 'standon' || key === 'hint' || key === 'good' ? 0.8 : 1.6)) {
     coached = key; coachAt = boat.t
     $('coach').textContent = course.blind && ['luff', 'tight', 'good', 'groove'].includes(key) ? '' : line
@@ -879,7 +926,7 @@ press('call', callTack); press('act', act)
 
 function finish() {
   sound.play('done')
-  const n = S.stars(boat, par), trim = S.trimScore(boat), ms = Math.round(boat.t * 1000)
+  const n = starsNow(), trim = S.trimScore(boat), ms = Math.round(boat.t * 1000)
   hadThen = Rk.badges(entries(), who)
   brack({ lesson: !!course.lesson, mobs: boat.risk?.mobs, broaches: boat.risk?.broaches, crashes: boat.crashes, aground: boat.aground, tacks: boat.tacks, called: boat.called, trim, pennants: n, t: boat.t, par, kn: course.hour?.kn ?? course.wind.speed, flow: course.hour ? Math.abs(course.water.v) : 0, night: (course.sky?.height ?? 90) < -6 })
   if (!course.lesson) {   // what this sail showed goes on the day's own line, since a lap that's beaten is replaced
@@ -909,16 +956,19 @@ function finish() {
   $('result').textContent = n === 3 ? 'Shipshape' : par && boat.t <= par ? 'Beat the clock' : 'You made it round'
   $('score').replaceChildren(...[1, 2, 3].map((i) => pennant(i <= n)))
   $('score').setAttribute('aria-label', `${n} of 3 pennants`)
+  if (course.port) $('result').textContent = n === 3 ? 'Shipshape, and alongside' : `Alongside in ${course.port.name}`
   $('line').textContent = par ? `${clockText(boat.t)}, against ${clockText(par)} to beat.` : `${clockText(boat.t)}, in conditions that beat our own helmsman.`
-  const bits = [allTwo ? `Both sails in trim ${trim}% of the time.` : `Sail in trim ${trim}% of the time.`], two = allTwo ? { two: true } : {}
+  const bits = course.port ? [] : [allTwo ? `Both sails in trim ${trim}% of the time.` : `Sail in trim ${trim}% of the time.`], two = allTwo ? { two: true } : {}
   const slips = who ? A.slips(boat).map((id) => id.slice(7)).filter((k) => doneLessons().has(k)) : []; for (const k of slips) noteAgain('lesson:' + k, false)
   if (boat.tacks) bits.push(boat.called ? `${boat.called} of ${boat.tacks} tacks called.` : `${boat.tacks} ${boat.tacks === 1 ? 'tack' : 'tacks'}, none called. Tap “Ready about?” first and you keep more speed.`)
   if (boat.crashes) bits.push('One jibe got away from you.')
   if (boat.risk?.mobs) bits.push(boat.risk.mobs === 1 ? 'Someone went in the water, and you got them back.' : `${boat.risk.mobs} times someone went in the water. You got them all back.`)
   if (boat.risk?.broaches) bits.push(`The boat turned into the wind by herself ${boat.risk.broaches === 1 ? 'once' : boat.risk.broaches + ' times'}. Ease or reef sooner.`)
   if (boat.traffic) bits.push(T.summary(boat.traffic))
+  if (course.port) bits.push(boat.knocks ? `${boat.knocks === 1 ? 'One bump' : `${boat.knocks} bumps`}, and ten seconds for ${boat.knocks === 1 ? 'it' : 'each'}.` : 'Not a scratch.')
   if (boat.aground) bits.push(`Aground ${boat.aground === 1 ? 'once' : boat.aground + ' times'}.`)
-  if (n < 3) bits.push(trim < 75 ? 'For the third pennant, keep the sail in trim 75% of the time and beat the clock.' : boat.t > par ? 'For more pennants, beat the clock.' : '')
+  if (n < 3 && course.port) bits.push(boat.knocks || boat.aground ? 'For another pennant, touch nothing but your own dock.' : 'For the third pennant, beat the clock.')
+  else if (n < 3) bits.push(trim < 75 ? 'For the third pennant, keep the sail in trim 75% of the time and beat the clock.' : boat.t > par ? 'For more pennants, beat the clock.' : '')
   if (slips.length) bits.push(`${slips.map((k) => `“${lessonOf(k).title}”`).join(' and ').replace(/ and (?=.* and )/g, ', ')} ${slips.length === 1 ? 'comes' : 'come'} back tomorrow.`)
   $('detail').textContent = bits.filter(Boolean).join(' ')
   if (course.real) {
@@ -972,7 +1022,7 @@ function ask() {
   }))
 }
 $('copy').onclick = () => {
-  const n = S.stars(boat, par)
+  const n = starsNow()
   const text = `Daily sail, ${course.title.toLowerCase()}: ${clockText(boat.t)} in ${course.wind.speed} knots, ${n} of 3 pennants, sail in trim ${S.trimScore(boat)}%. Your turn.`
   navigator.clipboard.writeText(text).then(() => { $('copy').textContent = 'Copied' }, () => { $('copy').textContent = 'Couldn’t copy' })
 }
@@ -998,7 +1048,7 @@ function applyOptions() {
   options.risk = $('opt-risk').checked; store.set('options', options)
   if (boat && state !== 'menu' && !course.steps) { if (!options.risk) { boat.others = boat.others.filter((o) => o !== S.swimmer(boat)); boat.risk = null } else boat.risk ??= S.risks(today) }
   options.boats = $('opt-boats').checked; store.set('options', options)
-  if (state !== 'menu' && !options.boats !== !boat?.traffic) putBoats()
+  if (state !== 'menu' && !course.port && !options.boats !== !boat?.traffic) putBoats()
   // Turned on or off in the middle of a sail: the jib goes on from where it was.
   if (input && state !== 'menu') { input.jib = shows('both') ? input.jib ?? input.sheet : null; if (!shows('both')) hold('main') }
   $('helmName').textContent = options.wheel ? 'Wheel' : 'Tiller'
@@ -1290,7 +1340,7 @@ function advance(dt) {
   if (trail.length > 260) trail.shift()
   for (const e of boat.events.splice(0)) if (!helm && EVENTS[e]) {
     flash(EVENTS[e]); if (HEARD[e]) sound.play(HEARD[e]); buzz(['aground', 'crash-jibe', 'overboard', 'round-up', 'knockdown', 'bump', 'knock'].includes(e) ? [40, 60, 40] : 18); if (!['mark', 'step', 'rail'].includes(e)) resetCall()
-    if (NOTED.includes(e)) { scold = boat.t + 6; coached = '' }
+    if (NOTED.includes(e) || (e === 'knock' && course.berth)) { scold = boat.t + 6; coached = '' }
     if (e === 'again') { scold = boat.t + 5; coached = ''; trail = []; renderAct() }
   }
   if (boat.done) { if (helm) demo(); else finish() }
@@ -1457,6 +1507,18 @@ if (walks) {
     lines: Object.entries(Pel.LINES).flatMap(([k, l]) => l.say.map((_, i) => [k, i])), says([k, i]) { const l = Pel.LINES[k]; options.brack = true; brack({ kn: 22 }, { id: `${k}:${i}`, mood: l.mood, text: l.say[i].replace('{kn}', 22) }) },
     /** Something missed yesterday, from every game and two lessons. */
     missed() { const d = shift(today, -1), miss = ['lesson:tack', 'lesson:mob', ...new Set(games.tour().games().map((g) => g.id).filter((id, i) => i % 9 === 0))]; for (const k of ['tack', 'mob']) log.set(`${d}-lesson-${k}-knut`, { date: d, kind: 'lesson', who: 'knut', lesson: k }); log.set(`${d}-again-knut`, { date: d, kind: 'again', who: 'knut', miss, ok: [] }); lessonKey = null; this.who('knut'); this.show('learn'); renderGames() },
+    /** A harbor nobody has to ask for: open water to the west, two breakwaters and a few docks. */
+    haven(name = 'Marina Bay Yacht Harbor') {
+      setState('menu'); mode = 'real'; const at = there ?? TRADEWINDS, line = (...p) => p.map((v) => v * 2), data = { half: 1300, land: [line(300, 1300, 300, 160, 620, 160, 620, -160, 300, -160, 300, -1300, 1300, -1300, 1300, 1300)], coast: [line(300, 1300, 300, 160, 620, 160, 620, -160, 300, -160, 300, -1300)], walls: [['rock', ...line(300, 160, 180, 120, 180, 30)], ['rock', ...line(300, -160, 180, -120, 180, -30)], ['pontoon', ...line(420, 160, 420, 60)], ['pontoon', ...line(620, 0, 520, 0)], ['pier', ...line(420, -160, 420, -60)]], lights: [['red', 360, -60], ['green', 360, 60]] }
+      haven = openHarbor({ name, lat: at.lat, lon: at.lon }, null, cleanHarbor(data)); set('real'); return haven
+    },
+    /** A real harbor, by its place. And a robot that sails into it in eight winds, to see which ones work. */
+    async visit(lat, lon, name = 'Here', wind = 200) { setState('menu'); mode = 'real'; useForecast(C.byHand(9, +wind, Date.now())); openHavens(); await pickHaven({ name, lat: +lat, lon: +lon }); if ($('havens').open) throw Error($('havenSay').textContent) },
+    trial(robot, kn = 9, only = null) {
+      const log = []; return (only === null ? Array.from({ length: 8 }, (_, i) => i * 45) : [only]).map((from) => { const c = makeHarbor({ ...hours()[0], kn, gust: kn, from }, today, there, haven); if (!c) return `${from}: no berth`; c.blocked = (x, z) => blocked(c.spot, x, z); const b = S.newBoat(c), helm = robot(c, S); while (!b.done && b.t < 900) { S.step(b, c, helm(b, 1 / 30), 1 / 30); b.events.length = 0; if (only !== null && b.t > log.length * 10) log.push([b.x, b.z, b.h, b.v * 10, b.a, b.next, b.knocks ?? 0].map(Math.round).join(' ')) } return (only === null ? '' : `${JSON.stringify([c.berth, c.marks, c.start])} ${log.slice(0, 40).join(' | ')} `) + `${from}: ${b.done ? 'in' : `mark ${b.next} of ${c.marks.length - 1}`} ${Math.round(b.t)}s par ${c.berth.par}, bumps ${b.knocks ?? 0}, aground ${b.aground ?? 0}, narrowest ${Math.round(c.berth.tight * 2)} m, dock ${Math.round(c.berth.a)}° off the wind, ${c.marks.length} marks` })
+    },
+    port: () => haven, pilot: () => Object.values(SAY), docked() { setCourse(); stageCourse = course; place0(); boat.t = 252; boat.tacks = 3; boat.knocks = 2; asked = 2; finish() },
+    havens(list, say) { if (!$('havens').open) $('havens').showModal(); $('havenOff').hidden = false; $('havenOff').textContent = 'Open water near Santa Cruz de la Sierra del Mar'; $('havenSay').textContent = say ?? ''; $('havenList').replaceChildren(...list.map(havenRow)) },
     where(list) { openWhere(); if (list) $('whereList').replaceChildren(...list.map(placeRow)) }, home() { goHome(); set('real') },
     done(key, n) { go(key); setCourse(); stageCourse = course; place0(); boat.t = 252; boat.tacks = 3; asked = n; finish() },
     ...games.tour(),

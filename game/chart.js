@@ -89,7 +89,8 @@ export function createChart(canvas) {
     const room = Math.max(58, Math.min((w - insetLeft) / 2, (h - insetTop - insetBottom) / 2) - 26)
     const far = mark ? Math.hypot(mark.x - b.x, mark.z - b.z) : 60
     // Close to a dock or a mooring buoy the chart comes in, and boats shrink to their real size, so what you see is what you'd touch.
-    const tight = course.harbor ? clamp((62 - closeTo(b, course)) / 40, 0, 1) : 0
+    // In a real harbor there's always a dock near. There the chart comes in for the berth, and a little where it's narrow.
+    const tight = !course.harbor ? 0 : course.berth ? Math.max(clamp((80 - Math.hypot(course.berth.x - b.x, course.berth.z - b.z)) / 45, 0, 1), 0.45 * clamp((34 - closeTo(b, course)) / 20, 0, 1)) : clamp((62 - closeTo(b, course)) / 40, 0, 1)
     const wish = clamp(room / Math.max(40, far), 0.75, 2.6) * (1 - tight) + 7.5 * tight
     scale = scale ? scale + (wish - scale) * Math.min(1, dt * 1.2) : wish
     const real = clamp((scale - 2.6) / 3.4, 0, 1), sized = (k) => k + (scale * 7.8 / 54 - k) * real; small = sized(1.35) / 1.35
@@ -190,7 +191,8 @@ export function createChart(canvas) {
       if (m.show === undefined) buoy(x, y, now || !past ? pal.mark : pal.soft, pal.ink)
       g.fillStyle = pal.ink; g.font = '600 14px Barlow, sans-serif'
       g.textAlign = 'center'; g.textBaseline = 'middle'
-      if (Math.hypot(x - cx, y - cy) > 52) g.fillText(course.labels ? course.labels[i] : course.marks.length === 1 ? (course.ring ? 'Stop here' : 'Mark') : i < course.marks.length - 1 ? String(i + 1) : course.ring ? 'Stop here' : 'Finish', x, m.r ? y + m.r * scale + 14 : y + 20)
+      const under = m.r ? y + m.r * scale + 14 : y + 20, first = !past && course.marks.slice(b.next, i).some((q) => Math.abs(X(q.x) - x) < 84 && Math.abs(Y(q.z) - y) < 44)   // the nearer mark keeps its words
+      if (Math.hypot(x - cx, y - cy) > 52 && !first) g.fillText(course.labels ? course.labels[i] : course.marks.length === 1 ? (course.ring ? 'Stop here' : 'Mark') : i < course.marks.length - 1 ? String(i + 1) : course.ring ? 'Stop here' : 'Finish', x, under)
       g.globalAlpha = 1
     })
 

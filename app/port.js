@@ -17,7 +17,7 @@ class Refused extends Error { constructor(code) { super(code); this.code = code 
 async function call(path, body) {
   // One bar of signal can leave a request hanging for minutes. After 15 seconds it counts as no signal, and the next try is a fresh one.
   // Never for a code: it works once, so its answer is worth waiting for.
-  const signal = /join|code/.test(path) ? undefined : AbortSignal.timeout?.(15000)
+  const signal = /join|code/.test(path) ? undefined : AbortSignal.timeout?.(/harbors/.test(path) ? 32000 : 15000)
   const r = await fetch(path, body === undefined ? { cache: 'no-store', signal } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal }).catch(() => { throw new Refused('offline') })
   const answer = await r.json().catch(() => ({}))
   if (r.status === 401 && path !== '/api/join') { setMe(null); throw new Refused('join') }
@@ -90,6 +90,7 @@ window.dailySail = {
   wind: () => call('/api/wind'),
   place: (lat, lon) => call('/api/place', { lat, lon }), find: async (name) => (await call('/api/find', { name })).places,
   boats: (lat, lon) => call('/api/boats', { lat, lon }),
+  harbors: async (lat, lon) => (await call('/api/harbors', { lat, lon })).harbors, harbor: (lat, lon) => call('/api/harbors', { lat, lon, close: true }),
   get saving() {
     const name = { knut: 'Knut', olga: 'Olga' }[me]
     return { device: read('rev', 0) ? 'This phone was signed out. New entries stay on it until you enter a new code, made on a phone or computer that’s signed in as you.' : 'Entries stay on this phone until you enter your code.', no: `This phone is signed in as ${name}, so what you log as someone else stays on this phone.` }

@@ -9,7 +9,7 @@ export const pieceOf = (lat, lon) => `${Math.floor(lon / SIZE)}_${Math.floor(lat
 export const roughly = (v) => Math.round(v * 10) / 10
 
 // Everything within a box, cut along its edges. Rings stay closed.
-function boxed(ring, x0, y0, x1, y1) {
+export function boxed(ring, x0, y0, x1, y1) {
   for (const [axis, at, keep] of [[0, x0, 1], [0, x1, -1], [1, y0, 1], [1, y1, -1]]) {
     const out = []
     for (let i = 0; i < ring.length; i++) {
