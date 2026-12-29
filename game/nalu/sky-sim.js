@@ -395,7 +395,7 @@ export async function createSky(gl, gpu, { volume = 128, cumulus } = {}) {
       shafts: p.shafts,
       glare: p.glare,
       glareWidth: p.glareWidth,
-      disc: 1,
+      disc: p.disc ?? 1,
       aspect: [(0.5 * 540 * camera.aspect) / camera.focal, 270 / camera.focal],
       pose: [camera.pitch, camera.roll, camera.spin, (camera.level - 270) / camera.focal],
     }

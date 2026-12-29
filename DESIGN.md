@@ -70,6 +70,10 @@ The first lessons have one sheet, and the jib follows the mainsail. “Trim two 
 - By day and at dusk the 3D view uses nalu's own sky. After that a true night would show nothing, so the game lights it as if the moon stood high. What you have to read wins over what's true, and the page says so.
 - The chart turns dark at dusk by itself. Menus and words keep the phone's own theme.
 - Boats show lights from sunset to sunrise, by [rules 20 to 25](https://navcen.uscg.gov/navigation-rules-amalgamated): `lightsOf()` gives the ones you'd see from where you are, and both pictures use the same sectors. The mark you sail for flashes.
+- `lamps.js` fills one table with everything that shines: boats, the buoy, the shore, stars and the moon. `nalu/shaders.js` draws each as a small bright core with a soft halo, and the strongest also light the waves. A lamp is never a flat disc, gets smaller and dimmer with distance, and fades over 5 degrees at the edge of its arc.
+- Red, green and white must stay easy to tell apart at phone size. Color alone is never the answer: the lesson's words and where the lights sit say it too.
+- The moon and the bright stars are where they really are. The faint stars and which lights are lit on shore are made up, and the page says so. Real light patterns only where a source gives one.
+- A phone that can't keep up gets fewer stars, shore lights and lights on the waves, never fewer boat lights.
 - "Leave night sailing for later" is advice about the real boat. It never stops a sail here.
 
 ## Sail anywhere
