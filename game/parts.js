@@ -111,6 +111,9 @@ export function reach(part, x, y) {
   return Math.min(...[part.shape, ...(part.also ?? [])].map((s) => s.spot ? Math.max(0, Math.hypot(x - s.spot[0], y - s.spot[1]) - s.spot[2]) + 4
     : s.line ? near(x, y, s.line) : (inside(x, y, s.poly) ? 0 : near(x, y, [...s.poly, s.poly[0]])) + 12))
 }
+/** The middle of a part, for going through them with the arrow keys. */
+export const centerOf = ({ shape: s }) => { const p = s.spot ? [s.spot] : s.poly ?? s.line; return [0, 1].map((i) => p.reduce((n, q) => n + q[i], 0) / p.length) }
+
 // The tapped part, or the wanted one when the tap is close enough to have meant it.
 export function tapped(parts, wanted, x, y) {
   const list = Object.entries(parts).map(([key, p]) => [key, reach(p, x, y)]).sort((a, b) => a[1] - b[1])

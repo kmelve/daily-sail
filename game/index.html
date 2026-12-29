@@ -27,28 +27,28 @@
         <strong id="leg"></strong><span id="clock">0:00</span><span id="speed"></span><span id="how2"></span>
       </div>
       <div id="tools">
-        <button id="view" type="button" aria-keyshortcuts="V">3D view</button>
-        <button id="look" type="button" aria-keyshortcuts="C">Cockpit</button>
-        <button id="pause" type="button">Pause</button>
+        <button id="view" data-key="v" type="button">3D view</button>
+        <button id="look" data-key="c" type="button">Cockpit</button>
+        <button id="pause" data-key="p Escape" type="button">Pause</button>
       </div>
     </div>
     <div id="task" hidden><p id="taskText" aria-live="polite"></p><i id="taskBar"></i></div>
-    <button id="mini" type="button" aria-keyshortcuts="M"><canvas aria-hidden="true"></canvas><span id="miniWord"></span></button>
+    <button id="mini" data-key="m" type="button"><canvas aria-hidden="true"></canvas><span id="miniWord"></span></button>
     <div id="open"><p id="flash" role="status"></p></div>
     <canvas id="dial" aria-hidden="true"></canvas>
     <div id="tip"><p id="note" role="status"></p><p id="coach" aria-live="polite"></p></div>
     <div id="controls">
-      <div id="tiller" tabindex="0" role="slider" aria-label="Tiller" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
+      <div id="tiller" data-key="ArrowLeft ArrowRight a d" tabindex="0" role="slider" aria-label="Tiller" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
         <div class="swing"><i class="stick"></i></div>
         <p class="say"><span class="name" id="helmName">Tiller</span> <span class="hint" id="helmHint">Push right, bow goes left</span></p>
       </div>
       <div id="acts">
-        <button id="call" type="button"><span id="callWord">Ready about?</span><small id="callWhy">Warn the crew before you tack</small></button>
-        <button id="act" type="button"><span id="actWord"></span><small id="actWhy"></small></button>
+        <button id="call" data-key="Space" type="button"><span id="callWord">Ready about?</span><small id="callWhy">Warn the crew before you tack</small></button>
+        <button id="act" data-key="r" type="button"><span id="actWord"></span><small id="actWhy"></small></button>
       </div>
       <div id="ropes">
-      <button id="which" type="button"><span id="whichMain">Main</span><span id="whichJib">Jib</span></button>
-      <div id="sheet" tabindex="0" role="slider" aria-label="Mainsheet" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+      <button id="which" data-key="j" type="button"><span id="whichMain">Main</span><span id="whichJib">Jib</span></button>
+      <div id="sheet" data-key="ArrowUp ArrowDown w s" tabindex="0" role="slider" aria-label="Mainsheet" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
         <span class="name" id="sheetName">Mainsheet</span>
         <span class="hint out">Let out</span>
         <div class="rope"><i class="spot" id="spot"></i><i class="other" id="other"></i><i class="grip" id="grip"></i></div>
@@ -72,9 +72,9 @@
     <div id="ready" hidden>
       <fieldset id="modes">
         <legend class="unseen">What do you want to sail?</legend>
-        <label><input type="radio" name="mode" id="mode-learn" value="learn"><span>Lessons</span></label>
-        <label><input type="radio" name="mode" id="mode-daily" value="daily"><span>Daily course</span></label>
-        <label><input type="radio" name="mode" id="mode-real" value="real"><span>Realistic</span></label>
+        <label><input type="radio" name="mode" id="mode-learn" data-key="l" value="learn"><span>Lessons</span></label>
+        <label><input type="radio" name="mode" id="mode-daily" data-key="d" value="daily"><span>Daily course</span></label>
+        <label><input type="radio" name="mode" id="mode-real" data-key="r" value="real"><span>Realistic</span></label>
       </fieldset>
       <div id="drill"><p id="kicker"></p><h2 id="title"></h2><p id="idea"></p></div>
       <p id="needs" class="small" hidden></p>
@@ -83,7 +83,7 @@
       <div id="real" hidden>
         <dl id="tiles"></dl>
         <p id="tideWord">Tide today <span>Drag to pick an hour</span></p>
-        <div id="tide"><svg aria-hidden="true"></svg><input id="hour" type="range" min="0" step="1" aria-label="Hour to sail"></div>
+        <div id="tide"><svg aria-hidden="true"></svg><input id="hour" data-key="ArrowLeft ArrowRight" type="range" min="0" step="1" aria-label="Hour to sail"></div>
         <p id="source" class="small" role="status"></p>
         <div id="askWind"><div id="windRow" class="row"><button id="getWind" type="button">Get today’s wind</button><button id="byHand" type="button" class="link">Enter the wind yourself</button></div>
         <form id="hand" hidden>
@@ -91,12 +91,12 @@
           <label for="handFrom">From</label><select id="handFrom"></select>
           <button type="submit">Use this</button>
         </form></div>
-        <div id="wouldYou"><p>Would you take the boat out in this?</p><div class="row"><button id="wouldGo" type="button">Yes, I’d go</button><button id="wouldStay" type="button">No, I’d stay in</button></div></div>
+        <div id="wouldYou"><p>Would you take the boat out in this?</p><div class="row"><button id="wouldGo" data-key="y" type="button">Yes, I’d go</button><button id="wouldStay" data-key="n" type="button">No, I’d stay in</button></div></div>
         <p id="verdict" role="status"></p>
       </div>
-      <div class="row go"><button id="start" type="button" class="main">Cast off</button><button id="onChart" type="button" class="link" hidden>Start on the chart</button><button id="openBook" type="button" class="link">All lessons</button></div>
+      <div class="row go"><button id="start" data-key="Enter" type="button" class="main">Cast off</button><button id="onChart" type="button" class="link" hidden>Start on the chart</button><button id="openBook" data-key="b" type="button" class="link">All lessons</button></div>
       <details id="more">
-        <summary id="moreWord">Where you’re sailing</summary>
+        <summary id="moreWord" data-key="m">Where you’re sailing</summary>
         <dl id="water" hidden></dl>
         <div id="moreWind"></div>
         <div id="map"></div>
@@ -108,19 +108,19 @@
 
   <div id="paused" class="sheet" hidden>
     <h2>Paused</h2>
-    <div class="row"><button id="resume" type="button" class="main">Keep sailing</button><button id="quit" type="button">Back to the dock</button></div>
-    <label class="check"><input type="checkbox" id="opt-sound"><span>Sound</span></label>
-    <label class="check" id="silentBox" hidden><input type="checkbox" id="opt-silent"><span>Play in Silent Mode (stops your own music)</span></label>
+    <div class="row"><button id="resume" data-key="Escape p Enter" type="button" class="main">Keep sailing</button><button id="quit" data-key="x" type="button">Back to the dock</button></div>
+    <label class="check"><input type="checkbox" id="opt-sound" data-key="q"><span>Sound</span></label>
+    <label class="check" id="silentBox" hidden><input type="checkbox" id="opt-silent" data-key="i"><span>Play in Silent Mode (stops your own music)</span></label>
     <details>
-      <summary>Change how it sails</summary>
-      <label class="check"><input type="checkbox" id="opt-wheel"><span>Steer like a car instead of with a tiller</span></label>
-      <label class="check"><input type="checkbox" id="opt-two"><span>Trim both sails, main and jib</span></label>
-      <label class="check"><input type="checkbox" id="opt-spot"><span>Show the green mark for perfect trim</span></label>
-      <label class="check"><input type="checkbox" id="opt-mini"><span>Show the small map</span></label>
-      <p class="small">Keys: left and right move the tiller, up lets the sheet out, down hauls it in, space calls the tack, R does what the second button says, J swaps between the mainsheet and the jib sheet, V switches between the chart and 3D, C takes you into the cockpit and out again, M changes the small map.</p>
+      <summary data-key="o">Change how it sails</summary>
+      <label class="check"><input type="checkbox" id="opt-wheel" data-key="w"><span>Steer like a car instead of with a tiller</span></label>
+      <label class="check"><input type="checkbox" id="opt-two" data-key="t"><span>Trim both sails, main and jib</span></label>
+      <label class="check"><input type="checkbox" id="opt-spot" data-key="g"><span>Show the green mark for perfect trim</span></label>
+      <label class="check"><input type="checkbox" id="opt-mini" data-key="m"><span>Show the small map</span></label>
     </details>
+    <button id="allKeys" class="desk" type="button" data-key="?">Keyboard shortcuts</button>
     <details id="runs">
-      <summary>How it runs here</summary>
+      <summary data-key="h">How it runs here</summary>
       <dl id="stats"></dl>
       <p class="small">This stays on your phone. A picture of it helps with fixing things.</p>
     </details>
@@ -131,9 +131,9 @@
     <p id="score" role="img"></p>
     <p id="versus" hidden></p>
     <p id="line"></p>
-    <div class="row go"><button id="next" type="button" class="main"></button><button id="again" type="button">Sail it again</button><button id="book2" type="button">All lessons</button><button id="ashore" type="button">Back to the dock</button></div>
-    <details id="how"><summary>How it went</summary><p id="detail"></p><button id="copy" type="button">Copy result</button></details>
-    <details id="quiz"><summary>One quick question</summary><p id="ask"></p><div id="answers"></div><p id="why"></p></details>
+    <div class="row go"><button id="next" data-key="Enter" type="button" class="main"></button><button id="again" data-key="g" type="button">Sail it again</button><button id="book2" data-key="b" type="button">All lessons</button><button id="ashore" data-key="x Escape" type="button">Back to the dock</button></div>
+    <details id="how"><summary data-key="h">How it went</summary><p id="detail"></p><button id="copy" data-key="c" type="button">Copy result</button></details>
+    <details id="quiz"><summary data-key="w">One quick question</summary><p id="ask"></p><div id="answers"></div><p id="why"></p></details>
   </div>
 </section>
 
@@ -143,9 +143,9 @@
   <section id="small">
     <h2>Today’s small game</h2>
     <p><strong id="smallName"></strong> <span id="smallLine"></span></p>
-    <div class="row"><button id="smallGo" type="button" class="main">Play</button></div>
+    <div class="row"><button id="smallGo" data-key="p" type="button" class="main">Play</button></div>
     <details id="games">
-      <summary>All the small games</summary>
+      <summary data-key="a">All the small games</summary>
       <ul id="gameList"></ul>
     </details>
   </section>
@@ -156,11 +156,12 @@
   </section>
 
   <section id="rest">
-    <button id="soundRow" class="turn" type="button">Sound <span id="soundIs"></span></button>
-    <button id="silentRow" class="turn" type="button" hidden>Play in Silent Mode <span id="silentIs"></span></button>
+    <button id="soundRow" data-key="q" class="turn" type="button">Sound <span id="soundIs"></span></button>
+    <button id="silentRow" data-key="i" class="turn" type="button" hidden>Play in Silent Mode <span id="silentIs"></span></button>
     <p id="soundWhy" class="small"></p>
+    <button id="keysRow" class="desk" type="button" data-key="?">Keyboard shortcuts</button>
     <details id="log">
-      <summary><span id="streak">Your log</span></summary>
+      <summary data-key="j"><span id="streak">Your log</span></summary>
       <p id="streakNote"></p>
       <div id="days" role="img"></div>
       <p class="small key"><i class="k"></i>Knut <i class="o"></i>Olga</p>
@@ -168,21 +169,21 @@
       <div class="row share"><claude-share></claude-share></div>
     </details>
     <details id="all">
-      <summary>All the ideas</summary>
+      <summary data-key="o">All the ideas</summary>
       <label class="check"><input type="checkbox" id="road"><span>We’re traveling, so only things that work anywhere</span></label>
       <p id="placeNote" class="small"></p>
       <div id="groups"></div>
     </details>
     <details id="longer">
-      <summary>For a free afternoon</summary>
+      <summary data-key="u">For a free afternoon</summary>
       <ul id="trips"></ul>
     </details>
     <details id="about">
-      <summary>What’s real about this water</summary>
+      <summary data-key="k">What’s real about this water</summary>
       <p>The shore, the ship channel, the training wall and Brooks Island sit where they do off Richmond, traced by eye to about 50 meters. The courses stay in the area that Tradewinds’ own map marks for Basic Keelboat.</p>
       <p>In the lessons and the daily course, the wind is what’s usual there, mostly west-southwest, and the tide stands still. Realistic uses AccuWeather’s hourly wind for Richmond, or wind you enter yourself. Its tide comes from NOAA’s constants for Richmond, and lands within about 5 minutes of NOAA’s own table for December 28, 2026. Its current is an estimate, fitted to a week of published predictions for half a mile west of Point Richmond, and usually within 10 minutes of them at slack water.</p>
       <p>The waves are an estimate too. Their height and length come from the wind, how far it has blown over open water and the depth, using a standard engineering formula. A current against the wind makes them shorter and steeper. At 15 to 19 knots they agree with a San Mateo County study of the Bay, but they haven’t been checked against measurements off Richmond. How much they slow and push the boat is our guess, and ship wakes and ocean swell are left out.</p>
-      <p>Real ships use the channel and the Long Wharf is a security zone, so keep clear of both on the day. The hills are rough shapes, the sky is always fair, the game stops at 22 knots and the jib trims itself. The class sails Capri 22s, a smaller boat than the one in the 3D view, so your cockpit will be lower and more open.</p>
+      <p>Real ships use the channel and the Long Wharf is a security zone, so keep clear of both on the day. The hills are rough shapes, the sky is always fair, the game stops at 22 knots and the jib trims itself unless you pick two sheets. The class sails Capri 22s, a smaller boat than the one in the 3D view, so your cockpit will be lower and more open.</p>
       <p>Not for navigation. Read more: <a href="https://www.tradewindssailing.com/graphics/sailareas.webp">Tradewinds’ sailing area</a>, <a href="https://nauticalcharts.noaa.gov/publications/coast-pilot/files/cp7/CPB7_C07_WEB.pdf">NOAA Coast Pilot 7</a>, <a href="https://www.windfinder.com/windstatistics/richmond_inner_harbor">wind records</a>, <a href="https://tidesandcurrents.noaa.gov/harcon.html?id=9414863">NOAA’s tide constants</a>, <a href="https://tidesnear.me/current_stations/2485">current predictions</a>, <a href="https://csherwood-usgs.github.io/jsed/Fetch%20and%20Depth%20Limited%20Waves,%20USGS.html">the wave formula</a>, <a href="https://fostercitylevee.org/wp-content/uploads/2021/01/coastal_flood_hazard_study.pdf">the San Mateo County study</a>. The shoreline on the small map is simplified from <a href="https://www.soest.hawaii.edu/pwessel/gshhg/">GSHHG</a> by Wessel and Smith, under the LGPL.</p>
     </details>
   </section>
@@ -190,17 +191,24 @@
 <footer>
   <p>Water by <a href="https://github.com/kylemcdonald/nalu.js">nalu.js</a>, © 2026 Kyle McDonald, <a href="https://github.com/kylemcdonald/nalu.js/blob/main/LICENSE">MIT License</a>, changed for this game.</p>
 </footer>
-<dialog id="book" aria-labelledby="bookTitle">
-  <header><strong id="bookTitle">All lessons</strong><span id="bookCount"></span><button id="bookClose" type="button">Close</button></header>
+<dialog id="book" tabindex="-1" aria-labelledby="bookTitle">
+  <header><strong id="bookTitle">All lessons</strong><span id="bookCount"></span><button id="bookClose" data-key="Escape" type="button">Close</button></header>
   <p>Take them in order, or open the one you want.</p>
   <div id="bookList"></div>
 </dialog>
-<dialog id="play" aria-labelledby="playTitle">
-  <header><strong id="playTitle"></strong><span id="playCount"></span><button id="playClose" type="button">Close</button></header>
+<dialog id="play" tabindex="-1" aria-labelledby="playTitle">
+  <header><strong id="playTitle"></strong><span id="playCount"></span><button id="playClose" data-key="Escape" type="button">Close</button></header>
   <h2 id="playAsk" aria-live="polite"></h2>
   <div id="playArt"></div>
   <p id="playSay" role="status"></p>
   <div id="playKeys"></div>
+</dialog>
+<dialog id="keys" tabindex="-1" aria-labelledby="keysTitle">
+  <header><strong id="keysTitle">Keyboard shortcuts</strong><button id="keysClose" type="button" data-key="Escape">Close</button></header>
+  <p id="keysWhere"></p>
+  <dl id="keysList"></dl>
+  <label class="check"><input type="checkbox" id="opt-letters" data-key="t"><span>Letters and numbers work as shortcuts</span></label>
+  <p class="small">Turn this off if keys do things you didn’t mean, for example when you dictate. Tab, the arrows, Space, Enter and Esc keep working.</p>
 </dialog>
 <script type="module" src="app.js"></script>
 </body>

@@ -1,7 +1,7 @@
 // Small games: tie a knot, spot a knot, find the part, who gives way, quick quiz.
 import { colorsOf } from './colors.js'
 import { KNOTS, build, drawKnot } from './knots.js'
-import { SETS, drawBoat, glow, tapped } from './parts.js'
+import { SETS, centerOf, drawBoat, glow, tapped } from './parts.js'
 import { MEETINGS, meet, givesWay, tackOf } from './rules.js'
 import { QUIZ } from './quiz.js'
 
@@ -19,7 +19,8 @@ export const knotOfDay = (date) => TIES[Math.floor(dayNumber(date) / GAMES.lengt
 
 const $ = (id) => document.getElementById(id)
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n }
-const button = (text, onclick, cls = '') => el('button', { type: 'button', textContent: text, onclick, className: cls })
+// Whatever the main button is, Enter presses it. The others get a number by themselves: see keys.js.
+const button = (text, onclick, cls = '') => { const b = el('button', { type: 'button', textContent: text, onclick, className: cls }); if (cls === 'main') b.dataset.key = 'Enter'; return b }
 
 // api: { today, who, played, rival, save, seeded, load, store }
 export function createGames(api) {
@@ -42,7 +43,7 @@ export function createGames(api) {
   function open(key, option, only) {
     stop(); stop = () => {}
     game = key
-    if (!box.open) box.showModal()
+    if (!box.open) { box.showModal(); box.focus({ preventScroll: true }) }   // not on Close, or Enter would shut it
     title.textContent = GAMES.find((g) => g.key === key).name
     at = right = 0; missed = []; began = performance.now(); waiting = false
     clear()
@@ -69,7 +70,7 @@ export function createGames(api) {
   }
   function answer(ok, item, text, label) {
     if (!waiting) return
-    waiting = false
+    waiting = false; delete art.firstElementChild?.dataset.key
     learn(item, ok)
     if (ok) right++; else missed.push(label)
     api.hear?.(ok ? 'right' : 'wrong')
@@ -131,7 +132,14 @@ export function createGames(api) {
     svg.addEventListener('pointerup', (e) => {
       if (!waiting) return
       const r = svg.getBoundingClientRect(), k = Math.min(r.width / 400, r.height / 500)
-      const hit = tapped(set.parts, key, (e.clientX - r.left - (r.width - 400 * k) / 2) / k, (e.clientY - r.top - (r.height - 500 * k) / 2) / k)
+      choose(tapped(set.parts, key, (e.clientX - r.left - (r.width - 400 * k) / 2) / k, (e.clientY - r.top - (r.height - 500 * k) / 2) / k))
+    })
+    // From the keyboard the arrows go from part to part, top to bottom, and Enter picks the one that's lit.
+    const row = Object.keys(set.parts).sort((a, b) => centerOf(set.parts[a])[1] - centerOf(set.parts[b])[1]); let on = -1
+    svg.dataset.key = 'ArrowDown ArrowUp ArrowRight ArrowLeft Enter'; svg.dataset.does = 'Go from part to part, and pick one'
+    svg.addEventListener('arrow', (e) => { if (!waiting) return; on = (on + (/Down|Right/.test(e.detail) ? 1 : on < 0 ? 0 : -1) + row.length) % row.length; glow(svg, set.parts[row[on]], 'aim') })
+    svg.addEventListener('click', (e) => { if (e.detail === 0 && waiting && on >= 0) choose(row[on]) })
+    function choose(hit) {
       if (!hit) return
       if (hit === key) { glow(svg, part, 'found'); reveal.remove(); answer(tries === 0, key, part.what, part.name.toLowerCase()); return }
       tries++
@@ -139,7 +147,7 @@ export function createGames(api) {
       say.className = 'no'; say.textContent = `That’s the ${set.parts[hit].name.toLowerCase()}. ${tries > 1 ? 'Here it is.' : 'Try once more.'}`
       if (tries === 1) api.hear?.('wrong')
       if (tries > 1) { glow(svg, part, 'found'); reveal.remove(); answer(false, key, `That’s the ${set.parts[hit].name.toLowerCase()}. The ${part.name.toLowerCase()} is lit up now. ${part.what}`, part.name.toLowerCase()) }
-    })
+    }
   }
 
   /* Knots */
@@ -204,7 +212,7 @@ export function createGames(api) {
       count.textContent = `${n + 1} of ${knot.steps.length}`
       if (!memory) {
         ask.textContent = step.say
-        if (n === 0) say.textContent = 'Put a finger on the round handle and follow the dots.'
+        if (n === 0) say.textContent = matchMedia('(hover: hover) and (pointer: fine)').matches ? 'Drag the round handle along the dots, or hold the right arrow.' : 'Put a finger on the round handle and follow the dots.'
         keys.append(button('Do this bit for me', () => { goal = limit() }, 'link'))
         return
       }
@@ -222,6 +230,10 @@ export function createGames(api) {
       }))
       keys.append(row, how)
     }
+    const far = () => { if (done >= limit() - 1.5) { done = limit(); n++; if (n < knot.steps.length) api.hear?.('step'); next() } }
+    // Or hold the right arrow, and the end goes the same way.
+    if (memory) c.style.cursor = 'auto'; else { c.dataset.key = 'ArrowRight'; c.dataset.does = 'Pull the end along' }
+    c.addEventListener('arrow', () => { if (memory || goal !== null || n >= knot.steps.length) return; done = Math.min(limit(), done + 4); far() })
     // Follow the finger, a little ahead of the end, never past this step.
     function follow(e) {
       if (!held || memory || goal !== null || n >= knot.steps.length) return
@@ -229,7 +241,7 @@ export function createGames(api) {
       let best = reach, to = done
       for (let i = Math.floor(done); i <= Math.min(limit(), done + 16); i++) { const p = view.at(i), d = Math.hypot(p[0] - x, p[1] - y) - (i - done) * 0.4; if (d < best) { best = d; to = i } }
       if (to > done) done = to
-      if (done >= limit() - 1.5) { done = limit(); n++; if (n < knot.steps.length) api.hear?.('step'); next() }
+      far()
     }
     c.addEventListener('pointerdown', (e) => { const r = c.getBoundingClientRect(); if (Math.hypot(view.end[0] - (e.clientX - r.left), view.end[1] - (e.clientY - r.top)) < 72) { held = true; c.setPointerCapture(e.pointerId); follow(e) } })
     c.addEventListener('pointermove', follow)
