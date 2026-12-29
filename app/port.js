@@ -218,7 +218,8 @@ function backAgain(day) {   // nobody had opened it for a year
   $('crewBack').textContent = `Nobody had sailed with this crew for a year, so its log was going to be deleted on ${new Date(day + 'T12:00:00').toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })}. You’re back, so it stays.`; $('crewBack').hidden = false
   if (!$('crewBox').open) $('crewBox').showModal(); call('/api/log', { told: true }).catch(() => {})
 }
-const lookUp = async () => { const card = await call('/api/me'); open = !!card.open; keys = card.passkeys ?? 0; if (me && !card.who) setMe(null); else if (card.names) setNames(card.names); renderCrew() }
+const lookUp = async () => { const card = await call('/api/me'); open = !!card.open; keys = card.passkeys ?? 0; if (me && !card.who) setMe(null); else if (!me && card.who) arrive(card)   // the browser cleared its storage, and the sign-in is still good
+  else if (card.names) setNames(card.names); renderCrew() }
 function openCrew() { fresh(); $('crewKey').hidden = !canKey(); lookUp().catch(() => {}); $('crewBox').showModal() }
 $('crewOpen').onclick = $('crewFirst').onclick = openCrew
 $('crewClose').onclick = () => { $('crewBox').close(); $('crewBack').hidden = true }

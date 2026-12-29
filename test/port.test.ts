@@ -65,6 +65,10 @@ test("new names and new people reach the game, and a phone from before keeps wor
   p.server.answer = (_, b) => ({ refused: b.changes.map((c: any) => ({ id: c.id, why: "full" })) }); await assert.rejects(db.doc("log/2026-12-28-x-knut").set({}), { code: "full" });
 });
 
+test("a phone that lost its storage but not its sign-in finds itself again", async () => {
+  const p = phone(); p.server.answer = (path) => path === "/api/me" ? { who: "knut", names: { knut: "Knut" }, open: false } : {}; p.el("crewOpen").onclick(); await new Promise((r) => setTimeout(r, 5)); assert.equal(p.sail.me, "knut");
+});
+
 test("no two things on the page share a name", () => {
   // Two with the same id once put an idea's text inside a sail control.
   const html = readFileSync(join(import.meta.dirname, "../web/index.html"), "utf8"), ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]), js = readFileSync(join(import.meta.dirname, "../game/app.js"), "utf8");
