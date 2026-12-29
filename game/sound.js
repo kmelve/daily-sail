@@ -87,6 +87,10 @@ export function makeSounds(ctx) {
         reef: () => { puff(1500, 0, 0.7, 0.4, 0.9, 0.08, 'bandpass', 700); for (const [w, l] of [[0.25, 0.7], [0.62, 0.9], [1.05, 0.7], [1.5, 0.5]]) puff(520, w, 0.24, l, 0.7, 0.05, 'bandpass', 300); tone(150, 1.95, 0.12, 0.26, 'triangle', 95); puff(1300, 1.95, 0.05, 0.6) },
         hoist: () => { for (let i = 0; i < 9; i++) puff(2300 + 60 * i, 0.19 * i, 0.026, 1.1, 3, 0.001); puff(480, 1.8, 0.3, 1.1, 0.7, 0.02, 'bandpass', 900) },
         swing: () => { puff(300, 0, 0.42, 0.75, 0.8, 0.2, 'bandpass', 700); tone(110, 0.34, 0.22, 0.4, 'triangle', 70); puff(800, 0.34, 0.11, 1.1) },
+        // Going in the water, a rail that goes under, and a rudder that lets go. Never a scream.
+        splash: () => { puff(900, 0, 0.12, 1.3, 0.6, 0.005, 'bandpass', 500); puff(420, 0.05, 0.6, 1.1, 0.7, 0.04, 'bandpass', 1300); puff(1500, 0.3, 0.5, 0.4, 0.8, 0.1); for (const w of [0.75, 1.15, 1.55]) { tone(740, w, 0.18, 0.3, 'triangle'); tone(1110, w, 0.18, 0.12) } },
+        rail: () => { puff(420, 0, 0.9, 1.1, 0.7, 0.25, 'bandpass', 1100); puff(1700, 0.2, 0.8, 0.4, 0.8, 0.2); tone(92, 0.1, 0.5, 0.3, 'triangle', 70) },
+        letgo: () => { puff(300, 0, 1.1, 1.2, 0.7, 0.15, 'bandpass', 900); for (const w of [0.1, 0.32, 0.5]) tone(84, w, 0.2, 0.3, 'triangle', 58); puff(1200, 0.5, 0.7, 0.5, 0.8, 0.1) },
         slam: () => { puff(400, 0, 0.26, 1, 0.8, 0.14, 'bandpass', 900); for (const [w, l] of [[0.2, 1], [0.37, 0.45], [0.5, 0.25]]) { tone(120, w, 0.26, 0.38 * l, 'triangle', 60); puff(1000, w, 0.14, 1.35 * l) } },
         ground: () => { puff(190, 0, 0.8, 0.9, 0.8, 0.08); tone(98, 0, 0.5, 0.35, 'triangle', 55); puff(560, 0.05, 0.8, 1, 0.9, 0.1) },
       })[name]?.()
