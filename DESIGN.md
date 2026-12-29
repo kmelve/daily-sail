@@ -23,7 +23,7 @@ Upright, sideways and wide screens only change `grid-template-areas`. The parts 
 3. The canvas never guesses the size of the instruments. It measures the free water (`measure()` in `app.js`) and keeps the boat in the middle of it.
 4. Hide a part with `display: none`, together with its wrapper, so that no empty box keeps a place.
 5. Words may wrap. A slot grows with its text and never has a fixed height, only a minimum.
-6. Buttons are at least 44 by 44 px.
+6. Buttons are at least 44 by 44 px. Color never says it alone: a right or wrong answer stands there in words too, and Increase Contrast on the phone gets solid panels and no gray words.
 7. A new part needs a slot in all three layouts and a state in `layout-check.js`.
 8. **Everything lines up.** A panel fills its slot, so its edges are the bar's edges, or the edge beside the mainsheet. Sideways, the tip and the buttons share one center. A part that is narrower than its slot is a bug.
 9. **No fade at the top.** iOS blurs the top of a Home Screen app down to about 105 px. It paints a solid strip instead when the page has no `black-translucent` tag and `#lid`, a fixed, full-width, opaque box over 10 px tall, is the top thing on the page. Never put anything fixed above `#lid`. The tag is read when the app is installed, so a copy from before that keeps the fade: there `--st` is 62 and `--air` keeps everything you read below it. [Why, and how it was found](https://github.com/rexdotsh/ios-pwa-top-blur).
@@ -43,6 +43,7 @@ Every panel uses the one glass style: `--glass`, a 1 px `--edge` line and the sa
 - Before every merge, walk through it all: `bench.html?walk=1&app=1` at each size, and once more with `&text=1.3`. GitHub does this on every pull request (`tools/walk.mjs`), and you can do it on a preview. `game/walk.js` opens every panel, answers every question wrongly and then rightly, reads every step and tip on the water, and fails when words or buttons are cut off, covered, lie on each other or can't be scrolled to and pressed. A new panel or question goes into the walk in the same change.
 - `app=1` matters. The app on the Home Screen has its own rules (`display-mode: standalone`), and an ordinary window never shows them. A fixed height there once hid the last answers.
 - What the walk can't tell: Safari's own drawing, the real 3D, the iPhone keyboard, and whether it looks good. Those need a phone and eyes.
+- Ashore the picture moves at half pace, and stands still 25 seconds after the last touch, behind a small game and when it's scrolled away. Whatever changes the picture without a touch calls `look()`.
 - A lesson never runs on an empty view. `deck.blank()` looks at what was really drawn, and the game goes to the chart and says why.
 - Look at a before and an after at a phone's real size (`tools/3d-picture.mjs`) before a 3D change goes out.
 

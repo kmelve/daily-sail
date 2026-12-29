@@ -183,7 +183,9 @@ export function createGames(api) {
     art.append(c)
     c.setAttribute('role', 'img'); c.setAttribute('aria-label', `${knot.name}, being tied`)
     const limit = () => knot.step(knot.steps[n].to)
-    const paint = () => { view = drawKnot(c, key, colours, { upright: true, upto: done, guide: !memory && goal === null && n < knot.steps.length ? limit() : 0 }) }
+    // Drawn again only when the rope or its room has changed.
+    let drawn = ''
+    const paint = () => { const now = [done, n, goal, c.clientWidth, c.clientHeight].join(); if (now === drawn) return; drawn = now; view = drawKnot(c, key, colours, { upright: true, upto: done, guide: !memory && goal === null && n < knot.steps.length ? limit() : 0 }) }
     function tick(now) {
       if (!live) return
       const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now
