@@ -66,12 +66,14 @@ export function createKeys({ state, letters, held, race, list, used }) {
 
   /* The key beside each control while you sail, on a computer, small and only until you've used it a few times. */
   const desk = matchMedia('(hover: hover) and (pointer: fine) and (min-width: 720px)'), FEW = 4
-  const TAGS = { helmName: ['steer', 'A D'], callWord: ['call', 'Space'], actWord: ['act', 'R'], view: ['view', 'V'], look: ['look', 'C'], pause: ['pause', 'P'] }
+  const TAGS = { callWord: ['call', 'Space'], actWord: ['act', 'R'], view: ['view', 'V'], look: ['look', 'C'], pause: ['pause', 'P'] }
   function mark(two = false, jib = false) {
     const show = desk.matches && letters() && state() === 'race', put = (id, name, text) => { const el = document.getElementById(id); if (show && used(name) < FEW) el.dataset.tag = text; else delete el.dataset.tag }
     for (const [id, [name, text]] of Object.entries(TAGS)) put(id, name, text)
-    put('sheetName', jib ? 'jib' : 'main', jib ? 'I K' : 'W S'); put('whichMain', 'main', 'W S'); put('whichJib', 'jib', 'I K')
-    if (two) delete document.getElementById('sheetName').dataset.tag
+    const name = document.getElementById('helmName').checkVisibility?.() ?? true
+    put('helmName', 'steer', 'A D'); put('tiller', 'steer', 'A D'); delete document.getElementById(name ? 'tiller' : 'helmName').dataset.tag
+    put('letOut', jib ? 'jib' : 'main', jib ? 'I' : 'W'); put('haulIn', jib ? 'jib' : 'main', jib ? 'K' : 'S')
+    if (two) { put('whichMain', 'main', 'W S'); put('whichJib', 'jib', 'I K') }
   }
   return { mark }
 }

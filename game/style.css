@@ -311,7 +311,7 @@ footer{border-top:1px solid var(--rule);padding:18px max(16px,5vw,var(--sr)) cal
 #bookList button{border:0;border-radius:0;width:100%;text-align:start;display:grid;grid-template-columns:26px minmax(0,1fr);gap:2px 10px;padding:10px 0;font-weight:600}
 #bookList button svg{width:22px;height:22px;grid-row:span 2}#bookList button small{grid-column:2;font-weight:400;font-size:15px;line-height:1.35;color:var(--soft)}
 /* The keys for sailing, on a computer: small, quiet, and gone once you've used them a few times (keys.js). */
-[data-tag]::after{content:attr(data-tag);margin-inline-start:7px;font:600 12px/1 Barlow,Arial,sans-serif;letter-spacing:.04em;opacity:.55;white-space:nowrap}
+[data-tag]::after{content:attr(data-tag);margin-inline-start:7px;font:600 12px/1 Barlow,Arial,sans-serif;letter-spacing:.04em;opacity:.55;white-space:nowrap}#tiller[data-tag]::after{position:absolute;inset:7px 0 auto;margin:0;text-align:center}
 #keys dl div{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-top:1px solid color-mix(in srgb,var(--soft) 40%,transparent)}#keys dl{gap:0;margin:0}#keysList{display:grid;gap:14px}#keys h3{margin:0 0 4px}#keys dd{margin:0;white-space:nowrap;font-weight:600}#keys kbd{font:600 14px/1 Barlow,Arial,sans-serif;display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 6px;border:1.5px solid var(--soft);border-radius:6px;margin-inline-start:5px}
 .desk{display:none!important}@media(hover:hover) and (pointer:fine){.desk{display:flex!important}}#allKeys{justify-self:start;align-items:center}
 /* A row of choices has no room for a key beside the word, so it sits on the corner. */
