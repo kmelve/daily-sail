@@ -474,11 +474,12 @@ async function getWind(quiet = false) {
   getting = false; renderReal()
 }
 /* How long a Realistic sail is. */
+const havenLink = () => el('button', { type: 'button', id: 'havenGo', className: 'link', textContent: haven.name, onclick: openHavens })
 function renderFar() {
   $('toHarbor').hidden = !app?.harbors
   for (const r of $('lengths').querySelectorAll('input')) r.checked = r.value === (haven ? 'harbor' : lengthOf(options.far).key)
-  if (course.port) { $('farSay').replaceChildren('Into ', el('button', { type: 'button', id: 'havenGo', className: 'link', textContent: haven.name, onclick: openHavens }), `, ${Math.max(1, Math.round(par / 60))} min.`); return }
-  if (haven) { $('farSay').replaceChildren('No berth in ', el('button', { type: 'button', id: 'havenGo', className: 'link', textContent: haven.name, onclick: openHavens }), ' works in this wind, so you sail outside.'); return }
+  if (course.port) { $('farSay').replaceChildren('Into ', havenLink(), `, ${Math.max(1, Math.round(par / 60))} min.`); return }
+  if (haven) { $('farSay').replaceChildren('No berth in ', havenLink(), ' works in this wind, so you sail outside.'); return }
   const miles = milesOf(course), least = Math.max(1, Math.round(par / 60))
   $('farSay').textContent = `${course.marks.length} marks, ${miles.toFixed(1)} nautical ${miles.toFixed(1) === '1.0' ? 'mile' : 'miles'}${par ? `, ${least} min` : ''}.${course.short ? ' There’s no room for a longer one here in this wind.' : ''}`
 }
