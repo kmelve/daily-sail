@@ -174,7 +174,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {} }
       if (this.helm) fromHelm(b, aspect, dt)
       scene.heel = b.heel ?? 0
       scene.rig = { ...rigOf(b, clock), moor: slot && moored(b, slot) }
-      scene.marks = course.marks.map((m, i) => ({ x: m.show?.[0] ?? m.x, z: m.show?.[1] ?? m.z, lit: i === b.next, off: m.show === false || Array.isArray(m.show) })).filter((m, i) => i >= b.next && !m.off)
+      scene.marks = (course.quiet ? [] : course.marks).map((m, i) => ({ x: m.show?.[0] ?? m.x, z: m.show?.[1] ?? m.z, lit: i === b.next, off: m.show === false || Array.isArray(m.show) })).filter((m, i) => i >= b.next && !m.off)
       scene.others = (b.others ?? []).map((o) => ({ ...o, side: norm(-o.h) >= 0 ? -1 : 1 }))
       lamps(scene, b, course, fps === 30 && (falls > 0 || share < 0.45))
       const height = Math.max(2, Math.round(share * sharp())), width = Math.max(2, Math.round(height * aspect))

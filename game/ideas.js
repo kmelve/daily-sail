@@ -3,7 +3,7 @@
 
 export const KINDS = { rope: 'Rope', wind: 'Out and about', crew: 'Together' }
 
-// road: works with a phone, a pocket and no internet. home: needs the kitchen or the Bay.
+// road: works with a phone, a pocket and no internet. home: needs something you have at home.
 // one: how it goes when you sail alone. The ones under “Together” need somebody else.
 export const ideasFor = (alone, road) => IDEAS.filter((i) => (!road || i.road) && !(alone && i.kind === 'crew')).map((i) => alone && i.one ? { ...i, ...i.one } : i)
 export const IDEAS = [
@@ -42,11 +42,10 @@ export const IDEAS = [
     how: 'Put on any sailing race with the sound off. Take turns as the commentator and name each boat’s point of sail before it changes.' },
 ]
 
-// bay: only for someone who sails on the Bay.
+// For when there's more time than a few minutes.
 export const LONGER = [
-  { name: 'One real sail while you travel', how: 'A two-hour sail with a skipper, wherever you are, keeps your hands in. Ask to steer, then to trim.' },
-  { bay: true, name: 'A free sail in Berkeley', how: 'Cal Sailing Club takes people out for free on open-house days at Berkeley Marina, usually Sundays from 1 to 3 PM. No 2027 dates were up on December 28, 2026.', url: 'https://www.cal-sailing.org/activities/csc-open-house' },
-  { bay: true, name: 'Rent a small keelboat on Lake Merritt', how: 'A goal for after a course. Oakland asks for a certificate, a test or a class first. Winter hours are Saturday and Sunday, weather permitting.', url: 'https://www.oaklandca.gov/Community/Parks-Facilities/Rent-a-Facility-or-Park/Boat-Rentals-at-Lake-Merritt' },
+  { name: 'One real sail', how: 'A two-hour sail with a skipper keeps your hands in, wherever you are. Ask to steer, then to trim.' },
+  { name: 'A visit to a sailing club', how: 'Many clubs have open days, and some race crews look for one more pair of hands. Ask what a beginner could do on board.' },
 ]
 
 // Two for each drill. The first answer is the right one. The page shuffles them.
@@ -113,7 +112,7 @@ export const QUESTIONS = {
   ],
   current: [
     ['The mark slides left against the hill behind it. Where are you going?', ['To the right', 'To the left', 'Straight at it'], 'If they stay lined up, you’re on course.'],
-    ['When is the current weakest?', ['At slack water', 'Halfway between tides', 'At noon'], 'Off Richmond that’s often an hour or more after high or low water.'],
+    ['When is the current weakest?', ['At slack water', 'Halfway between tides', 'At noon'], 'It often comes a while after high or low water, and not right at it.'],
   ],
   channel: [
     ['A ship is coming up the channel. Who gives way?', ['You do', 'The ship', 'Whoever is on port tack'], 'It can’t leave the deep water, stop or turn in time.'],

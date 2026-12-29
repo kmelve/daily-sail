@@ -19,5 +19,5 @@ export default mcpChannel({
   auth: oauthResource(crew, { issuer: origin, resource: `${origin}/mcp`, scopes: [SCOPE] }),
   agent: false,
   tools: { include: ["sailing_stats", "sailing_log", "sailing_wind"] },
-  instructions: "A private sailing practice log, shared by one crew. Start with sailing_stats for streaks, races and lessons. Use sailing_log for single days. sailing_wind is the National Weather Service forecast off Richmond, California, and is not for navigation.",
+  instructions: "A private sailing practice log, shared by one crew. Start with sailing_stats for streaks, races and lessons. Use sailing_log for single days. sailing_wind gives the wind for a town by the sea, and is not for navigation.",
 });

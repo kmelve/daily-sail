@@ -20,8 +20,8 @@ const SAYS = {
   safari: () => 'An iPhone only lets apps on the Home Screen send reminders. Put Daily sail there first, and turn this on in the app.',
   never: () => 'This browser can’t show reminders.',
   code: () => 'The reminder comes with a crew. It skips the days you’ve already logged something, so it has to know whose phone this is. Join one under Your crew.',
-  denied: () => 'Notifications are off for Daily sail. On an iPhone you turn them on in Settings, under Notifications, Daily sail. Then come back here.',
-  off: () => 'One message a day with today’s course and the wind in Richmond. It goes by your phone’s clock, also when you travel, and skips the days you’ve already logged something.',
+  denied: () => 'Notifications are off for Daily sail. On an iPhone you turn them on in the phone’s own Settings, under Notifications, Daily sail. Then come back here.',
+  off: () => 'One message a day with today’s course. It goes by your phone’s clock, also when you travel, and skips the days you’ve already logged something.',
   on: () => `The next one comes ${new Date().getHours() < on.hour ? 'today' : 'tomorrow'} at ${clock(on.hour)}, unless you’ve logged something by then. When you travel, it goes by your phone’s clock.`,
 }
 function show(state = stateNow()) {
@@ -52,7 +52,7 @@ $('remindTest').onclick = during(async () => {
   const at = Date.now(); say('It comes in about 10 seconds. Lock the phone now to see it there.')
   let result; try { ({ result } = await ask({ test: true, endpoint: on.endpoint })) } catch (e) { if (Date.now() - at < 3000) throw e }   // a locked phone can drop the answer, and the test still comes
   if (result === 'unknown' || result === 'gone') return stopped()
-  say(result === 'wait' ? 'One was just sent. Give it a moment.' : result === 'later' || result === 'refused' ? 'The phone’s notification service didn’t take it. Try again in a few minutes.' : 'It’s sent. If you didn’t see it, look in Settings, under Notifications, Daily sail, and check that no Focus is on.')
+  say(result === 'wait' ? 'One was just sent. Give it a moment.' : result === 'later' || result === 'refused' ? 'The phone’s notification service didn’t take it. Try again in a few minutes.' : 'It’s sent. If you didn’t see it, look in the phone’s Settings, under Notifications, Daily sail, and check that no Focus is on.')
 })
 $('remindOff').onclick = during(async () => { await end(false); say('It’s off. No more reminders on this phone.') })
 const stopped = () => { set(null); say('Reminders had stopped on this phone. Turn them on again if you still want them.') }
@@ -73,7 +73,7 @@ async function check() {
   } catch { /* no signal: next time */ }
   show()
 }
-document.addEventListener('visibilitychange', check); $('remind').addEventListener('toggle', () => show()); check()
+document.addEventListener('visibilitychange', check); check()
 
 // A tap on the reminder opens today's course, unless someone is in the middle of something.
 const daily = () => { if ($('stage').dataset.state !== 'menu' || $('ready').hidden) return; $('mode-daily').checked = true; $('mode-daily').onchange(); scrollTo(0, 0) }
@@ -81,7 +81,8 @@ navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data === 'da
 if (new URLSearchParams(location.search).has('daily')) { history.replaceState(null, '', '/'); daily() }
 
 window.dailySail.remind = {
+  show: () => show(),
   leave: () => end(true),
   /** For the walk through every screen: each thing it can say, and the longest answers. */
-  *every() { const was = on; for (const s of Object.keys(SAYS)) { on = { hour: 12 }; show(s); yield s; say('It’s sent. If you didn’t see it, look in Settings, under Notifications, Daily sail, and check that no Focus is on.'); yield s + ', answered'; say('') } on = was; show() },
+  *every() { const was = on; for (const s of Object.keys(SAYS)) { on = { hour: 12 }; show(s); yield s; say('It’s sent. If you didn’t see it, look in the phone’s Settings, under Notifications, Daily sail, and check that no Focus is on.'); yield s + ', answered'; say('') } on = was; show() },
 }

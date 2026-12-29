@@ -32,7 +32,7 @@ export const QUIZ = [
   ['Your engine is running in gear and the sails are up. What are you?', ['A powerboat, by the rules', 'A sailboat, by the rules', 'Both'], 'The sailing rules stop counting the moment the engine drives the boat.'],
   ['You’re the stand-on boat. What do you do?', ['Hold your course and speed', 'Speed up', 'Turn to help the other boat'], 'Be easy to predict. If they really don’t move, you must act.'],
   ['You have to give way. How?', ['Early, with a turn they can’t miss', 'At the last moment', 'With a small turn'], 'Big and early tells the other boat what you’re doing.'],
-  ['A tanker is in the Richmond ship channel. Who keeps clear?', ['You do', 'The tanker, because you’re sailing', 'Whoever is on port tack'], 'It can’t turn or stop in time, and it has nowhere else to go.'],
+  ['A tanker is in a narrow ship channel. Who keeps clear?', ['You do', 'The tanker, because you’re sailing', 'Whoever is on port tack'], 'It can’t turn or stop in time, and it has nowhere else to go.'],
   ['How far do you stay from a naval ship?', ['At least 500 feet', 'At least 50 feet', 'There’s no limit'], 'That’s what the course teaches. By law, 100 yards is the closest you may come, and within 500 yards you go as slowly as you can still steer.'],
   ['Which color is the port sidelight?', ['Red', 'Green', 'White'], 'Port is red, starboard is green, stern is white.'],
   ['At night you see both red and green ahead. What is it?', ['A boat coming straight at you', 'A boat going away', 'Two buoys'], 'You only see both sidelights from dead ahead.'],
