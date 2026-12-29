@@ -16,7 +16,7 @@ export function drawWater(svg, { width, height: tall, room, course, keep = [] })
   const X = (e) => cx + (e - mid[0]) * k, Y = (n) => cy - (n - mid[1]) * k
   const path = (points, close) => 'M' + points.map(([e, n]) => `${X(e).toFixed(1)} ${Y(n).toFixed(1)}`).join('L') + (close ? 'Z' : '')
   svg.setAttribute('viewBox', `0 0 ${width} ${tall}`); svg.setAttribute('role', 'img')
-  svg.setAttribute('aria-label', `Map of the water ${near ? 'off Richmond' : spot.name}, north up. Wind from the ${compassWord(from)}. ${w.slack ? 'There’s hardly any current.' : `The current runs to the ${compassWord(w.to)} at ${Math.abs(w.v).toFixed(1)} knots.`}`)
+  svg.setAttribute('aria-label', `Map of the water ${near ? 'off Richmond' : spot.name}, north up. Wind from the ${compassWord(from)}. ${w.known === false ? 'The current isn’t known here.' : w.slack ? 'There’s hardly any current.' : `The current runs to the ${compassWord(w.to)} at ${Math.abs(w.v).toFixed(1)} knots.`}`)
   const out = !near ? [make('path', { class: 'land', 'fill-rule': 'evenodd', d: spot.rings.map((r) => path(r, true)).join('') })] : [make('path', { class: 'deep', d: path(CHANNEL), 'stroke-width': 190 * k }), make('path', { class: 'flats', d: path(FLATS, true) }),
     ...[MAINLAND, BROOKS].map((p) => make('path', { class: 'land', d: path(p, true) })), make('path', { class: 'wall', d: path(WALL) }), make('path', { class: 'pier', d: path(PIER) })]
   const bx = X(e0), by = Y(n0), a = from * rad, up = [Math.sin(a), -Math.cos(a)]
@@ -33,7 +33,7 @@ export function drawWater(svg, { width, height: tall, room, course, keep = [] })
   }
   // The current, on the water only: arrows as long as it's strong, dots when it hardly moves.
   const to = w.to * rad, go = [Math.sin(to), -Math.cos(to)], strong = Math.min(1, Math.abs(w.v) / 1.2), long = 13 + 15 * strong, g = make('g', { class: w.slack ? 'flow slack' : 'flow', style: `--dx:${(go[0] * 9).toFixed(1)}px;--dy:${(go[1] * 9).toFixed(1)}px` })
-  for (let row = 0, y = room.top % 46 + 20; y < tall; y += 46, row++) for (let x = (row % 2) * 30 + 14; x < width; x += 60) {
+  if (w.known !== false) for (let row = 0, y = room.top % 46 + 20; y < tall; y += 46, row++) for (let x = (row % 2) * 30 + 14; x < width; x += 60) {
     const at = [mid[0] + (x - cx) / k, mid[1] - (y - cy) / k]
     if (blocked(spot, ...spot.turn(at)) || !free([x - 12, y - 12, x + 12, y + 12])) continue
     if (w.slack) { g.append(make('circle', { cx: x, cy: y, r: 2 })); continue }

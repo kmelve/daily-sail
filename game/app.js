@@ -401,7 +401,7 @@ function renderScene() {
   if (on) stage.dataset.scene = 'map'; else delete stage.dataset.scene
   if (!on) return
   const w = course.water, box = $('scene').getBoundingClientRect(), sheet = $('menu').getBoundingClientRect(), beside = sheet.width < box.width * 0.7
-  $('flowWord').textContent = w.slack ? 'Current slack' : `Current ${Math.abs(w.v).toFixed(1)} knots`
+  $('flowWord').textContent = w.known === false ? 'Current unknown' : w.slack ? 'Current slack' : `Current ${Math.abs(w.v).toFixed(1)} knots`
   // The two words stand where the wind arrow isn't.
   $('legend').dataset.at = Math.cos(course.from * Math.PI / 180) < 0.1 ? 'top' : 'foot'
   const st = parseFloat(getComputedStyle($('hud')).paddingTop) || 8, key = $('legend').getBoundingClientRect()
@@ -467,7 +467,7 @@ $('change').onclick = () => { who = null; store.set('who', null); for (const n o
 
 /* Somewhere else. The phone works out the shore and the water itself, and asks the server only for the weather. */
 const metric = () => !!there && there.country !== 'US'
-const windAt = (list, t) => { const i = Math.max(1, list.findIndex((h) => h.t > t)), a = list[Math.min(i, list.length) - 1], b = list[Math.min(i, list.length - 1)]; return a.kn + (b.kn - a.kn) * S.clamp((t - a.t) / (b.t - a.t || 1), 0, 1) }
+const windAt = (list, t) => { const later = list.findIndex((h) => h.t > t), i = later < 0 ? list.length : Math.max(1, later), a = list[Math.min(i, list.length) - 1], b = list[Math.min(i, list.length - 1)]; return a.kn + (b.kn - a.kn) * S.clamp((t - a.t) / (b.t - a.t || 1), 0, 1) }
 const tall = (m) => metric() ? `${Math.abs(m).toFixed(1)} meters` : `${Math.abs(m / 0.3048).toFixed(1)} feet`
 const tideThere = (w) => w.height === null ? 'Not known here.' : `${tall(w.height)} ${w.height < 0 ? 'below' : 'above'} the middle of the sea level${w.tide ? `, ${w.tide.kind === 'high' ? 'rising' : 'falling'}. ${w.tide.kind === 'high' ? 'High' : 'Low'} water about ${bayTime(w.tide.t)}` : ''}. From a model, not a tide table.`
 const currentThere = (w) => !w.known ? 'Not known here, so it’s left out.' : (w.slack ? 'Hardly any.' : `${w.v.toFixed(1)} knots to the ${compassWord(w.to)}.`) + ' A rough estimate: the model’s points are 5 miles apart.'
@@ -751,7 +751,7 @@ function finish() {
   $('detail').textContent = bits.filter(Boolean).join(' ')
   if (course.real) {
     const w = course.water, set = Math.abs(w.v).toFixed(1)
-    bits.push(`Wind ${C.windWord(course.hour)}, current ${w.slack ? 'slack' : `${set} knots`}, waves about ${heightWord(course.sea.H, metric())}.${course.hour.kn > 13 && !boat.reef ? ' A reef would have made this easier.' : ''}`)
+    bits.push(`Wind ${C.windWord(course.hour)}, current ${w.known === false ? 'unknown' : w.slack ? 'slack' : `${set} knots`}, waves about ${heightWord(course.sea.H, metric())}.${course.hour.kn > 13 && !boat.reef ? ' A reef would have made this easier.' : ''}`)
   }
   const race = course.real ? null : rival(), gap = race ? Math.round((ms - race.ms) / 1000) : 0
   $('versus').hidden = !race
