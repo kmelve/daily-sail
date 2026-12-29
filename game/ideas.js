@@ -4,23 +4,30 @@
 export const KINDS = { rope: 'Rope', wind: 'Out and about', crew: 'Together' }
 
 // road: works with a phone, a pocket and no internet. home: needs the kitchen or the Bay.
+// one: how it goes when you sail alone. The ones under “Together” need somebody else.
+export const ideasFor = (alone, road) => IDEAS.filter((i) => (!road || i.road) && !(alone && i.kind === 'crew')).map((i) => alone && i.one ? { ...i, ...i.one } : i)
 export const IDEAS = [
   { id: 'bowline', kind: 'rope', name: 'Bowline, best of three', min: 3, road: true,
-    how: 'Make a small loop with the working end on top. Come up through it, round behind the long part, and back down. Pull both sides tight. Race each other. The winner ties the next one eyes closed.' },
+    how: 'Make a small loop with the working end on top. Come up through it, round behind the long part, and back down. Pull both sides tight. Race each other. The winner ties the next one eyes closed.',
+    one: { how: 'Make a small loop with the working end on top. Come up through it, round behind the long part, and back down. Pull both sides tight. Time three of them, and tie the last one eyes closed.' } },
   { id: 'eight', kind: 'rope', name: 'Figure eight before the kettle boils', min: 2, road: true,
-    how: 'Loop, round the long part, back through the loop. Leave a hand’s width of tail, about 6 inches. This is the stopper that keeps a sheet from running out of its block. See how many you both tie before the click.' },
+    how: 'Loop, round the long part, back through the loop. Leave a hand’s width of tail, about 6 inches. This is the stopper that keeps a sheet from running out of its block. See how many you both tie before the click.',
+    one: { how: 'Loop, round the long part, back through the loop. Leave a hand’s width of tail, about 6 inches. This is the stopper that keeps a sheet from running out of its block. See how many you tie before the click.' } },
   { id: 'halfhitch', kind: 'rope', name: 'Tie it under load', min: 4, road: true,
-    how: 'One of you leans back on the line like a gust. The other takes a full turn round a chair leg or bed post, then ties two half hitches. If it holds when you both let go, swap.' },
+    how: 'One of you leans back on the line like a gust. The other takes a full turn round a chair leg or bed post, then ties two half hitches. If it holds when you both let go, swap.',
+    one: { how: 'Take a full turn round a chair leg or bed post, then tie two half hitches. Now lean back on the line like a gust. If it holds, do it again with the line already pulling.' } },
   { id: 'cleat', kind: 'rope', name: 'Cleat it', min: 3, road: false,
     how: 'Screw a horn cleat to a piece of wood and leave it by the sofa. A full turn round the base, up and across the top, an X over the middle, then tuck the last turn under itself. Aim for five seconds.' },
   { id: 'reef', kind: 'rope', name: 'Square knot on real things', min: 2, road: true,
     how: 'Tie up a towel, a bag or a rolled jacket. Left over right, then right over left. If the two ends don’t lie flat beside their own long parts, it’s wrong.' },
   { id: 'windcall', kind: 'wind', name: 'Call the wind', min: 1, road: true,
-    how: 'On any walk, stop. On three, both point to where the wind is coming from. Check with a flag, leaves or ripples. Jara gets a vote. Closest picks the next turn.' },
+    how: 'On any walk, stop. On three, both point to where the wind is coming from. Check with a flag, leaves or ripples. Any dog present gets a vote. Closest picks the next turn.',
+    one: { how: 'On any walk, stop and point to where the wind is coming from. Then check with a flag, leaves or ripples, and with the back of your neck. Any dog present gets a vote.' } },
   { id: 'zigzag', kind: 'wind', name: 'Beat to the lamp post', min: 5, road: true,
     how: 'Pick something straight upwind. You may only walk at 45° to the wind, so zigzag there. Call “Ready about?”, wait for “Ready!”, then “Helm’s a-lee” at every turn.' },
   { id: 'bingo', kind: 'wind', name: 'Harbor bingo', min: 15, road: true,
-    how: 'At any waterfront, find a sloop, a rolled-up jib, a horn cleat, a red mark, a green mark, and a boat on starboard tack. Its boom is out to port. First to four wins coffee.' },
+    how: 'At any waterfront, find a sloop, a rolled-up jib, a horn cleat, a red mark, a green mark, and a boat on starboard tack. Its boom is out to port. First to four wins coffee.',
+    one: { how: 'At any waterfront, find a sloop, a rolled-up jib, a horn cleat, a red mark, a green mark, and a boat on starboard tack. Its boom is out to port. Four of them earn you a coffee.' } },
   { id: 'gust', kind: 'wind', name: 'Spot the gust', min: 3, road: true,
     how: 'Watch the water. Dark ripples moving towards you are a gust. Say “puff in five” and count down. Whitecaps mean a fresh breeze.' },
   { id: 'kitchen', kind: 'crew', name: 'Kitchen tack', min: 5, road: true,
@@ -35,10 +42,11 @@ export const IDEAS = [
     how: 'Put on any sailing race with the sound off. Take turns as the commentator and name each boat’s point of sail before it changes.' },
 ]
 
+// bay: only for someone who sails on the Bay.
 export const LONGER = [
-  { name: 'A free sail in Berkeley', how: 'Cal Sailing Club takes people out for free on open-house days at Berkeley Marina, usually Sundays from 1 to 3 PM. No 2027 dates were up on December 28, 2026.', url: 'https://www.cal-sailing.org/activities/csc-open-house' },
-  { name: 'Rent a small keelboat on Lake Merritt', how: 'A goal for after the course. Oakland asks for a certificate, a test or a class first. Winter hours are Saturday and Sunday, weather permitting.', url: 'https://www.oaklandca.gov/Community/Parks-Facilities/Rent-a-Facility-or-Park/Boat-Rentals-at-Lake-Merritt' },
-  { name: 'One real sail while you travel', how: 'Between the spring course and coming home in August, a two-hour sail with a skipper keeps your hands in. Ask to steer and to trim, one each, then swap.' },
+  { name: 'One real sail while you travel', how: 'A two-hour sail with a skipper, wherever you are, keeps your hands in. Ask to steer, then to trim.' },
+  { bay: true, name: 'A free sail in Berkeley', how: 'Cal Sailing Club takes people out for free on open-house days at Berkeley Marina, usually Sundays from 1 to 3 PM. No 2027 dates were up on December 28, 2026.', url: 'https://www.cal-sailing.org/activities/csc-open-house' },
+  { bay: true, name: 'Rent a small keelboat on Lake Merritt', how: 'A goal for after a course. Oakland asks for a certificate, a test or a class first. Winter hours are Saturday and Sunday, weather permitting.', url: 'https://www.oaklandca.gov/Community/Parks-Facilities/Rent-a-Facility-or-Park/Boat-Rentals-at-Lake-Merritt' },
 ]
 
 // Two for each drill. The first answer is the right one. The page shuffles them.

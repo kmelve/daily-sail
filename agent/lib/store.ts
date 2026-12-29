@@ -1,34 +1,36 @@
-// Everything the app remembers lives in three small files in a private Vercel Blob store: the log, the used
-// sign-in tokens and the latest forecast. A file is read straight from the store, changed, and written back only
+// Everything the app remembers lives in small files in a private Vercel Blob store: two for each crew (crews.ts), the used
+// sign-in tokens, the reminders and the latest forecast. A file is read straight from the store, changed, and written back only
 // if nobody changed it in between. If somebody did, it is read again and the change is made on top of theirs.
 // On your own computer LOCAL_STORE is a folder that stands in for the store.
 import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
-import { isPreview, type Person } from "./config";
-import { BlobError, BlobPreconditionFailedError, get, put } from "@vercel/blob";
+import { isPreview } from "./config";
+import { BlobError, BlobPreconditionFailedError, del, get, put } from "@vercel/blob";
 
 /** Where the files are. `put` answers false when the file isn't the version named by `etag` any more; no etag means "make a new one". */
 export interface Files {
   get(name: string, known?: string): Promise<{ etag: string; body: Buffer | null } | null>; // body is null when it's still the known version
   put(name: string, body: Buffer, etag: string | null): Promise<boolean>;
+  remove(name: string): Promise<void>;
 }
 export interface Store {
   read<T>(name: string, empty: T): Promise<T>;
   /** Changes the file in place and returns what `edit` returns. `edit` can run more than once, always on the newest version. */
   change<T, R>(name: string, empty: T, edit: (doc: T) => R): Promise<R>;
+  remove(name: string): Promise<void>;
 }
 
 const TRIES = 25, pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export function storeOn(files: Files): Store {
-  const kept = new Map<string, { etag: string; text: string }>(); // saves a download when nothing changed
+  const kept = new Map<string, { etag: string; text: string }>(), MOST = 60; // saves a download when nothing changed
   async function load(name: string) {
     const had = kept.get(name), got = await files.get(name, had?.etag);
     if (!got) { kept.delete(name); return null; }
     if (!got.body && had) return had;
     const now = { etag: got.etag, text: gunzipSync(got.body!).toString() };
-    kept.set(name, now); return now;
+    kept.delete(name); kept.set(name, now); if (kept.size > MOST) kept.delete(kept.keys().next().value!); return now;
   }
   return {
     async read(name, empty) { const f = await load(name); return f ? JSON.parse(f.text) : empty; },
@@ -43,6 +45,7 @@ export function storeOn(files: Files): Store {
       }
       throw new Error(`${name} kept changing.`);
     },
+    async remove(name) { kept.delete(name); await files.remove(name); },
   };
 }
 
@@ -65,23 +68,25 @@ export const blobFiles: Files = {
       throw e;
     }
   },
+  remove: (name) => del(name),
 };
 export function folderFiles(dir: string): Files {
   mkdirSync(dir, { recursive: true });
   const look = (name: string) => { try { const body = readFileSync(join(dir, name)); return { etag: createHash("md5").update(body).digest("hex"), body }; } catch { return null; } };
   return {
     async get(name, known) { const f = look(name); return f && f.etag === known ? { etag: known, body: null } : f; },
-    async put(name, body, etag) { if ((look(name)?.etag ?? null) !== etag) return false; const t = join(dir, "." + randomUUID()); writeFileSync(t, body); renameSync(t, join(dir, name)); return true; },
+    async put(name, body, etag) { if ((look(name)?.etag ?? null) !== etag) return false; const t = join(dir, "." + randomUUID()); writeFileSync(t, body); mkdirSync(dirname(join(dir, name)), { recursive: true }); renameSync(t, join(dir, name)); return true; },
+    async remove(name) { rmSync(join(dir, name), { force: true }); },
   };
 }
 
 /** A preview runs next to the real app on the same store, so everything it reads and writes has a name of its own. */
-export const apart = (files: Files): Files => ({ get: (name, known) => files.get(`preview/${name}`, known), put: (name, body, etag) => files.put(`preview/${name}`, body, etag) });
+export const apart = (files: Files): Files => ({ get: (name, known) => files.get(`preview/${name}`, known), put: (name, body, etag) => files.put(`preview/${name}`, body, etag), remove: (name) => files.remove(`preview/${name}`) });
 
 let ours: Store | null = null;
 export const store = () => (ours ??= storeOn(process.env.LOCAL_STORE && !process.env.VERCEL ? folderFiles(process.env.LOCAL_STORE) : isPreview() ? apart(blobFiles) : blobFiles));
 
-interface SignIns { spent: Record<string, { exp: number; by: string }>; codes: Record<string, { who: Person; exp: number }> }
+interface SignIns { spent: Record<string, { exp: number; by: string }>; codes: Record<string, { crew?: string; who: string | null; exp: number; by?: string }> }
 /** Changes the sign-in file, and clears what ran out. */
 export const signIns = <R>(s: Store, edit: (d: SignIns) => R) => s.change("sign-ins", { spent: {}, codes: {} } as SignIns, (d) => {
   const now = Date.now() / 1000;

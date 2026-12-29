@@ -1,5 +1,7 @@
 // The pelican: what it may talk about, and what it never does.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { LINES, MOODS, NAME, about, pelican, speak } from "../game/pelican.js";
 import { seeded } from "../game/sim.js";
@@ -28,4 +30,6 @@ test("praise is rare and lines don't come back quickly", () => {
   for (let i = 0; i < 40; i++) { const l = speak({ pennants: 3, trim: 95, tacks: 4, called: 4, kn: 8 + i % 10, night: i % 3 === 0, flow: (i % 4) / 4 }, heard, random); if (l.mood === "proud") proud.push(i); const at = heard.lastIndexOf(l.id); if (at >= 0) assert.ok(heard.length - at > 12, `${l.id} came back after ${heard.length - at}`); heard.push(l.id); }
   for (let i = 1; i < proud.length; i++) assert.ok(proud[i] - proud[i - 1] > 4, "proud twice in a row"); assert.ok(proud.length >= 3 && proud.length <= 9, `${proud.length} times proud in 40 perfect laps`);
 });
-test("every mood can be drawn", () => { for (const m of [...Object.keys(MOODS), ...all.map(([, l]) => l.mood)]) { const s = pelican(m); assert.doesNotMatch(s, /undefined|NaN|\$\{/); assert.match(s, /^<svg.*<\/svg>$/s); } });
+test("every mood can be drawn", () => {
+  for (const [, m] of readFileSync(join(import.meta.dirname, "../game/app.js"), "utf8").matchAll(/mood: '(\w+)'/g)) assert.ok(m in MOODS, m);
+  for (const m of [...Object.keys(MOODS), ...all.map(([, l]) => l.mood)]) { const s = pelican(m); assert.doesNotMatch(s, /undefined|NaN|\$\{/); assert.match(s, /^<svg.*<\/svg>$/s); } });

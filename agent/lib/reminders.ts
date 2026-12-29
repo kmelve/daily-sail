@@ -4,17 +4,18 @@
 import { createHash } from "node:crypto";
 import { makeCourse } from "../../game/sim.js";
 import { compassWord } from "../../game/geo.js";
-import type { Person } from "./config";
 import { mark } from "./crew";
+import { FIRST, type Me } from "./crews";
 import { entries, type Entry } from "./log";
 import { newPushKey, push, subscription, type PushKey, type Sent, type Subscription } from "./push";
 import type { Store } from "./store";
 import { wind, type Forecast } from "./wind";
 
-interface Phone extends Subscription { who: Person; mark: string; hour: number; zone: string; last: string; at: number }
+interface Phone extends Subscription { crew?: string; who: string; mark: string; hour: number; zone: string; last: string; at: number }
 /** Tests are counted per person, so turning the reminder off and on again doesn't start the count over. */
-interface Reminders { key?: PushKey; phones: Record<string, Phone>; tests?: Partial<Record<Person, { at: number; day: number; n: number }>> }
+interface Reminders { key?: PushKey; phones: Record<string, Phone>; tests?: Record<string, { at: number; day: number; n: number }> }
 const FILE = "reminders", empty = (): Reminders => ({ phones: {} }), MOST = 6, LATE = 2, PAUSE = 15_000, TESTS = 20; // a phone that missed its hour gets it up to two hours late
+const by = (me: Me) => (me.crew === FIRST ? me.who : `${me.crew} ${me.who}`), theirs = (p: Phone | undefined, me: Me) => p?.who === me.who && (p.crew ?? FIRST) === me.crew;
 const idOf = (endpoint: string) => createHash("sha256").update(endpoint).digest("hex").slice(0, 24);
 
 /** The day and hour on a phone's own clock. */
@@ -28,23 +29,25 @@ export async function pushKey(s: Store) {
   const has = (await s.read(FILE, empty())).key; if (has) return has.pub;
   const made = newPushKey(); return s.change(FILE, empty(), (d) => (d.key ??= made).pub);
 }
-export async function turnOn(s: Store, me: Person, body: any, now = Date.now()) {
+export async function turnOn(s: Store, me: Me, body: any, now = Date.now()) {
   const sub = subscription(body), hour = body?.hour, zone = body?.zone;
   if (!sub || !Number.isInteger(hour) || hour < 0 || hour > 23 || !isZone(zone)) return false;
-  const at = clockIn(zone, now);
+  const at = clockIn(zone, now), is = await mark(s, me); if (!is) return false;
   await s.change(FILE, empty(), (d) => {
     const id = idOf(sub.endpoint), had = d.phones[id];
     // A new hour that has already come starts tomorrow. A new time zone on a trip never brings a second one on the same day.
     const last = had && had.hour === hour ? had.last : at.hour >= hour ? at.day : "";
-    d.phones[id] = { ...sub, who: me, mark: mark(me), hour, zone, last, at: now };
-    const mine = Object.entries(d.phones).filter(([, p]) => p.who === me).sort((a, b) => b[1].at - a[1].at);
+    d.phones[id] = { ...sub, crew: me.crew, who: me.who, mark: is, hour, zone, last, at: now };
+    const mine = Object.entries(d.phones).filter(([, p]) => theirs(p, me)).sort((a, b) => b[1].at - a[1].at);
     for (const [old] of mine.slice(MOST)) delete d.phones[old];
   });
   return true;
 }
 /** The phone was in another time zone when the last one came. The next one goes by the new clock. */
-export const follow = (s: Store, me: Person, endpoint: unknown, zone: unknown) => s.change(FILE, empty(), (d) => { const p = d.phones[idOf(String(endpoint))]; if (p?.who !== me || !isZone(zone)) return false; p.zone = zone; return true; });
-export const turnOff = (s: Store, me: Person, endpoint: unknown) => s.change(FILE, empty(), (d) => { const id = idOf(String(endpoint)); if (d.phones[id]?.who === me) delete d.phones[id]; });
+export const follow = (s: Store, me: Me, endpoint: unknown, zone: unknown) => s.change(FILE, empty(), (d) => { const p = d.phones[idOf(String(endpoint))]; if (!theirs(p, me) || !isZone(zone)) return false; p.zone = zone; return true; });
+export const turnOff = (s: Store, me: Me, endpoint: unknown) => s.change(FILE, empty(), (d) => { const id = idOf(String(endpoint)); if (theirs(d.phones[id], me)) delete d.phones[id]; });
+/** Every phone of somebody who leaves the crew. */
+export const turnAllOff = (s: Store, me: Me) => s.change(FILE, empty(), (d) => { for (const [id, p] of Object.entries(d.phones)) if (theirs(p, me)) delete d.phones[id]; delete d.tests?.[by(me)]; });
 
 const RICHMOND = "America/Los_Angeles", timeThere = (t: number) => new Intl.DateTimeFormat("en-US", { timeZone: RICHMOND, hour: "numeric" }).format(t);
 /** What it says: the day's course, and the most wind Richmond still gets today, if there's a forecast. It stands on a lock screen, so nothing about scores or people. */
@@ -64,15 +67,18 @@ export async function remind(s: Store, { origin, now = Date.now(), get, forecast
   const due = (p: Phone) => { const c = clockIn(p.zone, now); return p.last !== c.day && c.hour >= p.hour && c.hour <= p.hour + LATE; };
   const first = await s.read(FILE, empty()), count: Record<Sent | "sailed", number> = { sent: 0, gone: 0, later: 0, refused: 0, sailed: 0 };
   if (!first.key || !Object.values(first.phones).some(due)) return count;
-  const log = await entries(s);
+  // Who is still in, and what each crew has sailed today. A crew is only read when one of its phones is due.
+  const waiting = Object.values(first.phones).filter(due), logs = new Map<string, Entry[]>(), marks = new Map<string, string | null>();
+  for (const p of waiting) { const me = { crew: p.crew ?? FIRST, who: p.who }; if (!marks.has(by(me))) marks.set(by(me), await mark(s, me)); if (!logs.has(me.crew)) logs.set(me.crew, await entries(s, me.crew)); }
   const list = await s.change(FILE, empty(), (d) => Object.entries(d.phones).flatMap(([id, p]) => {
-    if (p.mark !== mark(p.who)) { delete d.phones[id]; return []; } // signed out with a new first code
     if (!due(p)) return [];
+    const is = marks.get(by({ crew: p.crew ?? FIRST, who: p.who })); if (is === undefined) return []; // signed up just now
+    if (p.mark !== is) { delete d.phones[id]; return []; } // signed out, or not in the crew any more
     p.last = clockIn(p.zone, now).day; return [{ id, ...p }];
   }));
   const air = list.length ? await forecast().catch(() => null) : null, redo: string[] = [], gone: string[] = [];
   await Promise.all(list.map(async (p) => {
-    if (sailed(log, p, p.last)) { count.sailed++; return; }
+    if (sailed(logs.get(p.crew ?? FIRST) ?? [], p, p.last)) { count.sailed++; return; }
     const r = await push(first.key!, p, message(p.last, p.zone, air, origin, now), { origin, topic: "daily", minutes: 240, get });
     count[r]++; if (r === "gone") gone.push(p.id); if (r === "later") redo.push(p.id);
   }));
@@ -80,13 +86,13 @@ export async function remind(s: Store, { origin, now = Date.now(), get, forecast
   return count;
 }
 /** The same message, now, to the one phone that asks. One every 15 seconds and 20 a day for each person. */
-export async function test(s: Store, me: Person, endpoint: unknown, { origin, now = Date.now(), get, forecast = () => wind(s, "open"), wait = 0 }: How & { wait?: number }): Promise<Sent | "unknown" | "wait"> {
+export async function test(s: Store, me: Me, endpoint: unknown, { origin, now = Date.now(), get, forecast = () => wind(s, "open"), wait = 0 }: How & { wait?: number }): Promise<Sent | "unknown" | "wait"> {
   const id = idOf(String(endpoint));
   const got = await s.change(FILE, empty(), (d) => {
-    const p = d.phones[id]; if (!p || p.who !== me || !d.key) return "unknown" as const;
-    const day = Math.floor(now / 86_400_000), had = d.tests?.[me], n = had?.day === day ? had.n : 0;
+    const p = d.phones[id]; if (!p || !theirs(p, me) || !d.key) return "unknown" as const;
+    const day = Math.floor(now / 86_400_000), had = d.tests?.[by(me)], n = had?.day === day ? had.n : 0;
     if ((had && now - had.at < PAUSE) || n >= TESTS) return "wait" as const;
-    (d.tests ??= {})[me] = { at: now, day, n: n + 1 }; return { key: d.key, p: { ...p } };
+    (d.tests ??= {})[by(me)] = { at: now, day, n: n + 1 }; return { key: d.key, p: { ...p } };
   });
   if (typeof got === "string") return got;
   const [air] = await Promise.all([forecast().catch(() => null), new Promise((r) => setTimeout(r, wait))]);

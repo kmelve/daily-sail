@@ -43,7 +43,7 @@ test("a rank comes from badges and never goes down as the log grows", () => {
 });
 test("a badge gives no points, makes no day, and the server takes it only from its owner", () => {
   const feat = { date: T, who: "knut", kind: "feat", did: ["trim"] };
-  assert.equal(P.tally([feat], "knut", T).all, 0); assert.equal(P.streak([feat], T), 0); assert.equal(stats([feat] as any, T).daysLogged, 0);
+  assert.equal(P.tally([feat], "knut", T).all, 0); assert.equal(P.streak([feat], T), 0); assert.equal(stats([feat] as any, T, { knut: "Knut", olga: "Olga" }).daysLogged, 0);
   assert.equal(refuse({ id: `${T}-feat-knut`, entry: feat }, "knut"), null); assert.equal(refuse({ id: `${T}-feat-knut`, entry: feat }, "olga"), "not_yours");
   assert.deepEqual(R.joined(feat, { did: ["called", "trim"] }).did, ["trim", "called"]);
 });
@@ -60,6 +60,6 @@ test("the match starts on Monday, and last week shows only when both sailed", ()
   assert.equal(R.stakes("2027-01-04"), R.stakes("2027-01-10")); assert.notEqual(R.stakes("2027-01-04"), R.stakes("2027-01-11"));
 });
 test("Claude reads the same badges, rank and week", () => {
-  const s: any = stats([lap(T, "knut", { trim: 95 })] as any, T); assert.equal(s.people.knut.rank, "Fender"); assert.equal(s.people.knut.badges[0].name, "Telltale whisperer"); assert.equal(s.people.olga.rank, "Ballast");
-  assert.equal(s.weekTogether.sum, 15); assert.equal(s.weeklyMatch, null);
+  const s: any = stats([lap(T, "knut", { trim: 95 })] as any, T, { knut: "Knut", olga: "Olga" }); assert.equal(s.people.Knut.rank, "Fender"); assert.equal(s.people.Knut.badges[0].name, "Telltale whisperer"); assert.equal(s.people.Olga.rank, "Ballast");
+  assert.equal(s.weekTogether.sum, 15); assert.equal(s.weeklyMatch.now.winner, "Knut"); assert.equal(s.weeklyMatch.last, null);
 });

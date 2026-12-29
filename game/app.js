@@ -18,9 +18,10 @@ import { createKeys, HOLD, LIST, plain, PRESS } from './keys.js'
 import * as P from './points.js'
 import * as Rk from './ranks.js'
 import { flag } from './flags.js'
+import { everyone, nameOf, oneWord, setNames, todayLine } from './people.js'
 import * as Pel from './pelican.js'
 import * as A from './again.js'
-import { IDEAS, KINDS, LONGER, QUESTIONS } from './ideas.js'
+import { ideasFor, IDEAS, KINDS, LONGER, QUESTIONS } from './ideas.js'
 
 const $ = (id) => document.getElementById(id)
 const el = (tag, props = {}, ...kids) => {
@@ -36,7 +37,7 @@ const store = {
 }
 // The same files run as a page in Claude and as an app of their own. The app brings its own log and wind.
 const app = window.dailySail ?? null, bridge = app ?? window.claude
-const NAMES = { both: 'Together', knut: 'Knut', olga: 'Olga', me: 'You' }
+setNames(app?.names)
 const small = matchMedia('(pointer: coarse)').matches || innerWidth < 720, born = performance.now()
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -53,7 +54,7 @@ let who = store.get('who', null) ?? 'me', place = store.get('place', null), cour
 let today = dayOf(new Date())
 let mode = store.get('mode', null), lessonKey = null, forecast = store.get('forecast', null), hourAt = 0, call = null, getting = false, windNote = '', mcp = null
 /* What to sail: a lesson, today's course, or today's real wind and water. */
-const people = () => who === 'me' ? ['me'] : ['both', 'knut', 'olga']
+const people = () => who === 'me' ? ['me'] : ['both', ...everyone(entries(), who)]
 const doneLessons = () => new Set(entries().filter((e) => e.kind === 'lesson' && (e.who === who || e.who === 'both')).map((e) => e.lesson ?? ['steer', 'trim', 'tack'][e.level - 2]))
 const nextLesson = (after) => {
   const back = dueLessons().find((k) => k !== after); if (back) return back
@@ -113,8 +114,8 @@ const log = new Map(store.get('log', []))
 let queue = new Map(store.get('queue', [])), db = null, canSave = 'waiting', flushing = false
 const entries = () => [...log.values()]
 const doneBy = (date, name) => entries().some((e) => e.date === date && !P.aside(e) && (e.who === name || e.who === 'both'))
-// Whoever else is in the log. Nobody, until someone joins.
-const mates = () => who === 'me' ? [] : [...new Set(entries().map((e) => e.who))].filter((n) => n !== 'both' && n !== 'me' && n !== who)
+// Whoever else sails here. Nobody, until someone joins.
+const mates = () => who === 'me' ? [] : everyone(entries(), who).filter((n) => n !== who)
 
 // Gives back how many points came with it. Something you did better a second time today only adds the difference.
 function save(id, entry) {
@@ -156,7 +157,7 @@ async function flush() {
     const ref = db.doc('log/' + id)
     try { await (entry ? ref.set(entry) : ref.delete()); if (queue.get(id) === entry) queue.delete(id); return 'yes' } catch (e) { if (e?.code === 'invalid_argument') declined.set(id, entry); return e?.code ?? 'later' }
   }))
-  canSave = codes.includes('join') ? 'device' : codes.some((c) => c !== 'yes' && c !== 'invalid_argument') ? 'later' : [...queue.keys()].some((id) => declined.has(id)) ? 'no' : 'yes'
+  canSave = codes.includes('join') ? 'device' : codes.includes('full') ? 'full' : codes.some((c) => c !== 'yes' && c !== 'invalid_argument') ? 'later' : [...queue.keys()].some((id) => declined.has(id)) ? 'no' : 'yes'
   flushing = false
   if (canSave === 'yes' || canSave === 'no') flush()   // whatever came in meanwhile
   keep(); renderSaving()
@@ -191,6 +192,7 @@ function renderSaving() {
     waiting: 'Connecting to your shared log…',
     yes: queue.size ? 'Saving…' : 'Saved to your shared log.',
     later: 'No connection right now. New entries wait on this device and save when you’re back online.',
+    full: 'Your crew’s log is full, so new entries stay on this phone.',
     no: 'You can sail here, but this phone can’t save to the shared log yet. The page’s owner can add you as an editor under Share. Until then, entries stay on this device.',
     device: 'Entries stay in this browser. Open the page from your Claude account to use the shared log.',
     ...app?.saving,
@@ -214,7 +216,7 @@ function renderTally() {
 }
 const WHAT = (e) => e.kind === 'lap' ? 'Daily course' : e.kind === 'real' ? 'Realistic' : e.kind === 'lesson' ? `Lesson: ${(LESSONS.find((l) => l.key === e.lesson)?.title ?? 'one').toLowerCase()}` : e.kind === 'game' ? e.game === 'again' ? 'One more time' : GAMES.find((g) => g.key === e.game)?.name ?? 'Small game' : IDEAS.find((i) => i.id === e.idea)?.name ?? 'Off the screen'
 function renderPoints() {
-  const list = entries(), t = P.tally(list, who, today), mate = who === 'both' ? null : mates()[0], row = (a, b) => el('div', {}, el('dt', { textContent: a }), el('dd', { textContent: b }))
+  const list = entries(), t = P.tally(list, who, today), others = who === 'both' ? [] : mates(), row = (a, b) => el('div', {}, el('dt', { textContent: a }), el('dd', { textContent: b }))
   fairway($('pointsWay'), t)
   $('pointsNow').textContent = t.reached ? `${t.today} points today. That’s your goal.` : `${t.today} of ${t.goal} points today.`
   const mine = P.counted(list, who).filter((c) => c.e.date === today)
@@ -224,16 +226,15 @@ function renderPoints() {
     input.onchange = () => { save(`${today}-goal-${who}`, { date: today, kind: 'goal', who, points: g.points }); renderPoints(); $('goal-' + g.key).focus({ preventScroll: true }) }
     return el('label', {}, input, el('span', {}, el('b', { textContent: g.name }), el('small', { textContent: `${g.points} points, about ${g.min} minutes` })))
   }))
-  const theirs = mate && P.tally(list, mate, today)
-  renderWeek(list, mate); renderRank(list)
-  $('pointsAll').replaceChildren(row('All together', theirs ? `You ${t.all}, ${NAMES[mate]} ${theirs.all}` : `${t.all}`), row('Days in a row', `${inARow()}`))
+  renderWeek(list); renderRank(list)
+  $('pointsAll').replaceChildren(row(others.length ? 'You, all together' : 'All together', `${t.all}`), ...others.map((m) => row(nameOf(m), `${P.tally(list, m, today).all}`)), row('Days in a row', `${inARow()}`))
 }
 // The week you share, or your own, and the friendly match where there are two of you.
-function renderWeek(list, mate) {
-  const names = who === 'both' ? Rk.crew(list) : mate ? [who, mate] : [who], w = Rk.week(list, names.length ? names : [who], today), m = Rk.match(list, names, today), name = (n) => n === who ? 'You' : NAMES[n] ?? n, two = names.length > 1
+function renderWeek(list) {
+  const names = who === 'both' ? mates() : [who, ...mates()], w = Rk.week(list, names.length ? names : [who], today), m = Rk.match(list, names, today), name = (n) => n === who ? 'You' : nameOf(n), two = names.length > 1
   $('weekTitle').textContent = two ? 'This week, together' : 'This week'
   $('weekWay').max = w.target; $('weekWay').value = Math.min(w.sum, w.target); $('weekWay').setAttribute('aria-label', `${w.sum} of ${w.target} points`)
-  $('weekNow').textContent = w.reached ? `${w.sum} points, and ${w.target} was the goal. Well sailed${two ? ', both' : ''}.` : `${w.sum} of ${w.target} points by Sunday. ${two ? 'It counts whoever sails them.' : 'That’s five days at your goal.'}`
+  $('weekNow').textContent = w.reached ? `${w.sum} points, and ${w.target} was the goal. Well sailed${names.length === 2 ? ', both' : two ? ', everyone' : ''}.` : `${w.sum} of ${w.target} points by Sunday. ${two ? 'It counts whoever sails them.' : 'That’s five days at your goal.'}`
   $('matchBox').hidden = !m; if (!m) return
   $('matchNow').textContent = m.now.rows.map((r) => `${name(r.who)} ${r.points}`).join(', ') + '.'
   $('matchStakes').textContent = `${Rk.stakes(today)}${m.last ? ` Last week: ${m.last.winner ? `${name(m.last.winner)}, ${m.last.rows.map((r) => r.points).join(' to ')}` : 'a dead heat'}.` : ''}`
@@ -260,7 +261,15 @@ function brack(facts, line = Pel.speak(facts, store.get('heard', []))) {
   if (!walks) store.set('heard', [...store.get('heard', []).filter((id) => id !== line.id), line.id].slice(-Pel.KEEP))
   $('brackIs').innerHTML = Pel.pelican(line.mood); $('brackIs').setAttribute('aria-label', `${Pel.NAME} the pelican. Say something else`); $('brackSays').textContent = line.text
 }
-$('brackIs').onclick = () => { if (sailed) brack(sailed); $('brackIs').firstChild.classList.add('ruffled') }
+$('brackIs').onclick = () => { if (sailed && $('named').hidden) brack(sailed); $('brackIs').firstChild.classList.add('ruffled') }
+// The first time there's something worth keeping, it asks once what to call you. The answer stays on the phone until you're in a crew.
+const calledMe = () => app?.me ? app.names?.[app.me] : store.get('name', '')
+function askName(now = app && !app.me && !walks && store.get('name', null) === null) {
+  $('named').hidden = !now; $('nameSay').textContent = ''; if (!now) return
+  brack(sailed ?? {}, { id: 'name', mood: 'suspicious', text: 'That’s in the log. What do I call you?' }); $('nameAsk').className = $('brack').hidden ? '' : 'vh'
+}
+$('named').onsubmit = (e) => { e.preventDefault(); const n = oneWord($('nameIs').value); if (!n) { $('nameSay').textContent = 'One word, up to 16 letters.'; return } store.set('name', n); $('named').hidden = true; if (sailed) brack(sailed, { id: 'name', mood: 'proud', text: `${n}. Fine. I’ll try to remember.` }) }
+$('nameSkip').onclick = () => { store.set('name', ''); $('named').hidden = true }
 $('brackName').textContent = Pel.NAME; $('brackWho').textContent = Pel.NAME
 function showWon(won = wonSince(hadThen)) {
   $('won').hidden = !won.list.length
@@ -284,47 +293,55 @@ function earn(got) {
   counting = setInterval(() => { v++; show(v); if (v % 5 === 0) sound.play('count'); if (v >= got) end() }, Math.max(18, 800 / got))
 }
 function renderLog() {
-  const n = inARow(), alone = who === 'me', k = doneBy(today, alone ? 'me' : 'knut'), o = !alone && doneBy(today, 'olga')
+  const n = inARow(), ids = who === 'me' ? ['me'] : everyone(entries(), who), alone = who !== 'both' && ids.length < 2, first = who === 'both' ? ids[0] : who, rest = ids.filter((i) => i !== first), on = (date, list) => list.some((i) => doneBy(date, i))
   $('streak').textContent = n === 0 ? 'Day one is waiting' : n === 1 ? 'One day on the log' : `${n} days on the log`
-  $('streakNote').textContent = alone && k ? 'You’re done for today.' : k && o ? 'You’ve both sailed today.' : k ? 'Knut’s done for today. Olga’s dot is open.' : o ? 'Olga’s done for today. Knut’s dot is open.'
-    : 'Anything counts: a lap, a knot, a call on the wind. One missed day a week is shore leave and keeps the run alive.'
+  $('streakNote').textContent = todayLine(ids, who, ids.filter((i) => doneBy(today, i)))
+  // One dot for you, and one for whoever else sails with you. Alone there's only yours.
   const box = $('days'), said = []
   box.replaceChildren(...Array.from({ length: 14 }, (_, i) => {
-    const date = shift(today, i - 13), a = doneBy(date, alone ? 'me' : 'knut'), b = !alone && doneBy(date, 'olga')
-    if (a || b) said.push(alone ? date : `${date}: ${a && b ? 'both' : a ? 'Knut' : 'Olga'}`)
+    const date = shift(today, i - 13), a = on(date, [first]), b = !alone && on(date, rest)
+    if (a || b) said.push(alone ? date : `${date}: ${ids.filter((x) => doneBy(date, x)).map((x) => x === who ? 'you' : nameOf(x)).join(' and ')}`)
     return el('div', { className: date === today ? 'now' : '' }, 'SMTWTFS'[S.weekday(date)], el('i', { className: 'k' + (a ? ' on' : '') }), ...(alone ? [] : [el('i', { className: 'o' + (b ? ' on' : '') })]), String(+date.slice(8)))
   }))
   box.setAttribute('aria-label', 'Last 14 days. ' + (said.join(', ') || 'Nothing logged yet.'))
   $('whose').hidden = $('who').hidden = alone
-  if (!alone) for (const p of ['knut', 'olga', 'both']) { $('who-' + p).checked = p === who; $('who-' + p).closest('label').hidden = !!app?.me && p !== app.me && p !== 'both' }
+  if (!alone) {
+    $('whose').replaceChildren(el('i', { className: 'k' }), first === who ? 'You' : nameOf(first), ' ', el('i', { className: 'o' }), rest.length === 1 ? nameOf(rest[0]) : 'Your crew')
+    // A phone that's signed in is one person's, or everyone's around one screen. Without a sign-in you say who you are.
+    $('who').replaceChildren(el('legend', { textContent: 'This phone sails as' }), ...[...(app?.me ? [app.me] : ids), 'both'].map((p) => {
+      const input = el('input', { type: 'radio', name: 'who', id: 'who-' + p, value: p, checked: p === who }); input.onchange = () => sailAs(p)
+      return el('label', {}, input, el('span', { textContent: nameOf(p) }))
+    }))
+  }
   renderSaving(); renderGames(); renderTally()
 }
 
 /* One thing off the screen, picked by the date. The kind changes from day to day. */
 const onRoad = () => place === 'road'
 let skipped = 0
+const solo = () => who !== 'both' && !mates().length
 function pick() {
-  const kinds = Object.keys(KINDS), day = Math.round(Date.parse(today + 'T00:00Z') / 864e5) + skipped
-  const list = IDEAS.filter((i) => i.kind === kinds[day % kinds.length] && (!onRoad() || i.road))
+  const all = ideasFor(solo(), onRoad()), kinds = Object.keys(KINDS).filter((k) => all.some((i) => i.kind === k)), day = Math.round(Date.parse(today + 'T00:00Z') / 864e5) + skipped
+  const list = all.filter((i) => i.kind === kinds[day % kinds.length])
   return list[Math.floor(day / kinds.length) % list.length]
 }
 function renderPicks() {
   $('road').checked = onRoad()
   $('placeNote').textContent = onRoad()
-    ? 'Pack 6 feet of cord each, about 2 meters. ' + (app ? 'The app works without a signal once you’ve opened it on wifi.' : 'Open the game once on wifi and leave the tab open. The chart keeps working if the signal goes.')
-    : 'Keep 6 feet of cord each by the sofa, about 2 meters.'
+    ? `Pack 6 feet of cord${solo() ? '' : ' each'}, about 2 meters. ` + (app ? 'The app works without a signal once you’ve opened it on wifi.' : 'Open the game once on wifi and leave the tab open. The chart keeps working if the signal goes.')
+    : `Keep 6 feet of cord${solo() ? '' : ' each'} by the sofa, about 2 meters.`
   const held = document.activeElement?.id, idea = pick(), ticks = el('div', { className: 'ticks' })
-  const alone = who !== 'both', mate = who === 'knut' ? 'olga' : who === 'olga' ? 'knut' : null
-  for (const name of alone ? [who] : ['knut', 'olga']) {
+  const alone = who !== 'both'
+  for (const name of alone ? [who] : mates()) {
     const id = `${today}-${idea.id}-${name}`, on = log.has(id)
-    const b = el('button', { type: 'button', id: 'tick-' + name, textContent: alone ? (on ? 'Done' : 'I did it') : on ? `${NAMES[name]} did it` : NAMES[name] })
+    const b = el('button', { type: 'button', id: 'tick-' + name, textContent: alone ? (on ? 'Done' : 'I did it') : on ? `${nameOf(name)} did it` : nameOf(name) })
     b.setAttribute('aria-pressed', String(on))
-    b.setAttribute('aria-label', `${NAMES[name]} did ${idea.name}`)
+    b.setAttribute('aria-label', `${name === who ? 'I' : nameOf(name)} did ${idea.name}`)
     if (on && alone) b.textContent = 'Done, 10 points'
     b.onclick = () => save(id, on ? null : { date: today, kind: idea.kind, who: name, idea: idea.id })
     ticks.append(b)
   }
-  if (mate && log.has(`${today}-${idea.id}-${mate}`)) ticks.append(el('span', { textContent: `${NAMES[mate]} did it` }))
+  if (alone) for (const m of mates()) if (log.has(`${today}-${idea.id}-${m}`)) ticks.append(el('span', { textContent: `${nameOf(m)} did it` }))
   const swap = el('button', { type: 'button', className: 'link', id: 'swap', textContent: 'Another one' })
   swap.onclick = () => { skipped++; renderPicks() }
   ticks.append(swap)
@@ -332,9 +349,10 @@ function renderPicks() {
   if (held) $(held)?.focus({ preventScroll: true })
 }
 function renderIdeas() {
-  $('groups').replaceChildren(...Object.entries(KINDS).map(([kind, title]) => el('div', {}, el('h3', { textContent: title }),
-    ...IDEAS.filter((i) => i.kind === kind && (!onRoad() || i.road)).map((i) => el('details', {}, el('summary', {}, i.name, el('small', { textContent: `${i.min} min` })), el('p', { textContent: i.how }))))))
-  $('trips').replaceChildren(...LONGER.map((t) => el('li', {}, el('h3', { textContent: t.name }), el('p', {}, t.how + ' ', ...(t.url ? [el('a', { href: t.url, textContent: 'Check dates and rules' })] : [])))))
+  const all = ideasFor(solo(), onRoad())
+  $('groups').replaceChildren(...Object.entries(KINDS).filter(([kind]) => all.some((i) => i.kind === kind)).map(([kind, title]) => el('div', {}, el('h3', { textContent: title }),
+    ...all.filter((i) => i.kind === kind).map((i) => el('details', {}, el('summary', {}, i.name, el('small', { textContent: `${i.min} min` })), el('p', { textContent: i.how }))))))
+  $('trips').replaceChildren(...LONGER.filter((t) => !t.bay || !there).map((t) => el('li', {}, el('h3', { textContent: t.name }), el('p', {}, t.how + ' ', ...(t.url ? [el('a', { href: t.url, textContent: 'Check dates and rules' })] : [])))))
 }
 $('road').onchange = () => { place = $('road').checked ? 'road' : 'home'; store.set('place', place); skipped = 0; renderPicks(); renderIdeas() }
 
@@ -344,8 +362,8 @@ const games = createGames({
   today: () => today, who: () => who, seeded: S.seeded, load: (k, or) => store.get(`${k}-${who}`, or), store: (k, v) => store.set(`${k}-${who}`, v),
   played: (key) => !!gameLog(key, who),
   rival(key) {
-    const mate = who === 'knut' ? 'olga' : who === 'olga' ? 'knut' : null, e = mate && gameLog(key, mate)
-    return e ? { name: NAMES[mate], score: e.score, of: e.of } : null
+    const best = (who === 'both' ? [] : mates()).map((m) => ({ name: nameOf(m), e: gameLog(key, m) })).filter((x) => x.e).sort((a, b) => b.e.score / b.e.of - a.e.score / a.e.of)[0]
+    return best ? { name: best.name, score: best.e.score, of: best.e.of } : null
   },
   save(key, score, of, ms) {
     hadThen = Rk.badges(entries(), who)
@@ -357,7 +375,7 @@ const games = createGames({
   closed: () => { renderGames(); renderMenu() }, hear: (name) => sound.play(name),
 })
 function renderGames() {
-  const g = gameOfDay(today), said = (key) => [...people()].reverse().filter((n) => gameLog(key, n)).map((n) => key === 'tie' ? `${NAMES[n]} tied one` : `${NAMES[n]} ${gameLog(key, n).score} of ${gameLog(key, n).of}`).join(', ')
+  const g = gameOfDay(today), said = (key) => [...people()].reverse().filter((n) => gameLog(key, n)).map((n) => key === 'tie' ? `${nameOf(n)} tied one` : `${nameOf(n)} ${gameLog(key, n).score} of ${gameLog(key, n).of}`).join(', ')
   $('smallName').textContent = (g.key === 'tie' ? `Tie a ${KNOTS[knotOfDay(today)].name.toLowerCase()}` : g.name.replace(/\?$/, '')) + '.'
   $('smallLine').textContent = said(g.key) ? `Today: ${said(g.key)}.` : g.line
   $('smallGo').textContent = gameLog(g.key, who) ? 'Play again' : 'Play'
@@ -558,7 +576,7 @@ function renderMenu() {
   if (casting) $('start').dataset.word = go; else $('start').textContent = go
   $('openBook').hidden = !course.lesson
   $('openBook').textContent = `All ${LESSONS.length} lessons`
-  const best = people().filter((n) => lap(n)?.ms).map((n) => `${NAMES[n]} ${clockText(lap(n).ms / 1000)}${lap(n).two ? ' with both sails' : ''}`)
+  const best = people().filter((n) => lap(n)?.ms).map((n) => `${nameOf(n)} ${clockText(lap(n).ms / 1000)}${lap(n).two ? ' with both sails' : ''}`)
   $('target').textContent = `You sail ${course.spot.name}. Wind ${course.wind.speed} knots from the ${compassWord(course.from)}${course.shifty ? ', shifty' : ''}. ${C.seaWord(course.sea)}`
     + (par ? ` Beat ${clockText(par)}.` : '') + (who === 'both' ? ' One of you steers, the other trims.' : '') + (what === 'daily' && best.length ? ` Today: ${best.join(', ')}.` : '')
   drawMap(); renderScene()
@@ -616,7 +634,9 @@ function putBoats() {
 const link = (textContent, href) => el('a', { textContent, href, target: '_blank', rel: 'noopener' })
 // The sun moves on while you're ashore, too.
 setInterval(() => { if (document.hidden) return; windNow(); if (state === 'menu' && stageCourse?.sky && !hourAt) { stageCourse.sky = skyOf(stageCourse); repaint() } }, 5 * 6e4)
-for (const n of ['both', 'knut', 'olga']) $('who-' + n).onchange = () => { who = n; store.set('who', n); lessonKey = null; setCourse(); demo(); renderMenu(); renderPicks(); renderLog() }
+function sailAs(n) { who = n; store.set('who', n); lessonKey = null; setCourse(); demo(); renderMenu(); renderPicks(); renderLog(); $('who-' + n)?.focus({ preventScroll: true }) }
+// Someone joined, left or changed their name.
+addEventListener('crew', () => { setNames(app?.names); renderPicks(); renderIdeas(); renderLog() })
 
 /* Somewhere else. The phone works out the shore and the water itself, and asks the server only for the weather. */
 const metric = () => !!there && there.country !== 'US'
@@ -792,10 +812,10 @@ function demo() {
 }
 function dock() { setState('menu'); if (course.lesson) lessonKey = doneLessons().has(course.key) ? nextLesson(course.key) : course.key; setCourse(); demo(); renderMenu(); $('note').textContent = '' }
 
-// The lap the other one has sailed today.
+// The best lap somebody else has sailed today.
 function rival() {
-  const mate = who === 'knut' ? 'olga' : who === 'olga' ? 'knut' : null
-  return mate && lap(mate)?.ms ? { name: NAMES[mate], ms: lap(mate).ms } : null
+  const best = (who === 'both' ? [] : mates()).filter((m) => lap(m)?.ms).sort((a, b) => lap(a).ms - lap(b).ms)[0]
+  return best ? { name: nameOf(best), ms: lap(best).ms } : null
 }
 function start() {
   if (!who) return
@@ -806,7 +826,7 @@ function start() {
   allTwo = shows('both'); hold(course.key === 'both' ? 'jib' : 'main')
   // Race the best lap somebody else has sailed today, or your own.
   const rivals = (course.lesson || course.real ? [] : people()).filter((n) => Array.isArray(lap(n)?.track)).sort((a, b) => (a === who) - (b === who) || lap(a).ms - lap(b).ms)
-  ghost = rivals[0] ? { name: rivals[0] === 'both' ? 'Last lap' : NAMES[rivals[0]], track: lap(rivals[0]).track } : null
+  ghost = rivals[0] ? { name: rivals[0] === 'both' ? 'Last lap' : nameOf(rivals[0]), track: lap(rivals[0]).track } : null
   applyOptions(); showInput(); resetCall(); renderAct(); renderTask(); reefSaid = 0
   coached = ''; coachAt = 0; scold = 0
   window.getSelection?.()?.removeAllRanges(); fingers.clear(); held = false; steerTo = 0
@@ -933,7 +953,8 @@ function finish() {
     const id = `${today}-feat-${who}`, did = Rk.shown(boat, { trim, two: allTwo, pennants: n, beat: !!par && boat.t <= par, dark: (course.sky?.height ?? 90) < -6, ...(course.real ? { knots: course.hour.kn, flow: Math.abs(course.water.v) } : {}) }), old = log.get(id)?.did ?? []
     if (did.some((d) => !old.includes(d))) save(id, { date: today, kind: 'feat', who, did: [...new Set([...old, ...did])] })
   }
-  setState('done')
+  $('brackWho').textContent = calledMe() ? `${Pel.NAME}, to ${calledMe()}` : Pel.NAME
+  setState('done'); askName()
   scrollTo(0, 0)
   $('done').scrollTop = 0
   $('how').open = $('quiz').open = false
@@ -1467,6 +1488,8 @@ if (walks) {
   const go = (key) => { setState('menu'); if (key === 'real') set('real'); else if (key.startsWith('day')) { refreshDay(shift(first, +key.slice(3) || 0)); set('daily') } else { lessonKey = key; set('learn') } }
   window.tour = {
     lessons: LESSONS.map((l) => l.key), knots: TIES,
+    /** Who's in the crew, by id, and the question that comes once: what to call you. */
+    crew(names) { setNames(names); renderPicks(); renderIdeas(); renderLog(); renderMenu() }, named() { askName(true) },
     who(name) { who = name; setState('menu'); setCourse(); renderMenu() },
     show(what) { setState('menu'); set(what) }, state: setState, now: () => state, keys: openKeys,
     /** A moment of holding whatever keys are down, and where the tiller and the sheets are after it. */
@@ -1493,7 +1516,7 @@ if (walks) {
       setState('menu'); mode = 'real'
       useForecast({ source: 'Open-Meteo', at: now, alerts: [], hours: Array.from({ length: 12 }, (_, i) => ({ t: t0 + i * 36e5, kn: 9 + i % 5, gust: 15, from: 290, miles: 6, words: 'Partly cloudy' })), ...(sea ? { level: list(34, (i) => ({ m: Math.sin(i / 2) * 1.6 })), current: list(34, (i) => ({ kn: Math.abs(Math.sin(i / 2)), to: 120 })) } : {}) })
     },
-    points() { const put = (kind, name, more) => log.set(`${today}-${kind}-${name}`, { date: today, kind, who: name, ...more }); for (const p of ['knut', 'olga']) { put('lap', p, { pennants: 3, ms: 9e4 }); put('real', p, { pennants: 2, ms: 9e4 }); for (const g of GAMES) log.set(`${today}-game-${g.key}-${p}`, { date: today, kind: 'game', who: p, game: g.key, score: 1, of: 1 }) } for (let i = 1; i < 130; i++) log.set(`${shift(today, -i)}-lap-knut`, { date: shift(today, -i), kind: 'lap', who: 'knut', pennants: 3, ms: 9e4 }); log.set(`${shift(today, -7)}-lap-olga`, { date: shift(today, -7), kind: 'lap', who: 'olga', pennants: 3, ms: 9e4 }); put('feat', 'knut', { did: ['called', 'trim', 'jibe', 'rescue', 'night'] }); renderLog() },
+    points(all = ['ana', 'bo']) { const put = (kind, name, more) => log.set(`${today}-${kind}-${name}`, { date: today, kind, who: name, ...more }); for (const p of all) { put('lap', p, { pennants: 3, ms: 9e4 }); put('real', p, { pennants: 2, ms: 9e4 }); for (const g of GAMES) log.set(`${today}-game-${g.key}-${p}`, { date: today, kind: 'game', who: p, game: g.key, score: 1, of: 1 }) } for (let i = 1; i < 130; i++) log.set(`${shift(today, -i)}-lap-ana`, { date: shift(today, -i), kind: 'lap', who: 'ana', pennants: 3, ms: 9e4 }); log.set(`${shift(today, -7)}-lap-bo`, { date: shift(today, -7), kind: 'lap', who: 'bo', pennants: 3, ms: 9e4 }); put('feat', 'ana', { did: ['called', 'trim', 'jibe', 'rescue', 'night'] }); renderLog() },
     /** The finish with new badges on it, a few at a time. */
     win(from, to) { $('earned').hidden = false; showWon({ list: Rk.BADGES.slice(from, to), rank: Rk.RANKS[from % Rk.RANKS.length] }) }, badges: Rk.BADGES.length,
     /** Other boats: every rule you can hear, with real ones and their credits, or without. */
@@ -1506,7 +1529,7 @@ if (walks) {
     /** Everything the pelican says, one at a time. */
     lines: Object.entries(Pel.LINES).flatMap(([k, l]) => l.say.map((_, i) => [k, i])), says([k, i]) { const l = Pel.LINES[k]; options.brack = true; brack({ kn: 22 }, { id: `${k}:${i}`, mood: l.mood, text: l.say[i].replace('{kn}', 22) }) },
     /** Something missed yesterday, from every game and two lessons. */
-    missed() { const d = shift(today, -1), miss = ['lesson:tack', 'lesson:mob', ...new Set(games.tour().games().map((g) => g.id).filter((id, i) => i % 9 === 0))]; for (const k of ['tack', 'mob']) log.set(`${d}-lesson-${k}-knut`, { date: d, kind: 'lesson', who: 'knut', lesson: k }); log.set(`${d}-again-knut`, { date: d, kind: 'again', who: 'knut', miss, ok: [] }); lessonKey = null; this.who('knut'); this.show('learn'); renderGames() },
+    missed() { const d = shift(today, -1), miss = ['lesson:tack', 'lesson:mob', ...new Set(games.tour().games().map((g) => g.id).filter((id, i) => i % 9 === 0))]; for (const k of ['tack', 'mob']) log.set(`${d}-lesson-${k}-ana`, { date: d, kind: 'lesson', who: 'ana', lesson: k }); log.set(`${d}-again-ana`, { date: d, kind: 'again', who: 'ana', miss, ok: [] }); lessonKey = null; this.who('ana'); this.show('learn'); renderGames() },
     /** A harbor nobody has to ask for: open water to the west, two breakwaters and a few docks. */
     haven(name = 'Marina Bay Yacht Harbor') {
       setState('menu'); mode = 'real'; const at = there ?? TRADEWINDS, line = (...p) => p.map((v) => v * 2), data = { half: 1300, land: [line(300, 1300, 300, 160, 620, 160, 620, -160, 300, -160, 300, -1300, 1300, -1300, 1300, 1300)], coast: [line(300, 1300, 300, 160, 620, 160, 620, -160, 300, -160, 300, -1300)], walls: [['rock', ...line(300, 160, 180, 120, 180, 30)], ['rock', ...line(300, -160, 180, -120, 180, -30)], ['pontoon', ...line(420, 160, 420, 60)], ['pontoon', ...line(620, 0, 520, 0)], ['pier', ...line(420, -160, 420, -60)]], lights: [['red', 360, -60], ['green', 360, 60]] }

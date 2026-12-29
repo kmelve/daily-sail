@@ -43,9 +43,9 @@ test("a missed day in seven keeps the days in a row, also on the road", () => {
   assert.equal(P.streak(on(1, 2, 3), T), 3, "today can still come"); assert.equal(P.streak(on(0, 1, 3, 4), T), 4); assert.equal(P.streak(on(0, 2, 4), T), 2); assert.equal(P.streak([], T), 0);
 });
 test("Claude sees the same numbers as the phones", () => {
-  const list: any[] = [lap(T, "knut", 2), { date: T, who: "knut", kind: "goal", points: 50 }], s: any = stats(list, T).people.knut, t = P.tally(list, "knut", T);
+  const list: any[] = [lap(T, "knut", 2), { date: T, who: "knut", kind: "goal", points: 50 }], s: any = stats(list, T, { knut: "Knut", olga: "Olga" }).people.Knut, t = P.tally(list, "knut", T);
   assert.deepEqual(s.points, { today: t.today, goalToday: 50, goalReached: false, thisWeek: t.week, allTime: t.all }); assert.equal(s.dailyGoal, "Full sail");
-  assert.equal(stats([list[1]], T).daysLogged, 0); assert.equal((stats([list[1]], T).people as any).knut.loggedToday, false);
+  assert.equal(stats([list[1]], T, { knut: "Knut", olga: "Olga" }).daysLogged, 0); assert.equal((stats([list[1]], T, { knut: "Knut", olga: "Olga" }).people as any).Knut.loggedToday, false);
   assert.match(readFileSync(new URL("../agent/tools/sailing_stats.ts", import.meta.url), "utf8"), /points today/);
   assert.ok(GAMES.length);
 });

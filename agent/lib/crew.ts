@@ -1,15 +1,14 @@
-// Who is asking. There are no accounts. Each of the two gets a first code, which works once, and a phone that is
-// signed in can make the next one, for another phone or for Claude.
+// Who is asking. There are no accounts, emails or passwords. A phone that's in a crew carries a signed cookie that says which
+// crew and who. A phone gets in with a code that works once: an invite for somebody new, or a code for a person's next phone.
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { hashCode, isPreview, PEOPLE, plain, settings, useSecret, type Person } from "./config";
+import { firsts, hashCode, isPreview, plain, settings, useSecret } from "./config";
+import { crewOf, FIRST, isWho, type Me } from "./crews";
 import { signIns, type Store } from "./store";
 
 const b64 = (v: string | Buffer) => Buffer.from(v).toString("base64url");
 const same = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
-/** Changes with the person's first code, so a new first code signs out every phone and connection made with the old one. */
-export const mark = (person: Person) => settings().codes[person].slice(0, 12);
 
-export type Kind = "phone" | "client" | "code" | "access" | "refresh";
+export type Kind = "phone" | "client" | "code" | "access" | "refresh" | "pass";
 export interface Claims { kind: Kind; exp: number; jti: string; [key: string]: unknown }
 
 /** A small signed token (HMAC SHA-256). The kind is part of what is signed, so one kind never passes for another. */
@@ -27,10 +26,18 @@ export function open(kind: Kind, token: unknown, now = Date.now()): Claims | nul
     return c.kind === kind && typeof c.exp === "number" && c.exp > now / 1000 ? c : null;
   } catch { return null; }
 }
-/** The person a token stands for, if their code is still the one it was made with. */
-export function personOf(c: Claims | null): Person | null {
-  const p = PEOPLE.find((q) => q === c?.sub);
-  return p && c?.mark === mark(p) ? p : null;
+/** What a person's sign-ins carry. For somebody from the settings it changes with their first code, so a new first code signs out every phone made with the old one. */
+export async function mark(s: Store, me: Me): Promise<string | null> {
+  const m = (await crewOf(s, me.crew))?.members[me.who]; if (!m) return null;
+  return m.ep ?? (me.crew === FIRST ? firsts().find((f) => f.id === me.who)?.hash.slice(0, 12) : null) ?? null;
+}
+/** What goes into a token for this person. */
+export const claimsFor = async (s: Store, me: Me) => { const m = await mark(s, me); if (!m) throw new Error("Nobody by that name."); return { crew: me.crew, sub: me.who, mark: m }; };
+/** The person a token stands for, if they're still in that crew. A token from before there were crews names no crew, and means the first one. */
+export async function personOf(s: Store, c: Claims | null): Promise<Me | null> {
+  if (!c || !isWho(c.sub) || typeof c.mark !== "string") return null;
+  const me = { crew: typeof c.crew === "string" ? c.crew : FIRST, who: c.sub }, now = await mark(s, me);
+  return now && same(now, c.mark) ? me : null;
 }
 let loaded: Promise<void> | null = null;
 /** Gets the signing secret before anything is signed or opened. Two servers that start together agree on one. */
@@ -40,34 +47,58 @@ export function ready(s: Store) {
   loaded.catch(() => { loaded = null; });
   return loaded;
 }
+
 const LETTERS = "ABCDEFGHJKMNPQRSTVWXYZ23456789", MINUTES = 10; // no letters that look like digits
+export const INVITE_DAYS = 3, INVITES = 5; // open invites at a time in one crew
+const made = (length: number) => { let code = ""; while (code.length < length) { const b = randomBytes(1)[0]; if (b < 240) code += LETTERS[b % LETTERS.length]; } return code; };
+const dashed = (code: string) => code.match(/.{4}/g)!.join("-");
 /** A code for the person's next phone, or for Claude. It works once, within ten minutes. */
-export async function newCode(s: Store, person: Person) {
-  let code = ""; while (code.length < 8) { const b = randomBytes(1)[0]; if (b < 240) code += LETTERS[b % LETTERS.length]; }
-  await signIns(s, (d) => { d.codes[hashCode(code)] = { who: person, exp: Date.now() / 1000 + MINUTES * 60 }; });
-  return { code: `${code.slice(0, 4)}-${code.slice(4)}`, minutes: MINUTES };
+export async function newCode(s: Store, me: Me) {
+  const code = made(8);
+  await signIns(s, (d) => { d.codes[hashCode(code)] = { crew: me.crew, who: me.who, exp: Date.now() / 1000 + MINUTES * 60 }; });
+  return { code: dashed(code), minutes: MINUTES };
+}
+/** An invite for somebody new. It works once, within three days, and a sixth one ends the oldest that's still open. */
+export async function newInvite(s: Store, me: Me) {
+  const code = made(12);
+  await signIns(s, (d) => {
+    const open = Object.entries(d.codes).filter(([, c]) => c.crew === me.crew && !c.who).sort((a, b) => a[1].exp - b[1].exp);
+    for (const [k] of open.slice(0, Math.max(0, open.length - INVITES + 1))) delete d.codes[k];
+    d.codes[hashCode(code)] = { crew: me.crew, who: null, exp: Date.now() / 1000 + INVITE_DAYS * 86400, by: me.who };
+  });
+  return { code: dashed(code), days: INVITE_DAYS };
+}
+export interface Code { crew: string; who: string | null }
+const looks = (code: unknown): code is string => typeof code === "string" && code.length <= 60 && plain(code).length >= 8;
+/** What a code is for, without using it up. */
+export async function readCode(s: Store, code: unknown): Promise<Code | null> {
+  if (!looks(code)) return null;
+  const hash = hashCode(code), d = await s.read("sign-ins", { spent: {}, codes: {} } as { spent: Record<string, unknown>; codes: Record<string, { crew?: string; who: string | null; exp: number }> });
+  const first = settings().firsts.find((f) => same(hash, f.hash)); if (d.spent["code:" + hash] && !(first && isPreview())) return null;
+  if (first) return { crew: FIRST, who: first.id };
+  const c = d.codes[hash]; return c && c.exp > Date.now() / 1000 ? { crew: c.crew ?? FIRST, who: c.who } : null;
 }
 /** Whose code this is, once. The same code never works again. */
-export async function useCode(s: Store, code: unknown): Promise<Person | null> {
-  if (typeof code !== "string" || code.length > 60 || plain(code).length < 8) return null;
-  const hash = hashCode(code), { codes } = settings(), first = PEOPLE.find((p) => same(hash, codes[p])), by = randomUUID();
-  if (first && isPreview()) return first; // the made-up codes of a preview open every preview, and only its own test log
+export async function useCode(s: Store, code: unknown): Promise<Code | null> {
+  if (!looks(code)) return null;
+  const hash = hashCode(code), first = settings().firsts.find((f) => same(hash, f.hash)), by = randomUUID();
+  if (first && isPreview()) return { crew: FIRST, who: first.id }; // the made-up codes of a preview open every preview, and only its own test log
   return signIns(s, (d) => {
-    const made = d.codes[hash], who = first ?? (made && made.exp > Date.now() / 1000 ? made.who : null);
-    if (!who) return null;
-    d.spent["code:" + hash] ??= { exp: first ? 4e9 : made.exp, by };
-    return d.spent["code:" + hash].by === by ? who : null;
+    const c = d.codes[hash], is: Code | null = first ? { crew: FIRST, who: first.id } : c && c.exp > Date.now() / 1000 ? { crew: c.crew ?? FIRST, who: c.who } : null;
+    if (!is) return null;
+    d.spent["code:" + hash] ??= { exp: first ? 4e9 : c.exp, by };
+    return d.spent["code:" + hash].by === by ? is : null;
   });
 }
+/** Codes and invites that a person made stop working when they go. */
+export const dropCodes = (s: Store, me: Me) => signIns(s, (d) => { for (const [k, c] of Object.entries(d.codes)) if ((c.crew ?? FIRST) === me.crew && (c.who === me.who || c.by === me.who)) delete d.codes[k]; });
 
 const YEAR = 365 * 86400;
 const cookieName = (origin: string) => (origin.startsWith("https:") ? "__Host-crew" : "crew");
-export function phoneCookie(origin: string, person: Person | null) {
-  const value = person ? sign("phone", { sub: person, mark: mark(person) }, YEAR) : "";
-  return `${cookieName(origin)}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${person ? YEAR : 0}${origin.startsWith("https:") ? "; Secure" : ""}`;
-}
-export function phonePerson(request: Request, origin: string): Person | null {
-  const name = cookieName(origin) + "=";
-  const raw = (request.headers.get("cookie") ?? "").split(/;\s*/).find((c) => c.startsWith(name))?.slice(name.length);
-  return personOf(open("phone", raw));
-}
+const cookie = (origin: string, value: string) => `${cookieName(origin)}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${value ? YEAR : 0}${origin.startsWith("https:") ? "; Secure" : ""}`;
+export const noCookie = (origin: string) => cookie(origin, "");
+export const phoneCookie = async (s: Store, origin: string, me: Me) => cookie(origin, sign("phone", await claimsFor(s, me), YEAR));
+/** What the cookie says, before anybody checks that the person is still in the crew. Only good for counting calls. */
+const claimed = (request: Request, origin: string) => { const name = cookieName(origin) + "="; return open("phone", (request.headers.get("cookie") ?? "").split(/;\s*/).find((c) => c.startsWith(name))?.slice(name.length)); };
+export const phonePerson = (s: Store, request: Request, origin: string) => personOf(s, claimed(request, origin));
+export const countedAs = (request: Request, origin: string) => { const c = claimed(request, origin); return c ? `${c.crew ?? FIRST} ${c.sub}` : null; };

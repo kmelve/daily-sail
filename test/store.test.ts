@@ -2,6 +2,7 @@
 // `cache=0` reads are fresh, `x-if-match` refuses a write to a changed file, and a name can't be taken twice.
 // Two "servers" that share nothing but the store take the two phones' entries at the same moment.
 import assert from "node:assert/strict";
+process.env.APP_SECRET ??= "x".repeat(40);
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { after, before, beforeEach, test } from "node:test";
@@ -42,21 +43,22 @@ before(async () => {
 });
 after(() => { globalThis.fetch = real; api.close(); });
 beforeEach(() => { files.clear(); Object.assign(seen, { reads: 0, unchanged: 0, writes: 0, clashes: 0, stale: 0 }); });
+const is = (who: string) => ({ crew: "first", who });
 const lap = (who: string, n: number): Change => ({ id: `2026-12-${String(1 + (n % 28)).padStart(2, "0")}-lap${n}-${who}`, entry: { date: `2026-12-${String(1 + (n % 28)).padStart(2, "0")}`, who: who as never, kind: "lap", ms: 90_000 + n } });
 
 test("two phones save at the same moment, over and over, and no entry is lost", async () => {
   const a = storeOn(blobFiles), b = storeOn(blobFiles); // the very first write is a race too
-  for (let i = 0; i < 40; i++) await Promise.all([write(a, [lap("knut", i)], "knut"), write(b, [lap("olga", i)], "olga")]);
-  const all = await entries(storeOn(blobFiles)); assert.equal(all.length, 80); assert.ok(seen.clashes > 10, `${seen.clashes} clashes, all settled`); assert.equal(seen.stale, 0, "never an old copy");
+  for (let i = 0; i < 40; i++) await Promise.all([write(a, [lap("knut", i)], is("knut")), write(b, [lap("olga", i)], is("olga"))]);
+  const all = await entries(storeOn(blobFiles), "first"); assert.equal(all.length, 80); assert.ok(seen.clashes > 10, `${seen.clashes} clashes, all settled`); assert.equal(seen.stale, 0, "never an old copy");
 });
 
 test("a burst from both phones, and each hears the other's entries once", async () => {
   const a = storeOn(blobFiles), b = storeOn(blobFiles);
-  await Promise.all(Array.from({ length: 6 }, (_, i) => [write(a, [lap("knut", i)], "knut"), write(b, [lap("olga", i)], "olga")]).flat());
-  const first = await since(a, 0); assert.equal(first.changes.length, 12); assert.equal(new Set(first.changes.map((c) => c.id)).size, 12);
-  await write(b, [{ id: lap("olga", 2).id, entry: null }], "olga"); const next = await since(a, first.rev); assert.deepEqual(next.changes, [{ id: lap("olga", 2).id, entry: null }]);
-  const n = seen.unchanged, w = seen.writes; assert.deepEqual((await since(a, next.rev)).changes, []); assert.equal(seen.unchanged, n + 1, "nothing new costs no download");
-  await write(a, [lap("knut", 0)], "knut"); assert.equal(seen.writes, w, "the same entry sent twice isn't written twice");
+  await Promise.all(Array.from({ length: 6 }, (_, i) => [write(a, [lap("knut", i)], is("knut")), write(b, [lap("olga", i)], is("olga"))]).flat());
+  const first = await since(a, "first", 0); assert.equal(first.changes.length, 12); assert.equal(new Set(first.changes.map((c) => c.id)).size, 12);
+  await write(b, [{ id: lap("olga", 2).id, entry: null }], is("olga")); const next = await since(a, "first", first.rev); assert.deepEqual(next.changes, [{ id: lap("olga", 2).id, entry: null }]);
+  const n = seen.unchanged, w = seen.writes; assert.deepEqual((await since(a, "first", next.rev)).changes, []); assert.equal(seen.unchanged, n + 1, "nothing new costs no download");
+  await write(a, [lap("knut", 0)], is("knut")); assert.equal(seen.writes, w, "the same entry sent twice isn't written twice");
 });
 
 test("a one-time token works once, also when twelve tries arrive together or an answer gets lost", async () => {
@@ -67,12 +69,12 @@ test("a one-time token works once, also when twelve tries arrive together or an 
 });
 
 test("a store that is down says so and loses nothing", async () => {
-  const s = storeOn(blobFiles); await write(s, [lap("knut", 1)], "knut"); const kept = files.get("log"), f = globalThis.fetch;
-  globalThis.fetch = (async () => new Response(null, { status: 503 })) as typeof fetch; await assert.rejects(write(s, [lap("knut", 2)], "knut")); globalThis.fetch = f; assert.equal(files.get("log"), kept);
+  const s = storeOn(blobFiles); await write(s, [lap("knut", 1)], is("knut")); const kept = files.get("crews/first/log"), f = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(null, { status: 503 })) as typeof fetch; await assert.rejects(write(s, [lap("knut", 2)], is("knut"))); globalThis.fetch = f; assert.equal(files.get("crews/first/log"), kept);
 });
 
 test("a preview keeps to its own files", async () => {
-  const names: string[] = [], files = { get: async (n: string) => { names.push(n); return null; }, put: async (n: string) => { names.push(n); return true; } }, a = apart(files);
-  await a.get("log"); await a.put("log", Buffer.from(""), null); assert.deepEqual(names, ["preview/log", "preview/log"]);
-  assert.equal(settings({ VERCEL_ENV: "preview", APP_SECRET: "x".repeat(40), CREW_CODE_KNUT: "0".repeat(64) } as never).codes.knut, hashCode("PREVIEW-KNUT"));
+  const names: string[] = [], files = { get: async (n: string) => { names.push(n); return null; }, put: async (n: string) => { names.push(n); return true; }, remove: async (n: string) => { names.push(n); } }, a = apart(files);
+  await a.get("log"); await a.put("log", Buffer.from(""), null); await a.remove("log"); assert.deepEqual(names, ["preview/log", "preview/log", "preview/log"]);
+  assert.equal(settings({ VERCEL_ENV: "preview", APP_SECRET: "x".repeat(40), CREW_CODE_KNUT: "0".repeat(64) } as never).firsts[0].hash, hashCode("PREVIEW-KNUT"));
 });

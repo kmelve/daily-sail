@@ -1,4 +1,4 @@
-# Runs on every pull request: the tests, the types, the whole build, and a walk through every screen in Chrome.
+# Runs on every pull request: the tests, the types, the whole build, a walk through every screen in Chrome, and three phones that share a crew.
 name: Checks
 on: pull_request
 permissions:
@@ -28,3 +28,15 @@ jobs:
         with: { node-version: 24 }
       - run: npm run web
       - run: npm run walk
+  phones:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run web
+      - run: npx eve build
+      - run: npm run test:live
+      - run: node tools/phones.mjs

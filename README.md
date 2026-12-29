@@ -1,6 +1,6 @@
 # Daily sail
 
-A small daily sailing game for two, on the water off Richmond, California. It runs as an app on the phone's Home Screen, works with no signal, and shares one log between the two phones. Claude can read the log over MCP, and only read.
+A small daily sailing game, on the water off Richmond, California, or wherever you are. It runs as an app on the phone's Home Screen and works with no signal and no sign-in. A crew shares one log between its phones, and Claude can read that crew's log over MCP, and only read.
 
 Live at https://daily-sail.vercel.app. Not for navigation.
 
@@ -19,13 +19,23 @@ Live at https://daily-sail.vercel.app. Not for navigation.
 ## How a change goes live
 
 1. Make a branch and open a pull request. Vercel builds a preview, open only to the owner's Vercel account.
-2. Wait for the two checks. `tests` runs the tests, the types and the whole build. `walk` opens every panel, answers every question at 11 screen sizes and again with larger letters, and fails when something is cut off or covered. It can't draw the 3D view, and it isn't an iPhone.
+2. Wait for the three checks. `phones` runs the real server and lets three Chromes start a crew, join by a link and come back with a passkey. `tests` runs the tests, the types and the whole build. `walk` opens every panel, answers every question at 11 screen sizes and again with larger letters, and fails when something is cut off or covered. It can't draw the 3D view, and it isn't an iPhone.
 3. Look at the changed screens on `/bench.html` of that preview, for example `/bench.html?s=402x874,375x667&check=1&ls.who="knut"`.
 4. Merge to `main`. That goes live, and phones pick up the new version the next time their menu shows.
 
 If something breaks, open the last good deployment in Vercel and choose Instant Rollback, then fix it in a new pull request. Vercel keeps new merges off the live address until you undo the rollback.
 
-A preview keeps its own log, under `preview/` in the store, so it never touches the real one. Its first codes are `PREVIEW-KNUT` and `PREVIEW-OLGA`. They work on every preview, more than once, and nowhere else.
+A preview keeps its own log, under `preview/` in the store, so it never touches the real one. Its first codes are `PREVIEW-` and the name in each `CREW_CODE_…` setting. They work on every preview, more than once, and nowhere else.
+
+## Crews
+
+Nobody needs a sign-in to sail: the log stays on the phone. A crew is for sharing one. `agent/lib/crews.ts` keeps each crew in files of its own, `crews/<id>/crew` with the names and `crews/<id>/log`, and `agent/lib/passkey.ts` checks passkeys without a library.
+
+- **In:** an invite is for somebody new (12 letters, once, three days). A code is for another phone of yours, or for Claude (8 letters, once, ten minutes). A passkey brings you back when your phone is gone. No emails, no passwords.
+- **Limits:** eight people a crew, a log of 3.5 MB (old tracks go first), three new crews a day from one address, 100 a day and 2,000 in all. A crew nobody opens for a year gets a warning in the app, and is deleted 60 days later.
+- **Your own data:** everyone can rename themselves, save a copy, and delete themselves with all they logged, under Your crew.
+- **Strangers:** starting a new crew is off. The setting `NEW_CREWS=open` turns it on. Previews have it on.
+- **The first crew** is the one from before there were crews. Its people come from the `CREW_CODE_<NAME>` settings. On the first call its log is copied out of the old file `log` and compared entry by entry, and that file is never touched again, so an instant rollback still finds it. It never runs out.
 
 ## The daily reminder
 
@@ -53,7 +63,7 @@ You need Node 24. `scripts/two-phones.sh` plays two phones against the real serv
 
 ## Settings
 
-They live in Vercel, never here: `CREW_CODE_KNUT` and `CREW_CODE_OLGA` hold the SHA-256 of each person's first code (`scripts/new-codes.mjs` makes them), and the private Blob store is linked to the project. The signing secret is made by the server and stays in the store. `ACCUWEATHER_API_KEY` is optional: without it the wind comes from the US National Weather Service.
+They live in Vercel, never here: `CREW_CODE_<NAME>` holds the SHA-256 of the first code of each person in the first crew (`scripts/new-codes.mjs` makes them), and the private Blob store is linked to the project. The signing secret is made by the server and stays in the store. `ACCUWEATHER_API_KEY` is optional: without it the wind comes from the US National Weather Service.
 
 ## Licenses
 

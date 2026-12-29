@@ -1,13 +1,15 @@
 import { defineChannel, GET, POST } from "eve/channels";
-import { appOrigin, originOf } from "../lib/config";
+import { appOrigin, openCrews, originOf } from "../lib/config";
 import { around } from "../lib/boats";
 import { harborAt, harborOf, harborsNear } from "../lib/harbors";
 import { away, find, placeOf } from "../lib/places";
-import { newCode, phoneCookie, phonePerson, ready, useCode } from "../lib/crew";
+import { countedAs, dropCodes, newCode, newInvite, noCookie, phoneCookie, phonePerson, readCode, ready, useCode } from "../lib/crew";
+import { addMember, crewOf, Full, leaveForGood, makeCrew, MEMBERS, nameOf, namesIn, rename, told, touch, type Me } from "../lib/crews";
 import { caller, limiter, type Limit } from "../lib/limit";
-import { since, write } from "../lib/log";
+import { entries, since, write } from "../lib/log";
 import { authorize, metadata, register, token } from "../lib/oauth";
-import { follow, pushKey, test, turnOff, turnOn } from "../lib/reminders";
+import { addKey, ask, useKey } from "../lib/passkey";
+import { follow, pushKey, test, turnAllOff, turnOff, turnOn } from "../lib/reminders";
 import { store } from "../lib/store";
 import { wind } from "../lib/wind";
 
@@ -26,43 +28,86 @@ const slow = (seconds: number) => json({ error: "slow_down" }, 429, { "retry-aft
 /** Every address on the server goes through here: first the count, then the work. A phone that's signed in also counts as its person. */
 const guard = (limit: Limit, run: (request: Request) => Promise<Response>) => async (request: Request) => {
   const wait = allow(limit, caller(request)); if (wait) return slow(wait);
-  try { await ready(store()); const me = phonePerson(request, originOf(request)), more = me ? allow(limit, me) : 0; if (more) return slow(more); return await run(request); } catch (e) { console.error(e); return json({ error: "unavailable" }, 503); }
+  try { await ready(store()); const me = countedAs(request, originOf(request)), more = me ? allow(limit, me) : 0; if (more) return slow(more); return await run(request); } catch (e) { console.error(e); return json({ error: "unavailable" }, 503); }
 };
+
+const who = (r: Request) => phonePerson(store(), r, originOf(r));
+/** For somebody in a crew, from our own page. */
+const mine = (limit: Limit, run: (r: Request, me: Me) => Promise<Response>) => guard(limit, async (r) => {
+  if (!ours(r)) return json({ error: "forbidden" }, 403);
+  const me = await who(r); return me ? run(r, me) : json({ error: "join" }, 401);
+});
+/** What a phone knows about itself: who it is, and who else is in the crew. */
+async function card(me: Me | null) {
+  const c = me && (await crewOf(store(), me.crew)); if (!me || !c) return { who: null, open: openCrews() };
+  return { who: me.who, names: namesIn(c), passkeys: c.members[me.who].keys?.length ?? 0, open: openCrews(), ...(c.back ? { back: c.back } : {}) };
+}
+const signedIn = async (r: Request, me: Me) => json(await card(me), 200, { "set-cookie": await phoneCookie(store(), originOf(r), me) });
 
 export default defineChannel({
   routes: [
-    GET("/api/me", guard("look", async (r) => json({ who: phonePerson(r, originOf(r)) }))),
+    GET("/api/me", guard("look", async (r) => json(await card(await who(r))))),
+    // A code for your own next phone, or an invite. An invite asks for a name first, and isn't used up by asking.
     POST("/api/join", guard("join", async (r) => {
       if (!ours(r)) return json({ error: "forbidden" }, 403);
-      const who = await useCode(store(), (await body(r, 500))?.code);
-      if (!who) { await new Promise((done) => setTimeout(done, 400)); return json({ error: "wrong_code" }, 401); }
-      return json({ who }, 200, { "set-cookie": phoneCookie(originOf(r), who) });
+      const b = await body(r, 500), is = await readCode(store(), b?.code), wrong = async () => { await new Promise((done) => setTimeout(done, 400)); return json({ error: "wrong_code" }, 401); };
+      if (!is) return wrong();
+      const name = is.who ? null : nameOf(b?.name); if (!is.who && !name) return json({ error: "name" }, 409);
+      if (!is.who && Object.keys((await crewOf(store(), is.crew))?.members ?? {}).length >= MEMBERS) return json({ error: "full" }, 409);
+      const used = await useCode(store(), b.code); if (!used) return wrong();
+      const me = used.who ? { crew: used.crew, who: used.who } : await addMember(store(), used.crew, name!).catch((e) => { if (e instanceof Full) return "full" as const; throw e; });
+      if (me === "full") return json({ error: "full" }, 409);
+      return me && (await crewOf(store(), me.crew))?.members[me.who] ? signedIn(r, me) : wrong();
     })),
-    POST("/api/code", guard("code", async (r) => {
+    // A new crew. Switched off for strangers until NEW_CREWS says "open".
+    POST("/api/crew", guard("crew", async (r) => {
       if (!ours(r)) return json({ error: "forbidden" }, 403);
-      const me = phonePerson(r, originOf(r));
-      return me ? json({ ...(await newCode(store(), me)), connector: `${originOf(r)}/mcp` }) : json({ error: "join" }, 401);
+      if (!openCrews()) return json({ error: "closed" }, 403);
+      if (await who(r)) return json({ error: "already" }, 409);
+      const name = nameOf((await body(r, 200))?.name); if (!name) return json({ error: "name" }, 409);
+      const me = await makeCrew(store(), name, caller(r)); return me ? signedIn(r, me) : json({ error: "too_many" }, 429, { "retry-after": "86400" });
     })),
-    POST("/api/leave", guard("look", async (r) => ours(r) ? json({ who: null }, 200, { "set-cookie": phoneCookie(originOf(r), null) }) : json({ error: "forbidden" }, 403))),
-    GET("/api/log", guard("read", async (r) => {
-      if (!phonePerson(r, originOf(r))) return json({ error: "join" }, 401);
-      const rev = Number(new URL(r.url).searchParams.get("since") ?? 0);
-      return json(await since(store(), Number.isSafeInteger(rev) && rev > 0 ? rev : 0));
-    })),
-    POST("/api/log", guard("save", async (r) => {
+    POST("/api/invite", mine("code", async (r, me) => json(await newInvite(store(), me)))),
+    POST("/api/code", mine("code", async (r, me) => json({ ...(await newCode(store(), me)), connector: `${originOf(r)}/mcp` }))),
+    POST("/api/name", mine("code", async (r, me) => { const name = nameOf((await body(r, 200))?.name); if (!name) return json({ error: "name" }, 409); await rename(store(), me, name); return json(await card(me)); })),
+    // Passkeys: a question to sign, and the answer. Adding one takes somebody who's signed in, and using one signs them in.
+    POST("/api/passkey", guard("claude", async (r) => {
       if (!ours(r)) return json({ error: "forbidden" }, 403);
-      const me = phonePerson(r, originOf(r));
+      const at = originOf(r), b = await body(r, 8000), me = await who(r);
+      if (b?.do === "use") { const is = await useKey(store(), b, at); return is ? signedIn(r, is) : json({ error: "wrong_key" }, 401); }
+      if (b?.do === "ask") return json({ challenge: ask(at, null) });
       if (!me) return json({ error: "join" }, 401);
-      const changes = (await body(r, 500_000))?.changes;
+      if (b?.do === "new") { const c = await crewOf(store(), me.crew), m = c!.members[me.who]; return json({ challenge: ask(at, me), user: `${me.crew}.${me.who}`, name: m.name, have: (m.keys ?? []).map((k) => k.id) }); }
+      return b?.do === "add" && (await addKey(store(), me, b, at)) ? json(await card(me)) : json({ error: "bad_request" }, 400);
+    })),
+    POST("/api/leave", guard("look", async (r) => ours(r) ? json({ who: null }, 200, { "set-cookie": noCookie(originOf(r)) }) : json({ error: "forbidden" }, 403))),
+    GET("/api/log", guard("read", async (r) => {
+      const me = await who(r); if (!me) return json({ error: "join" }, 401);
+      await touch(store(), me.crew);
+      const rev = Number(new URL(r.url).searchParams.get("since") ?? 0), c = await crewOf(store(), me.crew);
+      return json({ ...(await since(store(), me.crew, Number.isSafeInteger(rev) && rev > 0 ? rev : 0)), names: namesIn(c!), ...(c!.back ? { back: c!.back } : {}) });
+    })),
+    POST("/api/log", mine("save", async (r, me) => {
+      const b = await body(r, 500_000), changes = b?.changes;
+      if (b?.told) { await told(store(), me.crew); return json({ told: true }); }
       if (!Array.isArray(changes) || changes.length > 200) return json({ error: "bad_request" }, 400);
       return json(await write(store(), changes, me));
     })),
+    // Everything of yours, as a file. And the way out: your name, your entries, your passkeys and your reminders go.
+    GET("/api/export", guard("code", async (r) => {
+      const me = await who(r); if (!me) return json({ error: "join" }, 401);
+      const c = await crewOf(store(), me.crew), { name, since: from, keys } = c!.members[me.who], list = (await entries(store(), me.crew)).filter((e) => e.who === me.who || e.who === "both");
+      return json({ app: "Daily sail", name, inCrewSince: from, passkeys: (keys ?? []).map((k) => ({ added: k.day })), entries: list }, 200, { "content-disposition": 'attachment; filename="daily-sail.json"' });
+    })),
+    POST("/api/forget", mine("code", async (r, me) => {
+      if ((await body(r, 100))?.sure !== true) return json({ error: "bad_request" }, 400);
+      await turnAllOff(store(), me); await dropCodes(store(), me); await leaveForGood(store(), me);
+      return json({ who: null }, 200, { "set-cookie": noCookie(originOf(r)) });
+    })),
     // The daily reminder: the key a phone needs to sign up, and signing up, trying it out and signing off.
-    GET("/api/remind", guard("remind", async (r) => phonePerson(r, originOf(r)) ? json({ key: await pushKey(store()) }) : json({ error: "join" }, 401))),
-    POST("/api/remind", guard("remind", async (r) => {
-      if (!ours(r)) return json({ error: "forbidden" }, 403);
-      const me = phonePerson(r, originOf(r)), b = await body(r, 4000);
-      if (!me) return json({ error: "join" }, 401);
+    GET("/api/remind", guard("remind", async (r) => (await who(r)) ? json({ key: await pushKey(store()) }) : json({ error: "join" }, 401))),
+    POST("/api/remind", mine("remind", async (r, me) => {
+      const b = await body(r, 4000);
       if (b?.off) { await turnOff(store(), me, b.endpoint); return json({ on: false }); }
       if (b?.zone && b.hour === undefined) return json({ on: await follow(store(), me, b.endpoint, b.zone) });
       // The test waits a few seconds, so there's time to lock the phone.
@@ -70,7 +115,7 @@ export default defineChannel({
       return (await turnOn(store(), me, b)) ? json({ on: true }) : json({ error: "bad_request" }, 400);
     })),
     // The free forecast is for anyone who opens the game. Vercel keeps the answer for five minutes, so most calls never get here.
-    GET("/api/wind", guard("wind", async (r) => json(await wind(store(), phonePerson(r, originOf(r)) ? "game" : "open"), 200, process.env.ACCUWEATHER_API_KEY ? {} : { "vercel-cdn-cache-control": "public, s-maxage=300" }))),
+    GET("/api/wind", guard("wind", async (r) => json(await wind(store(), (await who(r)) ? "game" : "open"), 200, process.env.ACCUWEATHER_API_KEY ? {} : { "vercel-cdn-cache-control": "public, s-maxage=300" }))),
     // Weather for a place anywhere, and places by name. Sent in the body and not in the address, so a place never lands in a log.
     POST("/api/place", guard("place", async (r) => {
       if (!ours(r)) return json({ error: "forbidden" }, 403);

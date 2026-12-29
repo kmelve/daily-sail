@@ -14,7 +14,7 @@ const P = 3417, E = 3418, O = `http://localhost:${P}`, up: ChildProcess[] = [];
 let out = "", olga = "";
 before(async () => {
   const env = { ...process.env, PORT: String(E), EVE_PORT: String(E), APP_ORIGIN: O, CREW_CODE_KNUT: hashCode("KNUTCODE1111"), CREW_CODE_OLGA: hashCode("OLGACODE2222"),
-    LOCAL_STORE: mkdtempSync(join(tmpdir(), "sail-")), NODE_NO_WARNINGS: "1" };
+    LOCAL_STORE: mkdtempSync(join(tmpdir(), "sail-")), NODE_NO_WARNINGS: "1", NEW_CREWS: "open" };
   up.push(spawn("node_modules/.bin/eve", ["start", "--port", String(E)], { env, stdio: "pipe" }), spawn("node", ["scripts/local.mjs"], { env: { ...env, PORT: String(P) }, stdio: "pipe" }));
   for (const p of up) { p.stdout!.on("data", (d) => (out += d)); p.stderr!.on("data", (d) => (out += d)); }
   for (let i = 0; i < 80; i++) { if (await fetch(O + "/api/me").then((r) => r.ok, () => false)) return; await new Promise((r) => setTimeout(r, 250)); }
@@ -37,7 +37,7 @@ test("two phones share one log, and nobody else gets in", async () => {
 test("the page comes with its rules, and private files don't", async () => {
   const r = await fetch(O + "/"); assert.match(r.headers.get("content-security-policy") ?? "", /default-src 'self'/); const html = await r.text(); assert.ok(!/fonts\.googleapis|claude-share/.test(html));
   for (const [, u] of html.matchAll(/(?:src|href)="([^"#:]+)"/g)) assert.equal((await fetch(`${O}/${u.replace(/^\//, "")}`)).status, 200, u);
-  const sw = await (await fetch(O + "/sw.js")).text(); for (const f of JSON.parse(/FILES = (\[.*\])/.exec(sw)![1]) as string[]) assert.equal((await fetch(O + f)).status, 200, f);
+  const sw = await (await fetch(O + "/sw.js")).text(); for (const f of Object.entries(JSON.parse(/FILES = ({[^}]*})/.exec(sw)![1]) as Record<string, string>).map(([f]) => f)) assert.equal((await fetch(O + f)).status, 200, f);
   for (const f of ["/../package.json", "/%2e%2e/package.json", "/.env", "/eve/v1/session"]) assert.notEqual((await fetch(O + f)).status, 200, f);
 });
 
@@ -61,4 +61,17 @@ test("Claude connects to /mcp with a crew code and can only read", async () => {
   const s = JSON.stringify(await c.callTool({ name: "sailing_stats", arguments: {} })); assert.match(s, /streakDays/);
   const l = JSON.stringify(await c.callTool({ name: "sailing_log", arguments: { from: "2026-12-01", to: "2026-12-31" } })); assert.match(l, /1:31/); assert.ok(!/track/.test(l));
   await c.close();
+});
+
+test("a crew of strangers sails beside the first one, and neither sees the other", async () => {
+  const post = async (path: string, body: unknown, cookie = "") => { const r = await fetch(O + path, { method: "POST", headers: { origin: O, "content-type": "application/json", ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) }); return { status: r.status, cookie: (r.headers.get("set-cookie") ?? "").split(";")[0], is: await r.json() as any }; };
+  const read = async (cookie: string) => (await fetch(O + "/api/log?since=0", { headers: { cookie } })).json() as Promise<any>;
+  const made = await post("/api/crew", { name: "Ada" }); assert.equal(made.status, 200); const ada = made.is.who; assert.deepEqual(made.is.names, { [ada]: "Ada" }); assert.deepEqual((await read(made.cookie)).changes, []);
+  const { code } = (await post("/api/invite", {}, made.cookie)).is; assert.deepEqual([(await post("/api/join", { code })).status, (await post("/api/join", { code })).is.error], [409, "name"]);
+  const bo = await post("/api/join", { code, name: "Bo" }); assert.equal(bo.status, 200); assert.deepEqual(Object.values(bo.is.names).sort(), ["Ada", "Bo"]); assert.equal((await post("/api/join", { code, name: "Cy" })).status, 401, "once");
+  const lap = (who: string) => ({ id: `2026-12-29-lap-${who}`, entry: { date: "2026-12-29", who, kind: "lap", ms: 91_000 } });
+  assert.deepEqual((await post("/api/log", { changes: [lap(ada), lap("olga"), lap(bo.is.who)] }, made.cookie)).is.refused.map((r: any) => r.id), [lap("olga").id, lap(bo.is.who).id]);
+  assert.deepEqual((await read(bo.cookie)).changes.map((c: any) => c.id), [lap(ada).id]); assert.ok(!JSON.stringify(await read(olga)).includes(ada), "the first crew sees nothing of it");
+  const copy = await (await fetch(O + "/api/export", { headers: { cookie: bo.cookie } })).text(); assert.ok(!/knut/i.test(copy)); assert.equal((await fetch(O + "/api/export")).status, 401);
+  assert.equal((await post("/api/forget", {}, bo.cookie)).status, 400); assert.equal((await post("/api/forget", { sure: true }, bo.cookie)).status, 200); assert.equal((await fetch(O + "/api/log", { headers: { cookie: bo.cookie } })).status, 401); assert.deepEqual(Object.values((await read(made.cookie)).names), ["Ada"]);
 });

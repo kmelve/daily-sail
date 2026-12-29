@@ -101,7 +101,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     for (const d of list) d.open = false
   }
   if (wants('start')) {
-    t.who('me'); await at('Someone new', page); t.who('knut')
+    t.who('me'); await at('Someone new', page); t.who('ana')
     for (const mode of ['learn', 'daily', 'real']) { t.show(mode); await at(`Start, ${mode}`); await openAll(`Start, ${mode}`, $('menu')) }
     for (const key of t.lessons) { t.pick(key); await at(`Start, ${key}`, stage) }
     for (let d = 0; d < 7; d++) { t.day(d); t.show('daily'); await at(`Start, daily course ${d + 1}`, stage) }
@@ -109,7 +109,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     for (const kn of [0, 8, 17, 34]) for (const yes of ['wouldGo', 'wouldStay']) { t.wind(kn); await at(`Realistic, ${kn} knots`, stage); $(yes).click(); await at(`Realistic, ${kn} knots, ${yes}`, stage) }
     t.hours(6); await at('Realistic, a whole day'); await openAll('Realistic, a whole day', $('menu'))
     for (let i = 0; i <= +$('hour').max; i++) { $('hour').value = i; $('hour').dispatchEvent(new Event('input')); await at(`Realistic, hour ${i + 1}`, stage) }
-    t.points(); $('tally').click(); await at('Points', $('points')); for (const g of $('points').querySelectorAll('input')) { g.click(); await at('Points, another goal', $('points')) } $('points').close(); await at('Start, with points', stage); t.who('me'); $('tally').click(); await at('Points for someone alone', $('points')); $('points').close(); t.who('knut')
+    t.points(); $('tally').click(); await at('Points', $('points')); for (const g of $('points').querySelectorAll('input')) { g.click(); await at('Points, another goal', $('points')) } $('points').close(); await at('Start, with points', stage); t.who('me'); $('tally').click(); await at('Points for someone alone', $('points')); $('points').close(); t.who('ana')
     t.show('learn'); $('openBook').click(); await at('Lesson book', $('book')); $('book').close()
     t.missed(); await at('Something missed comes back'); $('openBook').click(); await at('Lesson book, with some to sail again', $('book')); $('book').close()
     $('backGo').click(); for (let i = 0; i < 20 && $('play').open; i++) { await at(`One more time, ${i + 1}`, $('play')); if (t.answer(null, i % 3 === 1)) await at(`One more time, ${i + 1}, answered`, $('play')); $('playKeys').querySelector('.main')?.click() } if ($('play').open) { bad.add('One more time never ends'); $('play').close() }
@@ -159,13 +159,27 @@ export async function walk({ only = '', n = Infinity } = {}) {
       for (const view of ['chart', 'water']) { t.sail('real'); stage.dataset.view = view; for (const [i, tip] of tips.entries()) { $('coach').textContent = tip; await at(`On the way in, ${view}, ${i + 1}`, $('hud')) } }
       t.docked(); await at('Alongside'); t.state('menu'); t.home()
     }
-    const box = $('crewBox'), boxes = ['crew', 'install', 'crewIs'].map($).filter(Boolean), were = boxes.map((b) => b.hidden)
+    // Alone, two and a full crew, with the longest names there can be.
+    const LONG = ['Bartholomew', 'Wilhelmina', 'Maximilian-Alexa', 'Bo', 'Aleksandra', 'Christopher-Lee', 'Ada', 'Guðmundsdóttir']
+    for (const n of [1, 2, 8]) {
+      t.crew(Object.fromEntries(['ana', 'bo', 'cy', 'di', 'ed', 'flo', 'gus', 'hal'].slice(0, n).map((id, i) => [id, LONG[i]]))); t.who('ana'); t.points(['ana', 'bo', 'cy', 'di', 'ed', 'flo', 'gus', 'hal'].slice(0, Math.max(2, n))); await at(`A crew of ${n}`)
+      $('tally').click(); await at(`A crew of ${n}, points`, $('points')); $('points').close()
+    }
+    t.crew({}); t.who('me')
+    const box = $('crewBox')
     if (box) {
-      $('crewOpen').click(); await at('Sign in', box)
-      $('crewSay').textContent = 'That code isn’t right, or it was used already. A phone or computer that’s signed in as you can make a new one, under Phones and Claude.'
-      $('crewWho').textContent = 'This phone sails as Olga.'; $('crewNew').innerHTML = '<strong>ABCD-EFGH-JKLM</strong><p>It works once, within 10 minutes, and signs in as Olga.</p><p>In Claude, add a custom connector with https://daily-sail.vercel.app/mcp and enter the code there.</p>'
-      for (const b of boxes) { for (const o of boxes) o.hidden = o !== b; saw.panels++; await at(`Sign in, #${b.id}`, box) }
-      boxes.forEach((b, i) => { b.hidden = were[i] }); $('crewSay').textContent = $('crewNew').textContent = ''; box.close()
+      const all = [...box.querySelectorAll('[id]')], were = all.map((e) => [e, e.hidden, e.firstElementChild || e.matches('input') ? null : e.textContent])
+      const show = async (where, panel, set, open = []) => { for (const b of ['install', 'crewOut', 'crewIs']) $(b).hidden = b !== panel; for (const id of open) $(id).hidden = false; for (const [id, words] of Object.entries(set)) $(id).textContent = words; saw.panels++; await at(where, box) }
+      $('crewOpen').click(); await at('Your crew', box)
+      await show('Put it on the Home Screen, with an invite', 'install', { installCode: 'Your invite is ABCD-EFGH-JKLM' }, ['installCode'])
+      for (const e of box.querySelectorAll('#crewSay')) for (const say of ['That one isn’t right, or it was used already. Ask for a new invite. For a phone of your own, make a code on one that’s signed in.', 'No passkey was used. If you have none on this phone, enter an invite or a code.']) await show('Join a crew', 'crewOut', { [e.id]: say }, ['crewNamed', 'crewKey', 'crewStart'])
+      $('crewData').open = true
+      $('inviteNew').innerHTML = '<strong>ABCD-EFGH-JKLM</strong><p>https://daily-sail.vercel.app/#join=ABCD-EFGH-JKLM</p><button class="main">Copy the link</button><p>It lets one person in, once, within 3 days. Send it only to them.</p>'
+      $('crewNew').innerHTML = '<strong>ABCD-EFGH</strong><p>It works once, within 10 minutes, and signs in as Maximilian-Alexa. Keep it to yourself.</p><p>In Claude, add a custom connector with https://daily-sail.vercel.app/mcp and enter it when asked.</p>'
+      await show('In a crew', 'crewIs', { crewWho: `This phone sails as ${LONG[2]}. Also in the crew: ${LONG.join(', ')}.`, keySay: 'A passkey is kept by your phone and opens with your face, finger or screen lock. With it you get back in, also when this phone is gone.', dataSay: 'That didn’t go through. Try again in a minute.', crewBack: 'Nobody had sailed with this crew for a year, so its log was going to be deleted on September 28, 2028. You’re back, so it stays.' }, ['crewBack', 'keyAdd'])
+      $('crewData').open = false; $('inviteNew').textContent = $('crewNew').textContent = ''
+      for (const [e, hidden, words] of were) { e.hidden = hidden; if (words !== null) e.textContent = words }
+      box.close()
     }
   }
   if (wants('water')) {   // the words of every step, tip and warning, on the water
@@ -199,6 +213,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     if (!$('how').hidden) { $('how').open = true; await at(where + ', all open', stage) }
   }
   if (wants('done')) { t.done('day0', 0); for (let i = 0; i < t.badges; i += 2) { t.win(i, i + 2); await at(`Done, new badges ${i + 1}`, stage) } t.win(0, 1); await at('Done, a first badge', stage) }
+  if (wants('done')) { t.done('day0', 0); t.named(); await at('Done, what to call you', stage); $('nameSay').textContent = 'One word, up to 16 letters.'; await at('Done, not a name', stage); $('named').hidden = true }
   if (wants('done')) { t.done('day0', 0); for (const line of t.lines) { t.says(line); await at(`Done, the pelican, ${line.join(' ')}`, stage) } }
   if (wants('games')) {
     const box = $('play')

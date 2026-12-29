@@ -19,7 +19,7 @@ const stateNow = () => !can() ? navigator.standalone === false ? 'safari' : 'nev
 const SAYS = {
   safari: () => 'An iPhone only lets apps on the Home Screen send reminders. Put Daily sail there first, and turn this on in the app.',
   never: () => 'This browser can’t show reminders.',
-  code: () => 'Enter your code first, under Share one log. The reminder skips the days you’ve already logged something, so it has to know whose phone this is.',
+  code: () => 'The reminder comes with a crew. It skips the days you’ve already logged something, so it has to know whose phone this is. Join one under Your crew.',
   denied: () => 'Notifications are off for Daily sail. On an iPhone you turn them on in Settings, under Notifications, Daily sail. Then come back here.',
   off: () => 'One message a day with today’s course and the wind in Richmond. It goes by your phone’s clock, also when you travel, and skips the days you’ve already logged something.',
   on: () => `The next one comes ${new Date().getHours() < on.hour ? 'today' : 'tomorrow'} at ${clock(on.hour)}, unless you’ve logged something by then. When you travel, it goes by your phone’s clock.`,
