@@ -6,11 +6,12 @@ export const wantFor={
  points:[[90],[66],[48],[135],[171]],tack:[[49],[49,,'call'],[-49],'mark'],
  irons:[[0,1],['port'],[70],['other']],groove:[[47],[-47],[-47],'mark'],run:[[140],[168],[140]],
  jibe:[[140],[140,.3],[-150,.3],[-140],[150,.3]],
+ both:[[86],[86],[86],[86],[48]],
  stop:[[66],[66,1],[66],'stop'],rules:['behind','hold','behind','over'],
  mob:[[90],[90],[-60],'below','stopP'],hove:[[49],[49,,'jib'],[-49],[-55,1],['hove',1]],
  gusts:[[49],[49]],reef:[[60],[60,1,'reef'],[60],'mark'],current:['point','crab','crab'],channel:['ship'],check:['mark','mark','mark','stop']}
 export function robot(course){
- const auto=S.autopilot();let sheet=.5,wait=0
+ const auto=S.autopilot();let sheet=.5,jib=.5,wait=0
  return (b,dt)=>{
   const plan=(wantFor[course.key]??[])[b.stage]??'mark',mark=course.marks[b.next],out={tiller:0,press:null};let goal=S.sheetFor(S.idealBoom(b.a)),rel=null
   if(course.strong)goal=clamp(S.sheetFor(S.idealBoom(b.a)+Math.max(0,Math.abs(b.heel??0)-15)*4),0,1)
@@ -30,7 +31,7 @@ export function robot(course){
   else if(plan==='hold')rel=-78
   else if(plan==='over'){const o=b.others[0];const d=o.x-b.x;rel=d>24?62:d>-15&&b.z-o.z<28?66:88}
   else if(plan==='ship'){const o=b.others[0],a=o.h*Math.PI/180,s=(b.x-o.x)*Math.sin(a)+(b.z-o.z)*Math.cos(a);rel=to(mark);if(s>-110)goal=1}
-  sheet+=clamp(goal-sheet,-.55*dt,.55*dt);if(rel!==null)out.tiller=steer(b,rel);out.sheet=sheet;return out}
+  sheet+=clamp(goal-sheet,-.55*dt,.55*dt);if(rel!==null)out.tiller=steer(b,rel);out.sheet=sheet;if(course.shows?.includes('both')){const j=[goal,1,0,goal,goal][b.stage];jib+=clamp(j-jib,-.55*dt,.55*dt);out.jib=jib}return out}
 }
 export function play(course,limit=400,hook){
  const b=S.newBoat(course),r=robot(course),dt=1/30,log=[]

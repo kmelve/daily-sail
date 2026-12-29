@@ -61,10 +61,13 @@ function setCourse() {
   course.blocked = (x, z) => blocked(spot, x, z)
   course.green = [12, 1, 2, 3, 4, 5].includes(+today.slice(5, 7))
   if (course.steps && course.group === 0) stage.dataset.first = ''; else delete stage.dataset.first
-  stage.dataset.shows = (course.shows ?? ['call', 'sheet', ...(course.real && course.wind.speed + (course.wind.puff?.add ?? 0) > 12 ? ['reef'] : [])]).join(' ')
+  showControls()
   par = course.lesson ? 0 : S.parFor(course)
 }
-const options = { wheel: false, spot: true, mini: true, sound: true, silent: false, ...store.get('options', {}) }
+function showControls() {
+  stage.dataset.shows = (course.shows ?? ['call', 'sheet', ...(course.real && course.wind.speed + (course.wind.puff?.add ?? 0) > 12 ? ['reef'] : []), ...(options.two ? ['both'] : [])]).join(' ')
+}
+const options = { wheel: false, two: false, spot: true, mini: true, sound: true, silent: false, ...store.get('options', {}) }
 const sound = createSound({ on: options.sound, loud: options.silent, able: !asks })
 let water = [72, 170], free = null   // the open water above and below, as the layout leaves it
 let state = 'menu', boat, helm, input, trail, ghost, record, last = 0, clock = 100, pal, deck = null, deckLoading = false
@@ -412,7 +415,7 @@ function renderMenu() {
   $('openBook').hidden = !course.lesson
   $('openBook').textContent = `All ${LESSONS.length} lessons`
   $('change').textContent = who === 'both' ? 'Not sharing any more' : `Not ${NAMES[who]}?`
-  const best = ['both', 'knut', 'olga'].filter((n) => lap(n)?.ms).map((n) => `${NAMES[n]} ${clockText(lap(n).ms / 1000)}`)
+  const best = ['both', 'knut', 'olga'].filter((n) => lap(n)?.ms).map((n) => `${NAMES[n]} ${clockText(lap(n).ms / 1000)}${lap(n).two ? ' with both sails' : ''}`)
   $('target').textContent = `You sail ${course.spot.name}. Wind ${course.wind.speed} knots from the ${compassWord(course.from)}${course.shifty ? ', shifty' : ''}. ${C.seaWord(course.sea)}`
     + (par ? ` Beat ${clockText(par)}.` : '') + (who === 'both' ? ' One of you steers, the other trims.' : '') + (what === 'daily' && best.length ? ` Today: ${best.join(', ')}.` : '')
   drawMap(); renderScene()
@@ -502,6 +505,8 @@ function start() {
   const now = dayOf(new Date())
   if (now !== today) refreshDay(now)
   setCourse(); stageCourse = course; place0(); helm = null; stick = 0
+  if (shows('both')) input.jib = input.sheet
+  allTwo = shows('both'); hold(course.key === 'both' ? 'jib' : 'main')
   // Race the best lap somebody else has sailed today, or your own.
   const rivals = (course.lesson || course.real ? [] : ['knut', 'olga', 'both']).filter((n) => Array.isArray(lap(n)?.track)).sort((a, b) => (a === who) - (b === who) || lap(a).ms - lap(b).ms)
   ghost = rivals[0] ? { name: rivals[0] === 'both' ? 'Last lap' : NAMES[rivals[0]], track: lap(rivals[0]).track } : null
@@ -638,7 +643,7 @@ function finish() {
   $('score').replaceChildren(...[1, 2, 3].map((i) => pennant(i <= n)))
   $('score').setAttribute('aria-label', `${n} of 3 pennants`)
   $('line').textContent = par ? `${clockText(boat.t)}, against ${clockText(par)} to beat.` : `${clockText(boat.t)}, in conditions that beat our own helmsman.`
-  const bits = [`Sail in trim ${trim}% of the time.`]
+  const bits = [allTwo ? `Both sails in trim ${trim}% of the time.` : `Sail in trim ${trim}% of the time.`], two = allTwo ? { two: true } : {}
   if (boat.tacks) bits.push(boat.called ? `${boat.called} of ${boat.tacks} tacks called.` : `${boat.tacks} ${boat.tacks === 1 ? 'tack' : 'tacks'}, none called. Tap “Ready about?” first and you keep more speed.`)
   if (boat.crashes) bits.push('One jibe got away from you.')
   if (boat.aground) bits.push(`Aground ${boat.aground === 1 ? 'once' : boat.aground + ' times'}.`)
@@ -652,12 +657,12 @@ function finish() {
   $('versus').hidden = !race
   $('versus').textContent = !race ? '' : gap === 0 ? `Dead heat with ${race.name}.` : `${Math.abs(gap)} ${Math.abs(gap) === 1 ? 'second' : 'seconds'} ${gap < 0 ? 'ahead of' : 'behind'} ${race.name}.${course.wager ? ' ' + course.wager : ''}`
   if (course.real) {
-    save(`${today}-real-${who}`, { date: today, kind: 'real', who, ms, par, pennants: n, trim, kn: course.hour.kn, from: course.from, flow: Math.round(course.water.v * 10) / 10 })
+    save(`${today}-real-${who}`, { date: today, kind: 'real', who, ms, par, pennants: n, trim, kn: course.hour.kn, from: course.from, flow: Math.round(course.water.v * 10) / 10, ...two })
     $('detail').textContent = bits.filter(Boolean).join(' '); ask(); $('copy').textContent = 'Copy result'
     return
   }
   const before = lap(who)
-  if (!before || ms < before.ms) save(lapId(who), { date: today, kind: 'lap', who, ms, par, pennants: n, trim, tacks: boat.tacks, called: boat.called, track: record })
+  if (!before || ms < before.ms) save(lapId(who), { date: today, kind: 'lap', who, ms, par, pennants: n, trim, tacks: boat.tacks, called: boat.called, ...two, track: record })
   ask()
   $('copy').textContent = 'Copy result'
 }
@@ -710,8 +715,10 @@ for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { si
 
 /* Controls: two pointers at once, or the keyboard */
 function applyOptions() {
-  options.wheel = $('opt-wheel').checked; options.spot = $('opt-spot').checked; options.mini = $('opt-mini').checked
-  store.set('options', options); showMini()
+  options.wheel = $('opt-wheel').checked; options.two = $('opt-two').checked; options.spot = $('opt-spot').checked; options.mini = $('opt-mini').checked
+  store.set('options', options); showMini(); showControls()
+  // Turned on or off in the middle of a sail: the jib goes on from where it was.
+  if (input && state !== 'menu') { input.jib = shows('both') ? input.jib ?? input.sheet : null; if (!shows('both')) hold('main') }
   $('helmName').textContent = options.wheel ? 'Wheel' : 'Tiller'
   $('helmHint').textContent = options.wheel ? 'Right turns right' : 'Push right, bow goes left'
 }
@@ -733,10 +740,21 @@ function turnSound(on) { options.sound = on; store.set('options', options); show
 $('opt-sound').onchange = () => turnSound($('opt-sound').checked)
 $('soundRow').onclick = () => turnSound(!options.sound)
 showSound()
-$('opt-wheel').checked = options.wheel; $('opt-spot').checked = options.spot; $('opt-mini').checked = options.mini
+$('opt-wheel').checked = options.wheel; $('opt-two').checked = options.two; $('opt-spot').checked = options.spot; $('opt-mini').checked = options.mini
 const keys = new Set()
 let steerTo = 0, held = false
-const setSheet = (v) => { input.sheet = S.clamp(v, 0, 1) }
+// One rope for your thumb. With two sheets you pick which sail it moves.
+let hand = 'main', allTwo = false
+const setSheet = (v) => { input[hand === 'jib' ? 'jib' : 'sheet'] = S.clamp(v, 0, 1) }
+const rope = () => hand === 'jib' ? input.jib : input.sheet
+function hold(sail) {
+  hand = sail; sheetWas = rope(); hauled = 0
+  const jib = sail === 'jib'
+  $('which').setAttribute('aria-pressed', String(jib)); $('which').setAttribute('aria-label', jib ? 'You trim the jib. Switch to the mainsail' : 'You trim the mainsail. Switch to the jib')
+  $('sheetName').textContent = jib ? 'Jib sheet' : 'Mainsheet'; $('sheet').setAttribute('aria-label', jib ? 'Jib sheet' : 'Mainsheet')
+}
+const swap = () => { if (state === 'race' && shows('both')) { hold(hand === 'jib' ? 'main' : 'jib'); sound.play('click') } }
+press('which', swap)
 function drag(node, move, end) {
   let active = null
   node.addEventListener('pointerdown', (e) => {
@@ -757,7 +775,7 @@ drag($('tiller'), (e) => {
 let from = null
 drag($('sheet'), (e, first) => {
   const r = $('sheet').querySelector('.rope').getBoundingClientRect(), at = 1 - (e.clientY - r.top) / r.height
-  if (first) from = e.pointerType === 'mouse' && Math.abs(at - input.sheet) > 0.22 ? 0 : at - input.sheet
+  if (first) from = e.pointerType === 'mouse' && Math.abs(at - rope()) > 0.22 ? 0 : at - rope()
   setSheet(at - from)
 })
 // Thumbs drift off the controls, so the open water works too: left half steers, right half trims.
@@ -767,7 +785,7 @@ for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'])
     if (state !== 'race' || e.pointerType === 'mouse' || !(e.target.tagName === 'CANVAS' || e.target === stage || e.target.id === 'hud')) return
     const steer = !shows('sheet') || e.clientX < stage.clientWidth / 2
     if ([...fingers.values()].some((f) => f.steer === steer)) return
-    fingers.set(e.pointerId, { steer, x: e.clientX, y: e.clientY, sheet: input.sheet })
+    fingers.set(e.pointerId, { steer, x: e.clientX, y: e.clientY, sheet: rope() })
     if (steer) { held = true; steerTo = 0 }
   }
   const f = fingers.get(e.pointerId)
@@ -790,6 +808,7 @@ addEventListener('keydown', (e) => {
   if (state !== 'race') return
   if (e.code === 'KeyM' && !e.repeat) return turnMap(true)
   if (e.code === 'KeyR') return act()
+  if (e.code === 'KeyJ' && !e.repeat) return swap()
   if (KEY[e.code]) { keys.add(KEY[e.code]); e.preventDefault() }
   else if (e.code === 'Space' && !e.target.closest?.('#tools')) { e.preventDefault(); if (!e.repeat) callTack() }
 })
@@ -805,15 +824,16 @@ function readInput(dt) {
     const goal = S.sheetFor(S.inIrons(boat) ? 80 : boat.ideal)
     return setSheet(input.sheet + S.clamp(goal - input.sheet, -0.6 * dt, 0.6 * dt))
   }
-  if (keys.has('out')) setSheet(input.sheet + 0.55 * dt)
-  if (keys.has('in')) setSheet(input.sheet - 0.55 * dt)
+  if (keys.has('out')) setSheet(rope() + 0.55 * dt)
+  if (keys.has('in')) setSheet(rope() - 0.55 * dt)
 }
 // Touch the page only when something moved. In words for whoever listens to the screen, in steps of five.
 const spoken = {}
 function showInput() {
-  const turn = Math.round(stick * 100), out = Math.round(input.sheet * 200) / 2
+  const turn = Math.round(stick * 100), out = Math.round(rope() * 200) / 2, rest = input.jib == null ? null : Math.round((hand === 'jib' ? input.sheet : input.jib) * 200) / 2
   if (turn !== spoken.turn) { $('tiller').style.setProperty('--turn', turn * 0.34 + 'deg'); spoken.turn = turn }
   if (out !== spoken.out) { $('grip').style.setProperty('--at', 100 - out + '%'); spoken.out = out }
+  if (rest !== null && rest !== spoken.rest) { $('other').style.setProperty('--at', 100 - rest + '%'); spoken.rest = rest }
   const a = Math.round(turn / 5) * 5, b = Math.round(out / 5) * 5
   if (a !== spoken.a) { spoken.a = a; $('tiller').setAttribute('aria-valuenow', a); $('tiller').setAttribute('aria-valuetext', a ? `${Math.abs(a)}% to the ${a > 0 ? 'right' : 'left'}` : 'In the middle') }
   if (b !== spoken.b) { spoken.b = b; $('sheet').setAttribute('aria-valuenow', b); $('sheet').setAttribute('aria-valuetext', b === 0 ? 'All the way in' : b === 100 ? 'All the way out' : `${b}% out`) }
@@ -952,6 +972,7 @@ function advance(dt) {
     if (helm) input = helm(boat, course, s); else readInput(s)
     boat.tiller = input.tiller
     S.step(boat, course, input, s)
+    if (input.jib == null) allTwo = false
     clock += s
     if (!helm && record.length / 3 <= boat.t * 2) record.push(Math.round(boat.x * 10), Math.round(boat.z * 10), Math.round(boat.h))
   }
@@ -967,13 +988,13 @@ function advance(dt) {
 // The boat as you'd hear it: the wind over the deck, the water, the sail, and the winch while you haul in.
 let sheetWas = 0, hauled = 0
 function hear(dt) {
-  if (state !== 'race') { sheetWas = input.sheet; hauled = 0; return sound.sail(null) }
-  sound.sail({ wind: S.apparent(boat.wind.speed, boat.twa, boat.v).speed, speed: boat.v, luff: boat.hove ? 0 : boat.luff, sail: 1 - S.REEF * 1.6 * (boat.reefing ?? 0), chop: stageCourse.sea ? stageCourse.sea.H / 0.6 : 0.2 }, dt)
+  if (state !== 'race') { sheetWas = rope(); hauled = 0; return sound.sail(null) }
+  sound.sail({ wind: S.apparent(boat.wind.speed, boat.twa, boat.v).speed, speed: boat.v, luff: boat.hove ? 0 : Math.max(boat.luff, boat.two ? boat.jibLuff * 0.8 : 0), sail: 1 - S.REEF * 1.6 * (boat.reefing ?? 0), chop: stageCourse.sea ? stageCourse.sea.H / 0.6 : 0.2 }, dt)
   if (shows('sheet')) {
-    hauled += sheetWas - input.sheet
+    hauled += sheetWas - rope()
     if (hauled > 0.045) { hauled = 0; sound.play('click') } else if (hauled < -0.12) { hauled = 0; sound.play('rope') }
   }
-  sheetWas = input.sheet
+  sheetWas = rope()
 }
 let plotted = 0, shown = 0, smooth = 0, looked = 0, seen = true, drew = 0, since = 0
 const look = () => { since = performance.now() }   // something changed, so draw it, also when nobody touched the phone

@@ -8,11 +8,11 @@ const metal = [0.82, 0.83, 0.84, 7], alloy = [0.8, 0.81, 0.82, 5], rope = [0.41,
 const { sin, cos, PI, exp, abs } = Math
 
 // rig: { boom, side, luff, collapsed, reef, jib, backed, tiller, time }. boom and jib in degrees, positive to starboard. reef from 0, full sail, to 1.
-export function sailsFor({ boom, side, luff, collapsed = 0, backed = false, reef = 0, jib: foresail = boom * 0.8 + side * 9, tiller = 0, time }) {
+export function sailsFor({ boom, side, luff, collapsed = 0, backed = false, reef = 0, jib: foresail = boom * 0.8 + side * 9, tiller = 0, jibLuff = luff, time }) {
   const mesh = boatMesh(), { plus, lerp, surface, tube } = mesh
   const b = boom * PI / 180
   // Slack cloth ripples from the front edge back. A little slack shows only at the front.
-  const shake = (u, v, k) => luff * (0.34 * exp(-u * (5.5 - 5 * luff)) + 0.1 * luff) *
+  const shake = (u, v, k, luff) => luff * (0.34 * exp(-u * (5.5 - 5 * luff)) + 0.1 * luff) *
     sin(17 * u - 15 * time + 5 * v + k) * sin(PI * Math.min(1, u * 1.6 + 0.08))
 
   const tack = [0, 2.5, 0.68], head = [0, 10.95, 0.72], length = 3.35
@@ -23,7 +23,7 @@ export function sailsFor({ boom, side, luff, collapsed = 0, backed = false, reef
   const main = (u, v0) => {
     const v = taken + (1 - taken) * v0, p = lerp(lerp(tack, end, u), head, v)
     const belly = 0.36 * (1 - 0.75 * luff) * sin(PI * u ** 0.8) * (1 - v) ** 0.7 + 0.5 * u * sin(PI * v) * (1 - 0.5 * v)
-    const off = side * belly + shake(u, v, 0)
+    const off = side * belly + shake(u, v, 0, luff)
     p[0] += off * cos(b)
     p[2] += off * sin(b) - 0.25 * u * sin(PI * v) * cos(b)
     p[1] -= drop
@@ -50,9 +50,9 @@ export function sailsFor({ boom, side, luff, collapsed = 0, backed = false, reef
   const clew = [foot * sin(j), 2.05, 4.1 - foot * cos(j)]
   const jib = (u, v) => {
     const p = lerp(lerp(jibTack, clew, u), jibHead, v)
-    const full = backed ? -1 : (1 - 0.75 * luff) * (1 - 0.8 * collapsed)
+    const full = backed ? -1 : (1 - 0.75 * jibLuff) * (1 - 0.8 * collapsed)
     const off = side * full * (0.42 * sin(PI * u ** 0.8) * (1 - v) ** 0.7 + 0.4 * u * sin(PI * v)) +
-      (backed ? 0 : shake(u, v, 2)) + collapsed * 0.16 * sin(6 * u + 3 * v - 5 * time) * u
+      (backed ? 0 : shake(u, v, 2, jibLuff)) + collapsed * 0.16 * sin(6 * u + 3 * v - 5 * time) * u
     p[0] += off * cos(j)
     p[2] += off * sin(j)
     return p

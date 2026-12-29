@@ -49,7 +49,7 @@ grid-template-areas:"bar bar bar" "task task task" "mini open dial" "tip tip she
 #stage[data-state=race] #hud,#open{color-scheme:dark}
 #stage[data-state=race] #hud{color:var(--text)}
 /* The panel style. Every instrument has it. */
-#stage[data-state=race] #bar,#task,#tiller,#sheet,#acts button,#coach,#note,#dial,#mini{background:var(--glass);border:1px solid var(--edge);-webkit-backdrop-filter:blur(14px) saturate(1.25);backdrop-filter:blur(14px) saturate(1.25)}
+#stage[data-state=race] #bar,#task,#tiller,#sheet,#which,#acts button,#coach,#note,#dial,#mini{background:var(--glass);border:1px solid var(--edge);-webkit-backdrop-filter:blur(14px) saturate(1.25);backdrop-filter:blur(14px) saturate(1.25)}
 #stage:not([data-state=race]) :is(#facts,#task,#mini,#dial,#coach,#controls,#flash,#pause,#look),#stage:is([data-state=paused],[data-state=done]) #tools{display:none}
 
 #bar{grid-area:bar;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--s2);min-height:50px;border-radius:var(--r2)}
@@ -90,8 +90,8 @@ grid-template-areas:"bar bar bar" "task task task" "mini open dial" "tip tip she
 
 /* The controls stand in the grid themselves, so they line up with the rest. */
 #controls{display:contents}
-#tiller,#sheet,#acts{margin-top:10px;pointer-events:auto;align-self:end}
-#tiller{grid-area:tiller;min-height:var(--ctl)}#sheet{grid-area:sheet;min-height:var(--rope)}#acts{grid-area:acts}
+#tiller,#ropes,#acts{margin-top:10px;pointer-events:auto;align-self:end}
+#tiller{grid-area:tiller;min-height:var(--ctl)}#ropes{grid-area:sheet;display:flex;flex-direction:column;gap:var(--s2)}#sheet{flex:1;min-height:var(--rope)}#acts{grid-area:acts}
 #tiller,#sheet{position:relative;display:grid;justify-items:center;border-radius:var(--r3);touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;overflow:hidden}
 #tiller:active,#sheet:active{cursor:grabbing}
 #tiller{grid-template-rows:minmax(80px,1fr) auto;padding:10px var(--s1)}
@@ -110,6 +110,10 @@ grid-template-areas:"bar bar bar" "task task task" "mini open dial" "tip tip she
 /* The sheet runs up to let out and down to haul in. The green notch is perfect trim. */
 #sheet .out{grid-row:2}#sheet .rope{grid-row:3}#sheet .in{grid-row:4}
 #sheet .rope{position:relative;width:6px;margin-block:15px;border-radius:3px;background:rgb(255 255 255/.24)}
+/* Which of the two sails the sheet moves. The thin line on the rope is the other one. */
+#which{width:100%;min-height:46px;padding:3px;border-radius:23px;display:grid;grid-template-columns:1fr 1fr;align-items:stretch;color:var(--text);font-size:13px;line-height:1.15}
+#which span{display:grid;place-items:center;border-radius:20px;color:var(--dim)}#which[aria-pressed=false] #whichMain,#which[aria-pressed=true] #whichJib{background:rgb(247 244 234/.94);color:#10293b;font-weight:600}
+.other{position:absolute;left:50%;top:var(--at,50%);width:34px;height:4px;border-radius:2px;background:#fffdf6;opacity:.75;transform:translate(-50%,-50%)}
 .grip,.spot{position:absolute;left:50%;top:var(--at,50%);transform:translate(-50%,-50%)}
 .grip{width:52px;height:30px;border-radius:15px;background:linear-gradient(#fffdf6,#dcd9cc);box-shadow:0 3px 9px rgb(0 0 0/.42)}
 .grip::before{content:"";position:absolute;inset:10px 17px;border:solid #7f8b92;border-width:2px 0}
@@ -123,7 +127,7 @@ grid-template-areas:"bar bar bar" "task task task" "mini open dial" "tip tip she
 #call[data-on=ready]{background:var(--good);border-color:var(--good);color:#07211a}#call[data-on=ready] small{color:#0d3a2c}
 #stage:not([data-first]) #acts button:not([data-on]) small{display:none}
 /* What a lesson doesn't use takes no room. */
-#stage:not([data-shows~=sheet]) #sheet,#stage:not([data-shows~=call]) #call,#stage:not([data-shows~=reef]):not([data-shows~=jib]) #act,#stage:not([data-shows~=call]):not([data-shows~=reef]):not([data-shows~=jib]) #acts{display:none}
+#stage:not([data-shows~=sheet]) #ropes,#stage:not([data-shows~=both]) :is(#which,#other),#stage:not([data-shows~=call]) #call,#stage:not([data-shows~=reef]):not([data-shows~=jib]) #act,#stage:not([data-shows~=call]):not([data-shows~=reef]):not([data-shows~=jib]) #acts{display:none}
 /* Lining up: every panel fills its place in the grid, so its edges are the bar's edges or the edge beside the mainsheet. */
 #stage[data-first] #tiller{grid-column:1/3}#stage[data-first] #acts{grid-area:call}
 #stage:not([data-shows~=sheet]) :is(#tiller,#tip){grid-column:1/-1}#stage:not([data-shows~=sheet])[data-first] #acts{grid-column:1/-1}
@@ -150,7 +154,7 @@ grid-template-areas:"bar bar bar bar" "mini task dial sheet" ". open open sheet"
 #tip{justify-self:center;max-width:440px}#stage:not([data-shows~=sheet]) :is(#tip,#acts){grid-column:2/-1}#stage:not([data-shows~=sheet]) #dial{grid-column:3/-1}
 #acts{grid-auto-flow:column;justify-content:center;justify-self:center}#acts button{min-width:130px}
 #stage:not([data-shows~=call]):not([data-shows~=reef]):not([data-shows~=jib]) #tip{grid-row-end:-1}
-#sheet{align-self:stretch;margin-top:var(--s2)}#tiller{margin-top:var(--s1);grid-template-rows:minmax(80px,1fr) auto;padding-block:var(--s1)}.swing{height:88px}
+#ropes{align-self:stretch;margin-top:var(--s2)}#tiller{margin-top:var(--s1);grid-template-rows:minmax(80px,1fr) auto;padding-block:var(--s1)}.swing{height:88px}
 }
 @media(max-height:320px) and (min-aspect-ratio:1/1){#stage{--dialsize:56px;--rope:136px}#stage #tiller .hint,#stage[data-first] #acts small{display:none}}
 /* Small phones, upright. */
@@ -232,7 +236,7 @@ fieldset input:checked+span{background:var(--wind);border-color:var(--wind);colo
 main{padding:14px max(16px,5vw,var(--sr)) 40px max(16px,5vw,var(--sl));max-width:1240px;margin:auto;display:grid;gap:36px}
 section h2{margin-bottom:10px}
 ol,ul{list-style:none;margin:0;padding:0}
-#pick{max-width:62ch;display:grid;gap:8px;margin-top:12px}
+#which{max-width:62ch;display:grid;gap:8px;margin-top:12px}
 .kind{color:var(--landsoft);font-size:15px}
 .ticks{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .ticks button[aria-pressed=true]{background:var(--landink);color:var(--land)}

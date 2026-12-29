@@ -59,6 +59,10 @@ export const QUESTIONS = {
     ['On a run, the back edge of the mainsail curls. What’s about to happen?', ['An accidental jibe', 'A tack', 'You’ll stop'], 'The wind has got behind the sail. Head up at once.'],
     ['Strong wind, and the mark is dead downwind. What’s safest?', ['Broad reaches', 'A dead run', 'Drifting'], 'A broad reach is steadier, and the boom stays where it is.'],
   ],
+  both: [
+    ['You can’t trim both sails at once. Which one first?', ['The jib', 'The mainsail', 'Either'], 'The jib’s wind flows on to the mainsail, so get the jib right first.'],
+    ['The mainsail flutters though nobody touched its sheet. Why?', ['The jib is too tight', 'The jib is too loose', 'The tiller is off center'], 'A jib that’s hauled in too far sends its wind into the front of the mainsail.'],
+  ],
   stop: [
     ['Why slow down on a close reach?', ['The sail can go completely slack, and fill again', 'It’s the fastest', 'The boom is right out'], 'Let go to slow, haul in for a little more.'],
     ['Which side of a buoy do you stop on?', ['Downwind of it', 'Upwind of it', 'Either'], 'Stop upwind and you’ll be blown onto it.'],

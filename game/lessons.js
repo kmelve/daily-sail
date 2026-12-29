@@ -9,6 +9,8 @@ const rad = Math.PI / 180
 /* Pieces that steps are made of */
 const between = (lo, hi) => (b) => b.a >= lo && b.a <= hi
 const trimmed = (b) => b.drive > 0.85 && b.luff < 0.15
+const quiet = (b) => b.drive > 0.85 && b.luff < 0.15 && b.jibLuff < 0.15 && b.jibOver < 0.1
+const twoTip = (b) => b.jibOver > 0.1 ? 'The jib is too tight. Let it out.' : b.jibLuff > 0.12 ? 'The jib flutters. Haul it in.' : b.luff > 0.12 ? 'The jib is right. Now haul in the main.' : b.over > 0.1 ? 'The jib is right. Let the main out.' : 'Both quiet. Hold it there.'
 const sail = (say, lo, hi, hold, more = {}) => ({ say, hold, ok: (b) => between(lo, hi)(b) && trimmed(b), ...more })
 const far = (b, p) => Math.hypot(p.x - b.x, p.z - b.z)
 const round = (mark, say, more = {}) => ({ say, mark, ok: (b, m, c) => far(b, c.marks[mark]) < ROUND, ...more })
@@ -128,6 +130,18 @@ export const LESSONS = [
     how: 'Every so often, ease until it flutters and haul in again.', marks: [[110, 140], [230, 30], [60, -40]], head: 50, learned: 'You trim by eye',
     real: 'Look at the sail, not at the sheet.',
     steps: [round(0, 'Sail round the marks. Watch the front edge of the sail.'), round(1, 'New angle, new trim.'), round(2, 'And home.')] },
+
+  { key: 'both', group: 1, title: 'Trim two sails', shows: ['call', 'sheet', 'both'], needs: ['tack'],
+    idea: 'The jib has its own sheet. Its wind flows on to the mainsail, so the two work together, and each one turns the boat its own way.',
+    how: 'Tap “Main” or “Jib” above the sheet to pick the sail. Trim the jib first, then the mainsail.', head: 82, learned: 'You can trim two sails',
+    real: 'The jib has a sheet on each side. In a tack one is let go and the other hauled in. To trim both here every day, turn it on under Pause.',
+    steps: [
+      { say: 'Beam reach. Trim the jib until it’s quiet, then the mainsail.', hold: 3, ok: (b) => b.a > 72 && b.a < 105 && quiet(b), tip: twoTip },
+      { say: 'Let the jib right out and hold the course. Feel the bow pull up into the wind.', hold: 3, ok: (b) => b.jibLuff > 0.6 && b.a > 60 && b.a < 115, tip: (b) => b.jibLuff < 0.6 ? 'Pick “Jib” and let its sheet right out.' : 'Only the mainsail pulls now, and it turns you up.' },
+      { say: 'Haul the jib in tight and leave the mainsail alone. Which sail flutters?', hold: 2, ok: (b) => b.choke > 0.2, tip: (b) => b.a < 74 ? 'Bear away to a beam reach first, wind square on your side.' : b.choke > 0.2 ? 'The mainsail. The jib sends its wind into it.' : 'All the way in.' },
+      { say: 'Let the jib out until both sails are quiet.', hold: 3, ok: (b) => b.a > 60 && b.a < 115 && quiet(b), tip: twoTip },
+      { say: 'Head up to close-hauled. Jib first, then the mainsail.', hold: 4, ok: (b) => b.a > 42 && b.a < 57 && quiet(b), tip: (b) => b.a > 57 ? 'Turn towards the wind, to about 45°.' : twoTip(b) },
+    ] },
 
   { key: 'stop', group: 2, title: 'Slow down and stop', shows: ALL, needs: ['points'],
     idea: 'A boat has no brakes. On a close reach you can let the sail go, coast, and haul in for a little more if you fall short.',
