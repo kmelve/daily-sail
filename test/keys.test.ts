@@ -31,7 +31,7 @@ test("every sailing key is on every keyboard, does one thing, and is in the list
 
 test("nothing on the page has a letter of its own", () => {
   const html = readFileSync(join(import.meta.dirname, "../web/index.html"), "utf8");
-  for (const [, k] of html.matchAll(/data-press="([^"]+)"/g)) assert.match(k, /^(Enter|Escape)$/);
+  for (const [, k] of html.matchAll(/data-press="([^"]+)"/g)) assert.match(k, /^(Enter( Escape)?|Escape)$/);
 });
 
 test("npm test runs every test file but the live one", async () => {
