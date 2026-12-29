@@ -21,7 +21,7 @@ import { flag } from './flags.js'
 import { everyone, nameOf, oneWord, setNames, todayLine } from './people.js'
 import * as Pel from './pelican.js'
 import * as A from './again.js'
-import { IDEAS, KINDS, LONGER, QUESTIONS } from './ideas.js'
+import { ideasFor, IDEAS, KINDS, LONGER, QUESTIONS } from './ideas.js'
 
 const $ = (id) => document.getElementById(id)
 const el = (tag, props = {}, ...kids) => {
@@ -316,16 +316,17 @@ function renderLog() {
 /* One thing off the screen, picked by the date. The kind changes from day to day. */
 const onRoad = () => place === 'road'
 let skipped = 0
+const solo = () => who !== 'both' && !mates().length
 function pick() {
-  const kinds = Object.keys(KINDS), day = Math.round(Date.parse(today + 'T00:00Z') / 864e5) + skipped
-  const list = IDEAS.filter((i) => i.kind === kinds[day % kinds.length] && (!onRoad() || i.road))
+  const all = ideasFor(solo(), onRoad()), kinds = Object.keys(KINDS).filter((k) => all.some((i) => i.kind === k)), day = Math.round(Date.parse(today + 'T00:00Z') / 864e5) + skipped
+  const list = all.filter((i) => i.kind === kinds[day % kinds.length])
   return list[Math.floor(day / kinds.length) % list.length]
 }
 function renderPicks() {
   $('road').checked = onRoad()
   $('placeNote').textContent = onRoad()
-    ? 'Pack 6 feet of cord each, about 2 meters. ' + (app ? 'The app works without a signal once you’ve opened it on wifi.' : 'Open the game once on wifi and leave the tab open. The chart keeps working if the signal goes.')
-    : 'Keep 6 feet of cord each by the sofa, about 2 meters.'
+    ? `Pack 6 feet of cord${solo() ? '' : ' each'}, about 2 meters. ` + (app ? 'The app works without a signal once you’ve opened it on wifi.' : 'Open the game once on wifi and leave the tab open. The chart keeps working if the signal goes.')
+    : `Keep 6 feet of cord${solo() ? '' : ' each'} by the sofa, about 2 meters.`
   const held = document.activeElement?.id, idea = pick(), ticks = el('div', { className: 'ticks' })
   const alone = who !== 'both'
   for (const name of alone ? [who] : mates()) {
@@ -345,9 +346,10 @@ function renderPicks() {
   if (held) $(held)?.focus({ preventScroll: true })
 }
 function renderIdeas() {
-  $('groups').replaceChildren(...Object.entries(KINDS).map(([kind, title]) => el('div', {}, el('h3', { textContent: title }),
-    ...IDEAS.filter((i) => i.kind === kind && (!onRoad() || i.road)).map((i) => el('details', {}, el('summary', {}, i.name, el('small', { textContent: `${i.min} min` })), el('p', { textContent: i.how }))))))
-  $('trips').replaceChildren(...LONGER.map((t) => el('li', {}, el('h3', { textContent: t.name }), el('p', {}, t.how + ' ', ...(t.url ? [el('a', { href: t.url, textContent: 'Check dates and rules' })] : [])))))
+  const all = ideasFor(solo(), onRoad())
+  $('groups').replaceChildren(...Object.entries(KINDS).filter(([kind]) => all.some((i) => i.kind === kind)).map(([kind, title]) => el('div', {}, el('h3', { textContent: title }),
+    ...all.filter((i) => i.kind === kind).map((i) => el('details', {}, el('summary', {}, i.name, el('small', { textContent: `${i.min} min` })), el('p', { textContent: i.how }))))))
+  $('trips').replaceChildren(...LONGER.filter((t) => !t.bay || !there).map((t) => el('li', {}, el('h3', { textContent: t.name }), el('p', {}, t.how + ' ', ...(t.url ? [el('a', { href: t.url, textContent: 'Check dates and rules' })] : [])))))
 }
 $('road').onchange = () => { place = $('road').checked ? 'road' : 'home'; store.set('place', place); skipped = 0; renderPicks(); renderIdeas() }
 
@@ -631,7 +633,7 @@ const link = (textContent, href) => el('a', { textContent, href, target: '_blank
 setInterval(() => { if (document.hidden) return; windNow(); if (state === 'menu' && stageCourse?.sky && !hourAt) { stageCourse.sky = skyOf(stageCourse); repaint() } }, 5 * 6e4)
 function sailAs(n) { who = n; store.set('who', n); lessonKey = null; setCourse(); demo(); renderMenu(); renderPicks(); renderLog(); $('who-' + n)?.focus({ preventScroll: true }) }
 // Someone joined, left or changed their name.
-addEventListener('crew', () => { setNames(app?.names); renderPicks(); renderLog() })
+addEventListener('crew', () => { setNames(app?.names); renderPicks(); renderIdeas(); renderLog() })
 
 /* Somewhere else. The phone works out the shore and the water itself, and asks the server only for the weather. */
 const metric = () => !!there && there.country !== 'US'
@@ -1484,7 +1486,7 @@ if (walks) {
   window.tour = {
     lessons: LESSONS.map((l) => l.key), knots: TIES,
     /** Who's in the crew, by id, and the question that comes once: what to call you. */
-    crew(names) { setNames(names); renderPicks(); renderLog(); renderMenu() }, named() { $('named').hidden = false },
+    crew(names) { setNames(names); renderPicks(); renderIdeas(); renderLog(); renderMenu() }, named() { $('named').hidden = false },
     who(name) { who = name; setState('menu'); setCourse(); renderMenu() },
     show(what) { setState('menu'); set(what) }, state: setState, now: () => state, keys: openKeys,
     /** A moment of holding whatever keys are down, and where the tiller and the sheets are after it. */

@@ -88,7 +88,7 @@ writeFileSync(join(out, 'fonts/fonts.css'), [
   face('Barlow Semi Condensed', 600, 'normal', 'barlow-semi-condensed-latin-600-normal'), face('Barlow Semi Condensed', 700, 'normal', 'barlow-semi-condensed-latin-700-normal'),
 ].join('\n') + '\n')
 writeFileSync(join(out, 'app.css'), `/* Only in the app: the crew, the reminder and the version. */
-#crewBox section,#crewOut,#crew,#crewNamed,#crewStart,#install,#crewIs,#crewRename{display:grid;gap:10px;max-width:460px;justify-items:start}#crewBox [hidden]{display:none}
+#crewBox section,#crewOut,#crew,#crewNamed,#crewStart,#install,#crewIs,#crewRename{display:grid;gap:10px;max-width:460px;justify-items:start}#crewBox form,#crewNamed{width:100%}#crewStart{margin-top:18px}#crewBox [hidden]{display:none}
 #crewBox label{font-weight:600}#crewBox h3{margin:10px 0 0}#crewBox input,#nameIs{width:100%;box-sizing:border-box;font:600 18px/1.2 inherit;font-family:inherit;padding:12px;border-radius:8px;border:1.5px solid var(--landsoft);background:var(--panel);color:var(--ink)}
 #crewBox #crewCode{font-family:ui-monospace,Menlo,monospace;letter-spacing:.05em;text-transform:uppercase}#crewRename .row{flex-wrap:nowrap;width:100%}#crewRename input{flex:1;min-width:0}
 #crewSay:empty,#dataSay:empty,#crewNew:empty,#inviteNew:empty{display:none}#crewSay{font-weight:600;color:var(--wind)}#dataSay,#crewBack{font-weight:600}

@@ -106,11 +106,11 @@ const $ = (id) => document.getElementById(id), line = (tag, text) => { const e =
 const button = (text, run) => { const b = line('button', text); b.type = 'button'; b.onclick = run; return b }
 const oneWord = (v) => { const n = String(v ?? '').normalize('NFC').trim(); return /^[\p{L}][\p{L}\p{M}'’-]{0,15}$/u.test(n) ? n : null }, NOT_A_NAME = 'One word, up to 16 letters.'
 const FAILED = () => navigator.onLine === false ? 'You need a connection for this.' : 'That didn’t go through. Try again in a minute.'
-let stay = false, open = false, keys = 0, naming = null
+let stay = false, open = false, keys = 0, naming = null, invited = false
 function renderCrew() {
   if (!$('crew')) return
   const safari = navigator.standalone === false && !stay   // Safari and the Home Screen app don't share a sign-in
-  $('crewOut').hidden = !!me || safari; $('install').hidden = !!me || !safari; $('crewIs').hidden = !me; $('crewFirst').hidden = !!me; $('crewStart').hidden = !open
+  $('crewOut').hidden = !!me || safari; $('install').hidden = !!me || !safari; $('crewIs').hidden = !me; $('crewFirst').hidden = !!me; $('crewStart').hidden = !open || invited
   $('crewOpen').textContent = 'Your crew'; $('crewTitle').textContent = me ? 'Your crew' : safari ? 'Put it on your Home Screen' : 'Sail with a crew'
   if (!me) return
   const others = Object.keys(names).filter((id) => id !== me).map((id) => names[id])
@@ -227,7 +227,7 @@ $('crewHere').onclick = () => { stay = true; renderCrew(); ($('crewCode').value 
 const joining = /^#join=([\w-]{8,40})$/.exec(location.hash ?? '')
 if (joining) {
   history.replaceState(null, '', location.pathname + location.search)
-  if (me) { $('crewBack').textContent = 'You’re in a crew already. To join another one, sign out of this phone first. What you’ve logged stays with the crew you’re in now.'; $('crewBack').hidden = false } else { $('crewCode').value = joining[1]; $('installCode').replaceChildren('Your invite is ', line('strong', joining[1])); $('installCode').hidden = false }
+  if (me) { $('crewBack').textContent = 'You’re in a crew already. To join another one, sign out of this phone first. What you’ve logged stays with the crew you’re in now.'; $('crewBack').hidden = false } else { invited = true; $('crewCode').value = joining[1]; $('installCode').replaceChildren('Your invite is ', line('strong', joining[1])); $('installCode').hidden = false }
   openCrew()
 }
 renderCrew()
