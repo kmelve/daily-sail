@@ -19,7 +19,7 @@ Live at https://daily-sail.vercel.app. Not for navigation.
 ## How a change goes live
 
 1. Make a branch and open a pull request. Vercel builds a preview, open only to the owner's Vercel account.
-2. Wait for the two checks. `tests` runs the tests, the types and the whole build. `walk` opens every panel, answers every question at 11 screen sizes and again with larger letters, and fails when something is cut off or covered. It can't draw the 3D view, and it isn't an iPhone.
+2. Wait for the three checks. `phones` runs the real server and lets three Chromes start a crew, join by a link and come back with a passkey. `tests` runs the tests, the types and the whole build. `walk` opens every panel, answers every question at 11 screen sizes and again with larger letters, and fails when something is cut off or covered. It can't draw the 3D view, and it isn't an iPhone.
 3. Look at the changed screens on `/bench.html` of that preview, for example `/bench.html?s=402x874,375x667&check=1&ls.who="knut"`.
 4. Merge to `main`. That goes live, and phones pick up the new version the next time their menu shows.
 
