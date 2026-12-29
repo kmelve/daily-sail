@@ -5,7 +5,6 @@ import { SETS, centerOf, drawBoat, glow, tapped, toDrawing } from './parts.js'
 import { MEETINGS, meet, givesWay, tackOf } from './rules.js'
 import { QUIZ } from './quiz.js'
 import { short } from './again.js'
-import { backLeaves, CROSS } from './screens.js'
 
 export const GAMES = [
   { key: 'tie', name: 'Tie a knot', line: 'Drag the end of the rope, then do it from memory.' },
@@ -54,8 +53,7 @@ export function createGames(api) {
 
   function open(key, option, only) {
     stop(); stop = () => {}
-    game = key; mix = null; framed(key === 'parts')
-    if (!box.open) { box.showModal(); box.focus({ preventScroll: true }) }   // not on Close, or Enter would shut it
+    game = key; mix = null; if (!box.open) box.showModal()
     title.textContent = GAMES.find((g) => g.key === key).name
     at = right = 0; missed = []; began = performance.now(); waiting = false
     clear()
@@ -77,11 +75,8 @@ export function createGames(api) {
   function again(ids) {
     const list = ids.map(question).filter(Boolean).slice(0, 7); if (!list.length) return
     open(list[0].game, null, list[0].item); mix = order = list
-    framed(false); title.textContent = 'One more time'; show()
+    title.textContent = 'One more time'; show()
   }
-  /* The new frame: the whole window, progress on top, one task in the middle, the answer and the main button at the bottom. Find the part has it first. */
-  const back = backLeaves(box), shut = $('playClose')
-  function framed(on) { if (on) { box.dataset.frame = ''; shut.innerHTML = CROSS; shut.setAttribute('aria-label', 'Leave the game'); if (!quick) back() } else { delete box.dataset.frame; shut.textContent = 'Close'; shut.removeAttribute('aria-label') } }
   const along = (n, of) => $('playWay').style.setProperty('--at', of ? n / of : 1)
   function clear() { stop(); stop = () => {}; art.replaceChildren(); keys.replaceChildren(); say.textContent = ''; say.className = ''; ask.textContent = ''; best = '' }
   function show() {
@@ -135,8 +130,12 @@ export function createGames(api) {
     const more = was ? api.left?.() ?? [] : [], main = after ?? (was ? more.length ? button(`${more.length} more`, () => again(more), 'main') : button('Done', () => box.close(), 'main') : button('Play again', () => open(game), 'main'))
     keys.append(main, rest); main.focus({ preventScroll: true })
   }
+  function chooseKnot() {
+    clear(); title.textContent = 'Tie a knot'; count.textContent = ''; along(1, 1); ask.textContent = 'Which knot?'
+    keys.append(el('div', { className: 'pickgame' }, ...TIES.map((k) => button(KNOTS[k].name, () => tie(k)))))
+  }
   function chooseGame() {
-    clear(); title.textContent = 'Small games'; count.textContent = ''
+    clear(); title.textContent = 'Small games'; count.textContent = ''; along(1, 1); ask.textContent = 'What next?'
     keys.append(el('div', { className: 'pickgame' }, ...GAMES.map((g) => button(g.name, () => open(g.key)))))
   }
 
@@ -180,7 +179,8 @@ export function createGames(api) {
   function picture(key, turn = 0, label = '') {
     const c = el('canvas', { className: 'knot' })
     c.setAttribute('role', 'img'); c.setAttribute('aria-label', label)
-    requestAnimationFrame(() => drawKnot(c, key, pal(), { turn, upright: !turn }))
+    // Drawn when it has its room, and again when a phone turns round.
+    new ResizeObserver(() => { if (c.clientWidth && c.clientHeight) drawKnot(c, key, pal(), { turn, upright: !turn }) }).observe(c)
     return c
   }
   function spot(q) {
@@ -234,7 +234,7 @@ export function createGames(api) {
       keys.replaceChildren(); say.textContent = ''; say.className = ''
       if (n >= knot.steps.length) return tied()
       const step = knot.steps[n]
-      count.textContent = `${n + 1} of ${knot.steps.length}`
+      count.textContent = `${n + 1} of ${knot.steps.length}`; along(n, knot.steps.length)
       if (!memory) {
         ask.textContent = step.say
         if (n === 0) say.textContent = matchMedia('(hover: hover) and (pointer: fine)').matches ? 'Drag the round handle along the dots, or hold the right arrow.' : 'Put a finger on the round handle and follow the dots.'
@@ -276,7 +276,7 @@ export function createGames(api) {
       if (!quick) api.hear?.(memory ? 'done' : 'right')
       const all = api.load('tied', {}); all[key] = (all[key] ?? 0) + 1; api.store('tied', all)
       if (!memory) {
-        ask.textContent = 'That’s it'; count.textContent = ''; say.textContent = knot.why
+        ask.textContent = 'That’s it'; count.textContent = ''; along(1, 1); say.textContent = knot.why
         const go = button('Now from memory', () => tie(key, true), 'main')
         keys.append(go, el('div', { className: 'row' }, button('Done', () => { finishTie(1, 1) })))
         go.focus({ preventScroll: true }); return
@@ -287,8 +287,7 @@ export function createGames(api) {
       const following = TIES[(TIES.indexOf(key) + 1) % TIES.length]
       finish(score, of, `${knot.name}. ${knot.why} Now tie it with real rope.`, button(`Next: ${KNOTS[following].name.toLowerCase()}`, () => { game = 'tie'; tie(following) }, 'main'))
       if (!memory) ask.textContent = 'Tied'
-      const others = el('details', {}, el('summary', { textContent: 'Pick a knot' }), el('div', { className: 'pickgame' }, ...TIES.map((k) => button(KNOTS[k].name, () => tie(k)))))
-      keys.append(others)
+      keys.querySelector('.row').prepend(button('Another knot', chooseKnot))
     }
     next(); requestAnimationFrame(tick)
   }

@@ -22,7 +22,7 @@ import { flag } from './flags.js'
 import { everyone, nameOf, oneWord, setNames, todayLine } from './people.js'
 import * as Pel from './pelican.js'
 import { createEdges } from './edges.js'
-import { backLeaves, CROSS } from './screens.js'
+import { createScreens } from './screens.js'
 import * as A from './again.js'
 import { ideasFor, IDEAS, KINDS, LONGER, QUESTIONS } from './ideas.js'
 import { QUIZ } from './quiz.js'
@@ -269,12 +269,10 @@ function brack(facts, line = Pel.speak(facts, store.get('heard', []))) {
 $('brackIs').onclick = () => { if (sailed) brack(sailed); $('brackIs').firstChild.classList.add('ruffled') }
 // Once, on the first way back to the dock, it asks for your first name, on a screen of its own. The answer stays on the phone until you're in a crew.
 const calledMe = () => app?.me ? app.names?.[app.me] : store.get('name', '')
-$('nameClose').innerHTML = CROSS
-const nameBack = backLeaves($('nameBox'))
 function askName() {
   $('nameSay').textContent = ''; $('nameIs').value = calledMe() || ''
   $('nameWhy').textContent = `${Pel.NAME}, the pelican with an opinion about every sail, uses it when talking to you. It stays on this phone, and others only see it if you join a crew.`
-  $('nameBox').showModal(); if (!walks) nameBack(); if (matchMedia('(pointer: fine)').matches) $('nameIs').focus(); else $('nameBox').focus({ preventScroll: true })
+  $('nameBox').showModal(); if (matchMedia('(pointer: fine)').matches) $('nameIs').focus()
 }
 $('named').onsubmit = (e) => { e.preventDefault(); const n = oneWord($('nameIs').value); if (!n) { $('nameSay').textContent = 'One word, up to 16 letters.'; return } store.set('name', n); $('nameBox').close() }
 $('nameSkip').onclick = $('nameClose').onclick = () => $('nameBox').close()
@@ -290,7 +288,7 @@ function showWon(won = wonSince(hadThen)) {
   $('won').replaceChildren(...won.list.map((b) => { const p = el('p'); p.innerHTML = flag(b.flag); p.append(el('span', {}, el('b', { textContent: `New badge: ${b.name}.` }), ` ${b.said}`)); return p }),
     ...(won.rank ? [el('p', { className: 'up' }, el('span', {}, el('b', { textContent: `You’re ${/^[AEIOU]/.test(won.rank.name) ? 'an' : 'a'} ${won.rank.name.toLowerCase()} now.` }), ` ${won.rank.line}`))] : []))
 }
-$('tally').onclick = () => { renderPoints(); renderCalls(); $('points').showModal(); $('points').focus({ preventScroll: true }) }
+$('tally').onclick = () => { renderPoints(); renderCalls(); $('points').showModal() }
 $('pointsClose').onclick = () => $('points').close()
 // The end of a sail: the points count up, and the little boat sails on.
 let counting = 0
@@ -701,10 +699,11 @@ const placeRow = (p) => { const b = el('button', { type: 'button' }, el('strong'
 function openWhere() {
   $('whereSay').textContent = ''; $('whereName').value = ''; $('whereNear').hidden = !navigator.geolocation
   $('whereList').replaceChildren(...store.get('been', [{ name: 'Bilbao', where: 'Basque Country, Spain', country: 'ES', lat: 43.263, lon: -2.925 }, { name: 'Oslo', where: 'Norway', country: 'NO', lat: 59.913, lon: 10.746 }]).map(placeRow))
-  $('where').showModal(); $('where').focus({ preventScroll: true })
+  $('where').showModal()
 }
 $('whereGo').onclick = openWhere
-$('whereClose').onclick = () => { seeking++; $('where').close() }
+$('whereClose').onclick = () => $('where').close()
+for (const id of ['where', 'havens']) $(id).addEventListener('close', () => { if (!$(id).open) seeking++ })   // a search you left doesn't come back
 $('whereHome').onclick = () => { goHome(); settle() }
 $('whereForm').onsubmit = async (e) => {
   e.preventDefault(); const name = $('whereName').value.trim(), mine = ++seeking; if (name.length < 2) return
@@ -730,7 +729,7 @@ let havenList = { key: '', list: [] }
 async function openHavens() {
   const mine = ++seeking, at = there?.world.here ?? TRADEWINDS, lat = roughly(at.lat), lon = roughly(at.lon), key = `${lat},${lon}`, close = (h) => Math.hypot(h.lat - at.lat, (h.lon - at.lon) * Math.cos(at.lat * Math.PI / 180)) < 0.25
   const show = (list) => $('havenList').replaceChildren(...list.map(havenRow)), kept = havens().filter(close)
-  $('havenOff').hidden = !haven; $('havenOff').textContent = `Open water ${there ? `near ${there.name}` : 'off Richmond'}`; $('havenSay').textContent = ''; $('havens').showModal(); $('havens').focus({ preventScroll: true })
+  $('havenOff').hidden = !haven; $('havenOff').textContent = `Open water ${there ? `near ${there.name}` : 'off Richmond'}`; $('havenSay').textContent = ''; $('havens').showModal()
   if (havenList.key === key) return show(havenList.list)
   show(kept); $('havenSay').textContent = 'Looking for harbors…'
   try {
@@ -752,7 +751,7 @@ async function pickHaven(h) {
   $('havens').close(); show('real'); scrollTo(0, 0); $('start').focus({ preventScroll: true })
 }
 $('havenGo').onclick = openHavens
-$('havenClose').onclick = () => { seeking++; $('havens').close() }
+$('havenClose').onclick = () => $('havens').close()
 $('havenOff').onclick = () => { haven = null; $('havens').close(); show('real'); $('start').focus({ preventScroll: true }) }
 function harborWord() {
   const { a, beat, tight } = course.berth, wide = metric() ? `${Math.round(tight * 2)} meters` : `${Math.round(tight * 2 / 0.3048 / 10) * 10} feet`
@@ -781,7 +780,7 @@ function openBook() {
       return el('li', {}, b)
     })))
   }))
-  $('book').showModal(); $('book').focus({ preventScroll: true }); drawWay()
+  $('book').showModal(); drawWay()
   $('lesson-' + next)?.scrollIntoView({ block: 'center' })
 }
 // The dotted line from buoy to buoy, laid through wherever they ended up. It's a full line as far as you've sailed without a gap.
@@ -1207,6 +1206,7 @@ const buzz = (ms) => { try { if (small && !calm) navigator.vibrate?.(ms) } catch
 // How often each key was used, so that its label can go once you know it.
 const known = store.get('keys', {}), learned = (name) => { if ((known[name] ?? 0) < 4) { known[name] = (known[name] ?? 0) + 1; store.set('keys', known); label() } }
 let shifted = false
+createScreens(document.querySelectorAll('dialog[data-frame]'), () => walks)
 createEdges([...document.querySelectorAll('.sheet,dialog')])
 var shortcuts = createKeys({
   state: () => state, held: keys, letters: () => options.letters !== false, list: () => openKeys(), used: (name) => known[name] ?? 0,
@@ -1238,7 +1238,7 @@ $('hud').addEventListener('click', (e) => { if (e.detail > 0) e.target.closest('
 function openKeys() {
   $('keysList').replaceChildren(...LIST.flatMap(([title, rows]) => [el('h3', { textContent: title }), el('dl', {}, ...rows.map(([name, ...all]) => el('div', {}, el('dt', { textContent: name }), el('dd', {}, ...all.flatMap((k) => k === 'with either' ? [` ${k}`] : [el('kbd', { textContent: k })])))))]))
   $('opt-letters').checked = options.letters !== false
-  $('keys').showModal(); $('keys').focus({ preventScroll: true }); $('keys').scrollTop = 0
+  $('keys').showModal()
 }
 $('allKeys').onclick = $('keysRow').onclick = openKeys
 $('keysClose').onclick = () => $('keys').close()

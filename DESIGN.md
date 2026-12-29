@@ -42,38 +42,33 @@ Upright, sideways and wide screens only change `grid-template-areas`. The parts 
 
 ## The frame
 
-A small game takes the whole screen, in one frame (`data-frame` on the element, “THE FRAME” in `style.css`):
+Every small game, and every screen that isn't the page or the water, fills the window in one frame. Narrow and wide are the same parts in another order. No game and no screen has a layout of its own: `test/screens.test.ts` fails when one gets one. The rules are under "THE FRAME" in `style.css`, and `screens.js` opens and closes them.
 
-| Place | Holds |
-| --- | --- |
-| Top | how far along you are, and one way out |
-| Middle | one task, as large as the screen allows |
-| Bottom | the answer in words, then the main button |
+| `data-frame` | For | Parts |
+| --- | --- | --- |
+| `task` | a small game | `.f-ask` the question, `.f-art` the picture, `.f-say` the answer in words, `.f-keys` what you press |
+| `form` | something to type | the same without a picture |
+| `page` | a list you browse | `.two`, with `.lead` what it is and what you do, `.rest` the list, `.fine` the small print |
 
-- Upright it stacks. Sideways and on a wide screen, the task is on the left and the words and buttons are on the right.
-- The phone's Back button and Esc leave the game (`backLeaves()` in `screens.js`), and so does the cross.
+| Room | Task | Page |
+| --- | --- | --- |
+| Narrow: upright phones and tablets, narrow windows | one column: question, picture, words, then the answers and the main button at the bottom | one column: lead, list, small print |
+| Wide: from 800 px, wider than high | the picture on the large side, the question and the answers beside it. Without a picture the question takes the large side | lead on the left, the list on the large side |
+| Low: a phone on its side, up to 560 px high | the same two sides, tighter. Answers you didn't pick make room for the reason | the same two sides |
+
+Sizes: 16 px at the sides, at most 1180 px of content. The large side is 1.35 times the small one, with a gap of 20 to 72 px. The main button is 54 px high, 46 px on a low phone, and nothing you press is less than 44 px. The question is 25 to 34 px narrow, 23 to 40 px wide, 20 to 28 px low. The picture takes all the room that's left, and never less than 150 px upright.
+
+- On top: how far along you are, and one way out, the cross. Esc and the phone's Back do the same, and close only the screen on top.
+- A task and a form show all of themselves at once. A page scrolls, with "More below" until the end.
+- A form stays near the top, because the keyboard covers the bottom.
 - A right or wrong answer colors its first word only. The explanation is plain text.
 - What you tapped and what the thing is are two sentences: “That's the boom. The mainsail is lit up now.”
 - A part is easy to hit at any size. A finger covers 22 px each way, and where two parts meet, the smaller one wins.
+- A picture is drawn for the room it has, and again when the phone turns round.
 
 ## Modals
 
-No new ones. A box floating over the page is a small window on a small screen, with two things to scroll and a way out in the corner. Something new is a screen in the frame, or part of the page you're on.
-
-| What | Now | Becomes |
-| --- | --- | --- |
-| Find the part | screen in the frame | done, on trial |
-| Tie a knot, Spot the knot, Who gives way?, the quiz, One more time | box | a screen in the frame each, once the trial is approved |
-| Brack asks your name | screen in the frame | done, on trial |
-| After a sail | part of the page | steps, one thing at a time: done, on trial |
-| Where do you want to sail? | box | a screen: a search box and a list need the room and the keyboard |
-| Sail into a harbor | box | a step on the same screen as the place |
-| All lessons | box | a page of its own with Back, since it's long and you browse it |
-| Your crew (invites, sign-in, delete) | box | a page of its own with Back; each thing that can't be undone gets its own step |
-| “Sign out here?”, “Delete for good?” | the phone's own question | stays for now: rare, and it should stop you |
-| Points and badges | box | a page of its own with Back, for the same reason |
-| Pause | sheet over the water | stays: you stop for a moment and the boat waits behind it |
-| Keyboard shortcuts | box | stays: only for a keyboard, on a screen with room, read once and closed |
+There are none. A box floating over the page is a small window on a small screen, with two things to scroll and a way out in the corner. Something new is a screen in the frame, a step, or part of the page you're on. Pause is a sheet over the water, because you stop for a moment and the boat waits behind it. “Sign out here?” and “Delete for good?” are the phone's own question: rare, and they should stop you.
 
 ## Tokens
 Set on `#stage`: space `--s1` 4, `--s2` 8, `--s3` 12, `--s4` 16; corners `--r2` 14, `--r3` 20; text `--t1` 13, `--t2` 15, `--t3` 17; `--tap` 44; `--dialsize`, `--ctl`, `--rope` for the instruments; `--glass`, `--edge`, `--text`, `--dim` for the panel style. Colours for wind, marks and good trim are on `:root`.
