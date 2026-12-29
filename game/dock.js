@@ -62,10 +62,10 @@ export function touch(b, course, dt) {
     felt = true
   }
   // Within reach of a line from the berth and nearly still: the crew throws one and pulls her in.
-  if (!felt && course.berth && Math.abs(b.v) < 1.2 && Math.hypot(course.berth.x - b.x, course.berth.z - b.z) < 10) {
+  if (!felt && course.berth && Math.abs(b.v) < 1.7 && Math.hypot(course.berth.x - b.x, course.berth.z - b.z) < 10) {
     const off = turned(course.berth.h - b.h); let w = null
     for (const s of at.near(b.x, b.z)) { const g = gapTo(s, b.x, b.z); if (s.kind !== 'rock' && s.kind !== 'quay' && Math.abs(Math.sin(course.berth.h * rad) * s.dx + Math.cos(course.berth.h * rad) * s.dz) > 0.98 && g.gap < 7 && (!w || g.gap < w.gap)) w = g }
-    if (w && Math.abs(off) < 70) { b.v *= Math.exp(-dt * 0.5); b.h = turned(b.h + clamp(off, -12 * dt, 12 * dt)); if (w.gap > 1.4) { b.x -= w.nx * 0.6 * dt; b.z -= w.nz * 0.6 * dt } }
+    if (w && Math.abs(off) < 70) { b.v *= Math.exp(-dt * 0.8); b.h = turned(b.h + clamp(off, -12 * dt, 12 * dt)); if (w.gap > 1.4) { b.x -= w.nx * 0.6 * dt; b.z -= w.nz * 0.6 * dt } }
   }
   // Alongside: the middle and both ends close to one dock, and hardly moving.
   const sin = Math.sin(b.h * rad), cos = Math.cos(b.h * rad)
