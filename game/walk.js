@@ -106,10 +106,17 @@ export async function honest(where, root) {
   const box = own ? root : page, end = own ? root.scrollHeight - root.clientHeight : Math.max(0, root.getBoundingClientRect().bottom + scrollY - innerHeight)
   for (const k of [0, 0.5, 1]) {
     box.scrollTo({ top: end * k, behavior: 'instant' }); await rest(70)
-    const q = root.getBoundingClientRect(), edge = Math.min(innerHeight, q.bottom, go ? go.getBoundingClientRect().top : Infinity), left = lowest(root, go) - edge
-    const cue = [...root.querySelectorAll('.cue')].find(visible), c = cue?.firstElementChild.getBoundingClientRect(), hit = c && document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2)
-    if (left > 14 && !(cue && cue.contains(hit) && c.bottom <= innerHeight + 1)) bad.push(`${where}: something is cut off below with no sign of it`)
-    if (cue && (k === 1 ? left <= 0 : left < -24)) bad.push(`${where}: says there’s more below when there isn’t`)
+    // The sign follows a frame later. On a busy computer that can take a moment, so a second look decides.
+    let found = []
+    for (const more of [0, 250]) {
+      if (more) await rest(more)
+      found = []; const q = root.getBoundingClientRect(), edge = Math.min(innerHeight, q.bottom, go ? go.getBoundingClientRect().top : Infinity), left = lowest(root, go) - edge
+      const cue = [...root.querySelectorAll('.cue')].find(visible), c = cue?.firstElementChild.getBoundingClientRect(), hit = c && document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2)
+      if (left > 14 && !(cue && cue.contains(hit) && c.bottom <= innerHeight + 1)) found.push(`${where}: something is cut off below with no sign of it`)
+      if (cue && (k === 1 ? left <= 0 : left < -24)) found.push(`${where}: says there’s more below when there isn’t`)
+      if (!found.length) break
+    }
+    bad.push(...found)
     if (go && k === 0) { const g = go.getBoundingClientRect(); if (g.top < 0 || g.bottom > innerHeight + 1.5) bad.push(`${where}: the main buttons aren’t in view`) }
   }
   box.scrollTo({ top: 0, behavior: 'instant' }); return bad

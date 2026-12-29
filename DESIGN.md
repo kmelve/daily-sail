@@ -31,6 +31,50 @@ Upright, sideways and wide screens only change `grid-template-areas`. The parts 
 11. A canvas gets its colors from `colorsOf()` in `colors.js`. Safari hands a canvas `light-dark(…)` as it is written, and the canvas then paints black.
 12. On an upright phone, a sheet is part of the page and never scrolls inside itself. The main button sticks to the bottom, above the safe area.
 
+## One thing per screen
+
+- Nothing hides below the edge. What you have to see or press fits without scrolling. Two things that don't fit together become two steps, as after a sail: what you got, then the quick question, then how it went.
+- The main button is always in view, at the bottom, in the same place on every screen.
+- A long list may scroll (all lessons, badges, settings). Then “More below” stands at the bottom until you reach the end. `edges.js` puts it there, and nothing else may say so.
+- What appears after a tap appears in sight. The reason under an answer scrolls into view by itself.
+- The walk fails on content that is cut off with no sign of it, on a main button out of view, on an answer that appears out of sight, and on a framed screen that needs scrolling.
+- A question from Brack says what it asks for and why, and its box has a label. Brack grumbles around a question, never in place of it.
+
+## The frame
+
+A small game takes the whole screen, in one frame (`data-frame` on the element, “THE FRAME” in `style.css`):
+
+| Place | Holds |
+| --- | --- |
+| Top | how far along you are, and one way out |
+| Middle | one task, as large as the screen allows |
+| Bottom | the answer in words, then the main button |
+
+- Upright it stacks. Sideways and on a wide screen, the task is on the left and the words and buttons are on the right.
+- The phone's Back button and Esc leave the game (`backLeaves()` in `screens.js`), and so does the cross.
+- A right or wrong answer colors its first word only. The explanation is plain text.
+- What you tapped and what the thing is are two sentences: “That's the boom. The mainsail is lit up now.”
+- A part is easy to hit at any size. A finger covers 22 px each way, and where two parts meet, the smaller one wins.
+
+## Modals
+
+No new ones. A box floating over the page is a small window on a small screen, with two things to scroll and a way out in the corner. Something new is a screen in the frame, or part of the page you're on.
+
+| What | Now | Becomes |
+| --- | --- | --- |
+| Find the part | screen in the frame | done, on trial |
+| Tie a knot, Spot the knot, Who gives way?, the quiz, One more time | box | a screen in the frame each, once the trial is approved |
+| Brack asks your name | screen in the frame | done, on trial |
+| After a sail | part of the page | steps, one thing at a time: done, on trial |
+| Where do you want to sail? | box | a screen: a search box and a list need the room and the keyboard |
+| Sail into a harbor | box | a step on the same screen as the place |
+| All lessons | box | a page of its own with Back, since it's long and you browse it |
+| Your crew (invites, sign-in, delete) | box | a page of its own with Back; each thing that can't be undone gets its own step |
+| “Sign out here?”, “Delete for good?” | the phone's own question | stays for now: rare, and it should stop you |
+| Points and badges | box | a page of its own with Back, for the same reason |
+| Pause | sheet over the water | stays: you stop for a moment and the boat waits behind it |
+| Keyboard shortcuts | box | stays: only for a keyboard, on a screen with room, read once and closed |
+
 ## Tokens
 Set on `#stage`: space `--s1` 4, `--s2` 8, `--s3` 12, `--s4` 16; corners `--r2` 14, `--r3` 20; text `--t1` 13, `--t2` 15, `--t3` 17; `--tap` 44; `--dialsize`, `--ctl`, `--rope` for the instruments; `--glass`, `--edge`, `--text`, `--dim` for the panel style. Colours for wind, marks and good trim are on `:root`.
 
