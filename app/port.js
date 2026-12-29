@@ -5,12 +5,20 @@ const read = (k, or) => { try { return JSON.parse(localStorage.getItem(key(k))) 
 const write = (k, v) => { try { localStorage.setItem(key(k), JSON.stringify(v)) } catch { /* private window */ } }
 
 let me = read('crew', null), rev = read('rev', 0), pulling = null
-const docs = new Map(read('shared', [])), watchers = new Set()
-const keep = () => { write('shared', [...docs]); write('rev', rev) }
+const docs = new Map(read('shared', [])), watchers = new Map()
+// A lap's track is only raced the same day, so the phone keeps the last few and the server keeps them all.
+const keep = () => {
+  const old = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10)
+  for (const [id, e] of docs) if (e?.track && e.date < old) { const { track, ...rest } = e; docs.set(id, rest) }
+  write('shared', [...docs]); write('rev', rev)
+}
 
 class Refused extends Error { constructor(code) { super(code); this.code = code } }
 async function call(path, body) {
-  const r = await fetch(path, body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => { throw new Refused('offline') })
+  // One bar of signal can leave a request hanging for minutes. After 15 seconds it counts as no signal, and the next try is a fresh one.
+  // Never for a code: it works once, so its answer is worth waiting for.
+  const signal = /join|code/.test(path) ? undefined : AbortSignal.timeout?.(15000)
+  const r = await fetch(path, body === undefined ? { cache: 'no-store', signal } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal }).catch(() => { throw new Refused('offline') })
   const answer = await r.json().catch(() => ({}))
   if (r.status === 401 && path !== '/api/join') { setMe(null); throw new Refused('join') }
   if (!r.ok) throw new Refused(answer.error ?? 'unavailable')
@@ -23,7 +31,7 @@ function setMe(who) {
 }
 
 const snapshot = (fromCache) => ({ metadata: { fromCache }, docs: [...docs].map(([id, entry]) => ({ id, data: () => entry })) })
-const tell = (fromCache) => { for (const w of watchers) w(snapshot(fromCache)) }
+const tell = (fromCache) => { for (const w of watchers.keys()) w(snapshot(fromCache)) }
 function pull() {
   if (!me) return Promise.resolve()
   return pulling ??= (async () => {
@@ -32,12 +40,24 @@ function pull() {
     rev = got.rev; keep(); tell(false)
   })().finally(() => { pulling = null })
 }
-async function push(id, entry) {
-  if (!me) throw new Refused('join')
-  const { refused } = await call('/api/log', { changes: [{ id, entry }] })
-  if (refused.length) throw new Refused('invalid_argument')
-  if (entry) docs.set(id, entry); else docs.delete(id)
-  keep()
+// Entries that are saved together travel together, up to 20 in a request. After a week with no signal that is one trip, not thirty.
+let parcel = null
+function push(id, entry) {
+  if (!me) return Promise.reject(new Refused('join'))
+  parcel ??= { items: new Map(), sent: Promise.resolve().then(send) }
+  const mine = parcel; mine.items.set(id, entry)
+  return mine.sent.then((answers) => { const code = answers.get(id); if (code) throw new Refused(code) })
+}
+async function send() {
+  const all = [...parcel.items], answers = new Map(); parcel = null
+  for (let i = 0, some; i < all.length; i += some.length) {
+    some = all.slice(i, i + 20); while (some.length > 1 && JSON.stringify(some).length > 3e5) some.pop()
+    try {
+      const { refused } = await call('/api/log', { changes: some.map(([id, entry]) => ({ id, entry })) }), no = new Set(refused.map((r) => r.id))
+      for (const [id, entry] of some) if (no.has(id)) answers.set(id, 'invalid_argument'); else if (entry) docs.set(id, entry); else docs.delete(id)
+    } catch (e) { for (const [id] of all.slice(i)) answers.set(id, e.code ?? 'unavailable'); break }
+  }
+  keep(); return answers
 }
 
 const log = {
@@ -49,13 +69,17 @@ const log = {
   collection(name) {
     return { onSnapshot(on, bad) {
       if (name !== 'log') return () => {}
-      watchers.add(on); on(snapshot(true)); pull().catch(bad)
+      watchers.set(on, bad); on(snapshot(true)); pull().catch(bad)
       return () => watchers.delete(on)
     } }
   },
 }
-const again = () => { if (!document.hidden && me) pull().catch(() => {}) }
-setInterval(again, 30000)
+// Looks for the other phone's news ashore only, and less often while nobody touches the phone. Coming ashore looks at once.
+let touched = Date.now(), looked = 0
+const again = () => { if (!document.hidden && me) { looked = Date.now(); pull().catch((e) => { if (e?.code === 'join') for (const bad of watchers.values()) bad(e) }) } }
+setInterval(() => { const now = Date.now(); if (document.getElementById('stage').dataset.state === 'menu' && now - looked > (now - touched < 3 * 6e4 ? 3e4 : 5 * 6e4) - 1000) again() }, 30000)
+addEventListener('pointerdown', () => { touched = Date.now() }, true)
+addEventListener('ashore', () => { if (Date.now() - looked > 1e4) again() })
 addEventListener('online', again)
 document.addEventListener('visibilitychange', again)
 
@@ -63,7 +87,10 @@ window.dailySail = {
   // Before a code is in, the game keeps its own log on this phone, and brings it along when you join.
   async use(name) { return name === 'user' ? { can: async () => true } : name === 'db' && me ? log : null },
   wind: () => call('/api/wind'),
-  saving: { device: 'Entries stay on this phone until you enter your code.', no: 'The log didn’t take one of your entries. It stays on this phone.' },
+  get saving() {
+    const name = { knut: 'Knut', olga: 'Olga' }[me]
+    return { device: read('rev', 0) ? 'This phone was signed out. New entries stay on it until you enter a new code, made on a phone or computer that’s signed in as you.' : 'Entries stay on this phone until you enter your code.', no: `This phone is signed in as ${name}, so what you log as someone else stays on this phone.` }
+  },
 }
 
 /* The crew code */
@@ -85,10 +112,10 @@ $('crew').onsubmit = async (e) => {
     const { who } = await call('/api/join', { code: $('crewCode').value })
     // Entries made as someone else on this phone can't be saved under this name, so they keep to this phone.
     const mine = (id) => id.endsWith('-' + who) || id.endsWith('-both')
-    write('queue', [...new Map([...read('log', []), ...read('queue', [])])].filter(([id]) => mine(id)))
+    write('queue', [...new Map([...read('log', []), ...read('queue', [])])].filter(([id, e]) => mine(id) && !(e?.kind === 'lap' && !e.track)))   // a lap without its track was saved before
     setMe(who); location.reload()
   } catch (err) {
-    say.textContent = err.code === 'wrong_code' ? 'That code isn’t right, or it was used already. A phone that’s signed in can make a new one, under Phones and Claude.' : navigator.onLine === false ? 'You need a connection to enter the code.' : 'That didn’t go through. Try again in a minute.'
+    say.textContent = err.code === 'wrong_code' ? 'That code isn’t right, or it was used already. A phone or computer that’s signed in as you can make a new one, under Phones and Claude.' : navigator.onLine === false ? 'You need a connection to enter the code.' : 'That didn’t go through. Try again in a minute.'
   }
   go.disabled = false
 }
@@ -110,6 +137,9 @@ $('crewLeave').onclick = async () => {
   docs.clear(); rev = 0; keep(); setMe(null); location.reload()
 }
 renderCrew()
+
+// An app on the Home Screen may ask the phone not to clear what it keeps when space runs low. Nothing pops up.
+if (navigator.standalone) navigator.storage?.persist?.().catch(() => {})
 
 /* Sailing with no signal, and the newest version when there is one.
    It looks for one when the app opens, when it comes back to the front, each time you're ashore, and when you ask.

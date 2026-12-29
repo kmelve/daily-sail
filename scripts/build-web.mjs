@@ -35,7 +35,7 @@ html = swap(html, '<dialog id="book"', `<dialog id="crewBox" aria-labelledby="cr
     <p id="crewSay" role="alert"></p>
   </form>
   <div id="install" hidden>
-    <p>Tap Share, then <strong>Add to Home Screen</strong>, and open Daily sail from there. It fills the screen and sails with no signal. Enter your code there, not here, because it works once.</p>
+    <p>Tap Share, then <strong>Add to Home Screen</strong>, and open Daily sail from there. If you don’t see Share, it’s under the three dots beside the address. The app fills the screen and sails with no signal. Enter your code there, not here, because it works once.</p>
     <button id="crewHere" type="button" class="link">I want to use it in this browser</button>
   </div>
   <div id="crewIs" hidden>
@@ -80,5 +80,5 @@ const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return
 const files = walk(out).map((p) => relative(out, p)).filter((f) => !/(\.md|\.txt)$/.test(f)).sort()
 const hash = createHash('sha256'); for (const f of files) hash.update(f).update(readFileSync(join(out, f)))
 const version = 'daily-sail-' + hash.digest('hex').slice(0, 12)
-writeFileSync(join(out, 'sw.js'), readFileSync(join(src, 'sw.js'), 'utf8').replace('__VERSION__', version).replace('__FILES__', JSON.stringify(['/', ...files.filter((f) => f !== 'index.html').map((f) => '/' + f)])))
+writeFileSync(join(out, 'sw.js'), readFileSync(join(src, 'sw.js'), 'utf8').replace('__VERSION__', version).replace('__FILES__', JSON.stringify(Object.fromEntries(files.map((f) => [f === 'index.html' ? '/' : '/' + f, createHash('sha256').update(readFileSync(join(out, f))).digest('hex').slice(0, 12)])))))
 console.log(version, files.length, 'files,', Math.round(files.reduce((n, f) => n + statSync(join(out, f)).size, 0) / 1024), 'KB')

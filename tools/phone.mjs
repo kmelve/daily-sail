@@ -1,5 +1,5 @@
 // One "phone" with the built app in jsdom, against a running server. Its storage and cookie live in a file, so a new run is a reopened app.
-//   node phone.mjs <server> <phone file> <step,step…>     steps: join:CODE did lines queue offline online leave wait
+//   node phone.mjs <server> <phone file> <step,step…>     steps: join:CODE did lines queue offline online leave wait who:NAME (someone else picks up the phone)
 import { createRequire } from 'node:module'; import fs from 'node:fs'
 const need = createRequire((process.env.LAB ?? '/tmp/lab') + '/'), { JSDOM } = need('jsdom'), { createCanvas } = need('@napi-rs/canvas')
 const [, , O, file, steps] = process.argv, WEB = process.env.WEB, kept = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : { ls: {}, cookie: '' }
@@ -10,7 +10,7 @@ const reg = { waiting: { postMessage: (m) => posted.push(m) }, addEventListener(
 def('window', w); for (const k of ['document', 'localStorage', 'MutationObserver']) def(k, w[k])
 def('fetch', async (u, o = {}) => { if (offline) throw new TypeError('Load failed'); const r = await real(new URL(u, O), { ...o, headers: { ...o.headers, origin: O, cookie: kept.cookie } }); const c = r.headers.get('set-cookie'); if (c) kept.cookie = c.split(';')[0]; return r })
 def('location', { reload() { console.log('RELOAD') }, hash: '', href: O + '/', origin: O }); def('confirm', () => true); def('scrollTo', () => {}); def('devicePixelRatio', 1); def('innerWidth', 390); def('innerHeight', 700); def('scrollY', 0)
-def('getComputedStyle', () => ({ getPropertyValue: () => '#123456' })); def('matchMedia', (q) => ({ matches: q.includes('coarse'), addEventListener() {} })); def('requestAnimationFrame', () => 0); def('addEventListener', w.addEventListener.bind(w))
+def('getComputedStyle', () => ({ getPropertyValue: () => '#123456' })); def('matchMedia', (q) => ({ matches: q.includes('coarse'), addEventListener() {} })); def('requestAnimationFrame', () => 0); def('addEventListener', w.addEventListener.bind(w)); def('dispatchEvent', w.dispatchEvent.bind(w)); def('Event', w.Event)
 def('navigator', { onLine: true, ...(process.env.SAFARI ? { standalone: false } : {}), serviceWorker: { controller: {}, addEventListener: (k, f) => (swl[k] = f), register: async () => reg } }); def('OffscreenCanvas', class { constructor(a, b) { return createCanvas(a, b) } })
 w.HTMLCanvasElement.prototype.getContext = function (t) { return t === '2d' ? this._c ??= createCanvas(390, 700).getContext('2d') : null }
 w.HTMLDialogElement.prototype.showModal = function () { this.open = true }; w.HTMLDialogElement.prototype.close = function () { this.open = false }
@@ -27,6 +27,8 @@ for (const step of steps.split(',')) { const [k, v] = step.split(':')
   if (k === 'more') { await $('crewMore').onclick(); await tick(50); kept.code = $('crewNew').querySelector('strong')?.textContent; console.log('new code:', $('crewNew').textContent.replace(kept.code, 'XXXX-XXXX')) }
   if (k === 'here') { console.log('Safari: install shown', !$('install').hidden, '| form hidden', $('crew').hidden); $('crewHere').onclick(); console.log('after tap: install shown', !$('install').hidden, '| form hidden', $('crew').hidden) }
   if (k === 'joinfrom') { $('crewCode').value = JSON.parse(fs.readFileSync(v)).code; $('crew').onsubmit({ preventDefault() {} }); await tick(1200); console.log('say:', $('crewSay').textContent) }
+  if (k === 'who') { $('change').onclick(); $('who-' + v).onchange(); await tick(50) }
+  if (k === 'out') { kept.cookie = ''; w.dispatchEvent(new w.Event('online')); await tick(500) }   // the phone forgot who it is
   if (k === 'leave') { await $('crewLeave').onclick(); await tick(100) }
   if (k === 'lines') console.log('crew:', ls('crew'), '| who:', ls('who'), '| log:', (ls('log') ?? []).map((x) => x[0]).sort().join(' '), '| form hidden', $('crew').hidden, '|', $('saving').textContent)
   if (k === 'queue') console.log('waiting:', (ls('queue') ?? []).map((x) => x[0]).join(' ') || 'nothing')
