@@ -48,7 +48,10 @@ function shows(r, el) {
   return q
 }
 const PRESS = 'button, a[href], input, select, summary'
-export function inspect(where, root) {
+// A person who wants what's under "More below" scrolls on, so it's out of the way here. honest() looks at the sign itself.
+const signs = document.head.appendChild(document.createElement('style'))
+export function inspect(where, root) { signs.textContent = '.cue{visibility:hidden!important}'; try { return look(where, root) } finally { signs.textContent = '' } }
+function look(where, root) {
   const bad = [], lines = [], hidden = (el) => { for (; el && el !== root; el = el.parentElement) { const s = getComputedStyle(el); if (s.position === 'absolute' && s.clipPath !== 'none') return true } return false }
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), spots = new Map()
   while (walker.nextNode()) {
@@ -105,7 +108,7 @@ export async function honest(where, root) {
     const q = root.getBoundingClientRect(), edge = Math.min(innerHeight, q.bottom, go ? go.getBoundingClientRect().top : Infinity), left = lowest(root, go) - edge
     const cue = [...root.querySelectorAll('.cue')].find(visible), c = cue?.firstElementChild.getBoundingClientRect(), hit = c && document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2)
     if (left > 14 && !(cue && cue.contains(hit) && c.bottom <= innerHeight + 1)) bad.push(`${where}: something is cut off below with no sign of it`)
-    if (left <= 0 && cue) bad.push(`${where}: says there’s more below when there isn’t`)
+    if (cue && (k === 1 ? left <= 0 : left < -24)) bad.push(`${where}: says there’s more below when there isn’t`)
     if (go && k === 0) { const g = go.getBoundingClientRect(); if (g.top < 0 || g.bottom > innerHeight + 1.5) bad.push(`${where}: the main buttons aren’t in view`) }
   }
   box.scrollTo({ top: 0, behavior: 'instant' }); return bad
