@@ -235,7 +235,7 @@ export const LESSONS = [
       { say: 'Jib down, fenders out. Come slowly to the spot below your berth.', mark: 0, ok: (b, m, c) => far(b, c.marks[0]) < 6 && b.v < 4.2, fail: (b, m, c) => bumped(b, m) || missed((b, c) => c.marks[0], 22, 'Past it. Come again, a little slower.')(b, m, c), tip: (b, m, c) => { const d = far(b, c.marks[0]); return b.v > 4 && d < 45 ? 'Too fast. Let the sheet out.' : d > 12 && b.v < 1.5 ? 'Falling short. Haul in for a moment.' : `${Math.round(d)} meters. A slow walk, about 3 knots.` } },
       { say: 'Sheet right out. Turn into the wind and coast along the dock until you stop.', mark: 1, ok: (b) => b.along > 0.5,
         fail: (b, m, c) => bumped(b, m) || (() => { const d = far(b, c.marks[1]); m.near = Math.min(m.near, d); return d > m.near + 16 ? 'Too far from the dock, or past it. Sail round and come again.' : m.t > 8 && b.v < -0.3 && !b.beside && b.a < 40 && 'You stopped before the dock. A little more speed next time.' })(), tip: (b) => b.a > 35 ? 'Into the wind now, along the dock.' : b.beside ? 'Alongside. Let her stop.' : b.v > 1.5 ? 'Coast.' : 'Steer gently towards the dock.' },
-      { say: 'The crew steps ashore from the middle of the boat, and never jumps. The spring line first, because it stops the boat. Then the bow and the stern.', part: (b, m) => clamp(m.t / 6, 0, 1), start: (b) => { b.tied = { fast: true, x: b.x, z: b.z, h: 0 } }, ok: (b, m) => m.t > 6 },
+      { say: 'The crew steps ashore, and never jumps. The spring line goes on first, because it stops the boat.', part: (b, m) => clamp(m.t / 6, 0, 1), start: (b) => { b.tied = { fast: true, x: b.x, z: b.z, h: 0 } }, ok: (b, m) => m.t > 6 },
     ] },
 
   { key: 'leave', group: 3, title: 'Leave the dock', shows: ALL, needs: ['irons'], harbor: true,
