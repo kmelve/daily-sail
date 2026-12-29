@@ -2,8 +2,8 @@
 // their code on a page of ours, and Claude gets a token that can only read the log.
 import { createHash } from "node:crypto";
 import { spendOnce, type Store } from "./store";
-import { mark, open, personOf, useCode, sign, type Claims } from "./crew";
-import type { Person } from "./config";
+import { claimsFor, open, personOf, readCode, useCode, sign, type Claims } from "./crew";
+import type { Me } from "./crews";
 
 export const SCOPE = "log:read";
 const HOSTED = new Set(["https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback"]);
@@ -54,9 +54,9 @@ button{font:600 17px/1 system-ui;min-height:48px;border:0;border-radius:10px;bac
     "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'${goes ? " " + goes : ""}` } });
 }
 const askPage = (a: Ask, bad = false) => page("Connect Claude to Daily sail", `<h1>Let Claude read your sailing log?</h1>
-<p>${esc(a.client.name)} at <strong>${esc(new URL(a.redirect).host)}</strong> will be able to read your and the other sailor’s scores, lessons and streak. It can’t change them.</p>
+<p>${esc(a.client.name)} at <strong>${esc(new URL(a.redirect).host)}</strong> will be able to read your crew’s scores, lessons and streak. It can’t change them.</p>
 <form method="post" action="/oauth/authorize" style="display:grid;gap:12px">${[...a.raw].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join("")}
-<p>On a phone where you’re signed in, open Daily sail, scroll down to <strong>Phones and Claude</strong> and make a code.</p>
+<p>On a phone where you’re signed in, open Daily sail, scroll down to <strong>Your crew</strong> and make a code for Claude.</p>
 <label for="code">Code</label><input id="code" name="crew_code" autocomplete="off" autocapitalize="characters" spellcheck="false" required maxlength="40">
 ${bad ? `<p class="bad" role="alert">That code isn’t right, or it ran out. Make a new one and try again.</p>` : ""}<button>Connect</button></form>`, bad ? 401 : 200, new URL(a.redirect).origin);
 
@@ -68,34 +68,35 @@ export async function authorize(request: Request, origin: string, s: Store) {
   const a = readAsk(q, origin);
   if (typeof a === "string") return page("Can’t connect", `<h1>Can’t connect</h1><p>${a}</p>`, 400);
   if (!posted) return askPage(a);
-  const person = await useCode(s, code);
+  // An invite is for a person, not for Claude, so it isn’t used up here.
+  const is = await readCode(s, code), used = is?.who ? await useCode(s, code) : null, person: Me | null = used?.who ? { crew: used.crew, who: used.who } : null;
   if (!person) { await new Promise((r) => setTimeout(r, 400)); return askPage(a, true); }
   const to = new URL(a.redirect);
-  to.searchParams.set("code", sign("code", { sub: person, mark: mark(person), redirect: a.redirect, challenge: a.challenge, client: a.client.jti }, 90));
+  to.searchParams.set("code", sign("code", { ...(await claimsFor(s, person)), redirect: a.redirect, challenge: a.challenge, client: a.client.jti }, 90));
   if (a.state) to.searchParams.set("state", a.state);
   to.searchParams.set("iss", origin);
   return new Response(null, { status: 303, headers: { location: to.href, "cache-control": "no-store", "referrer-policy": "no-referrer" } });
 }
 
-const grant = (person: Person, client: string, origin: string) => json({
-  access_token: sign("access", { sub: person, mark: mark(person), aud: `${origin}/mcp` }, 3600), token_type: "Bearer", expires_in: 3600, scope: SCOPE,
-  refresh_token: sign("refresh", { sub: person, mark: mark(person), client, aud: `${origin}/mcp` }, 60 * 86400),
+const grant = (is: Awaited<ReturnType<typeof claimsFor>>, client: string, origin: string) => json({
+  access_token: sign("access", { ...is, aud: `${origin}/mcp` }, 3600), token_type: "Bearer", expires_in: 3600, scope: SCOPE,
+  refresh_token: sign("refresh", { ...is, client, aud: `${origin}/mcp` }, 60 * 86400),
 });
 export async function token(request: Request, origin: string, s: Store) {
   const q = new URLSearchParams(await request.text()), client = open("client", q.get("client_id"));
   if (!client) return fail("invalid_client", "Unknown client.", 401);
   if (q.get("grant_type") === "authorization_code") {
-    const c = open("code", q.get("code")), person = personOf(c), verifier = q.get("code_verifier") ?? "";
+    const c = open("code", q.get("code")), person = await personOf(s, c), verifier = q.get("code_verifier") ?? "";
     const good = person && c && c.client === client.jti && c.redirect === q.get("redirect_uri") && /^[\w.~-]{43,128}$/.test(verifier) && createHash("sha256").update(verifier).digest("base64url") === c.challenge;
     if (!good || !(await spendOnce(s, c.jti, c.exp))) return fail("invalid_grant", "The code is wrong, old or already used.");
-    return grant(person, client.jti, origin);
+    return grant(await claimsFor(s, person!), client.jti, origin);
   }
   if (q.get("grant_type") === "refresh_token") {
-    const c = open("refresh", q.get("refresh_token")), person = personOf(c);
+    const c = open("refresh", q.get("refresh_token")), person = await personOf(s, c);
     if (!person || !c || c.client !== client.jti || c.aud !== `${origin}/mcp` || !(await spendOnce(s, c.jti, c.exp))) return fail("invalid_grant", "Connect again in Claude.");
-    return grant(person, client.jti, origin);
+    return grant(await claimsFor(s, person!), client.jti, origin);
   }
   return fail("unsupported_grant_type", "Only codes and refresh tokens work here.");
 }
 /** The person behind a bearer token on /mcp. */
-export const reader = (bearer: string | null | undefined, origin: string): Person | null => { const c = open("access", bearer); return c?.aud === `${origin}/mcp` ? personOf(c) : null; };
+export const reader = async (s: Store, bearer: string | null | undefined, origin: string): Promise<Me | null> => { const c = open("access", bearer); return c?.aud === `${origin}/mcp` ? personOf(s, c) : null; };

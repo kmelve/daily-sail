@@ -7,7 +7,8 @@ export default defineSchedule({
   async run() {
     const [{ store }, { ready }, { remind }, { appOrigin }] = await Promise.all([import("../lib/store"), import("../lib/crew"), import("../lib/reminders"), import("../lib/config")]);
     await ready(store());
-    const n = await remind(store(), { origin: appOrigin() });
+    const n = await remind(store(), { origin: appOrigin() }), { sweep } = await import("../lib/crews"), over = await sweep(store());
+    if (over) console.log("Crews nobody used for a year, deleted:", over);
     if (Object.values(n).some(Boolean)) console.log("Reminders", JSON.stringify(n));
   },
 });

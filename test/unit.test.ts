@@ -18,23 +18,24 @@ before(async () => {
   Object.assign(process.env, { APP_SECRET: "x".repeat(40), CREW_CODE_KNUT: hashCode("KNUT-CODE-1111"), CREW_CODE_OLGA: hashCode("OLGA-CODE-2222") });
   db = storeOn(folderFiles(mkdtempSync(join(tmpdir(), "sail-"))));
 });
+const is = (who: string) => ({ crew: "first", who }), who = async (c: Promise<{ who: string | null } | null>) => (await c)?.who ?? null;
 const E = (date: string, who: string, kind: string, more = {}) => ({ id: `${date}-${kind}-${who}`, entry: { date, who, kind, ...more } as never });
 
 test("codes, tokens and cookies", async () => {
   const s = storeOn(folderFiles(mkdtempSync(join(tmpdir(), "sail-"))));
   assert.equal(await useCode(s, "nope"), null); assert.equal(await useCode(s, "WRONGCODE99"), null); assert.equal(await useCode(s, {}), null);
-  assert.deepEqual(await Promise.all([1, 2, 3].map(() => useCode(s, "knut code 1111"))).then((r) => r.filter(Boolean)), ["knut"], "a first code works once"); assert.equal(await useCode(s, "KNUTCODE1111"), null);
-  const n = await newCode(s, "olga"); assert.match(n.code, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/); assert.ok(!JSON.stringify(await s.read("sign-ins", {})).includes(n.code.replace("-", "")), "only its hash is kept");
-  assert.equal(await useCode(s, n.code.toLowerCase()), "olga"); assert.equal(await useCode(s, n.code), null);
-  const late = await newCode(s, "olga"), clock = Date.now; Date.now = () => clock() + 11 * 60_000; assert.equal(await useCode(s, late.code), null, "ten minutes"); Date.now = clock;
+  assert.deepEqual(await Promise.all([1, 2, 3].map(() => useCode(s, "knut code 1111"))).then((r) => r.filter(Boolean)), [is("knut")], "a first code works once"); assert.equal(await useCode(s, "KNUTCODE1111"), null);
+  const n = await newCode(s, is("olga")); assert.match(n.code, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/); assert.ok(!JSON.stringify(await s.read("sign-ins", {})).includes(n.code.replace("-", "")), "only its hash is kept");
+  assert.deepEqual(await useCode(s, n.code.toLowerCase()), is("olga")); assert.equal(await useCode(s, n.code), null);
+  const late = await newCode(s, is("olga")), clock = Date.now; Date.now = () => clock() + 11 * 60_000; assert.equal(await useCode(s, late.code), null, "ten minutes"); Date.now = clock;
   assert.equal(await useCode(s, "PREVIEW-KNUT"), null, "a preview's code opens nothing real");
-  process.env.VERCEL_ENV = "preview"; assert.equal(await useCode(s, "PREVIEW-KNUT"), "knut"); assert.equal(await useCode(s, "PREVIEW-KNUT"), "knut"); assert.equal(await useCode(s, "OLGA-CODE-2222"), null); delete process.env.VERCEL_ENV;
-  const t = sign("phone", { sub: "olga", mark: mark("olga") }, 60);
-  assert.equal(personOf(open("phone", t)), "olga"); assert.equal(open("access", t), null, "one kind never passes for another");
+  process.env.VERCEL_ENV = "preview"; assert.equal(await who(useCode(s, "PREVIEW-KNUT")), "knut"); assert.equal(await who(useCode(s, "PREVIEW-KNUT")), "knut"); assert.equal(await useCode(s, "OLGA-CODE-2222"), null); delete process.env.VERCEL_ENV;
+  const t = sign("phone", { sub: "olga", mark: await mark(s, is("olga")) }, 60);
+  assert.deepEqual(await personOf(s, open("phone", t)), is("olga"), "a phone from before there were crews stays signed in"); assert.equal(open("access", t), null, "one kind never passes for another");
   assert.equal(open("phone", t.slice(0, -2) + "aa"), null); assert.equal(open("phone", t, Date.now() + 61_000), null);
-  const c = phoneCookie(O, "knut"); assert.match(c, /^__Host-crew=.*HttpOnly; SameSite=Strict.*Secure/);
-  const r = new Request(O, { headers: { cookie: c.split(";")[0] } }); assert.equal(phonePerson(r, O), "knut");
-  const old = process.env.CREW_CODE_KNUT; process.env.CREW_CODE_KNUT = hashCode("NEW"); assert.equal(phonePerson(r, O), null, "a new code signs the old phone out"); process.env.CREW_CODE_KNUT = old;
+  const c = await phoneCookie(s, O, is("knut")); assert.match(c, /^__Host-crew=.*HttpOnly; SameSite=Strict.*Secure/);
+  const r = new Request(O, { headers: { cookie: c.split(";")[0] } }); assert.deepEqual(await phonePerson(s, r, O), is("knut"));
+  const old = process.env.CREW_CODE_KNUT; process.env.CREW_CODE_KNUT = hashCode("NEW"); assert.equal(await phonePerson(s, r, O), null, "a new code signs the old phone out"); process.env.CREW_CODE_KNUT = old;
 });
 
 test("the log takes your own entries only, and tells the other phone", async () => {
@@ -42,20 +43,20 @@ test("the log takes your own entries only, and tells the other phone", async () 
   assert.equal(refuse({ id: "2026-12-28-lap-knut", entry: { date: "2026-12-27", who: "knut", kind: "lap" } }, "knut"), "bad_entry");
   assert.equal(refuse({ id: "2026-12-28-lap-knut'; drop table log", entry: null }, "knut"), "bad_id"); assert.equal(refuse(null, "knut"), "bad_id");
   assert.equal(refuse(E("2026-12-28", "knut", "lap", { track: "x".repeat(41_000) }), "knut"), "too_big");
-  const a = await write(db, [E("2026-12-28", "knut", "lap", { ms: 90_000, track: [1, 2] }), E("2026-12-28", "olga", "lap")], "knut");
+  const a = await write(db, [E("2026-12-28", "knut", "lap", { ms: 90_000, track: [1, 2] }), E("2026-12-28", "olga", "lap")], is("knut"));
   assert.deepEqual([a.saved.length, a.refused[0].why], [1, "not_yours"]);
-  const first = await since(db, 0); assert.equal(first.changes.length, 1);
-  await write(db, [{ id: "2026-12-28-lap-knut", entry: null }], "knut");
-  const next = await since(db, first.rev); assert.deepEqual(next.changes, [{ id: "2026-12-28-lap-knut", entry: null }]); assert.equal((await entries(db)).length, 0);
-  assert.equal((await since(db, next.rev)).changes.length, 0);
+  const first = await since(db, "first", 0); assert.equal(first.changes.length, 1);
+  await write(db, [{ id: "2026-12-28-lap-knut", entry: null }], is("knut"));
+  const next = await since(db, "first", first.rev); assert.deepEqual(next.changes, [{ id: "2026-12-28-lap-knut", entry: null }]); assert.equal((await entries(db, "first")).length, 0);
+  assert.equal((await since(db, "first", next.rev)).changes.length, 0);
 });
 
 test("streaks forgive one day in seven", () => {
   const on = (...d: string[]) => d.map((x) => ({ date: x, who: "knut", kind: "lap" }) as never);
   assert.equal(streak(on("2026-12-28", "2026-12-27", "2026-12-25"), "2026-12-28"), 3); assert.equal(streak(on("2026-12-28", "2026-12-26", "2026-12-24"), "2026-12-28"), 2);
   assert.equal(streak(on("2026-12-27"), "2026-12-28"), 1); assert.equal(streak([], "2026-12-28"), 0);
-  const s = stats([{ date: "2026-12-28", who: "knut", kind: "lap", ms: 90_000 }, { date: "2026-12-28", who: "olga", kind: "lap", ms: 80_000 }, { date: "2026-12-28", who: "both", kind: "lesson", lesson: "steer" }], "2026-12-28");
-  assert.equal(s.races.olgaWon, 1); assert.equal(s.races.latest?.knut, "1:30"); assert.deepEqual((s.people.olga as never as { lessonsDone: string[] }).lessonsDone, ["steer"]);
+  const s = stats([{ date: "2026-12-28", who: "knut", kind: "lap", ms: 90_000 }, { date: "2026-12-28", who: "olga", kind: "lap", ms: 80_000 }, { date: "2026-12-28", who: "both", kind: "lesson", lesson: "steer" }], "2026-12-28", { knut: "Knut", olga: "Olga" });
+  assert.equal(s.races.won.Olga, 1); assert.equal(s.races.latest?.times.Knut, "1:30"); assert.deepEqual((s.people.Olga as never as { lessonsDone: string[] }).lessonsDone, ["steer"]);
 });
 
 test("Claude's sign-in: only Claude, only with a code, each code once", async () => {
@@ -73,8 +74,8 @@ test("Claude's sign-in: only Claude, only with a code, each code once", async ()
   const swap = (more: Record<string, string>) => token(new Request(O + "/oauth/token", { method: "POST", body: new URLSearchParams({ client_id: made.client_id, ...more }).toString() }), O, db);
   const good = { grant_type: "authorization_code", code: to.searchParams.get("code")!, redirect_uri: BACK, code_verifier: verifier };
   assert.equal((await swap({ ...good, code_verifier: "w".repeat(50) })).status, 400);
-  const t = await (await swap(good)).json() as { access_token: string; refresh_token: string }; assert.equal(reader(t.access_token, O), "olga");
-  assert.equal((await swap(good)).status, 400, "a code works once"); assert.equal(reader(t.access_token, "https://other.example"), null); assert.equal(reader(t.refresh_token, O), null);
+  const t = await (await swap(good)).json() as { access_token: string; refresh_token: string }; assert.deepEqual(await reader(db, t.access_token, O), is("olga"));
+  assert.equal((await swap(good)).status, 400, "a code works once"); assert.equal(await reader(db, t.access_token, "https://other.example"), null); assert.equal(await reader(db, t.refresh_token, O), null);
   const again = await swap({ grant_type: "refresh_token", refresh_token: t.refresh_token }); assert.equal(again.status, 200); assert.equal((await swap({ grant_type: "refresh_token", refresh_token: t.refresh_token })).status, 400);
   assert.equal(await spendOnce(db, "one", Date.now() / 1000 + 60), true); assert.equal(await spendOnce(db, "one", Date.now() / 1000 + 60), false);
 });

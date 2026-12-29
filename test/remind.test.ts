@@ -10,6 +10,7 @@ import vm from "node:vm";
 import { hashCode } from "../agent/lib/config";
 import { write } from "../agent/lib/log";
 import { newPushKey, push, seal, subscription } from "../agent/lib/push";
+const is = (who: string) => ({ crew: "first", who });
 import { clockIn, follow, message, pushKey, remind, test as tryOut, turnOff, turnOn } from "../agent/lib/reminders";
 import { folderFiles, storeOn } from "../agent/lib/store";
 
@@ -53,7 +54,7 @@ test("it comes once, at the phone's own hour, signed and readable by that phone 
   const s = fresh(), key = await pushKey(s), apple = service(), knut = phone("k"), olga = phone("o"), go = (iso: string) => remind(s, { origin: O, now: at(iso), get: apple.get, forecast: none });
   assert.equal(await pushKey(s), key, "one key for good");
   // Knut wants 8 in California, Olga 8 in India, which is half an hour off.
-  assert.ok(await turnOn(s, "knut", { ...knut.sub, hour: 8, zone: LA }, at("2026-12-29T02:00:00Z"))); assert.ok(await turnOn(s, "olga", { ...olga.sub, hour: 8, zone: "Asia/Kolkata" }, at("2026-12-29T02:00:00Z")));
+  assert.ok(await turnOn(s, is("knut"), { ...knut.sub, hour: 8, zone: LA }, at("2026-12-29T02:00:00Z"))); assert.ok(await turnOn(s, is("olga"), { ...olga.sub, hour: 8, zone: "Asia/Kolkata" }, at("2026-12-29T02:00:00Z")));
   assert.equal((await go("2026-12-29T02:15:30Z")).sent, 0); assert.equal((await go("2026-12-29T02:30:30Z")).sent, 1); assert.equal(apple.got[0].url, olga.sub.endpoint);
   assert.equal((await go("2026-12-29T15:59:00Z")).sent, 0);
   const twice = await Promise.all([go("2026-12-29T16:00:20Z"), go("2026-12-29T16:00:20Z")]); assert.equal(twice[0].sent + twice[1].sent, 1, "the timer can fire twice");
@@ -68,30 +69,30 @@ test("it comes once, at the phone's own hour, signed and readable by that phone 
 
 test("a day with something logged is left alone, for each of them apart", async () => {
   const s = fresh(), apple = service(), now = at("2026-12-30T02:00:10Z"); await pushKey(s); // 6 PM on the 29th in California
-  for (const [who, p] of [["knut", phone("k")], ["olga", phone("o")]] as const) await turnOn(s, who, { ...p.sub, hour: 18, zone: LA }, at("2026-12-29T20:00:00Z"));
-  await write(s, [{ id: "2026-12-29-lap-knut", entry: { date: "2026-12-29", who: "knut", kind: "lap" } }, { id: "2026-12-30-lap-olga", entry: null }], "knut");
+  for (const [who, p] of [["knut", phone("k")], ["olga", phone("o")]] as const) await turnOn(s, is(who), { ...p.sub, hour: 18, zone: LA }, at("2026-12-29T20:00:00Z"));
+  await write(s, [{ id: "2026-12-29-lap-knut", entry: { date: "2026-12-29", who: "knut", kind: "lap" } }, { id: "2026-12-30-lap-olga", entry: null }], is("knut"));
   const n = await remind(s, { origin: O, now, get: apple.get, forecast: none }); assert.deepEqual([n.sent, n.sailed], [1, 1]); assert.match(apple.got[0].url, /o$/);
 });
 
 test("a trip, a new hour, and off again", async () => {
   const s = fresh(), apple = service(), k = phone("k"); await pushKey(s); const go = async (iso: string) => (await remind(s, { origin: O, now: at(iso), get: apple.get, forecast: none })).sent;
-  await turnOn(s, "knut", { ...k.sub, hour: 8, zone: LA }, at("2027-05-05T14:00:00Z")); assert.equal(await go("2027-05-05T15:00:10Z"), 1);
-  assert.equal(await follow(s, "olga", k.sub.endpoint, "Europe/Madrid"), false, "not Olga’s phone"); assert.equal(await follow(s, "knut", k.sub.endpoint, "Mars/Base"), false);
-  assert.ok(await follow(s, "knut", k.sub.endpoint, "Europe/Madrid")); assert.equal(await go("2027-05-06T06:00:10Z"), 1, "8 in Madrid"); assert.equal(await go("2027-05-06T15:00:10Z"), 0);
+  await turnOn(s, is("knut"), { ...k.sub, hour: 8, zone: LA }, at("2027-05-05T14:00:00Z")); assert.equal(await go("2027-05-05T15:00:10Z"), 1);
+  assert.equal(await follow(s, is("olga"), k.sub.endpoint, "Europe/Madrid"), false, "not Olga’s phone"); assert.equal(await follow(s, is("knut"), k.sub.endpoint, "Mars/Base"), false);
+  assert.ok(await follow(s, is("knut"), k.sub.endpoint, "Europe/Madrid")); assert.equal(await go("2027-05-06T06:00:10Z"), 1, "8 in Madrid"); assert.equal(await go("2027-05-06T15:00:10Z"), 0);
   // At 10 in the morning: 9 has been, so it starts tomorrow. 20 is still to come today.
-  await turnOn(s, "knut", { ...k.sub, hour: 9, zone: "Europe/Madrid" }, at("2027-05-07T08:00:00Z")); assert.equal(await go("2027-05-07T08:15:00Z"), 0);
-  await turnOn(s, "knut", { ...k.sub, hour: 20, zone: "Europe/Madrid" }, at("2027-05-07T08:20:00Z")); assert.equal(await go("2027-05-07T18:00:10Z"), 1);
-  await turnOff(s, "olga", k.sub.endpoint); assert.equal(await go("2027-05-08T18:00:10Z"), 1); await turnOff(s, "knut", k.sub.endpoint); assert.equal(await go("2027-05-09T18:00:10Z"), 0);
-  assert.equal(await turnOn(s, "knut", { ...k.sub, hour: 24, zone: LA }), false); assert.equal(await turnOn(s, "knut", { ...k.sub, hour: 8, zone: "nowhere" }), false);
+  await turnOn(s, is("knut"), { ...k.sub, hour: 9, zone: "Europe/Madrid" }, at("2027-05-07T08:00:00Z")); assert.equal(await go("2027-05-07T08:15:00Z"), 0);
+  await turnOn(s, is("knut"), { ...k.sub, hour: 20, zone: "Europe/Madrid" }, at("2027-05-07T08:20:00Z")); assert.equal(await go("2027-05-07T18:00:10Z"), 1);
+  await turnOff(s, is("olga"), k.sub.endpoint); assert.equal(await go("2027-05-08T18:00:10Z"), 1); await turnOff(s, is("knut"), k.sub.endpoint); assert.equal(await go("2027-05-09T18:00:10Z"), 0);
+  assert.equal(await turnOn(s, is("knut"), { ...k.sub, hour: 24, zone: LA }), false); assert.equal(await turnOn(s, is("knut"), { ...k.sub, hour: 8, zone: "nowhere" }), false);
 });
 
 test("a service that’s down gets another try, and a phone that’s gone is forgotten", async () => {
   const s = fresh(), k = phone("k"); let status = 503; const apple = service(() => status), go = (iso: string) => remind(s, { origin: O, now: at(iso), get: apple.get, forecast: none }); await pushKey(s);
-  await turnOn(s, "knut", { ...k.sub, hour: 8, zone: LA }, at("2026-12-29T02:00:00Z"));
+  await turnOn(s, is("knut"), { ...k.sub, hour: 8, zone: LA }, at("2026-12-29T02:00:00Z"));
   assert.equal((await go("2026-12-29T16:00:10Z")).later, 1); status = 201; assert.equal((await go("2026-12-29T16:15:10Z")).sent, 1);
   status = 410; assert.equal((await go("2026-12-30T16:00:10Z")).gone, 1); status = 201; assert.deepEqual(await go("2026-12-31T16:00:10Z"), { sent: 0, gone: 0, later: 0, refused: 0, sailed: 0 });
   // A new first code signs a phone out, and its reminder ends with it.
-  await turnOn(s, "knut", { ...k.sub, hour: 8, zone: LA }, at("2027-01-01T02:00:00Z")); const old = process.env.CREW_CODE_KNUT; process.env.CREW_CODE_KNUT = hashCode("NEW"); assert.equal((await go("2027-01-01T16:00:10Z")).sent, 0); process.env.CREW_CODE_KNUT = old; assert.equal((await go("2027-01-02T16:00:10Z")).sent, 0);
+  await turnOn(s, is("knut"), { ...k.sub, hour: 8, zone: LA }, at("2027-01-01T02:00:00Z")); const old = process.env.CREW_CODE_KNUT; process.env.CREW_CODE_KNUT = hashCode("NEW"); assert.equal((await go("2027-01-01T16:00:10Z")).sent, 0); process.env.CREW_CODE_KNUT = old; assert.equal((await go("2027-01-02T16:00:10Z")).sent, 0);
 });
 
 test("a push service can't send the server on to another address", async () => {
@@ -103,20 +104,20 @@ test("a push service can't send the server on to another address", async () => {
 
 test("six phones each, and the oldest makes room", async () => {
   const s = fresh(), apple = service(), start = at("2026-12-29T02:00:00Z"), mine = Array.from({ length: 9 }, (_, i) => phone("k" + i)), olga = phone("o"); await pushKey(s);
-  await turnOn(s, "olga", { ...olga.sub, hour: 8, zone: LA }, start);
-  for (const [i, p] of mine.entries()) await turnOn(s, "knut", { ...p.sub, hour: 8, zone: LA }, start + 1000 * i);
+  await turnOn(s, is("olga"), { ...olga.sub, hour: 8, zone: LA }, start);
+  for (const [i, p] of mine.entries()) await turnOn(s, is("knut"), { ...p.sub, hour: 8, zone: LA }, start + 1000 * i);
   assert.equal((await remind(s, { origin: O, now: at("2026-12-29T16:00:10Z"), get: apple.get, forecast: none })).sent, 7);
   assert.deepEqual(apple.got.map((g) => g.url.slice(-2)).sort(), ["/o", "k3", "k4", "k5", "k6", "k7", "k8"]);
 });
 
 test("the test goes to the phone that asks, and not in a row", async () => {
-  const s = fresh(), apple = service(), k = phone("k"), now = at("2026-12-29T20:00:00Z"), how = { origin: O, get: apple.get, forecast: none }; await pushKey(s); await turnOn(s, "knut", { ...k.sub, hour: 8, zone: LA }, now);
-  assert.equal(await tryOut(s, "olga", k.sub.endpoint, { ...how, now }), "unknown"); assert.equal(await tryOut(s, "knut", k.sub.endpoint, { ...how, now }), "sent"); assert.equal(await tryOut(s, "knut", k.sub.endpoint, { ...how, now: now + 5000 }), "wait");
+  const s = fresh(), apple = service(), k = phone("k"), now = at("2026-12-29T20:00:00Z"), how = { origin: O, get: apple.get, forecast: none }; await pushKey(s); await turnOn(s, is("knut"), { ...k.sub, hour: 8, zone: LA }, now);
+  assert.equal(await tryOut(s, is("olga"), k.sub.endpoint, { ...how, now }), "unknown"); assert.equal(await tryOut(s, is("knut"), k.sub.endpoint, { ...how, now }), "sent"); assert.equal(await tryOut(s, is("knut"), k.sub.endpoint, { ...how, now: now + 5000 }), "wait");
   assert.match(k.open(apple.got[0].body).notification.title, /^Test\. Today’s course/); assert.equal(apple.got.length, 1);
   // Off and on again, or from another phone, doesn't get around it.
-  await turnOff(s, "knut", k.sub.endpoint); await turnOn(s, "knut", { ...k.sub, hour: 8, zone: LA }, now + 6000); assert.equal(await tryOut(s, "knut", k.sub.endpoint, { ...how, now: now + 7000 }), "wait");
-  let sent = 1, t = now; for (let i = 0; i < 40; i++) if (await tryOut(s, "knut", k.sub.endpoint, { ...how, now: (t += 20_000) }) === "sent") sent++;
-  assert.equal(sent, 20, "twenty a day"); assert.equal(await tryOut(s, "knut", k.sub.endpoint, { ...how, now: now + 86_400_000 }), "sent");
+  await turnOff(s, is("knut"), k.sub.endpoint); await turnOn(s, is("knut"), { ...k.sub, hour: 8, zone: LA }, now + 6000); assert.equal(await tryOut(s, is("knut"), k.sub.endpoint, { ...how, now: now + 7000 }), "wait");
+  let sent = 1, t = now; for (let i = 0; i < 40; i++) if (await tryOut(s, is("knut"), k.sub.endpoint, { ...how, now: (t += 20_000) }) === "sent") sent++;
+  assert.equal(sent, 20, "twenty a day"); assert.equal(await tryOut(s, is("knut"), k.sub.endpoint, { ...how, now: now + 86_400_000 }), "sent");
 });
 
 test("what it says: the wind when there is a forecast, and never a score or a name", () => {
