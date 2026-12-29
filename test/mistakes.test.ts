@@ -61,3 +61,17 @@ test("lessons, the helmsman and old laps know nothing of this", async () => {
   for (const l of LESSONS) assert.equal(S.newBoat(makeLesson(l.key, G.spotFor)).risk, undefined);
   const b = S.sailBot(S.makeCourse("2027-01-05")); assert.equal(b.risk, undefined); assert.ok(b.done);
 });
+
+test("a lesson only asks for what's on the screen", async () => {
+  const { LESSONS, makeLesson } = await import("../game/lessons.js" as string), G = await import("../game/geo.js" as string);
+  // “real” means the day's own wind and other boats. A lesson brings its own boats, and only where it's about them.
+  for (const l of LESSONS) { const c = makeLesson(l.key, G.spotFor); assert.ok(!c.real, l.key); assert.equal(typeof c.aboard, "string", l.key); }
+  // In the first one the crew has the sheet: they haul in for a jibe, so nobody is told off for a rope that isn't there.
+  const c = makeLesson("steer", G.spotFor), b = S.newBoat(c), seen: string[] = []; c.marks = [{ x: 9000, z: 9000 }]; c.steps = null;
+  for (let i = 0; i < 40 / dt; i++) { S.step(b, c, { tiller: -0.7, sheet: 1 }, dt); seen.push(...b.events.splice(0)); }
+  assert.ok(b.jibes > 0); assert.equal(b.crashes, 0); assert.ok(!seen.includes("crash-jibe"), seen.join());
+  // And you have to steer to get anywhere: hands off, the boat sails past the first mark.
+  const first = makeLesson("steer", G.spotFor), idle = S.newBoat(first), m = first.marks[0]; let near = Infinity;
+  for (let i = 0; i < 60 / dt; i++) { S.step(idle, first, { tiller: 0, sheet: S.sheetFor(S.idealBoom(idle.a)) }, dt); near = Math.min(near, Math.hypot(m.x - idle.x, m.z - idle.z)); }
+  assert.ok(near > S.ROUND * 1.5, String(near));
+});

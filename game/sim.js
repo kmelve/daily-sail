@@ -272,7 +272,7 @@ export function step(b, course, { tiller = 0, sheet = 0.4, jib = null }, dt) {
         b.lastTurn = b.t
       }
     } else if (180 - Math.abs(twa) > 6) {
-      const slam = Math.abs(b.boom) > 42 && b.wind.speed > 5
+      const slam = Math.abs(b.boom) > 42 && b.wind.speed > 5 && !(course.shows && !course.shows.includes('sheet'))   // where the crew has the sheet, they haul in
       b.side = lee
       b.jibes++
       if (slam) { b.crashes++; b.v *= 0.4; b.events.push('crash-jibe'); if (b.risk) unready(b, true) } else b.events.push('jibe')

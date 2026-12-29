@@ -109,6 +109,7 @@ The first lessons have one sheet, and the jib follows the mainsail. “Trim two 
 
 ## Mistakes have consequences
 
+- A lesson talks only about what's on the screen. Where the crew has the sail, they haul in for a jibe, and no message or pelican blames you for it.
 - Only in Daily course and Realistic, and only while "Mistakes have consequences" is on. Lessons stay gentle. `risks()`, `unready()` and `trouble()` in `sim.js` hold all of it.
 - Always a sign first, in words, sound and color. Turning without a call lights up "Ready about?" while there's still time. The first missed call is a warning. Heel puts the rail in the water, with foam and noise, at least 3 seconds before the rudder lets go.
 - Always a way back. Someone in the water becomes the recovery from the lesson, and after two and a half minutes another boat picks them up. A keelboat always comes up again.
@@ -194,7 +195,7 @@ How a change goes live is in the README.
 
 ## Other boats
 
-- Only in Realistic, with a switch under Pause. Made-up boats (`traffic.js`) are always there, also offline. They keep the rules of the road, stay off land and look out for each other, and the same day gives everyone the same ones.
+- Only in Realistic, with a switch under Pause. A lesson shows only the boats it is about, so its course is never `real`. Made-up boats (`traffic.js`) are always there, also offline. They keep the rules of the road, stay off land and look out for each other, and the same day gives everyone the same ones.
 - What you hear is the rule and what to do about it, for the boat that matters most. Everyone has to avoid a collision, also the one with right of way.
 - Real boats show for right now only. The phone asks our own server, for a place rounded like the weather. The server asks Open Waters at most once in two minutes for one area, keeps the answer in memory and writes nothing down.
 - A real boat is a kind, a place to the nearest 50 meters, a way and a speed. Never a name, a number, a time or a track. Navy, police, rescue and boats that say nothing about themselves stay out.

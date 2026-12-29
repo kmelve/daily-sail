@@ -1002,7 +1002,7 @@ function finish() {
   if (lesson) {
     $('versus').hidden = true
     $('result').textContent = course.learned
-    $('line').textContent = `On the real boat: ${course.real}`
+    $('line').textContent = `On the real boat: ${course.aboard}`
     earn(save(`${today}-lesson-${course.key}-${who}`, { date: today, kind: 'lesson', who, lesson: course.key, ms }))
     const left = LESSONS.filter((l) => !doneLessons().has(l.key)).length, key = nextLesson(course.key)
     $('next').textContent = left || dueLessons().length ? `Next: ${lessonOf(key).title.toLowerCase()}` : 'Sail in realistic conditions'
