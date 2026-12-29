@@ -227,7 +227,7 @@ function renderPoints() {
     return el('label', {}, input, el('span', {}, el('b', { textContent: g.name }), el('small', { textContent: `${g.points} points, about ${g.min} minutes` })))
   }))
   renderWeek(list); renderRank(list)
-  $('pointsAll').replaceChildren(row('All together', others.length ? [`You ${t.all}`, ...others.map((m) => `${nameOf(m)} ${P.tally(list, m, today).all}`)].join(', ') : `${t.all}`), row('Days in a row', `${inARow()}`))
+  $('pointsAll').replaceChildren(row(others.length ? 'You, all together' : 'All together', `${t.all}`), ...others.map((m) => row(nameOf(m), `${P.tally(list, m, today).all}`)), row('Days in a row', `${inARow()}`))
 }
 // The week you share, or your own, and the friendly match where there are two of you.
 function renderWeek(list) {
