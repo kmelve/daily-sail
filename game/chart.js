@@ -1,7 +1,7 @@
 // The view from above, drawn like a nautical chart. The wind always comes from the
 // top, so the picture is the clock face from the course: no-sail zone at 12.
 import { colorsOf } from './colors.js'
-import { ROUND, PACE, REEF, bearingTo, clamp, overGround, jibAngle, jibAback } from './sim.js'
+import { ROUND, PACE, REEF, bearingTo, clamp, goalOf, overGround, jibAngle, jibAback } from './sim.js'
 const rad = Math.PI / 180, TAU = Math.PI * 2
 
 const hash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s) }
@@ -83,7 +83,7 @@ export function createChart(canvas) {
     fit()
     if (!w || !h) return
     const cx = insetLeft + (w - insetLeft) / 2, cy = insetTop + (h - insetTop - insetBottom) / 2
-    const mark = course.marks[b.next]
+    const mark = goalOf(b, course)
     const room = Math.max(58, Math.min((w - insetLeft) / 2, (h - insetTop - insetBottom) / 2) - 26)
     const far = mark ? Math.hypot(mark.x - b.x, mark.z - b.z) : 60
     const wish = clamp(room / Math.max(40, far), 0.75, 2.6)
@@ -154,7 +154,7 @@ export function createChart(canvas) {
     // The way still to go.
     g.setLineDash([3, 7]); g.strokeStyle = pal.wind; g.lineWidth = 1.5
     g.beginPath(); g.moveTo(cx, cy)
-    course.marks.slice(b.next).forEach((m) => g.lineTo(X(m.x), Y(m.z)))
+    if (b.risk?.rescue) { const p = goalOf(b, course); g.lineTo(X(p.x), Y(p.z)) } else course.marks.slice(b.next).forEach((m) => g.lineTo(X(m.x), Y(m.z)))
     g.stroke(); g.setLineDash([])
 
     const track = (points, colour, width) => {
@@ -254,6 +254,14 @@ export function createChart(canvas) {
   function boatShape(x, y, b, pal, clock, size) {
     hull(x, y, b.h, size, pal.hull, pal.ink)
     g.save(); g.translate(x, y); g.rotate(b.h * rad); g.scale(size, size)
+    // Rail in the water: white water along the low side.
+    const low = clamp((Math.abs(b.heel ?? 0) - 26) / 10, 0, 1)
+    if (low) {
+      const s = Math.sign(b.heel) || 1
+      g.strokeStyle = '#fff'; g.lineCap = 'round'
+      for (let i = 0; i < 9; i++) { const y = -17 + i * 5, out = 9 + 3 * Math.sin(clock * 9 + i * 2.1); g.globalAlpha = low * (0.55 + 0.4 * Math.sin(clock * 7 + i)); g.lineWidth = 2.4; g.beginPath(); g.moveTo(s * 9, y); g.lineTo(s * (9 + out * low * 0.6), y + 5); g.stroke() }
+      g.globalAlpha = 1; g.strokeStyle = pal.ink
+    }
     // Cockpit, then the tiller, then the sails on top.
     g.strokeStyle = pal.ink; g.lineWidth = 1; g.strokeRect(-4, 6, 8, 13)
     g.lineWidth = 2.4; g.beginPath(); g.moveTo(0, 24); g.lineTo(11 * Math.sin((b.tiller ?? 0) * 0.6), 24 - 11 * Math.cos((b.tiller ?? 0) * 0.6)); g.stroke()
@@ -305,7 +313,7 @@ export function drawDial(g, x, y, r, { boat: b, course, pal }, labels) {
   g.save(); g.rotate(from); g.fillStyle = pal.wind
   g.beginPath(); g.moveTo(0, -r + 13); g.lineTo(8, -r - 5); g.lineTo(2.4, -r - 5); g.lineTo(2.4, -r - 17); g.lineTo(-2.4, -r - 17); g.lineTo(-2.4, -r - 5); g.lineTo(-8, -r - 5); g.closePath(); g.fill()
   g.restore()
-  const mark = course.marks[b.next]
+  const mark = goalOf(b, course)
   if (mark) {
     g.save(); g.rotate(bearingTo(b, mark) * rad); g.fillStyle = pal.mark
     g.beginPath(); g.arc(0, -r, 6, 0, TAU); g.fill(); g.restore()
@@ -341,7 +349,7 @@ export function createDial(canvas) {
     g.globalAlpha = 1
     // The wind blows in from the edge.
     g.save(); g.rotate(from); g.fillStyle = pal.wind; g.beginPath(); g.moveTo(0, -R + 17 * k); g.lineTo(6.5 * k, -R + 1); g.lineTo(0, -R + 5 * k); g.lineTo(-6.5 * k, -R + 1); g.closePath(); g.fill(); g.restore()
-    const mark = s.course.marks[b.next]
+    const mark = goalOf(b, s.course)
     if (mark) { g.save(); g.rotate(bearingTo(b, mark) * rad); g.beginPath(); g.arc(0, -R + 4 * k, 4.6 * k, 0, TAU); g.fillStyle = pal.mark; g.fill(); g.strokeStyle = '#0b1a26'; g.lineWidth = 1.2 * k; g.stroke(); g.restore() }
     g.rotate(b.h * rad); g.scale(k, k)
     g.beginPath(); g.moveTo(0, -21); g.bezierCurveTo(8.5, -9, 8.5, 6, 5.5, 18); g.lineTo(-5.5, 18); g.bezierCurveTo(-8.5, 6, -8.5, -9, 0, -21); g.fillStyle = pal.hull; g.fill()

@@ -124,6 +124,8 @@ grid-template-areas:"bar bar bar" "task task task" "mini open dial" "tip tip she
 #acts small{font-weight:400;font-size:var(--t1);color:var(--dim)}
 #act[aria-pressed=true]{background:rgb(247 244 234/.94);color:#10293b}#act[aria-pressed=true] small{color:#3f5666}
 #call[data-on=asked]{border-color:var(--good)}
+/* Turning, and nobody has been told. */
+#call[data-on=warn]{background:var(--mark);border-color:#fff;color:#1d0d02}#call[data-on=warn] small{color:#3a1a04}
 #call[data-on=ready]{background:var(--good);border-color:var(--good);color:#07211a}#call[data-on=ready] small{color:#0d3a2c}
 #stage:not([data-first]) #acts button:not([data-on]) small{display:none}
 /* What a lesson doesn't use takes no room. */

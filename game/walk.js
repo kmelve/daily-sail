@@ -157,6 +157,8 @@ export async function walk({ only = '', n = Infinity } = {}) {
       }
       for (const tip of say.tips) { $('coach').textContent = tip; $('coach').className = ''; await at(`On the water, ${key}, a tip`, $('hud')) }
     }
+    // What goes wrong, and what it says then.
+    for (const view of ['chart', 'water']) for (const say of t.mistakes()) { stage.dataset.view = view; say.go(); await at(`On the water, ${say.name}, ${view}`, $('hud')) }
     t.state('paused'); await at('Paused', stage); await openAll('Paused', $('paused'))
   }
   if (wants('done')) for (const [key, count] of t.asks) for (let q = 0; q < count; q++) {

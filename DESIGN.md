@@ -55,6 +55,15 @@ If a control changes the boat, the picture changes with it: in 3D (`rigOf` in `d
 
 The first lessons have one sheet, and the jib follows the mainsail. “Trim two sails” gives the jib a sheet of its own, and “Trim both sails” under Pause does the same for Daily course and Realistic. It's off until someone picks it. There's still one rope on the screen: the switch above it says which sail it moves, and a thin line shows where the other one stands. Two sails that are both right are as fast as one sheet, so times compare. A lap with both sails is marked in the log.
 
+## Mistakes have consequences
+
+- Only in Daily course and Realistic, and only while "Mistakes have consequences" is on. Lessons stay gentle. `risks()`, `unready()` and `trouble()` in `sim.js` hold all of it.
+- Always a sign first, in words, sound and color. Turning without a call lights up "Ready about?" while there's still time. The first missed call is a warning. Heel puts the rail in the water, with foam and noise, at least 3 seconds before the rudder lets go.
+- Always a way back. Someone in the water becomes the recovery from the lesson, and after two and a half minutes another boat picks them up. A keelboat always comes up again.
+- The date throws the dice, so both sailors face the same luck on the same day.
+- Serious, never graphic. The person floats and waves. Nobody is shown hurt.
+- What's true: tacks and jibes play a part in 30% of keelboat injuries ([a survey of 1,860 sailors](https://journals.sagepub.com/doi/full/10.1016/j.wem.2010.06.006)), and too much heel makes the rudder lose its grip, so the boat turns into the wind ([Practical Boat Owner](https://www.pbo.co.uk/seamanship/broaching-on-a-boat-and-how-to-prevent-it-87340)). How often it happens here is made up, and the page says so.
+
 ## Every action has a key
 
 - What you use often has a letter, set as `data-press` on the element. Everything else you can see gets a number, in the order it stands (`game/keys.js`). So a new button has a key from the start, and it gets a letter only if people will use it a lot.

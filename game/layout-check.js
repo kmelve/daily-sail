@@ -4,7 +4,7 @@
 const PANELS = ['bar', 'task', 'mini', 'dial', 'note', 'coach', 'tiller', 'sheet', 'which', 'call', 'act', 'flash']
 const TEXT = ['leg', 'clock', 'speed', 'how2', 'taskText', 'note', 'coach', 'helmName', 'helmHint', 'callWord', 'callWhy', 'actWord', 'actWhy', 'whichMain', 'whichJib', 'view', 'look', 'pause']
 const LONG = {
-  task: 'Man overboard! Shout, throw something that floats, and sail away on a beam reach.',
+  task: 'Man overboard! Shout, throw something that floats, and come back to stop beside them, under 1 knot.',
   coach: 'Too close to the wind. Bear away until the sail stops flapping, then hold it there.',
   note: 'The 3D view stopped, so you’re back on the chart.',
   error: 'The 3D view didn’t start: this phone’s browser has no WebGL 2. You’re back on the chart.',
@@ -16,7 +16,7 @@ export function states() {
     ['lesson with the jib', 'call sheet jib', false, true, ['Leave the jib', 'Keep it cleated in the tack']], ['daily course', 'call sheet', false, false],
     ['today’s real wind', 'call sheet reef', false, false, ['Reefed', 'Make the mainsail smaller']],
     ['lesson with two sheets', 'call sheet both', false, true], ['daily course, both sails', 'call sheet both', false, false], ['today’s real wind, both sails', 'call sheet reef both', false, false, ['Reefed', 'Make the mainsail smaller']],
-  ]) for (const words of ['none', 'coach', 'note', 'both', 'error']) for (const call of ['', 'asked', 'ready']) {
+  ]) for (const words of ['none', 'coach', 'note', 'both', 'error']) for (const call of ['', 'asked', 'ready', 'warn']) {
     if (call && (!shows.includes('call') || words === 'none' || words === 'error')) continue
     out.push({ name: `${name}, ${view}, ${words}${call ? ', ' + call : ''}`, view, shows, first, task, act, words, call })
   }
