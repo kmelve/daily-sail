@@ -70,7 +70,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {} }
       const s = Math.sin(h * rad), c = Math.cos(h * rad), ch = Math.cos(heel), sh = Math.sin(heel)
       for (const { color, at } of list) {
         const side = at[0] * ch + at[1] * sh, px = x + side * c + at[2] * s, pz = z - side * s + at[2] * c, far = Math.hypot(px - cx, pz - cz)
-        out.push({ at: [px, y + at[1] * ch - at[0] * sh, pz], color: LINEAR[color], size: Math.max(0.09, far * 0.0048) })
+        out.push({ at: [px, y + at[1] * ch - at[0] * sh, pz], color: LINEAR[color], size: Math.max(0.1, far * 0.0065) })
       }
     }
     const seen = (x, z) => Math.atan2(cx - x, cz - z) / rad

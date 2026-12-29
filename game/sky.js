@@ -34,8 +34,8 @@ export function crossing(t, lat, lon, height = SET) {
 const RED = '#ff3b30', GREEN = '#24e06a', WHITE = '#fff3d6'
 // Where they sit, in metres: to starboard, up, forward.
 const LAMPS = {
-  sloop: { red: [-0.35, 1.55, 3.9], green: [0.35, 1.55, 3.9], stern: [0, 1.75, -4.3] },
-  motor: { red: [-0.35, 1.55, 3.9], green: [0.35, 1.55, 3.9], stern: [0, 1.75, -4.3], mast: [[0, 7.2, 1]] },
+  sloop: { red: [-0.35, 1.55, 3.9], green: [0.35, 1.55, 3.9], stern: [0, 1.1, -4.7] },
+  motor: { red: [-0.35, 1.55, 3.9], green: [0.35, 1.55, 3.9], stern: [0, 1.1, -4.7], mast: [[0, 7.2, 1]] },
   ship: { red: [-12.5, 21, -64], green: [12.5, 21, -64], stern: [0, 12, -91], mast: [[0, 24, 76], [0, 36, -70]] },
 }
 /** The lights a boat shows to someone at a point, as { color, at }. toward: from the boat to that point, both in degrees. */

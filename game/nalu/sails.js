@@ -147,6 +147,7 @@ export function cargoShip() {
   const box = (x0, x1, y0, y1, z0, z1, colour) => mesh.box([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [x1 - x0, y1 - y0, z1 - z0], colour)
   box(-14, 14, -2, 10.4, -90.5, -89.9, hullPaint)
   box(-12, 12, 10.4, 30, -80, -66, house)
+  mesh.tube([0, 10, 76], [0, 24, 76], 0.35, metal); mesh.tube([0, 30, -70], [0, 36, -70], 0.35, metal)
   const paint = [[0.62, 0.22, 0.14, 6], [0.2, 0.34, 0.5, 6], [0.7, 0.66, 0.55, 6], [0.25, 0.42, 0.33, 6]]
   for (let i = 0; i < 7; i++) box(-12, 12, 10.4, 16 + 5 * ((i * 5) % 3), -60 + i * 18, -45 + i * 18, paint[i % 4])
   return mesh
