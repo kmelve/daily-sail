@@ -200,6 +200,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     t.state('menu')
   }
   if (wants('page')) {
+    t.fresh(); await at('The very first time', stage); await edge('The very first time', $('menu')); if (visible($('modes')) || !visible($('start')) || !visible($('showAll'))) bad.add('The very first time: more or less than one lesson and one button'); $('showAll').click(); if (!visible($('modes'))) bad.add('Show me everything: shows nothing')
     await openAll('Page', document.querySelector('main'))
     $('silentRow').click(); await at('Sound in Silent Mode, switched'); $('silentRow').click()
     $('soundRow').click(); await at('Sound, switched'); $('soundRow').click()
