@@ -4,6 +4,7 @@ import { compassWord, clearance, blocked, spotFor } from './geo.js'
 import { seeded, clamp } from './sim.js'
 import { seaFor, SEA, heightWord } from './sea.js'
 import { sunAt, SET } from './sky.js'
+import { worldSpot, fetchTo } from './world.js'
 
 export const RICHMOND = '337216'      // AccuWeather's number for Richmond, CA
 export const KNOT = 1.15078           // miles per hour in a knot
@@ -38,6 +39,24 @@ export function water(t) {
   return { v, slack, way: v > 0 ? 'flood' : 'ebb', to: v > 0 ? T.FLOOD : T.EBB, height: T.height(t), tide, slackAt: T.nextSlack(t), peak: T.nextPeak(t) }
 }
 
+/* Water anywhere else: the sea level and the current by the hour, from a model of the sea. */
+const between = (list, t) => { let i = list.findIndex((p) => p.t > t); if (i < 0) i = list.length - 1; i = Math.max(1, i); return [list[i - 1], list[i], clamp((t - list[i - 1].t) / (list[i].t - list[i - 1].t || 1), 0, 1), list[i - 2] ?? list[i - 1], list[i + 1] ?? list[i]] }
+export function levelAt(list, t) {
+  const [a, b, k, before, after] = between(list, t), p = a.m, q = b.m, m0 = (q - before.m) / 2, m1 = (after.m - p) / 2, k2 = k * k, k3 = k2 * k
+  return (2 * k3 - 3 * k2 + 1) * p + (k3 - 2 * k2 + k) * m0 + (3 * k2 - 2 * k3) * q + (k3 - k2) * m1
+}
+export function nextTurn(list, from) {
+  const step = 6e5; let a = levelAt(list, from - step), b = levelAt(list, from)
+  for (let t = from; t < Math.min(from + 14 * HOUR, list.at(-1).t - HOUR); t += step) { const c = levelAt(list, t + step), kind = b > a && b >= c ? 'high' : b < a && b <= c ? 'low' : ''; if (kind) return { t, v: b, kind }; a = b; b = c }
+  return null
+}
+export function waterThere(f, t) {
+  const c = f?.current && between(f.current, t), rad = Math.PI / 180
+  const e = c ? (c[0].kn * Math.sin(c[0].to * rad)) * (1 - c[2]) + c[1].kn * Math.sin(c[1].to * rad) * c[2] : 0, n = c ? (c[0].kn * Math.cos(c[0].to * rad)) * (1 - c[2]) + c[1].kn * Math.cos(c[1].to * rad) * c[2] : 0
+  const v = Math.hypot(e, n)
+  return { there: true, v, slack: v < 0.15, known: !!c, to: ((Math.atan2(e, n) / rad) + 360) % 360, height: f?.level ? levelAt(f.level, t) : null, tide: f?.level ? nextTurn(f.level, t) : null, peak: null }
+}
+
 // The current as the boat meets it: across the wind, and up into it. Knots.
 export const setOf = (w, from) => { const a = (w.to - from) * Math.PI / 180, v = Math.abs(w.v); return [Math.sin(a) * v, Math.cos(a) * v] }
 
@@ -46,14 +65,13 @@ export const isDark = (t, lat = 37.907, lon = -122.363) => sunAt(t, lat, lon).he
 
 const WIND = /wind|gale|small craft|storm|thunder|hurricane|tornado|marine/i
 // Would a careful skipper take two new sailors out in this?
-export function judge(h, w, alerts) {
+export function judge(h, w, alerts, sea = seaFor(h.kn, h.from, setOf(w, h.from)), at = undefined) {
   const on = alerts.filter((a) => a.start < h.t + HOUR && a.end > h.t), stop = on.find((a) => WIND.test(a.name))
-  const sea = seaFor(h.kn, h.from, setOf(w, h.from))
   if (stop) return { go: false, why: `There’s a ${stop.name.toLowerCase()} out.` }
   if (h.kn > 15) return { go: false, why: `${h.kn} knots is too much for now. Until you have more experience, stay ashore above 15.` }
   if (h.gust > 20) return { go: false, why: `The wind is fine at ${h.kn} knots, but gusts to ${h.gust} aren’t. It’s the gusts that knock you over.` }
-  if (h.miles != null && h.miles < 2) return { go: false, why: `You’d see less than ${Math.max(1, Math.ceil(h.miles))} ${h.miles <= 1 ? 'mile' : 'miles'}, next to a ship channel.` }
-  if (h.dark || isDark(h.t)) return { go: false, why: 'It’s dark at that hour. Leave night sailing for later.' }
+  if (h.miles != null && h.miles < 2) return { go: false, why: `You’d see less than ${Math.max(1, Math.ceil(h.miles))} ${h.miles <= 1 ? 'mile' : 'miles'}${at ? '' : ', next to a ship channel'}.` }
+  if (h.dark || isDark(h.t, at?.lat, at?.lon)) return { go: false, why: 'It’s dark at that hour. Leave night sailing for later.' }
   if (h.kn < 4) return { go: false, why: `${h.kn} knots will hardly move you, and the current would decide where you go.` }
   if (sea.rough > 2) return { go: false, why: `The wind alone would be fine, but it blows against the current and the waves stand up. Wait for the current to turn.` }
   if (h.kn > 12) return { go: true, why: `Lively, with ${h.kn} knots. Reef before you leave, and turn back if you see whitecaps.` }
@@ -62,12 +80,14 @@ export function judge(h, w, alerts) {
 }
 
 // A lap of every point of sail in this wind and this current.
-export function makeReal(h, date) {
-  const w = water(h.t), r = seeded(date + 'real'), flip = r() < 0.5 ? -1 : 1, bend = r()
-  const spot = spotFor('open', h.from), kn = clamp(h.kn, 3, TOP), puffs = clamp(h.gust - h.kn, 0, 9)
-  const set = setOf(w, h.from)
+// there: a place somewhere else, { world, f, name }.
+export function makeReal(h, date, there = null) {
+  const w = there ? waterThere(there.f, h.t) : water(h.t), r = seeded(date + 'real'), flip = r() < 0.5 ? -1 : 1, bend = r()
+  const spot = there ? worldSpot(there.world, h.from) : spotFor('open', h.from), kn = clamp(h.kn, 3, TOP), puffs = clamp(h.gust - h.kn, 0, 9)
+  // Nobody has the depth everywhere, so elsewhere the sea counts as 20 metres deep.
+  const set = setOf(w, h.from), open = there ? { metres: fetchTo(there.world.rings, there.world.at, h.from), depth: 20 } : null
   return {
-    date, key: 'real', real: true, title: 'Real conditions', goal: 'Every point of sail, in this wind and this current.', wager: null, from: h.from, spot, water: w, hour: h, sea: seaFor(kn, h.from, set),
+    date, key: 'real', real: true, title: 'Real conditions', goal: 'Every point of sail, in this wind and this current.', wager: null, from: h.from, spot, water: w, hour: h, sea: seaFor(kn, h.from, set, open), there,
     start: { x: 0, z: 0, h: 60 * flip, stopped: false }, marks: [[10 * flip, 170 + 25 * bend], [160 * flip, 85], [10 * flip, -20]].map(([x, z]) => ({ x, z })),
     wind: { speed: kn, shift: 6, gust: 0.07, a: r() * 6, b: r() * 6, puff: puffs > 2 ? { first: 9 + 5 * r(), every: 17, length: 6, add: puffs } : null },
     shifty: false, blind: false, strong: true, reefed: kn > 13, capped: h.kn > TOP,
@@ -77,5 +97,5 @@ export function makeReal(h, date) {
 }
 export const wayWord = (w) => w.slack ? 'slack' : w.way === 'flood' ? 'flooding' : 'ebbing'
 // The waves in words, for the page.
-export const seaWord = (s) => s.rough === 0 && s.H < 0.09 ? `${SEA[0]}.` : `${SEA[s.rough]}, about ${heightWord(s.H)} high and ${s.T.toFixed(1)} seconds apart.${s.against && s.rough > 1 ? ' Steep, because the wind blows against the current.' : s.against ? ' A little steeper than usual, because the wind blows against the current.' : ''}`
+export const seaWord = (s, metric = false) => s.rough === 0 && s.H < 0.09 ? `${SEA[0]}.` : `${SEA[s.rough]}, about ${heightWord(s.H, metric)} high and ${s.T.toFixed(1)} seconds apart.${s.against && s.rough > 1 ? ' Steep, because the wind blows against the current.' : s.against ? ' A little steeper than usual, because the wind blows against the current.' : ''}`
 export const windWord = (h) => `${h.kn} knots from the ${compassWord(h.from)}`

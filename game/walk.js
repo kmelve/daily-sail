@@ -136,6 +136,12 @@ export async function walk({ only = '', n = Infinity } = {}) {
     $('soundRow').click(); await at('Sound, switched'); $('soundRow').click()
     const remind = $('remind')
     if (remind) { remind.open = true; for (const state of window.dailySail.remind.every()) await at(`Daily reminder, ${state}`, remind); remind.open = false }
+    if (window.dailySail) {   // somewhere else than Richmond
+      for (const [name, sea] of [['Bilbao', true], ['Llanfairpwllgwyngyll', false]]) { await t.there(name, sea); await at(`Realistic in ${name}`); $('more').open = true; await at(`Realistic in ${name}, more`); $('more').open = false; for (const view of ['chart', 'water']) { t.sail('real'); stage.dataset.view = view; await at(`On the water in ${name}, ${view}`, $('hud')) } t.state('menu') }
+      t.where(); await at('Where to sail', $('where')); $('where').close()
+      t.where([['Santa Cruz de la Sierra del Mar', 'Comunidad Autónoma de Canarias, Spain'], ['Bergen', 'Vestland, Norway'], ['A', '']].map(([name, where]) => ({ name, where, lat: 0, lon: 0 })))
+      $('whereSay').textContent = 'There’s no sea with room to sail near Santa Cruz de la Sierra del Mar. Try a town by the coast.'; await at('Where to sail, places found', $('where')); $('whereSay').textContent = ''; $('where').close(); t.home()
+    }
     const box = $('crewBox'), boxes = ['crew', 'install', 'crewIs'].map($).filter(Boolean), were = boxes.map((b) => b.hidden)
     if (box) {
       $('crewOpen').click(); await at('Sign in', box)

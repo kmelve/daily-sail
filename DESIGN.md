@@ -72,6 +72,14 @@ The first lessons have one sheet, and the jib follows the mainsail. “Trim two 
 - Boats show lights from sunset to sunrise, by [rules 20 to 25](https://navcen.uscg.gov/navigation-rules-amalgamated): `lightsOf()` gives the ones you'd see from where you are, and both pictures use the same sectors. The mark you sail for flashes.
 - "Leave night sailing for later" is advice about the real boat. It never stops a sail here.
 
+## Sail anywhere
+
+- Only Realistic moves. Daily course and the lessons stay in Richmond, so laps compare.
+- The phone does the geography: it fetches one piece of `shore/` (a 5 by 5 degree square), finds the nearest water with room (`world.js`), and turns it the way `spotFor()` does for Richmond. Anything that draws or steers by the shore handles both, by `spot.world`.
+- Never make up a shore, a depth or a hill. What we don't know is left out, and the page says so.
+- A position leaves the phone rounded to a tenth of a degree, in the body of a request, and only for the weather. It's never in an address, a log line, an error or the shared log. `test/places.test.ts` watches this.
+- Place names, weather and shore each have a credit in the "Where do you want to sail?" window.
+
 ## Every action has a key
 
 - What you use often has a letter, set as `data-press` on the element. Everything else you can see gets a number, in the order it stands (`game/keys.js`). So a new button has a key from the start, and it gets a letter only if people will use it a lot.

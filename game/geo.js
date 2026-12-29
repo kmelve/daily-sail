@@ -1,3 +1,4 @@
+import { inside as inRings } from './world.js'
 // The water off Richmond, California, where the keelboat course sails.
 // Metres east and north of a point off Brickyard Cove. The shore was traced by eye from
 // the shape on the nautical chart, good to about 50 metres. Not for navigation.
@@ -29,6 +30,7 @@ const SPOTS = {
   channel: ['at the ship channel off Ferry Point', [233, 452]], open: ['off Point Richmond', [392, 338]],
 }
 const rad = Math.PI / 180
+export const TRADEWINDS = { lat: 37.907, lon: -122.363, zone: 'America/Los_Angeles' }
 
 // Turn the map so the wind comes from the top, as on the clock face.
 export function spotFor(key, windFrom) {
@@ -58,8 +60,8 @@ function nearLine(p, x, z) {
   }
   return best
 }
-export const blocked = (s, x, z) => inside(s.mainland, x, z) || inside(s.brooks, x, z) || inside(s.flats, x, z) || nearLine(s.wall, x, z) < 8 || nearLine(s.pier, x, z) < 14
-export const clearance = (s, x, z) => blocked(s, x, z) ? 0 : Math.min(nearLine(s.shore, x, z), nearLine(s.wall, x, z), nearLine(s.pier, x, z))
+export const blocked = (s, x, z) => s.world ? inRings(s.near, x, z) : inside(s.mainland, x, z) || inside(s.brooks, x, z) || inside(s.flats, x, z) || nearLine(s.wall, x, z) < 8 || nearLine(s.pier, x, z) < 14
+export const clearance = (s, x, z) => blocked(s, x, z) ? 0 : s.world ? Math.min(4000, ...s.nearShores.map((l) => nearLine(l, x, z))) : Math.min(nearLine(s.shore, x, z), nearLine(s.wall, x, z), nearLine(s.pier, x, z))
 
 const POINTS = ['north', 'north-northeast', 'northeast', 'east-northeast', 'east', 'east-southeast', 'southeast', 'south-southeast', 'south', 'south-southwest', 'southwest', 'west-southwest', 'west', 'west-northwest', 'northwest', 'north-northwest']
 export const compassWord = (d) => POINTS[Math.round((((d % 360) + 360) % 360) / 22.5) % 16]

@@ -1,5 +1,6 @@
 import { defineChannel, GET, POST } from "eve/channels";
 import { originOf } from "../lib/config";
+import { away, find, placeOf } from "../lib/places";
 import { newCode, phoneCookie, phonePerson, ready, useCode } from "../lib/crew";
 import { caller, limiter, type Limit } from "../lib/limit";
 import { since, write } from "../lib/log";
@@ -68,6 +69,16 @@ export default defineChannel({
     })),
     // The free forecast is for anyone who opens the game. Vercel keeps the answer for five minutes, so most calls never get here.
     GET("/api/wind", guard("wind", async (r) => json(await wind(store(), phonePerson(r, originOf(r)) ? "game" : "open"), 200, process.env.ACCUWEATHER_API_KEY ? {} : { "vercel-cdn-cache-control": "public, s-maxage=300" }))),
+    // Weather for a place anywhere, and places by name. Sent in the body and not in the address, so a place never lands in a log.
+    POST("/api/place", guard("place", async (r) => {
+      if (!ours(r)) return json({ error: "forbidden" }, 403);
+      const at = placeOf(await body(r, 200)); if (!at) return json({ error: "bad_request" }, 400);
+      const f = await away(store(), at); return f ? json(f) : json({ error: "busy" }, 429, { "retry-after": "1800" });
+    })),
+    POST("/api/find", guard("place", async (r) => {
+      if (!ours(r)) return json({ error: "forbidden" }, 403);
+      const list = await find((await body(r, 400))?.name); return list ? json({ places: list }) : json({ error: "bad_request" }, 400);
+    })),
     GET("/.well-known/oauth-authorization-server", async (r) => metadata(originOf(r))),
     POST("/oauth/register", guard("claude", (r) => register(r))),
     GET("/oauth/authorize", guard("claude", (r) => authorize(r, originOf(r), store()))),
