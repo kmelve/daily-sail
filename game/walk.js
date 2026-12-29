@@ -220,6 +220,9 @@ export async function walk({ only = '', n = Infinity } = {}) {
     for (const { key, name, item, go } of t.games()) for (const [k, wrong] of [['wrong', true], ['right', false]]) {
       go(); const where = `${key}, ${name}`; await rest(20); await at(where, box)
       saw.questions++; if (wrong) saw.wrong++
+      // A tap lights up the part it hit, there and nowhere else.
+      const miss = wrong && t.miss(item)
+      if (miss) { const r = miss.lit[0]?.getBoundingClientRect(), [x, y] = miss.at; if (!r || x < r.left - 6 || x > r.right + 6 || y < r.top - 6 || y > r.bottom + 6) bad.add(`${where}: a tap on the ${miss.name} lights up somewhere else`); if (!miss.says.includes(miss.name)) bad.add(`${where}: a tap on the ${miss.name} gets “${miss.says}”`) }
       if (!t.answer(item, wrong)) { bad.add(`${where}: can’t be answered`); continue }
       await rest(); await at(`${where}, ${k}`, box)
       const next = box.querySelector('#playKeys .main'); if (!next) { bad.add(`${where}: no way on`); continue }
