@@ -1,6 +1,7 @@
 import { defineChannel, GET, POST } from "eve/channels";
 import { appOrigin, originOf } from "../lib/config";
 import { around } from "../lib/boats";
+import { harborAt, harborOf, harborsNear } from "../lib/harbors";
 import { away, find, placeOf } from "../lib/places";
 import { newCode, phoneCookie, phonePerson, ready, useCode } from "../lib/crew";
 import { caller, limiter, type Limit } from "../lib/limit";
@@ -85,6 +86,12 @@ export default defineChannel({
       if (!ours(r)) return json({ error: "forbidden" }, 403);
       const at = placeOf(await body(r, 200)); if (!at) return json({ error: "bad_request" }, 400);
       const a = await around(at, appOrigin()); return a ? json(a) : json({ error: "busy" }, 429, { "retry-after": "60" });
+    })),
+    // Harbors near a rounded place, and one of them up close.
+    POST("/api/harbors", guard("place", async (r) => {
+      if (!ours(r)) return json({ error: "forbidden" }, 403);
+      const b = await body(r, 200), one = b?.close === true ? harborOf(b) : null, near = one ? null : placeOf(b); if (!one && !near) return json({ error: "bad_request" }, 400);
+      const a = one ? await harborAt(one, appOrigin()) : await harborsNear(near!, appOrigin()); return a ? json(one ? a : { harbors: a }) : json({ error: "busy" }, 429, { "retry-after": "60" });
     })),
     GET("/.well-known/oauth-authorization-server", async (r) => metadata(originOf(r))),
     POST("/oauth/register", guard("claude", (r) => register(r))),
