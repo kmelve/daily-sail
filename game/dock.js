@@ -61,6 +61,12 @@ export function touch(b, course, dt) {
     }
     felt = true
   }
+  // Within reach of the berth and nearly still: a boat hook does the rest.
+  if (!felt && course.berth && Math.abs(b.v) < 1 && Math.hypot(course.berth.x - b.x, course.berth.z - b.z) < 9) {
+    const off = turned(course.berth.h - b.h); let w = null
+    for (const s of at.near(b.x, b.z)) { const g = gapTo(s, b.x, b.z); if (s.kind !== 'rock' && s.kind !== 'quay' && Math.abs(Math.sin(course.berth.h * rad) * s.dx + Math.cos(course.berth.h * rad) * s.dz) > 0.98 && g.gap < 4.2 && (!w || g.gap < w.gap)) w = g }
+    if (w && Math.abs(off) < 60) { b.h = turned(b.h + clamp(off, -12 * dt, 12 * dt)); if (w.gap > 1.4) { b.x -= w.nx * 0.35 * dt; b.z -= w.nz * 0.35 * dt } }
+  }
   // Alongside: the middle and both ends close to one dock, and hardly moving.
   const sin = Math.sin(b.h * rad), cos = Math.cos(b.h * rad)
   for (const w of at.near(b.x, b.z)) {
