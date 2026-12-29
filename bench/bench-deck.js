@@ -4,13 +4,13 @@ export async function createDeck(canvas) {
   await new Promise((r) => setTimeout(r, 400))
   const g = canvas.getContext('2d')
   return {
-    helm: false, restart() {}, settle() {}, dispose() {}, pace: () => true, due: () => true,
+    helm: false, look: { yaw: 0, pitch: 0 }, restart() {}, settle() {}, dispose() {}, pace: () => true, due: () => true,
     async tune(view) { this.draw(view()) },
     draw({ boat, insetTop = 0, insetBottom = 0 }) {
       const w = canvas.clientWidth, h = canvas.clientHeight, y = (insetTop + h - insetBottom) / 2
       canvas.width = w; canvas.height = h
       g.fillStyle = '#8fb3cf'; g.fillRect(0, 0, w, h); g.fillStyle = '#12506b'; g.fillRect(0, h * 0.35, w, h)
-      g.translate(w / 2, y); g.rotate(boat.h * Math.PI / 180); g.fillStyle = '#fffaf0'; g.beginPath(); g.moveTo(0, -40); g.lineTo(16, 34); g.lineTo(-16, 34); g.fill()
+      g.translate(w / 2 - this.look.yaw * w / 90, y); g.rotate(boat.h * Math.PI / 180); g.fillStyle = '#fffaf0'; g.beginPath(); g.moveTo(0, -40); g.lineTo(16, 34); g.lineTo(-16, 34); g.fill()
     },
     blank: () => !canvas.clientWidth || !canvas.clientHeight || getComputedStyle(canvas).visibility !== 'visible' ? 'the picture has no room on the page' : '',
     stats: () => ({ lines: canvas.height, screen: canvas.height, fps: 60, mean: 16, tuned: null, steps: [] }),

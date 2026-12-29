@@ -34,6 +34,7 @@ a{color:inherit;text-underline-offset:3px}
 
 #stage{position:relative;height:max(600px,88vh);height:max(600px,88svh);overflow:hidden;overflow:clip;background:var(--water);color:var(--ink);isolation:isolate}
 #stage[data-state=race],#stage[data-state=paused]{position:fixed;inset:0;height:auto;z-index:20}
+#stage[data-state=race][data-view=water]{cursor:grab}#stage[data-looking]{cursor:grabbing!important}
 #stage,#stage *,#play,#play *,#book *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 #stage input,#stage select{-webkit-user-select:auto;user-select:auto}
 #stage[data-state=race],#stage[data-state=race] *{touch-action:none}
