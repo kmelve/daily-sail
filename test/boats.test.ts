@@ -1,0 +1,54 @@
+// Other boats: the made-up ones keep the rules, and the real ones say no more than they should.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import * as S from "../game/sim.js";
+import * as T from "../game/traffic.js";
+import * as C from "../game/conditions.js";
+import { blocked } from "../game/geo.js";
+import { ASKS, around, fromOpenWaters } from "../agent/lib/boats";
+
+const me = { kind: "sloop", x: 0, z: 0, h: 45, v: 5 }, boat = (more: object) => ({ kind: "sloop", x: 60, z: 60, h: -45, v: 5, ...more });
+test("who gives way follows the rules of the road", () => {
+  // The wind comes from the top. Heading 45 the wind is on the port side, heading -45 on the starboard side.
+  assert.equal(T.duty(me, boat({}))[0], "you", "port tack gives way"); assert.equal(T.duty({ ...me, h: -45 }, boat({ h: 45, x: -60 }))[0], "them", "starboard tack holds on");
+  assert.equal(T.duty(me, boat({ kind: "motor", h: -90 }))[0], "them", "an engine gives way to sail"); assert.equal(T.duty(me, boat({ kind: "ship" }))[0], "you"); assert.equal(T.duty(me, boat({ kind: "ferry" }))[0], "you");
+  assert.match(T.duty({ ...me, v: 7 }, boat({ kind: "motor", x: 40, z: 40, h: 45, v: 3 }))[1], /catching up, so you give way/); assert.match(T.duty(me, boat({ kind: "motor", x: 0, z: 0, h: -90, real: true }))[1], /real boat/);
+});
+test("made-up boats stay off land and out of each other's way, for thirty laps", () => {
+  let land = 0, close = 0, bumps = 0, done = 0;
+  for (let k = 0; k < 30; k++) {
+    const date = `2027-05-${String(k % 28 + 1).padStart(2, "0")}${k > 27 ? "b" : ""}`, c: any = C.makeReal({ t: Date.UTC(2027, 4, 5, 20), kn: 7 + k % 8, gust: 9 + k % 8, from: [200, 250, 310, 20][k % 4] } as any, date); c.blocked = (x: number, z: number) => blocked(c.spot, x, z);
+    const b: any = S.newBoat(c), helm = S.autopilot(); b.traffic = T.makeTraffic(c, date); b.others = b.traffic.others; const hit = new Set<string>();
+    for (let i = 0; !b.done && b.t < 500; i++) {
+      T.think(b, c, 1 / 30); S.step(b, c, helm(b, c, 1 / 30), 1 / 30); b.events.length = 0; if (i % 10) continue;
+      b.others.forEach((o: any, p: number) => { if (blocked(c.spot, o.x, o.z)) land++; b.others.forEach((q: any, r: number) => { if (r > p && Math.hypot(o.x - q.x, o.z - q.z) < 9) hit.add(`${p}-${r}`); }); });
+    }
+    close += hit.size; bumps += b.traffic.close; done += +b.done;
+  }
+  assert.equal(done, 30); assert.equal(land, 0); assert.ok(close <= 1, `${close} times two of them came within a boat's length`);
+  assert.ok(bumps <= 6, `our own helmsman, who never looks, touched ${bumps}`);
+});
+test("the same day gives everyone the same boats", () => {
+  const c = () => C.makeReal({ t: Date.UTC(2027, 4, 5, 20), kn: 10, gust: 12, from: 250 } as any, "2027-05-05"), pos = (t: any) => t.others.map((o: any) => [o.kind, o.x, o.z]);
+  assert.deepEqual(pos(T.makeTraffic(c(), "2027-05-05")), pos(T.makeTraffic(c(), "2027-05-05"))); assert.notDeepEqual(pos(T.makeTraffic(c(), "2027-05-05")), pos(T.makeTraffic(c(), "2027-05-06")));
+});
+
+const NOW = Date.UTC(2026, 11, 29, 2), at = { lat: 37.9, lon: -122.4 };
+const ship = (more: object = {}, where = [-122.41, 37.91]) => ({ type: "Feature", geometry: { type: "Point", coordinates: where }, properties: { mmsi: 366999999, name: "SOMEBODY'S BOAT", callsign: "WDX1234", imo: 9999999, destination: "HOME", type: 70, length: 180, sog: 10.3, cog: 121, heading: 120, position_at: new Date(NOW - 60_000).toISOString(), source: "aishub", ...more } });
+const read = (...f: object[]) => fromOpenWaters({ features: f }, at, NOW);
+test("a real boat is a kind, a rounded place, a way and a speed, and never a name or a number", () => {
+  const { boats, from } = read(ship()); assert.deepEqual(from, ["aishub"]); assert.deepEqual(Object.keys(boats[0]).sort(), ["e", "h", "kind", "n", "v", "word"]);
+  assert.equal(boats[0].word, "Cargo ship"); assert.equal(Math.abs(boats[0].e % 50), 0); assert.equal(Math.abs(boats[0].n % 50), 0); assert.equal(Math.abs(boats[0].h % 5), 0); assert.doesNotMatch(JSON.stringify(boats), /SOMEBODY|366999999|WDX|HOME|9999999|2026/);
+});
+test("what shouldn't be shown stays out", () => {
+  for (const [why, f] of Object.entries({ navy: ship({ type: 35 }), police: ship({ type: 55 }), rescue: ship({ type: 51 }), "says nothing": ship({ type: 0 }), "unknown source": ship({ source: "someone-new" }), old: ship({ position_at: new Date(NOW - 20 * 60_000).toISOString() }), "from the future": ship({ position_at: new Date(NOW + 9 * 60_000).toISOString() }), far: ship({}, [-121.9, 37.9]), "small, at its dock": ship({ sog: 0, length: 12, type: 37 }), nonsense: { type: "Feature" } })) assert.equal(read(f).boats.length, 0, why);
+  assert.equal(read(ship({ sog: 0 })).boats[0].v, 0, "a big one at anchor counts"); assert.equal(read(...Array.from({ length: 90 }, () => ship())).boats.length, 40);
+  for (const odd of [null, {}, { features: "x" }, { features: [null, 3] }]) assert.deepEqual(fromOpenWaters(odd, at, NOW).boats, []);
+});
+test("we ask politely: once for everyone near, with the app's address, a rounded area and a limit", async () => {
+  const asked: { url: string; agent: string }[] = [], get = (async (url: string, o: any) => { asked.push({ url, agent: o.headers["user-agent"] }); return new Response(JSON.stringify({ features: [ship()] })); }) as unknown as typeof fetch;
+  const [a, b] = await Promise.all([around({ lat: 10.1, lon: 20.1 }, "https://example.test", { get, now: NOW }), around({ lat: 10.1, lon: 20.1 }, "https://example.test", { get, now: NOW })]);
+  assert.equal(asked.length, 1); assert.equal(a, b); assert.match(asked[0].agent, /^daily-sail\/1\.0 \(https:\/\/example\.test\)$/); assert.match(asked[0].url, /bbox=9\.96,19\.96,10\.24,20\.24&/);
+  let none = 0; for (let i = 0; i < ASKS + 5; i++) none += +((await around({ lat: 40 + i, lon: 5 }, "https://example.test", { get, now: NOW + 1000 })) === null); assert.ok(none >= 5, "over the limit it says no"); assert.ok(asked.length <= ASKS);
+  await assert.rejects(around({ lat: 1, lon: 1 }, "https://example.test", { get: (async () => new Response("", { status: 503 })) as any, now: NOW + 120_000 })); assert.ok(await around({ lat: 1, lon: 1 }, "https://example.test", { get, now: NOW + 121_000 }), "a failure isn't remembered");
+});

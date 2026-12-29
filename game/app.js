@@ -1445,6 +1445,13 @@ if (walks) {
     points() { const put = (kind, name, more) => log.set(`${today}-${kind}-${name}`, { date: today, kind, who: name, ...more }); for (const p of ['knut', 'olga']) { put('lap', p, { pennants: 3, ms: 9e4 }); put('real', p, { pennants: 2, ms: 9e4 }); for (const g of GAMES) log.set(`${today}-game-${g.key}-${p}`, { date: today, kind: 'game', who: p, game: g.key, score: 1, of: 1 }) } for (let i = 1; i < 130; i++) log.set(`${shift(today, -i)}-lap-knut`, { date: shift(today, -i), kind: 'lap', who: 'knut', pennants: 3, ms: 9e4 }); log.set(`${shift(today, -7)}-lap-olga`, { date: shift(today, -7), kind: 'lap', who: 'olga', pennants: 3, ms: 9e4 }); put('feat', 'knut', { did: ['called', 'trim', 'jibe', 'rescue', 'night'] }); renderLog() },
     /** The finish with new badges on it, a few at a time. */
     win(from, to) { $('earned').hidden = false; showWon({ list: Rk.BADGES.slice(from, to), rank: Rk.RANKS[from % Rk.RANKS.length] }) }, badges: Rk.BADGES.length,
+    /** Other boats: every rule you can hear, with real ones and their credits, or without. */
+    boats(real) {
+      this.sail('real'); const w = waterAt()
+      around = real ? { key: `${w.lat},${w.lon}`, at: Date.now(), origin: [0, 0], from: Object.keys(CREDIT), boats: [{ kind: 'ship', word: 'Passenger ship', e: 900, n: 700, h: 90, v: 11 }, { kind: 'ferry', word: 'Fishing boat', e: -700, n: 500, h: 20, v: 6 }] } : { key: '', at: 0, boats: [], from: [], failed: true }
+      putBoats(); const me = { kind: 'sloop', x: 0, z: 0, h: 45, v: 5 }, at = (o) => ({ kind: 'sloop', x: 60, z: 60, h: -45, v: 5, ...o }), long = 'Passenger ship behind you. '
+      return [T.duty(me, at({})), T.duty({ ...me, h: -45 }, at({ h: 45, x: -60 })), T.duty(me, at({ kind: 'motor', h: -90 })), T.duty(me, at({ kind: 'ferry' })), T.duty(me, at({ real: true })), T.duty({ ...me, v: 7 }, at({ kind: 'motor', x: 40, z: 40, h: 45, v: 3 })), T.duty(me, at({ x: 60, z: 10, h: 45 })), T.duty(me, at({ x: -60, z: -10, h: 45 }))].map(([, why]) => long + why).concat(T.BUMP, 'You had to give way there. Turn early, and so much that they can see it.')
+    },
     /** Everything the pelican says, one at a time. */
     lines: Object.entries(Pel.LINES).flatMap(([k, l]) => l.say.map((_, i) => [k, i])), says([k, i]) { const l = Pel.LINES[k]; options.brack = true; brack({ kn: 22 }, { id: `${k}:${i}`, mood: l.mood, text: l.say[i].replace('{kn}', 22) }) },
     /** Something missed yesterday, from every game and two lessons. */

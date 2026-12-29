@@ -140,6 +140,15 @@ How a change goes live is in the README.
 - The finish counts the points up. With reduced motion they just stand there, and the sound follows the sound switch.
 - Someone in the water is never a joke, and neither is anything else about safety.
 
+## Other boats
+
+- Only in Realistic, with a switch under Pause. Made-up boats (`traffic.js`) are always there, also offline. They keep the rules of the road, stay off land and look out for each other, and the same day gives everyone the same ones.
+- What you hear is the rule and what to do about it, for the boat that matters most. Everyone has to avoid a collision, also the one with right of way.
+- Real boats show for right now only. The phone asks our own server, for a place rounded like the weather. The server asks Open Waters at most once in two minutes for one area, keeps the answer in memory and writes nothing down.
+- A real boat is a kind, a place to the nearest 50 meters, a way and a speed. Never a name, a number, a time or a track. Navy, police, rescue and boats that say nothing about themselves stay out.
+- Only sources whose terms let an app show their boats are used (`sourceOf` in `agent/lib/boats.ts`), each with its credit under Pause and on the water. A new source stays out until somebody has read its terms.
+- The page always says which kind you're looking at, that not every boat is shown, and that it's never for navigation. No answer means made-up boats only, and it says so.
+
 ## The pelican
 
 - It's ours: drawn in `pelican.js` in the app's own line and colors, and not a likeness of any known pelican. Its name stands in one place.

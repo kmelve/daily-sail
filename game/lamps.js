@@ -8,7 +8,7 @@ const light = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 
 const COLOR = { '#ff3b30': light('#ff2a20'), '#24e06a': light('#12f07a'), '#fff3d6': light('#ffe9bd'), buoy: light('#ffc23d'), warm: light('#ffc27a'), cold: light('#dfe9ff') }
 const linear = (c) => c.map((v) => v ** 2.2)
 // How strong each light is. A ship's have to be seen from 3 miles away, a small boat's from 1 or 2.
-const POWER = { sloop: 1, motor: 1.2, ship: 9 }
+const POWER = { sloop: 1, motor: 1.2, ferry: 4, ship: 9 }
 
 function shoreLights(spot) {
   const out = []; let r = 11; const next = () => (r = (r * 16807) % 2147483647) / 2147483647
@@ -46,7 +46,7 @@ export function createLamps() {
     if (lit(sky)) {
       const show = (o, kind, y, heel) => {
         const toward = Math.atan2(cx - o.x, cz - o.z) / rad, power = POWER[kind] ?? 1
-        for (const l of lightsOf(kind, o.h, toward)) lamp(at(o, y, heel, l.at), COLOR[l.color], l.strength, power, kind === 'ship' ? 0.5 : 0.055)
+        for (const l of lightsOf(kind, o.h, toward)) lamp(at(o, y, heel, l.at), COLOR[l.color], l.strength, power, kind === 'ship' ? 0.5 : kind === 'ferry' ? 0.2 : 0.055)
         if (kind === 'ship') for (const [x, up, z, face] of WINDOWS) if (cos((toward - o.h) * rad) * face > 0.05) put(...at(o, 0, 0, [x, up, z]), 0, COLOR.warm, dark * 0.75, 0.5, 0.12, 0.2, 0.5)
       }
       for (const o of b.others ?? []) show(o, o.kind, 0, 0)
