@@ -1071,9 +1071,9 @@ let asked = null, asking = null   // the walk picks its own
 const askedYet = () => Ask.moved(store.get('asked', null), QUESTIONS)
 const sawIt = () => { if (asking && !walks) store.set('asked', Ask.seen(askedYet(), asking)) }
 function ask() {
-      if (i !== 0) { if (!walks) store.set('asked', Ask.missed(askedYet(), asking)); b.className = 'wrong'; b.disabled = true; $('why').textContent = 'Not that one. Try again.'; return }
-      b.className = 'right'
-      for (const other of $('answers').children) other.disabled = true
+  const own = QUESTIONS[course.key]
+  asking = asked === null ? Ask.pick(askedYet(), Ask.line(course.key, QUESTIONS, QUIZ, LESSONS.map((l) => l.key), doneLessons())) : own[asked % own.length]
+  const [q, choices, why] = asking
   $('ask').textContent = q; $('why').textContent = $('why').className = $('back').className = ''; $('toQuiz').textContent = 'One quick question'
   const order = choices.map((c, i) => [c, i]).sort((a, b) => S.seeded(today + a[0])() - S.seeded(today + b[0])())
   $('answers').replaceChildren(...order.map(([text, i], n) => {
