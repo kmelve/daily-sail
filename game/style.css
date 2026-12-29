@@ -285,7 +285,7 @@ footer{border-top:1px solid var(--rule);padding:18px max(16px,5vw,var(--sr)) cal
    data-frame="page": a list you scroll, in .two: .lead what it is and what you do, .rest the list, .fine the small print.
    Narrow is one column. Wide, and any phone on its side, is two: the large side is what you look at. See DESIGN.md. */
 dialog[data-frame]{--side:max(16px,(100vw - 1180px)/2);--gap:clamp(20px,5vw,72px);width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;border-top:var(--st) solid var(--navy);padding:0;box-sizing:border-box;background:var(--panel);color:var(--ink);overflow:auto;overscroll-behavior:contain}
-dialog[data-frame][open]{display:flex;flex-direction:column;padding:0 max(var(--side),var(--sr)) max(16px,var(--sb)) max(var(--side),var(--sl))}
+dialog[data-frame=page][open]{display:flex;flex-direction:column}dialog[data-frame][open]{padding:0 max(var(--side),var(--sr)) max(16px,var(--sb)) max(var(--side),var(--sl))}
 [data-frame]>header{flex:none;position:sticky;top:0;z-index:3;background:var(--panel);padding-block:var(--air) 8px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:14px;align-items:center}
 [data-frame]>header>button{grid-area:1/1/3/2;width:44px;min-width:44px;height:44px;padding:0;border:0;background:none;display:grid;place-items:center;margin-inline-start:-10px;color:inherit}
 [data-frame]>header>strong{grid-area:1/2;font-size:15px;line-height:1.3;color:var(--soft);min-width:0;overflow-wrap:anywhere}[data-frame=page]>header>strong{grid-row:1/3;font:700 clamp(21px,5.4vw,28px)/1.15 "Barlow Semi Condensed",Barlow,sans-serif;color:inherit}
