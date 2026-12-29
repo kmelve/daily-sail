@@ -33,7 +33,7 @@ export function openHarbor({ lat, lon, name }, bytes, data) {
   const from = reach(g, out.at), at = [g.X(out.at % g.n), g.X(Math.floor(out.at / g.n))]
   const near = rings.map((r) => boxed(r.map(([e, n]) => [e - at[0], n - at[1]]), -NEAR, -NEAR, NEAR, NEAR)).filter((r) => r.length > 2)
   const kx = DEG * Math.cos(lat * rad)
-  return { lat, lon, name, half: H, rings, lines, near, nearLines: lines.map((l) => l.map(([e, n]) => [e - at[0], n - at[1]])).filter((l) => l.some((p) => Math.hypot(...p) < NEAR)), at, room: out.room, here: { lat: lat + at[1] / DEG, lon: lon + at[0] / kx }, names: [], walls, lights: data.lights, grid: g, from, yard: yard(walls), berths: null }
+  return { lat, lon, name, half: H, rings, lines, near, nearLines: lines.map((l) => l.map(([e, n]) => [e - at[0], n - at[1]])).filter((l) => l.some((p) => Math.hypot(...p) < NEAR)), at, room: out.room, widths: out.widths, here: { lat: lat + at[1] / DEG, lon: lon + at[0] / kx }, names: [], walls, lights: data.lights, grid: g, from, yard: yard(walls), berths: null }
 }
 // How far every bit of water is from land or a dock, metres.
 function grid(rings, walls, H) {
@@ -84,7 +84,7 @@ function wayOut(g) {
       let best = -1; const from = gate < 0 ? Math.round(260 / step) : gate + Math.round(150 / step), to = Math.min(way.length, from + Math.round(260 / step))
       for (let j = from; j < to; j++) { if (f[j] >= 75) { best = j; break } if (best < 0 || f[j] > f[best]) best = j }
       if (best < 0) best = f.indexOf(Math.max(...f))
-      if (f[best] >= 24) return { at: way[best], room: f[best] }
+      if (f[best] >= 24) return { at: way[best], room: f[best], widths: f.filter((_, i) => i % 5 === 0).map(Math.round) }
     }
     // Shut in. Try water that this one didn't reach.
     for (const [, k] of near) if (last.cost[k] < Infinity) tried.add(k)
@@ -107,7 +107,9 @@ export function findBerth(port, windFrom) {
       if (!free(x + sx * 4.5, z + sz * 4.5, 1.2) || !free(x, z, 1.5) || !free(x - sx * 4.5, z - sz * 4.5, 1.2) || !free(x + nx * 7, z + nz * 7, 5)) continue
       let k = -1; for (const wide of [6, 9, 12]) { const c = here(x - sx * 11 + nx * wide, z - sz * 11 + nz * wide); if (c >= 0 && from.cost[c] < Infinity) { k = c; break } }
       if (k < 0) continue
-      list.push({ x, z, h, a, dock: [s.ax + s.dx * t, s.az + s.dz * t], k, score: a + from.cost[k] * 0.02 + Math.hypot(x, z) * 0.12 })
+      // The best berths are easy to get to: nothing sticks out where you come from.
+      let shut = 0; for (const [aft, wide, need] of [[14, 2, 2.5], [20, 4, 4], [14, 9, 4], [0, 15, 5], [24, 12, 6]]) if (!free(x - sx * aft + nx * wide, z - sz * aft + nz * wide, need)) shut++
+      list.push({ x, z, h, a, dock: [s.ax + s.dx * t, s.az + s.dz * t], k, score: a + from.cost[k] * 0.02 + Math.hypot(x, z) * 0.12 + shut * 22 })
     }
   }
   list.sort((a, b) => a.score - b.score)
