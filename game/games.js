@@ -1,7 +1,7 @@
 // Small games: tie a knot, spot a knot, find the part, who gives way, quick quiz.
 import { colorsOf } from './colors.js'
 import { KNOTS, build, drawKnot } from './knots.js'
-import { SETS, centerOf, drawBoat, glow, tapped } from './parts.js'
+import { SETS, centerOf, drawBoat, glow, tapped, toDrawing } from './parts.js'
 import { MEETINGS, meet, givesWay, tackOf } from './rules.js'
 import { QUIZ } from './quiz.js'
 import { short } from './again.js'
@@ -86,14 +86,16 @@ export function createGames(api) {
     ;({ parts, spot, rules, quiz })[game](mix ? mix[at].item : order[at])
     box.scrollTop = 0
   }
-  function answer(ok, item, text, label) {
+  function answer(ok, item, text, label, miss = '') {
     if (!waiting) return
     waiting = false; delete art.firstElementChild?.dataset.press
     learn(item, ok); api.note?.(nameOf(game, mix ? mix[at].item : order[at]), ok, !!mix)
     if (ok) right++; else missed.push(label)
     api.hear?.(ok ? 'right' : 'wrong')
     // In words too, for whoever can't see the colors or listens to the screen.
-    say.textContent = ok ? `Right. ${text}` : best ? `Not this time. The answer is “${best}”. ${text}` : text; say.className = ok ? 'yes' : 'no'
+    // Whether it was right comes first, in a color of its own. What there is to learn follows in plain ink.
+    const lead = ok ? 'Right.' : best ? `Not this time. The answer is “${best}”.` : miss
+    say.className = ''; say.replaceChildren(...(lead ? [el('span', { className: ok ? 'yes' : 'no', textContent: lead }), ' '] : []), text)
     const more = at + 1 < order.length
     const next = button(more ? 'Next' : 'See how you did', () => { at++; if (more) show(); else finish(right, order.length) }, 'main')
     keys.append(next); next.focus({ preventScroll: true })
@@ -149,8 +151,7 @@ export function createGames(api) {
     keys.append(reveal)
     svg.addEventListener('pointerup', (e) => {
       if (!waiting) return
-      const r = svg.getBoundingClientRect(), k = Math.min(r.width / 400, r.height / 500)
-      choose(tapped(set.parts, key, (e.clientX - r.left - (r.width - 400 * k) / 2) / k, (e.clientY - r.top - (r.height - 500 * k) / 2) / k))
+      choose(tapped(set.parts, key, ...toDrawing(svg, e.clientX, e.clientY)))
     })
     // From the keyboard the arrows go from part to part, top to bottom, and Enter picks the one that's lit.
     const row = Object.keys(set.parts).sort((a, b) => centerOf(set.parts[a])[1] - centerOf(set.parts[b])[1]); let on = -1
@@ -164,7 +165,7 @@ export function createGames(api) {
       glow(svg, set.parts[hit], 'other')
       say.className = 'no'; say.textContent = `That’s the ${set.parts[hit].name.toLowerCase()}. ${tries > 1 ? 'Here it is.' : 'Try once more.'}`
       if (tries === 1) api.hear?.('wrong')
-      if (tries > 1) { glow(svg, part, 'found'); reveal.remove(); answer(false, key, `That’s the ${set.parts[hit].name.toLowerCase()}. The ${part.name.toLowerCase()} is lit up now. ${part.what}`, part.name.toLowerCase()) }
+      if (tries > 1) { glow(svg, part, 'found'); reveal.remove(); answer(false, key, `The ${part.name.toLowerCase()} is lit up now. ${part.what}`, part.name.toLowerCase(), `That’s the ${set.parts[hit].name.toLowerCase()}.`) }
     }
   }
 
@@ -329,6 +330,7 @@ export function createGames(api) {
   // For the walk through everything in walk.js: each question by itself, and a way to answer it.
   const tour = () => {
     quick = true
+    const at0 = ({ shape: s }) => s.spot ? s.spot : s.poly ? centerOf({ shape: s }) : s.line[0].map((v, i) => (v + s.line[1][i]) / 2)
     const items = {
       parts: SETS.flatMap((set) => Object.keys(set.parts).flatMap((key) => [false, true].map((name) => ({ set, key, name })))),
       spot: [...[...TIES, 'overhand'].map((see) => ({ see })), ...TIES.map((need) => ({ need })), { pair: true }],
@@ -338,15 +340,22 @@ export function createGames(api) {
     return {
       open: (key) => open(key), again, tie: (key, memory) => { open('tie', key); tie(key, memory) },
       games: () => Object.entries(items).flatMap(([key, list]) => list.map((item) => ({ key, item, id: nameOf(key, item), name: label(key, item), go: () => open(key, null, item) }))),
+      /** Taps one part when another is asked for, and says what was lit up and what should have been. Null for the other questions. */
+      miss(item) {
+        const svg = art.querySelector('svg.boat'); if (!svg || item.name || !waiting) return null
+        const { set, key } = item, m = svg.getScreenCTM(), finger = toDrawing(svg, 0, 0)[2], other = Object.keys(set.parts).find((k) => { const [x, y] = at0(set.parts[k]); return k !== key && tapped(set.parts, key, x, y, finger) === k }), [x, y] = at0(set.parts[other])
+        svg.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: m.a * x + m.e, clientY: m.d * y + m.f }))
+        return { svg, at: [m.a * x + m.e, m.d * y + m.f], lit: [...svg.querySelectorAll('.glow *')], says: say.textContent, name: set.parts[other].name.toLowerCase() }
+      },
       // Presses a wrong answer, or the right one. False when there is nothing to answer.
       answer(item, wrong) {
         if (!waiting) return false
         const list = [...art.querySelectorAll('.pictures button'), ...keys.querySelectorAll('.choices button')]
         if (!list.length) { // a part to tap on the drawing: tap other parts until it says where, or tap the part itself
-          const { set, key } = mix ? mix[at].item : order[at], svg = art.querySelector('svg'), r = svg.getBoundingClientRect(), k = Math.min(r.width / 400, r.height / 500)
+          const { set, key } = mix ? mix[at].item : order[at], svg = art.querySelector('svg'), m = svg.getScreenCTM(), finger = toDrawing(svg, 0, 0)[2]
           for (let turn = 0; turn < 2 && waiting; turn++) search: for (let y = 6; y < 500; y += 7) for (let x = 6; x < 400; x += 7) {
-            const hit = tapped(set.parts, key, x, y); if (!hit || (hit === key) === wrong) continue
-            svg.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: r.left + (r.width - 400 * k) / 2 + x * k, clientY: r.top + (r.height - 500 * k) / 2 + y * k })); break search
+            const hit = tapped(set.parts, key, x, y, finger); if (!hit || (hit === key) === wrong) continue
+            svg.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: m.a * x + m.e, clientY: m.d * y + m.f })); break search
           }
           return !waiting
         }

@@ -106,18 +106,31 @@ const inside = (x, y, p) => {
   for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) hit = !hit
   return hit
 }
-// How far a tap is from a part. Big areas count as a little further off than what lies on them.
+const area = (p) => Math.abs(p.reduce((n, q, i) => { const o = p[(i + 1) % p.length]; return n + q[0] * o[1] - o[0] * q[1] }, 0)) / 2
+// How far a tap is from a part. Areas count as a little further off than what lies on them, and big ones more than small ones.
 export function reach(part, x, y) {
-  return Math.min(...[part.shape, ...(part.also ?? [])].map((s) => s.spot ? Math.max(0, Math.hypot(x - s.spot[0], y - s.spot[1]) - s.spot[2]) + 4
-    : s.line ? near(x, y, s.line) : (inside(x, y, s.poly) ? 0 : near(x, y, [...s.poly, s.poly[0]])) + 12))
+  return Math.min(...[part.shape, ...(part.also ?? [])].map((s) => s.spot ? ((far) => far <= 0 ? -1 : far + 4)(Math.hypot(x - s.spot[0], y - s.spot[1]) - s.spot[2])
+    : s.line ? near(x, y, s.line) : (inside(x, y, s.poly) ? 0 : near(x, y, [...s.poly, s.poly[0]])) + (area(s.poly) < 4000 ? 8 : 12)))
 }
+const middle = (s) => { const p = s.poly ?? s.line, m = (i) => (Math.max(...p.map((q) => q[i])) + Math.min(...p.map((q) => q[i]))) / 2; return [m(0), m(1)] }
 /** The middle of a part, for going through them with the arrow keys. */
 export const centerOf = ({ shape: s }) => { const p = s.spot ? [s.spot] : s.poly ?? s.line; return [0, 1].map((i) => p.reduce((n, q) => n + q[i], 0) / p.length) }
 
-// The tapped part, or the wanted one when the tap is close enough to have meant it.
-export function tapped(parts, wanted, x, y) {
+/** Where a tap on the screen lands in the drawing, whatever its size, and how many of its units half a fingertip covers. */
+export function toDrawing(svg, x, y) {
+  const m = svg.getScreenCTM(), p = new DOMPoint(x, y).matrixTransform(m.inverse())
+  return [p.x, p.y, FINGER / m.a]
+}
+export const FINGER = 22   // points: the smallest thing to tap is 44 across
+const small = ({ shape: s, also }, finger) => { if (also) return false; if (s.spot) return s.spot[2] < finger; const p = s.poly ?? s.line, w = [0, 1].map((i) => Math.max(...p.map((q) => q[i])) - Math.min(...p.map((q) => q[i]))); return Math.max(...w) < 2 * finger }
+
+// The tapped part, or the wanted one when the tap is close enough to have meant it. On a small screen a finger covers more
+// of the drawing, so close enough reaches further there, and a small part always gives a whole fingertip to hit.
+export function tapped(parts, wanted, x, y, finger = 0) {
   const list = Object.entries(parts).map(([key, p]) => [key, reach(p, x, y)]).sort((a, b) => a[1] - b[1])
-  if (list[0][1] > 30) return null
+  const part = parts[wanted]
+  if (part && small(part, finger)) { const [cx, cy] = part.shape.spot ?? middle(part.shape); if (Math.hypot(x - cx, y - cy) <= finger) return wanted }
+  if (list[0][1] > Math.max(30, finger + 8)) return null
   const want = list.find(([key]) => key === wanted)
-  return want && want[1] <= list[0][1] + 7 && want[1] < 24 ? wanted : list[0][0]
+  return want && want[1] <= list[0][1] + Math.max(7, finger / 2) && want[1] < Math.max(24, finger + 4) ? wanted : list[0][0]
 }
