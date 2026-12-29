@@ -27,6 +27,8 @@ button{font:600 16px/1.2 Barlow,Arial,sans-serif;min-height:44px;padding:10px 16
 button.main{background:var(--btn);color:var(--btnink);border-color:var(--btn)}
 /* The ring is for people on a keyboard. A dialog that opens after a tap must not draw one. */
 :is(button,a,summary,dialog,[role=slider]):focus{outline:none}
+/* A heading or a card that takes the focus for a screen reader isn't something to press, so it gets no box. */
+[tabindex="-1"]:is(:focus,:focus-visible){outline:none}
 html[data-keys] :is(button,a,summary,[role=slider]):focus-visible,html[data-keys] input:focus-visible+span{outline:3px solid var(--wind);outline-offset:2px}
 a{color:inherit;text-underline-offset:3px}
 
