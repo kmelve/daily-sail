@@ -78,11 +78,10 @@
       <div id="real" hidden>
         <dl id="tiles"></dl>
         <fieldset id="lengths">
-          <legend>How far?</legend>
+          <legend>How far? <span id="farSay"></span></legend>
           <label><input type="radio" name="far" value="short"><span>Short</span></label>
           <label><input type="radio" name="far" value="medium"><span>Medium</span></label>
           <label><input type="radio" name="far" value="long"><span>Long</span></label>
-          <p id="farSay" role="status"></p>
         </fieldset>
         <p id="tideWord">Tide today <span>Drag to pick an hour</span></p>
         <div id="tide"><svg aria-hidden="true"></svg><input id="hour" type="range" min="0" step="1" aria-label="Hour to sail"></div>
