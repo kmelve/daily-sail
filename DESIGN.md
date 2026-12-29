@@ -140,6 +140,15 @@ How a change goes live is in the README.
 - The finish counts the points up. With reduced motion they just stand there, and the sound follows the sound switch.
 - Someone in the water is never a joke, and neither is anything else about safety.
 
+## The pelican
+
+- It's ours: drawn in `pelican.js` in the app's own line and colors, and not a likeness of any known pelican. Its name stands in one place.
+- It speaks once after a sail, about what really happened, and once more if you tap it. Never in the middle of sailing, never in a reminder.
+- It grumbles about the wind, the fish and the gear. Never about who sailed, days that were missed, or how two people compare.
+- After someone was in the water, a boom that came over by itself or a boat that rounded up, it drops the jokes and says what helps.
+- Praise is rare, so it means something. A line waits as long as there's something else to say about the sail.
+- A switch under Pause keeps it quiet. With reduced motion it sits still.
+
 ## Badges, ranks and the week
 
 - A badge is for something you can do on a real boat. It never comes from luck, from days in a row or from beating somebody, and once you have it, it stays. `game/ranks.js` counts them from the log, for the app and for Claude.

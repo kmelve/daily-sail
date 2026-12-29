@@ -16,6 +16,7 @@ import { createKeys, HOLD, LIST, plain, PRESS } from './keys.js'
 import * as P from './points.js'
 import * as Rk from './ranks.js'
 import { flag } from './flags.js'
+import * as Pel from './pelican.js'
 import * as A from './again.js'
 import { IDEAS, KINDS, LONGER, QUESTIONS } from './ideas.js'
 
@@ -88,7 +89,7 @@ function skyOf(c) {
 function showControls() {
   stage.dataset.shows = (course.shows ?? ['call', 'sheet', ...(course.real && course.wind.speed + (course.wind.puff?.add ?? 0) > 12 ? ['reef'] : []), ...(options.two ? ['both'] : [])]).join(' ')
 }
-const options = { wheel: false, two: false, risk: true, daylight: false, spot: true, mini: true, sound: true, silent: false, ...store.get('options', {}) }
+const options = { wheel: false, two: false, risk: true, daylight: false, spot: true, mini: true, brack: true, sound: true, silent: false, ...store.get('options', {}) }
 const sound = createSound({ on: options.sound, loud: options.silent, able: !asks })
 let water = [72, 170], free = null   // the open water above and below, as the layout leaves it
 let state = 'menu', boat, helm, input, trail, ghost, record, last = 0, clock = 100, pal, deck = null, deckLoading = false
@@ -247,6 +248,15 @@ function wonSince(had) {
   return { list, rank: r !== Rk.rankFor(had.size) ? r : null }
 }
 let hadThen = new Map()
+/* The pelican. It speaks once after a sail, and once more if you tap it. */
+let sailed = null
+function brack(facts, line = Pel.speak(facts, store.get('heard', []))) {
+  sailed = facts; $('brack').hidden = options.brack === false; if ($('brack').hidden) return
+  if (!walks) store.set('heard', [...store.get('heard', []).filter((id) => id !== line.id), line.id].slice(-Pel.KEEP))
+  $('brackIs').innerHTML = Pel.pelican(line.mood); $('brackIs').setAttribute('aria-label', `${Pel.NAME} the pelican. Say something else`); $('brackSays').textContent = line.text
+}
+$('brackIs').onclick = () => { if (sailed) brack(sailed); $('brackIs').firstChild.classList.add('ruffled') }
+$('brackName').textContent = Pel.NAME; $('brackWho').textContent = Pel.NAME
 function showWon(won = wonSince(hadThen)) {
   $('won').hidden = !won.list.length
   $('won').replaceChildren(...won.list.map((b) => { const p = el('p'); p.innerHTML = flag(b.flag); p.append(el('span', {}, el('b', { textContent: `New badge: ${b.name}.` }), ` ${b.said}`)); return p }),
@@ -824,6 +834,7 @@ function finish() {
   sound.play('done')
   const n = S.stars(boat, par), trim = S.trimScore(boat), ms = Math.round(boat.t * 1000)
   hadThen = Rk.badges(entries(), who)
+  brack({ lesson: !!course.lesson, mobs: boat.risk?.mobs, broaches: boat.risk?.broaches, crashes: boat.crashes, aground: boat.aground, tacks: boat.tacks, called: boat.called, trim, pennants: n, t: boat.t, par, kn: course.real ? course.hour.kn : course.wind.speed, flow: course.real ? Math.abs(course.water.v) : 0, night: (course.sky?.height ?? 90) < -6 })
   if (!course.lesson) {   // what this sail showed goes on the day's own line, since a lap that's beaten is replaced
     const id = `${today}-feat-${who}`, did = Rk.shown(boat, { trim, two: allTwo, pennants: n, beat: !!par && boat.t <= par, dark: (course.sky?.height ?? 90) < -6, ...(course.real ? { knots: course.hour.kn, flow: Math.abs(course.water.v) } : {}) }), old = log.get(id)?.did ?? []
     if (did.some((d) => !old.includes(d))) save(id, { date: today, kind: 'feat', who, did: [...new Set([...old, ...did])] })
@@ -935,6 +946,7 @@ function applyOptions() {
   store.set('options', options); showMini(); showControls()
   if (stageCourse && !stageCourse.steps) { stageCourse.sky = skyOf(stageCourse); repaint() }
   // The daily course and Realistic only. Lessons stay gentle.
+  options.brack = $('opt-brack').checked
   options.risk = $('opt-risk').checked; store.set('options', options)
   if (boat && state !== 'menu' && !course.steps) { if (!options.risk) { boat.others = boat.others.filter((o) => o !== S.swimmer(boat)); boat.risk = null } else boat.risk ??= S.risks(today) }
   // Turned on or off in the middle of a sail: the jib goes on from where it was.
@@ -960,7 +972,7 @@ function turnSound(on) { options.sound = on; store.set('options', options); show
 $('opt-sound').onchange = () => turnSound($('opt-sound').checked)
 $('soundRow').onclick = () => turnSound(!options.sound)
 showSound()
-$('opt-wheel').checked = options.wheel; $('opt-two').checked = options.two; $('opt-risk').checked = options.risk !== false; $('opt-day').checked = options.daylight; $('opt-spot').checked = options.spot; $('opt-mini').checked = options.mini
+$('opt-wheel').checked = options.wheel; $('opt-two').checked = options.two; $('opt-risk').checked = options.risk !== false; $('opt-brack').checked = options.brack !== false; $('opt-day').checked = options.daylight; $('opt-spot').checked = options.spot; $('opt-mini').checked = options.mini
 const keys = new Set()
 let steerTo = 0, held = false
 // One rope for your thumb. With two sheets you pick which sail it moves.
@@ -1383,6 +1395,8 @@ if (walks) {
     points() { const put = (kind, name, more) => log.set(`${today}-${kind}-${name}`, { date: today, kind, who: name, ...more }); for (const p of ['knut', 'olga']) { put('lap', p, { pennants: 3, ms: 9e4 }); put('real', p, { pennants: 2, ms: 9e4 }); for (const g of GAMES) log.set(`${today}-game-${g.key}-${p}`, { date: today, kind: 'game', who: p, game: g.key, score: 1, of: 1 }) } for (let i = 1; i < 130; i++) log.set(`${shift(today, -i)}-lap-knut`, { date: shift(today, -i), kind: 'lap', who: 'knut', pennants: 3, ms: 9e4 }); log.set(`${shift(today, -7)}-lap-olga`, { date: shift(today, -7), kind: 'lap', who: 'olga', pennants: 3, ms: 9e4 }); put('feat', 'knut', { did: ['called', 'trim', 'jibe', 'rescue', 'night'] }); renderLog() },
     /** The finish with new badges on it, a few at a time. */
     win(from, to) { $('earned').hidden = false; showWon({ list: Rk.BADGES.slice(from, to), rank: Rk.RANKS[from % Rk.RANKS.length] }) }, badges: Rk.BADGES.length,
+    /** Everything the pelican says, one at a time. */
+    lines: Object.entries(Pel.LINES).flatMap(([k, l]) => l.say.map((_, i) => [k, i])), says([k, i]) { const l = Pel.LINES[k]; options.brack = true; brack({ kn: 22 }, { id: `${k}:${i}`, mood: l.mood, text: l.say[i].replace('{kn}', 22) }) },
     /** Something missed yesterday, from every game and two lessons. */
     missed() { const d = shift(today, -1), miss = ['lesson:tack', 'lesson:mob', ...new Set(games.tour().games().map((g) => g.id).filter((id, i) => i % 9 === 0))]; for (const k of ['tack', 'mob']) log.set(`${d}-lesson-${k}-knut`, { date: d, kind: 'lesson', who: 'knut', lesson: k }); log.set(`${d}-again-knut`, { date: d, kind: 'again', who: 'knut', miss, ok: [] }); lessonKey = null; this.who('knut'); this.show('learn'); renderGames() },
     where(list) { openWhere(); if (list) $('whereList').replaceChildren(...list.map(placeRow)) }, home() { goHome(); set('real') },
