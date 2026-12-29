@@ -5,6 +5,7 @@ import { SETS, centerOf, drawBoat, glow, tapped, toDrawing } from './parts.js'
 import { MEETINGS, meet, givesWay, tackOf } from './rules.js'
 import { QUIZ } from './quiz.js'
 import { short } from './again.js'
+import { backLeaves, CROSS } from './screens.js'
 
 export const GAMES = [
   { key: 'tie', name: 'Tie a knot', line: 'Drag the end of the rope, then do it from memory.' },
@@ -53,7 +54,7 @@ export function createGames(api) {
 
   function open(key, option, only) {
     stop(); stop = () => {}
-    game = key; mix = null
+    game = key; mix = null; framed(key === 'parts')
     if (!box.open) { box.showModal(); box.focus({ preventScroll: true }) }   // not on Close, or Enter would shut it
     title.textContent = GAMES.find((g) => g.key === key).name
     at = right = 0; missed = []; began = performance.now(); waiting = false
@@ -76,12 +77,16 @@ export function createGames(api) {
   function again(ids) {
     const list = ids.map(question).filter(Boolean).slice(0, 7); if (!list.length) return
     open(list[0].game, null, list[0].item); mix = order = list
-    title.textContent = 'One more time'; show()
+    framed(false); title.textContent = 'One more time'; show()
   }
+  /* The new frame: the whole window, progress on top, one task in the middle, the answer and the main button at the bottom. Find the part has it first. */
+  const back = backLeaves(box), shut = $('playClose')
+  function framed(on) { if (on) { box.dataset.frame = ''; shut.innerHTML = CROSS; shut.setAttribute('aria-label', 'Leave the game'); if (!quick) back() } else { delete box.dataset.frame; shut.textContent = 'Close'; shut.removeAttribute('aria-label') } }
+  const along = (n, of) => $('playWay').style.setProperty('--at', of ? n / of : 1)
   function clear() { stop(); stop = () => {}; art.replaceChildren(); keys.replaceChildren(); say.textContent = ''; say.className = ''; ask.textContent = ''; best = '' }
   function show() {
     clear(); waiting = true
-    count.textContent = `${at + 1} of ${order.length}`
+    count.textContent = `${at + 1} of ${order.length}`; along(at, order.length)
     if (mix) game = mix[at].game
     ;({ parts, spot, rules, quiz })[game](mix ? mix[at].item : order[at])
     box.scrollTop = 0
@@ -96,7 +101,7 @@ export function createGames(api) {
     // Whether it was right comes first, in a color of its own. What there is to learn follows in plain ink.
     const lead = ok ? 'Right.' : best ? `Not this time. The answer is “${best}”.` : miss
     say.className = ''; say.replaceChildren(...(lead ? [el('span', { className: ok ? 'yes' : 'no', textContent: lead }), ' '] : []), text)
-    const more = at + 1 < order.length
+    const more = at + 1 < order.length; along(at + 1, order.length)
     const next = button(more ? 'Next' : 'See how you did', () => { at++; if (more) show(); else finish(right, order.length) }, 'main')
     keys.append(next); next.focus({ preventScroll: true })
     next.scrollIntoView?.({ block: 'nearest' })
@@ -118,7 +123,7 @@ export function createGames(api) {
     const was = mix; if (mix) { game = 'again'; mix = null }
     clear(); round[game] = (round[game] ?? 0) + 1
     const ms = Math.round(performance.now() - began), mate = api.rival(game)
-    count.textContent = ''
+    count.textContent = ''; along(1, 1)
     ask.textContent = score === of ? 'All of them' : `${score} of ${of}`
     const got = api.save(game, score, of, ms), lines = [got > 0 ? `+${got} points.` : '', ...(api.won?.() ?? []), extra]
     if (missed.length) lines.push(`${api.who() ? 'These come back tomorrow' : 'Worth another look'}: ${[...new Set(missed)].join(', ')}`.replace(/([^?”])$/, '$1.'))

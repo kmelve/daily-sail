@@ -21,6 +21,7 @@ import { flag } from './flags.js'
 import { everyone, nameOf, oneWord, setNames, todayLine } from './people.js'
 import * as Pel from './pelican.js'
 import { createEdges } from './edges.js'
+import { backLeaves, CROSS } from './screens.js'
 import * as A from './again.js'
 import { ideasFor, IDEAS, KINDS, LONGER, QUESTIONS } from './ideas.js'
 
@@ -265,10 +266,12 @@ function brack(facts, line = Pel.speak(facts, store.get('heard', []))) {
 $('brackIs').onclick = () => { if (sailed) brack(sailed); $('brackIs').firstChild.classList.add('ruffled') }
 // Once, on the first way back to the dock, it asks for your first name, on a screen of its own. The answer stays on the phone until you're in a crew.
 const calledMe = () => app?.me ? app.names?.[app.me] : store.get('name', '')
+$('nameClose').innerHTML = CROSS
+const nameBack = backLeaves($('nameBox'))
 function askName() {
   $('nameSay').textContent = ''; $('nameIs').value = calledMe() || ''
   $('nameWhy').textContent = `${Pel.NAME}, the pelican with an opinion about every sail, uses it when talking to you. It stays on this phone, and others only see it if you join a crew.`
-  $('nameBox').showModal(); if (matchMedia('(pointer: fine)').matches) $('nameIs').focus(); else $('nameBox').focus({ preventScroll: true })
+  $('nameBox').showModal(); if (!walks) nameBack(); if (matchMedia('(pointer: fine)').matches) $('nameIs').focus(); else $('nameBox').focus({ preventScroll: true })
 }
 $('named').onsubmit = (e) => { e.preventDefault(); const n = oneWord($('nameIs').value); if (!n) { $('nameSay').textContent = 'One word, up to 16 letters.'; return } store.set('name', n); $('nameBox').close() }
 $('nameSkip').onclick = $('nameClose').onclick = () => $('nameBox').close()

@@ -216,8 +216,9 @@
   <p class="small">“Near me” asks your phone where it is, and rounds that to about 6 miles right away. Only the rounded place goes to our server, to get the wind and the tide. It isn’t kept with your name or in your log.</p>
   <p class="small">The shore is from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, wind, tide and current from <a href="https://open-meteo.com/">Open-Meteo</a>, and place names from <a href="https://www.geonames.org/">GeoNames</a>. The shore can be 100 meters or more off, depths and marks are missing, and the current is a rough estimate. Not for navigation.</p>
 </dialog>
-<dialog id="nameBox" tabindex="-1" aria-labelledby="nameTitle">
-  <header><strong id="nameTitle">What’s your first name?</strong><button id="nameClose" type="button">Close</button></header>
+<dialog id="nameBox" data-frame tabindex="-1" aria-labelledby="nameTitle">
+  <header><strong>Daily sail</strong><button id="nameClose" type="button" aria-label="Skip this"></button></header>
+  <h2 id="nameTitle">What’s your first name?</h2>
   <p id="nameWhy"></p>
   <form id="named"><label for="nameIs">Your first name</label><input id="nameIs" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" spellcheck="false" maxlength="16"><p id="nameSay" role="alert"></p><div class="row"><button type="submit" class="main">Save</button><button id="nameSkip" type="button" class="link">Skip this</button></div></form>
 </dialog>
@@ -240,7 +241,7 @@
   <div id="bookList"></div>
 </dialog>
 <dialog id="play" tabindex="-1" aria-labelledby="playTitle">
-  <header><strong id="playTitle"></strong><span id="playCount"></span><button id="playClose" type="button">Close</button></header>
+  <header><strong id="playTitle"></strong><span id="playWay" aria-hidden="true"><i></i></span><span id="playCount"></span><button id="playClose" type="button">Close</button></header>
   <h2 id="playAsk" aria-live="polite"></h2>
   <div id="playArt"></div>
   <p id="playSay" role="status"></p>

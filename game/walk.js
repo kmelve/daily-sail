@@ -8,7 +8,9 @@ export function installed(on) {
   for (const r of rules()) if (r.media && (r.was ?? r.media.mediaText).includes('display-mode')) { r.was ??= r.media.mediaText; r.media.mediaText = on ? r.was.replace(/\(\s*display-mode:\s*standalone\s*\)/g, '(min-width: 1px)') : r.was }
 }
 /* Larger text: every letter size in the style sheets, and nothing else. */
+let big = false
 export function larger(k) {
+  big = k > 1
   for (const r of rules()) if (r.style) {
     for (const p of ['font-size', '--t1', '--t2', '--t3']) {
       const v = r.style.getPropertyValue(p); if (!v || /^0(px)?$|em$|%$|inherit|var\(/.test(v)) continue
@@ -92,6 +94,8 @@ export function inspect(where, root) {
 const scrolls = (el) => /auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 10
 const lowest = (root, but) => { const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), r = document.createRange(); let low = -Infinity; while (w.nextNode()) { const el = w.currentNode.parentElement; if (!w.currentNode.data.trim() || el.closest('.cue') || but?.contains(el) || !visible(el) || getComputedStyle(el).clipPath !== 'none') continue; r.selectNodeContents(w.currentNode); low = Math.max(low, r.getBoundingClientRect().bottom) } return low }
 export async function honest(where, root) {
+  // A screen in the frame shows all of itself at once.
+  if (root.dataset.frame !== undefined && !big && root.scrollHeight > root.clientHeight + 1) return [`${where}: ${root.scrollHeight - root.clientHeight} points don’t fit on the screen`]
   const bad = [], sheet = root.matches('.sheet'), go = sheet ? [...root.querySelectorAll('.go')].find(visible) : null, own = scrolls(root), page = document.documentElement
   if (!sheet && !own && root.matches('dialog')) { const low = lowest(root); return low > innerHeight ? [`${where}: goes on below the screen and can’t be scrolled`] : [] }
   for (const el of root.querySelectorAll('*')) if (visible(el) && scrolls(el)) bad.push(`${where}: ${nameOf(el)} scrolls inside something else`)
@@ -248,7 +252,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
       const miss = wrong && t.miss(item)
       if (miss) { const r = miss.lit[0]?.getBoundingClientRect(), [x, y] = miss.at; if (!r || x < r.left - 6 || x > r.right + 6 || y < r.top - 6 || y > r.bottom + 6) bad.add(`${where}: a tap on the ${miss.name} lights up somewhere else`); if (!miss.says.includes(miss.name)) bad.add(`${where}: a tap on the ${miss.name} gets “${miss.says}”`) }
       if (!t.answer(item, wrong)) { bad.add(`${where}: can’t be answered`); continue }
-      await rest(20); there(`${where}, ${k}`, $('playSay'), box); if (box.querySelector('#playKeys .main')) there(`${where}, ${k}`, box.querySelector('#playKeys .main'), box)
+      await rest(20); if (box.dataset.frame !== undefined) await edge(`${where}, ${k}`, box); there(`${where}, ${k}`, $('playSay'), box); if (box.querySelector('#playKeys .main')) there(`${where}, ${k}`, box.querySelector('#playKeys .main'), box)
       await at(`${where}, ${k}`, box)
       const next = box.querySelector('#playKeys .main'); if (!next) { bad.add(`${where}: no way on`); continue }
       next.click(); await at(`${where}, ${k}, the result`, box)
