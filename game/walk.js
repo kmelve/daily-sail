@@ -113,14 +113,15 @@ export async function walk({ only = '', n = Infinity } = {}) {
   }
   // Every action has a key: really press them, as typed in America and in Norway.
   if (wants('keys')) {
-    const press = async (key, more = {}) => { (document.activeElement ?? page).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more })); await rest(40) }
+    const hit = (key, more = {}) => (document.activeElement ?? page).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more })), press = async (key, more) => { hit(key, more); await rest(40) }
     const must = (what, ok) => { places++; if (!ok) bad.add(`Keys: ${what} didn’t work`) }, open = () => document.querySelector('dialog[open]')?.id
     document.activeElement?.blur(); t.show('learn')
     await press('d'); must('D for the daily course', $('mode-daily').checked); await press('R', { shiftKey: true }); must('R for Realistic', $('mode-real').checked)
     await press('d', { metaKey: true }); must('leaving Command and D alone', $('mode-real').checked)
     t.hours(6); await press('ArrowRight'); must('the right arrow for the next hour', $('hour').value === '1'); await press('y'); must('Y for going out', $('verdict').textContent)
     await press('l'); await press('b'); must('B for the lesson book', open() === 'book'); await press('7'); must('7 for lesson seven', !open() && $('kicker').textContent.includes('Lesson 7 '))
-    await press('b'); await press('1'); await press('2'); must('1 and 2 for lesson twelve', $('kicker').textContent.includes('Lesson 12 '))
+    await press('b'); hit('1'); await press('2');   // in one go, because a slow machine can take longer than a person between the two
+    must('1 and 2 for lesson twelve', $('kicker').textContent.includes('Lesson 12 '))
     for (const [land, more] of [['an American', { code: 'Slash' }], ['a Norwegian', { code: 'Minus' }]]) { await press('?', { shiftKey: true, ...more }); must(`? on ${land} keyboard`, open() === 'keys'); await at(`The list of keys, ${t.now()}`, $('keys')); $('keys').close() }
     $('games').open = false; await press('a'); must('A for the small games', $('games').open); await press('a')
     t.sail('real'); await press('p'); must('P for a pause', t.now() === 'paused'); await press('Escape'); must('Esc to sail on', t.now() === 'race')
