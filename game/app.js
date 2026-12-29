@@ -10,6 +10,7 @@ import { createMini } from './mini.js'
 import { createGames, GAMES, gameOfDay, knotOfDay, TIES } from './games.js'
 import { KNOTS } from './knots.js'
 import { createSound } from './sound.js'
+import { createKeys, actions, keyCheck, labelOf, plain, scope, short } from './keys.js'
 import { IDEAS, KINDS, LONGER, QUESTIONS } from './ideas.js'
 
 const $ = (id) => document.getElementById(id)
@@ -197,14 +198,14 @@ function renderPicks() {
   for (const name of alone ? [who] : ['knut', 'olga']) {
     const id = `${today}-${idea.id}-${name}`, on = log.has(id)
     const b = el('button', { type: 'button', id: 'tick-' + name, textContent: alone ? (on ? 'Done' : 'I did it') : on ? `${NAMES[name]} did it` : NAMES[name] })
-    b.setAttribute('aria-pressed', String(on))
+    b.setAttribute('aria-pressed', String(on)); if (alone || name === 'knut') b.dataset.press = 'f'
     b.setAttribute('aria-label', `${NAMES[name]} did ${idea.name}`)
     b.onclick = () => save(id, on ? null : { date: today, kind: idea.kind, who: name, idea: idea.id })
     ticks.append(b)
   }
   if (mate && log.has(`${today}-${idea.id}-${mate}`)) ticks.append(el('span', { textContent: `${NAMES[mate]} did it` }))
   const swap = el('button', { type: 'button', className: 'link', id: 'swap', textContent: 'Another one' })
-  swap.onclick = () => { skipped++; renderPicks() }
+  swap.dataset.press = 'z'; swap.onclick = () => { skipped++; renderPicks() }
   ticks.append(swap)
   $('pick').replaceChildren(el('span', { className: 'kind', textContent: `${KINDS[idea.kind]}, ${idea.min} min` }), el('h3', { textContent: idea.name }), el('p', { textContent: idea.how }), ticks)
   if (held) $(held)?.focus({ preventScroll: true })
@@ -446,7 +447,7 @@ function openBook() {
     b.onclick = () => { $('book').close(); pickLesson(l.key) }
     return el('li', {}, b)
   }).filter(Boolean)))))
-  $('book').showModal()
+  $('book').showModal(); $('book').focus({ preventScroll: true })
 }
 function tickMark(on) {
   const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), c = document.createElementNS(NS, 'circle'), p = document.createElementNS(NS, 'path')
@@ -799,21 +800,39 @@ for (const type of ['touchstart', 'touchmove', 'touchend', 'selectstart', 'conte
   document.addEventListener(type, (e) => { if (playing(e) && e.cancelable) e.preventDefault() }, { passive: false })
 const HEARD = { tack: 'swing', 'called-tack': 'swing', jibe: 'swing', 'crash-jibe': 'slam', mark: 'mark', aground: 'ground', step: 'step', again: 'wrong' }
 const buzz = (ms) => { try { if (small && !calm) navigator.vibrate?.(ms) } catch { /* not here */ } }
-const KEY = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'out', KeyW: 'out', ArrowDown: 'in', KeyS: 'in' }
-addEventListener('keydown', (e) => {
-  if (e.metaKey || e.ctrlKey || e.altKey) return
-  if (e.code === 'Escape') { if (state === 'race') setState('paused'); else if (state === 'paused') setState('race'); return }
-  if (e.code === 'KeyV' && !e.repeat && (state === 'race' || state === 'menu') && !e.target.closest?.('input, select, textarea, dialog') && !document.querySelector('dialog[open]')) return switchView()
-  if (e.code === 'KeyC' && !e.repeat && state === 'race') return switchSeat()
-  if (state !== 'race') return
-  if (e.code === 'KeyM' && !e.repeat) return turnMap(true)
-  if (e.code === 'KeyR') return act()
-  if (e.code === 'KeyJ' && !e.repeat) return swap()
-  if (KEY[e.code]) { keys.add(KEY[e.code]); e.preventDefault() }
-  else if (e.code === 'Space' && !e.target.closest?.('#tools')) { e.preventDefault(); if (!e.repeat) callTack() }
+const KEY = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'out', w: 'out', ArrowDown: 'in', s: 'in' }
+const shortcuts = createKeys({
+  state: () => state, held: keys, letters: () => options.letters !== false, list: () => openKeys(),
+  // On the water the tiller and the sheet move for as long as you hold the key. True when the key is taken.
+  race(key, e, target) {
+    if (KEY[key]) { keys.add(KEY[key]); e.preventDefault(); return true }
+    if (key === 'Space') { if (target.closest('button')) return true; e.preventDefault(); if (!e.repeat) callTack(); return true }
+    if (key === '?') { setState('paused'); openKeys('race'); return true }
+    return false
+  },
 })
-addEventListener('keyup', (e) => { if (KEY[e.code]) keys.delete(KEY[e.code]) })
-addEventListener('blur', () => keys.clear())
+addEventListener('keyup', (e) => { const k = KEY[plain(e)]; if (k) keys.delete(k) })
+// After a click with the mouse the button lets go again, so that Space goes on calling the tack.
+$('hud').addEventListener('click', (e) => { if (e.detail > 0) e.target.closest('button')?.blur() })
+/* The list of keys for where you are. */
+const OFTEN = [['Move the tiller', '← →', 'A D'], ['Let the sheet out', '↑', 'W'], ['Haul the sheet in', '↓', 'S']]
+function openKeys(from = null) {
+  const list = $('keysList'), row = (name, ...keys) => el('div', {}, el('dt', { textContent: name }), el('dd', {}, ...keys.map((k) => el('kbd', { textContent: k }))))
+  const stand = state; if (from) state = stage.dataset.state = from   // read off the water itself, not the pause over it
+  const here = scope(), all = actions(here).filter((a) => !a.el.matches('#tiller, #sheet')); if (from) state = stage.dataset.state = stand
+  const NAME = { mini: 'Change the small map', act: $('actWord').textContent, which: 'Swap between the main and the jib', hour: 'Pick an hour', call: 'Ready about?', look: 'Cockpit, and out again', view: 'Chart or 3D', playArt: 'Move along the drawing' }
+  const lettered = all.filter((a) => !a.n && !/^\?/.test(a.keys[0])).map((a) => row(NAME[a.el.id] ?? labelOf(a.el), ...a.keys.map(short)))
+  const numbers = all.filter((a) => a.n), few = numbers.length < 10
+  $('keysWhere').textContent = here.name === 'race' ? 'On the water.' : 'On this screen.'
+  list.replaceChildren(...(here.name === 'race' ? OFTEN.filter((_, i) => !i || shows('sheet')).map((r) => row(...r)) : []), ...lettered,
+    ...(few ? numbers.map((a) => row(labelOf(a.el), a.keys[0])) : [row('Everything else, by the number beside it', '1', `${numbers.length}`)]), row('This list', '?'))
+  $('opt-letters').checked = options.letters !== false
+  $('keys').showModal(); $('keys').focus({ preventScroll: true }); $('keys').scrollTop = 0
+}
+$('allKeys').onclick = $('keysRow').onclick = () => openKeys()
+$('keysClose').onclick = () => $('keys').close()
+$('opt-letters').onchange = () => { options.letters = $('opt-letters').checked; store.set('options', options); shortcuts.mark() }
+$('hour').addEventListener('arrow', (e) => { const i = hourAt + (e.detail === 'ArrowRight' ? 1 : -1); if (!$('hour').disabled && i >= 0 && i <= +$('hour').max) pickHour(i, true) })
 let stick = 0
 function readInput(dt) {
   const k = (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0)
@@ -1103,7 +1122,7 @@ if (walks) {
   window.tour = {
     lessons: LESSONS.map((l) => l.key), knots: TIES,
     who(name) { who = name; setState('menu'); setCourse(); renderMenu() },
-    show(what) { setState('menu'); set(what) }, state: setState,
+    show(what) { setState('menu'); set(what) }, state: setState, now: () => state, keys: openKeys, keyCheck,
     pick: go, day: (d) => refreshDay(shift(first, d)),
     hours(kn) { setState('menu'); mode = 'real'; const now = Date.now(); useForecast({ source: 'NWS', at: now, alerts: [], hours: Array.from({ length: 12 }, (_, i) => ({ t: Math.floor(now / 36e5) * 36e5 + i * 36e5, kn: kn + i, gust: kn + 5 + i, from: 200 + i * 9, dark: i > 4, words: 'Mostly cloudy', miles: 9 })) }) },
     wind(kn) { setState('menu'); mode = 'real'; useForecast(C.byHand(kn, 247.5, Date.now())) },

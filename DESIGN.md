@@ -55,6 +55,17 @@ If a control changes the boat, the picture changes with it: in 3D (`rigOf` in `d
 
 The first lessons have one sheet, and the jib follows the mainsail. “Trim two sails” gives the jib a sheet of its own, and “Trim both sails” under Pause does the same for Daily course and Realistic. It's off until someone picks it. There's still one rope on the screen: the switch above it says which sail it moves, and a thin line shows where the other one stands. Two sails that are both right are as fast as one sheet, so times compare. A lap with both sails is marked in the log.
 
+## Every action has a key
+
+- What you use often has a letter, set as `data-press` on the element. Everything else you can see gets a number, in the order it stands (`game/keys.js`). So a new button has a key from the start, and it gets a letter only if people will use it a lot.
+- Only letters, digits, Space, Enter, Esc, the arrows and `?`. Signs like `/` and `;` sit elsewhere on a Norwegian keyboard. Letters go by what the key says.
+- Enter is the main button, Esc is the way back, and `?` lists the keys for where you are. A key for something in a closed panel opens the panel first.
+- Never a key together with Command, Control or Option: those belong to the browser and VoiceOver. No key works while someone types in a field. "Letters and numbers work as shortcuts" in the list turns them off, for people who dictate.
+- What signs out, leaves or deletes asks first, also from the keyboard.
+- The key stands beside the button on a computer only. A phone never shows one.
+- What you drag or tap on a drawing answers the arrows: it has a `data-press` with arrows in it, and listens for `arrow`.
+- The walk fails when two things in one place share a key, when a key isn't on every keyboard, and when something you can press or drag has none. It also presses the keys. `test/keys.test.ts` tries both keyboards.
+
 ## The check
 `game/layout-check.js` steps through every sailing state and every sheet, closed and with everything open, using the longest texts, and measures the real boxes. It fails when panels overlap, edges don't line up, something leaves the screen, text is cut off or a button is under 44 px. With `?check` on the address it also opens the lesson book and every small game, and reads the rope's colors back from the canvas.
 
