@@ -104,6 +104,7 @@ export function createGames(api) {
     const more = at + 1 < order.length; along(at + 1, order.length)
     const next = button(more ? 'Next' : 'See how you did', () => { at++; if (more) show(); else finish(right, order.length) }, 'main')
     keys.append(next); next.focus({ preventScroll: true })
+    say.scrollIntoView({ block: 'nearest' })   // the smallest phones on their side don't show it all
     next.scrollIntoView?.({ block: 'nearest' })
   }
   // Two to four answers, as buttons. Marks the right one afterwards.
