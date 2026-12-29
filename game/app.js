@@ -783,6 +783,7 @@ function flash(text) {
 const EVENTS = {
   tack: 'Tacked', 'called-tack': 'Helm’s a-lee! Clean tack', jibe: 'Jibe-ho! Under control', 'crash-jibe': 'Duck! Haul in before you jibe', mark: 'Mark rounded', aground: 'Aground! Five seconds lost', step: 'Good', again: 'Once more',
   scramble: 'Nobody was ready!', overboard: 'Man overboard!', rescued: 'Got them', 'picked-up': 'They’re safe', rail: 'Rail in the water', 'round-up': 'The rudder let go', knockdown: 'Knocked flat',
+  knock: 'Bump!', shove: 'The crew pushes you off',
   bump: 'You touched!', 'gave-way': 'Passed well clear', forced: 'They had to turn',
 }
 // In the first lesson there is only one thing to think about: where the mark is.
@@ -1078,7 +1079,7 @@ for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'])
 const playing = (e) => (state === 'race' && stage.contains(e.target)) || !!e.target.closest?.('.knot.tie')
 for (const type of ['touchstart', 'touchmove', 'touchend', 'selectstart', 'contextmenu', 'dragstart', 'gesturestart', 'dblclick'])
   document.addEventListener(type, (e) => { if (playing(e) && e.cancelable) e.preventDefault() }, { passive: false })
-const HEARD = { tack: 'swing', 'called-tack': 'swing', jibe: 'swing', 'crash-jibe': 'slam', mark: 'mark', aground: 'ground', step: 'step', again: 'wrong', scramble: 'slam', overboard: 'splash', rescued: 'done', 'picked-up': 'mark', rail: 'rail', 'round-up': 'letgo', knockdown: 'letgo', bump: 'slam', 'gave-way': 'step', forced: 'wrong' }
+const HEARD = { tack: 'swing', 'called-tack': 'swing', jibe: 'swing', 'crash-jibe': 'slam', mark: 'mark', aground: 'ground', step: 'step', again: 'wrong', scramble: 'slam', overboard: 'splash', rescued: 'done', 'picked-up': 'mark', rail: 'rail', 'round-up': 'letgo', knockdown: 'letgo', bump: 'slam', knock: 'slam', shove: 'step', 'gave-way': 'step', forced: 'wrong' }
 const NOTED = ['scramble', 'overboard', 'rescued', 'picked-up', 'round-up', 'knockdown', 'bump', 'gave-way', 'forced']
 const buzz = (ms) => { try { if (small && !calm) navigator.vibrate?.(ms) } catch { /* not here */ } }
 // How often each key was used, so that its label can go once you know it.
@@ -1288,7 +1289,7 @@ function advance(dt) {
   if (!p || Math.hypot(p.x - boat.x, p.z - boat.z) > 1.5) trail.push({ x: boat.x, z: boat.z })
   if (trail.length > 260) trail.shift()
   for (const e of boat.events.splice(0)) if (!helm && EVENTS[e]) {
-    flash(EVENTS[e]); if (HEARD[e]) sound.play(HEARD[e]); buzz(['aground', 'crash-jibe', 'overboard', 'round-up', 'knockdown', 'bump'].includes(e) ? [40, 60, 40] : 18); if (!['mark', 'step', 'rail'].includes(e)) resetCall()
+    flash(EVENTS[e]); if (HEARD[e]) sound.play(HEARD[e]); buzz(['aground', 'crash-jibe', 'overboard', 'round-up', 'knockdown', 'bump', 'knock'].includes(e) ? [40, 60, 40] : 18); if (!['mark', 'step', 'rail'].includes(e)) resetCall()
     if (NOTED.includes(e)) { scold = boat.t + 6; coached = '' }
     if (e === 'again') { scold = boat.t + 5; coached = ''; trail = []; renderAct() }
   }

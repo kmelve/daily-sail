@@ -1,5 +1,6 @@
 // The view from above, drawn like a nautical chart. The wind always comes from the
 // top, so the picture is the clock face from the course: no-sail zone at 12.
+import { closeTo, HALF } from './dock.js'
 import { colorsOf } from './colors.js'
 import { lit } from './sky.js'
 import { ROUND, PACE, REEF, bearingTo, clamp, goalOf, overGround, jibAngle, jibAback } from './sim.js'
@@ -15,7 +16,7 @@ export function palette(el, night = false) {
 
 export function createChart(canvas) {
   const g = canvas.getContext('2d')
-  let scale = 0, w = 0, h = 0, ratio = 0
+  let small = 1, scale = 0, w = 0, h = 0, ratio = 0
   function fit() {
     const r = Math.min(2, devicePixelRatio || 1), cw = canvas.clientWidth, ch = canvas.clientHeight
     if (cw !== w || ch !== h || r !== ratio) {
@@ -87,8 +88,11 @@ export function createChart(canvas) {
     const mark = goalOf(b, course)
     const room = Math.max(58, Math.min((w - insetLeft) / 2, (h - insetTop - insetBottom) / 2) - 26)
     const far = mark ? Math.hypot(mark.x - b.x, mark.z - b.z) : 60
-    const wish = clamp(room / Math.max(40, far), 0.75, 2.6)
+    // Close to a dock or a mooring buoy the chart comes in, and boats shrink to their real size, so what you see is what you'd touch.
+    const tight = course.harbor ? clamp((62 - closeTo(b, course)) / 40, 0, 1) : 0
+    const wish = clamp(room / Math.max(40, far), 0.75, 2.6) * (1 - tight) + 7.5 * tight
     scale = scale ? scale + (wish - scale) * Math.min(1, dt * 1.2) : wish
+    const real = clamp((scale - 2.6) / 3.4, 0, 1), sized = (k) => k + (scale * 7.8 / 54 - k) * real; small = sized(1.35) / 1.35
     const X = (x) => cx + (x - b.x) * scale, Y = (z) => cy - (z - b.z) * scale
 
     g.fillStyle = pal.water
@@ -121,6 +125,7 @@ export function createChart(canvas) {
       g.setLineDash([7, 5]); g.lineWidth = 3; shape(spot.wall, null, pal.soft, false); g.setLineDash([])
       g.lineWidth = 3; shape(spot.pier, null, pal.soft, false)
       }
+      if (spot.walls) walls(spot.walls, X, Y, pal)
       g.textAlign = 'center'; g.textBaseline = 'middle'
       for (const n of spot.names) {
         const x = X(n.at[0]), y = Y(n.at[1])
@@ -178,14 +183,14 @@ export function createChart(canvas) {
       const x = X(m.x), y = Y(m.z), now = i === b.next, past = i < b.next
       g.globalAlpha = past ? 0.35 : 1
       if (now) {
-        g.beginPath(); g.arc(x, y, (course.ring && i === course.marks.length - 1 ? course.ring : ROUND) * scale, 0, TAU)
+        g.beginPath(); g.arc(x, y, (m.r ?? (course.ring && i === course.marks.length - 1 ? course.ring : ROUND)) * scale, 0, TAU)
         g.strokeStyle = pal.mark; g.lineWidth = 2; g.stroke()
         g.globalAlpha = 0.12; g.fillStyle = pal.mark; g.fill(); g.globalAlpha = 1
       }
       buoy(x, y, now || !past ? pal.mark : pal.soft, pal.ink)
       g.fillStyle = pal.ink; g.font = '600 14px Barlow, sans-serif'
       g.textAlign = 'center'; g.textBaseline = 'middle'
-      if (Math.hypot(x - cx, y - cy) > 52) g.fillText(course.marks.length === 1 ? (course.ring ? 'Stop here' : 'Mark') : i < course.marks.length - 1 ? String(i + 1) : course.ring ? 'Stop here' : 'Finish', x, y + 20)
+      if (Math.hypot(x - cx, y - cy) > 52) g.fillText(course.labels ? course.labels[i] : course.marks.length === 1 ? (course.ring ? 'Stop here' : 'Mark') : i < course.marks.length - 1 ? String(i + 1) : course.ring ? 'Stop here' : 'Finish', x, y + 20)
       g.globalAlpha = 1
     })
 
@@ -205,7 +210,7 @@ export function createChart(canvas) {
       g.fillText(ghost.name, X(ghost.x), Y(ghost.z) + 32)
     }
     if (dial) drawDial(g, cx, cy, Math.min(118, room * 0.92), s, true)
-    boatShape(cx, cy, b, pal, clock, course.sea && !s.still ? 1.6 * (1 + clamp((b.wave?.y ?? 0) * 0.16, -0.05, 0.05)) : 1.6)
+    boatShape(cx, cy, b, pal, clock, sized(1.6) * (course.sea && !s.still ? 1 * (1 + clamp((b.wave?.y ?? 0) * 0.16, -0.05, 0.05)) : 1))
     if (spot) landmark(spot, b, cx, cy, scale, insetTop + 72, h - insetBottom - 22, pal)
     if (spot && dial) north(w - 34, insetTop + 26, -spot.windFrom, pal)
   }
@@ -255,6 +260,19 @@ export function createChart(canvas) {
     g.restore()
     if (kind !== 'sloop') glow(x, y, 9, '255,243,214')
   }
+  // Docks at their real width, never thinner than you can see. Rocks look like a heap of stones.
+  function walls(list, X, Y, pal) {
+    g.lineJoin = 'round'
+    for (const [wide, color] of [[1, pal.line], [0, pal.chartland]]) for (const m of list) {
+      const half = m.half ?? HALF[m.kind], w = Math.max(2.4, 2 * half * scale)
+      g.lineCap = m.kind === 'rock' ? 'round' : 'butt'; g.lineWidth = wide ? w + (w > 6 ? 3 : 0) : w; if (!wide && w <= 6) continue
+      g.strokeStyle = !wide && m.kind === 'rock' ? pal.soft : color
+      if (m.kind === 'rock' && !wide && w > 12) g.setLineDash([1, w * 0.62])
+      g.beginPath(); m.line.forEach((p) => g.lineTo(X(p[0]), Y(p[1]))); g.stroke(); g.setLineDash([])
+    }
+    // Planks and cleats, once you're close.
+    if (scale > 5) { g.strokeStyle = pal.line; g.lineWidth = 1; g.lineCap = 'butt'; g.globalAlpha = 0.45; for (const m of list) if (m.kind === 'pontoon' || m.kind === 'pier') { g.lineWidth = Math.max(2.4, 2 * (m.half ?? HALF[m.kind]) * scale) - 2; g.setLineDash([1, scale * 0.9]); g.beginPath(); m.line.forEach((p) => g.lineTo(X(p[0]), Y(p[1]))); g.stroke() } g.setLineDash([]); g.globalAlpha = 1 }
+  }
   function hull(x, y, head, k, fill, ink) {
     g.save(); g.translate(x, y); g.rotate(head * rad); g.scale(k, k)
     g.beginPath(); g.moveTo(0, -30); g.bezierCurveTo(9, -16, 11, 2, 7.5, 24); g.lineTo(-7.5, 24); g.bezierCurveTo(-11, 2, -9, -16, 0, -30); g.closePath()
@@ -279,11 +297,11 @@ export function createChart(canvas) {
       g.restore()
       return
     }
-    if (o.kind === 'motor') return void hull(x, y, o.h, 1.35, pal.ghost, pal.ink)   // sails down, engine on
+    if (o.kind === 'motor') return void hull(x, y, o.h, 1.35 * small, pal.ghost, pal.ink)   // sails down, engine on
     // Another sloop, its boom on the side away from the wind.
-    hull(x, y, o.h, 1.35, pal.ghost, pal.ink)
+    hull(x, y, o.h, 1.35 * small, pal.ghost, pal.ink)
     const twa = ((((-o.h) % 360) + 540) % 360) - 180, side = twa >= 0 ? -1 : 1, boom = side * Math.max(9, Math.min(80, (Math.abs(twa) - 38) * 0.8))
-    g.save(); g.translate(x, y); g.rotate(o.h * rad); g.scale(1.35, 1.35); g.translate(0, -8); g.rotate(-boom * rad)
+    g.save(); g.translate(x, y); g.rotate(o.h * rad); g.scale(1.35 * small, 1.35 * small); g.translate(0, -8); g.rotate(-boom * rad)
     g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(side * 6, 14, 0, 30); g.strokeStyle = pal.dark ? '#0b1a26' : pal.ink; g.lineWidth = 5.4; g.stroke(); g.strokeStyle = pal.sail; g.lineWidth = 3; g.stroke(); g.restore()
   }
   function boatShape(x, y, b, pal, clock, size) {

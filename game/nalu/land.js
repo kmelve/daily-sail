@@ -1,6 +1,7 @@
 // Written for Daily sail. Low-poly shores and hills around Richmond, turned to match the
 // course. Shapes and heights are rough: enough to steer by, not a survey.
 import { boatMesh } from './boat-mesh.js'
+import { HALF } from '../dock.js'
 const { sin, cos, PI, hypot, floor, min } = Math
 const M = 5.425, px = (x, y) => [(x - 600) * M, (420 - y) * M]
 
@@ -46,6 +47,32 @@ export function landMesh(spot, green) {
       const bump = 1 + 0.09 * sin(9 * s) + 0.05 * sin(23 * s) + 0.03 * sin(51 * s + 1) + 0.02 * sin(87 * s)
       return [a[0] + (b[0] - a[0]) * k - off * (b[1] - a[1]) / d, (a[2] + (b[2] - a[2]) * k) * bump * (1 - Math.abs(v - 0.5) * 2) - 5, a[1] + (b[1] - a[1]) * k + off * (b[0] - a[0]) / d]
     }, colour)
+  }
+
+  // Docks, piers and breakwaters, where the course has them. The same lines the boat bumps into (dock.js).
+  const plank = [0.62, 0.52, 0.4, 14], stone = [0.55, 0.53, 0.49, 14], pile = [0.36, 0.3, 0.25, 14], cleat = [0.75, 0.76, 0.76, 14]
+  const slab = (a, b, half, low, high, colour) => {
+    const d = hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / d, uz = (b[1] - a[1]) / d
+    const p = (end, side, y) => [end[0] - uz * side * half + ux * (end === a ? -half : half) * 0.2, y, end[1] + ux * side * half + uz * (end === a ? -half : half) * 0.2]
+    mesh.quad(p(a, -1, high), p(b, -1, high), p(b, 1, high), p(a, 1, high), colour)
+    for (const s of [-1, 1]) mesh.quad(p(a, s, low), p(b, s, low), p(b, s, high), p(a, s, high), colour.map((c, i) => i < 3 ? c * 0.72 : c))
+    for (const e of [a, b]) mesh.quad(p(e, -1, low), p(e, 1, low), p(e, 1, high), p(e, -1, high), colour.map((c, i) => i < 3 ? c * 0.8 : c))
+  }
+  const along = (a, b, every, put) => { const d = hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(d / every)); for (let i = 0; i <= n; i++) put(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n, (b[0] - a[0]) / d, (b[1] - a[1]) / d) }
+  let budget = 900   // a big marina has hundreds of docks: the nearest ones get their piles
+  for (const w of spot.walls ?? []) for (let i = 1; i < w.line.length; i++) {
+    const [a, b] = [w.line[i - 1], w.line[i]], half = w.half ?? HALF[w.kind], long = hypot(b[0] - a[0], b[1] - a[1]); if (long < 0.5) continue
+    if (w.kind === 'rock') {
+      const n = Math.max(1, min(60, Math.round(long / 5)))
+      surface(n, 4, (u, v) => { const k = u * n, side = (v - 0.5) * 2, lump = 0.35 * sin(k * 2.7 + 5 * v + i) + 0.25 * sin(k * 5.1 - 9 * v), off = side * half * 1.25
+        return [a[0] + (b[0] - a[0]) * u - off * (b[1] - a[1]) / long, (1 - side * side) * (2.3 + lump) - 0.7, a[1] + (b[1] - a[1]) * u + off * (b[0] - a[0]) / long] }, stone)
+      continue
+    }
+    const [low, high] = w.kind === 'pontoon' ? [-0.25, 0.5] : w.kind === 'pier' ? [1.7, 2.1] : [-1, 1.8]
+    slab(a, b, half, low, high, w.kind === 'quay' ? stone : plank)
+    if (w.kind === 'quay') continue
+    along(a, b, w.kind === 'pier' ? 6 : 12, (x, z, ux, uz) => { if (budget-- > 0) { const o = half + 0.12, tall = w.kind === 'pier' ? 1.8 : 2.3; tube([x - uz * o, -1.5, z + ux * o], [x - uz * o, tall, z + ux * o], 0.16, pile); if (w.kind === 'pier') tube([x + uz * o, -1.5, z - ux * o], [x + uz * o, tall, z - ux * o], 0.16, pile) } })
+    if (w.kind === 'pontoon') along(a, b, 6, (x, z, ux, uz) => { if (budget-- > 0) for (const s of [-1, 1]) tube([x - uz * s * (half - 0.2) - ux * 0.17, 0.6, z + ux * s * (half - 0.2) - uz * 0.17], [x - uz * s * (half - 0.2) + ux * 0.17, 0.6, z + ux * s * (half - 0.2) + uz * 0.17], 0.045, cleat) })
   }
 
   // Somewhere else: the real shore, as low land. Nobody knows the hills, so there are none.

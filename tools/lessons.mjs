@@ -9,7 +9,8 @@ export const wantFor={
  both:[[86],[86],[86],[86],[48]],
  stop:[[66],[66,1],[66],'stop'],rules:['behind','hold','behind','over'],
  lights:['over','behind','hold2','slow'],mob:[[90],[90],[-60],'below','stopP'],hove:[[49],[49,,'jib'],[-49],[-55,1],['hove',1]],
- gusts:[[49],[49]],reef:[[60],[60,1,'reef'],[60],'mark'],current:['point','crab','crab'],channel:['ship'],check:['mark','mark','mark','stop']}
+ gusts:[[49],[49]],reef:[[60],[60,1,'reef'],[60],'mark'],current:['point','crab','crab'],channel:['ship'],check:['mark','mark','mark','stop'],
+ moor:['slow3','luff',[0,1],['port',1],['away']],dock:['slow3','luff',[0,1]],leave:[['port',1],['port',1],['away']],harbor:['aside','slow3','berth']}
 export function robot(course){
  const auto=S.autopilot();let sheet=.5,jib=.5,wait=0
  return (b,dt)=>{
@@ -18,7 +19,7 @@ export function robot(course){
   const to=p=>norm(S.bearingTo(b,p)-b.wind.from)
   if(Array.isArray(plan)){let[a,sh,press]=plan
    if(a==='port'){out.tiller=1}else if(a==='other'){const s=-b.memo.side;if(b.a<52&&b.v<1.2){out.tiller=b.v<.3?s:-s;goal=1}else rel=s*70}
-   else if(a==='hove'){out.tiller=b.side}else rel=a
+   else if(a==='hove'){out.tiller=b.side}else if(a==='away'){if(b.a<60&&b.v<1){out.tiller=1;goal=1}else rel=100*Math.sign(norm(b.h-b.wind.from)||1)}else rel=a
    if(sh!==undefined)goal=sh;if(press)out.press=press
    if(course.key==='irons'&&b.stage===1)goal=1
   }else if(plan==='mark'||plan==='crab'){const n=auto(b,course,dt);if(plan==='crab'){const g=S.overGround(b);rel=norm(norm(b.h-b.wind.from)+norm(S.bearingTo(b,mark)-g.h))}else{out.tiller=n.tiller;goal=n.sheet;rel=null}}
@@ -26,6 +27,9 @@ export function robot(course){
   else if(plan==='stop'||plan==='stopP'){const p=plan==='stop'?mark:b.others[0],d=Math.hypot(p.x-b.x,p.z-b.z);rel=to(p)
    if(course.key==='check'&&Math.abs(rel)<50){const n=auto(b,course,dt);out.tiller=n.tiller;goal=n.sheet;rel=null}
    if(course.key==='check'&&rel!==null&&Math.abs(rel)>85&&d>40)rel=rel; if(d<b.v*4.6)goal=1;else if(b.v<1.3)goal=S.sheetFor(S.idealBoom(b.a))}
+  else if(plan==='slow3'||plan==='berth'){const p=mark,d=Math.hypot(p.x-b.x,p.z-b.z);rel=to(plan==='berth'&&d>19?{x:p.x-3,z:p.z-17}:p);if(b.v>(d<45?3:4.4))goal=1;if(plan==='berth'&&(d<19||b.memo.up)){b.memo.up=1;rel=b.beside?0:clamp(to(mark),-25,25);goal=1}}
+  else if(plan==='luff'){goal=1;rel=course.key==='moor'?clamp(to(mark),-20,20):b.beside?0:14}
+  else if(plan==='aside'){rel=b.z>-30?115:80;goal=b.x>50?1:b.v>3.4?1:goal}
   else if(plan==='below'){rel=b.memo.keepRel??=(b.side>0?-1:1)*140}
   else if(plan==='behind'){const high=course.key==='rules'&&b.stage;rel=b.memo.t<13?(high?64:112):(high?100:78);if(high)goal=b.memo.t<12?1:goal}
   else if(plan==='hold')rel=-78

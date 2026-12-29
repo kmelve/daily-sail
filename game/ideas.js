@@ -71,6 +71,22 @@ export const QUESTIONS = {
     ['You see one red light and nothing else. Which side of the boat is it?', ['Its left side, port', 'Its right side, starboard', 'Its stern'], 'Port is red. The boat is moving to your left.'],
     ['Two white lights, one higher, and red and green below. What is it?', ['A ship coming straight at you', 'A ship going away', 'Two sailboats side by side'], 'The white lights stand in line and both sides show. Get out of its way.'],
   ],
+  moor: [
+    ['You pick up a mooring. Which way does the bow point when you stop?', ['Straight into the wind', 'Away from the wind', 'Across the wind'], 'The wind stops you, and the boat hangs from the buoy that way afterwards.'],
+    ['Nobody caught the mooring line in time. What now?', ['Sail round and try again', 'Jump in after it', 'Let the anchor go on top of it'], 'You’re only still for a few seconds. Going round again is what good sailors do.'],
+  ],
+  dock: [
+    ['The boat comes in too hard. What do you put between it and the dock?', ['A fender', 'Your foot', 'Your hands'], 'Even a slow keelboat is stronger than you. A boat can be repaired.'],
+    ['Which line stops the boat as you land?', ['The spring line', 'The bow line', 'The mainsheet'], 'It runs aft from the middle of the boat, and you ease it round a cleat until she stops.'],
+  ],
+  leave: [
+    ['The wind blows off the dock. Which line do you let go last?', ['The bow line', 'The stern line', 'The spring line'], 'The boat hangs from it, bow into the wind, until you’re ready.'],
+    ['The wind presses you against the dock. How do you leave under sail?', ['Move the boat first, or use the engine', 'Haul in hard', 'Wait for a wave'], 'With the wind onto the dock a sailing start ends badly, if it starts at all.'],
+  ],
+  harbor: [
+    ['Your landing doesn’t look right. What do you do?', ['Sail back out and try again', 'Speed up', 'Close your eyes'], 'Giving up early is often the wisest thing you can do near a dock.'],
+    ['A ferry comes out as you want to go in. What now?', ['Wait outside, well off its path', 'Hurry through first', 'Hold your course, you’re under sail'], 'In a narrow entrance the big one has nowhere else to go.'],
+  ],
   mob: [
     ['Someone falls in. What does one person do, and nothing else?', ['Point at them and never look away', 'Steer', 'Find a towel'], 'A head in the water vanishes behind the first wave.'],
     ['Why sail away first?', ['To get room for a slow approach', 'To find help', 'To dry the sails'], 'Four to six boat lengths on a beam reach is about right.'],
