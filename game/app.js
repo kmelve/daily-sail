@@ -834,7 +834,7 @@ function finish() {
   sound.play('done')
   const n = S.stars(boat, par), trim = S.trimScore(boat), ms = Math.round(boat.t * 1000)
   hadThen = Rk.badges(entries(), who)
-  brack({ lesson: !!course.lesson, mobs: boat.risk?.mobs, broaches: boat.risk?.broaches, crashes: boat.crashes, aground: boat.aground, tacks: boat.tacks, called: boat.called, trim, pennants: n, t: boat.t, par, kn: course.real ? course.hour.kn : course.wind.speed, flow: course.real ? Math.abs(course.water.v) : 0, night: (course.sky?.height ?? 90) < -6 })
+  brack({ lesson: !!course.lesson, mobs: boat.risk?.mobs, broaches: boat.risk?.broaches, crashes: boat.crashes, aground: boat.aground, tacks: boat.tacks, called: boat.called, trim, pennants: n, t: boat.t, par, kn: course.hour?.kn ?? course.wind.speed, flow: course.hour ? Math.abs(course.water.v) : 0, night: (course.sky?.height ?? 90) < -6 })
   if (!course.lesson) {   // what this sail showed goes on the day's own line, since a lap that's beaten is replaced
     const id = `${today}-feat-${who}`, did = Rk.shown(boat, { trim, two: allTwo, pennants: n, beat: !!par && boat.t <= par, dark: (course.sky?.height ?? 90) < -6, ...(course.real ? { knots: course.hour.kn, flow: Math.abs(course.water.v) } : {}) }), old = log.get(id)?.did ?? []
     if (did.some((d) => !old.includes(d))) save(id, { date: today, kind: 'feat', who, did: [...new Set([...old, ...did])] })
