@@ -25,6 +25,8 @@ export function interp(table, x) {
 
 // Speed in knots with perfect trim in 10 knots of wind, by angle to the wind.
 const POLAR = [[0, -0.8], [30, -0.8], [36, 0], [41, 2.2], [45, 4.6], [60, 5.4], [90, 6.1], [115, 6], [135, 5.5], [160, 4.6], [180, 4.2]]
+/** Speed with good trim at an angle to the wind, in this much wind. */
+export const windSpeed = (a, kn) => Math.max(0, interp(POLAR, a)) * Math.min(1.25, (kn / 10) ** 0.55)
 // Where the boom belongs, degrees off the centreline, by angle to the wind.
 const BOOM = [[0, 6], [45, 8], [60, 18], [90, 42], [135, 68], [165, 82], [180, 85]]
 export const idealBoom = (a) => interp(BOOM, a)
@@ -477,7 +479,7 @@ export const parFor = (course) => { const b = sailBot(course); return b.done ? M
 export function stars(b, par) {
   if (!b.done) return 0
   par ||= Infinity
-  return 1 + (b.t <= par ? 1 : 0) + (b.t <= par && trimScore(b) >= 75 && !b.crashes && !b.risk?.mobs && !b.risk?.broaches ? 1 : 0)
+  return 1 + (b.t <= par ? 1 : 0) + (b.t <= par && trimScore(b) >= 75 && !b.crashes && !b.risk?.mobs && !b.risk?.broaches && !b.traffic?.close ? 1 : 0)
 }
 
 // One line of advice, for whatever matters most at this moment.

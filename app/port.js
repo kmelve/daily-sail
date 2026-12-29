@@ -89,6 +89,7 @@ window.dailySail = {
   async use(name) { return name === 'user' ? { can: async () => true } : name === 'db' && me ? log : null },
   wind: () => call('/api/wind'),
   place: (lat, lon) => call('/api/place', { lat, lon }), find: async (name) => (await call('/api/find', { name })).places,
+  boats: (lat, lon) => call('/api/boats', { lat, lon }),
   get saving() {
     const name = { knut: 'Knut', olga: 'Olga' }[me]
     return { device: read('rev', 0) ? 'This phone was signed out. New entries stay on it until you enter a new code, made on a phone or computer that’s signed in as you.' : 'Entries stay on this phone until you enter your code.', no: `This phone is signed in as ${name}, so what you log as someone else stays on this phone.` }

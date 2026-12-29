@@ -7,7 +7,7 @@ import { capeDory } from './dory.js'
 import { uploadBoat } from './boat-mesh.js'
 import { resources } from './resources.js'
 import { glsl } from './shaders.js'
-import { sailsFor, otherSails, swimmer, cargoShip, markBuoy, liveMesh } from './sails.js'
+import { sailsFor, otherSails, swimmer, cargoShip, ferryBoat, markBuoy, liveMesh } from './sails.js'
 import { linkSky, underSky } from './sky-link.js'
 import { N, bandTiles, microTile, trainTile, epochOf, randomSequence, spectrum } from './spectrum.js'
 
@@ -373,6 +373,7 @@ void main(){
         vessel.sparks = map(3, SPARKS, gl.RGBA32F, false, false, false)
         vessel.person = uploadBoat(gl, gpu, swimmer())
         vessel.ship = uploadBoat(gl, gpu, cargoShip())
+        vessel.ferry = uploadBoat(gl, gpu, ferryBoat())
         vessel.flat = map(1, 1, gl.RGBA32F, false, false, false)
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1, 1, gl.RGBA, gl.FLOAT, new Float32Array(4))
       }
@@ -775,7 +776,7 @@ void main(){
         const there = { yacht: [o.x, o.z, o.h * Math.PI / 180, 0], hullPose: vessel.flat, boatEnabled: false }
         if (o.kind === 'sloop') { draw(vessel.sailing, scene, there, hull); draw(vessel.sailing, scene, there, vessel.sloop[o.side > 0 ? 1 : 0]) }
         else if (o.kind === 'motor') draw(vessel.sailing, scene, there, hull)
-        else draw(vessel.sailing, scene, there, o.kind === 'ship' ? vessel.ship : vessel.person)
+        else draw(vessel.sailing, scene, there, vessel[o.kind] ?? vessel.person)
       }
       draw(vessel.sailing, scene, own, hull)
       if (p.sparks?.count && vessel.glow) {

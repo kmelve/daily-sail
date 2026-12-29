@@ -1,5 +1,6 @@
 import { defineChannel, GET, POST } from "eve/channels";
-import { originOf } from "../lib/config";
+import { appOrigin, originOf } from "../lib/config";
+import { around } from "../lib/boats";
 import { away, find, placeOf } from "../lib/places";
 import { newCode, phoneCookie, phonePerson, ready, useCode } from "../lib/crew";
 import { caller, limiter, type Limit } from "../lib/limit";
@@ -78,6 +79,12 @@ export default defineChannel({
     POST("/api/find", guard("place", async (r) => {
       if (!ours(r)) return json({ error: "forbidden" }, 403);
       const list = await find((await body(r, 400))?.name); return list ? json({ places: list }) : json({ error: "bad_request" }, 400);
+    })),
+    // Real boats near a rounded place. Only the game itself gets them, and nothing about them is kept.
+    POST("/api/boats", guard("place", async (r) => {
+      if (!ours(r)) return json({ error: "forbidden" }, 403);
+      const at = placeOf(await body(r, 200)); if (!at) return json({ error: "bad_request" }, 400);
+      const a = await around(at, appOrigin()); return a ? json(a) : json({ error: "busy" }, 429, { "retry-after": "60" });
     })),
     GET("/.well-known/oauth-authorization-server", async (r) => metadata(originOf(r))),
     POST("/oauth/register", guard("claude", (r) => register(r))),

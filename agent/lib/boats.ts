@@ -1,0 +1,63 @@
+// Boats that really are out there right now, from Open Waters AIS (https://openwaters.io/ais/): free for non-commercial use, no account.
+// The game gets a small picture of it, never the records: what kind of boat, about where, which way and how fast. No name, no number,
+// no time, no track. It's for this app only, and not a feed to pass on. The answer stays in this server's memory for two minutes and nowhere else.
+export interface Boat { kind: "sloop" | "motor" | "ferry" | "ship"; word: string; /** Metres east and north of the place asked for, to the nearest 50. */ e: number; n: number; h: number; v: number }
+export interface Around { boats: Boat[]; /** Who to credit, from CREDITS in game/index.html. */ from: string[] }
+type Fetch = typeof fetch;
+const MINUTE = 60_000, FRESH = 2 * MINUTE, KEPT = 60, KN = 0.514444, DEG = 111_195, rad = Math.PI / 180;
+export const ASKS = 12; // a minute, for everyone together. Open Waters allows 20 to one address.
+
+/** Each source has terms of its own. Only the ones that let an app show boats are used, so a new or unknown one stays out until somebody has read its terms. */
+const sourceOf = (s: unknown) => typeof s !== "string" ? null : s === "kystverket" || s === "barentswatch" || s === "digitraffic" || s === "aishub" ? s : /^(station|udp)(:|$)/.test(s) ? "volunteers" : null;
+/** What it is, from its type number and its length. Navy, police, rescue and boats that say nothing about themselves stay out. */
+function kindOf(type: unknown, long: number): [Boat["kind"], string] | null {
+  const t = Number(type), big = long >= 100;
+  if (t === 36) return ["sloop", "Sailboat"];
+  if (t === 37) return ["motor", "Motorboat"];
+  if (t === 30) return [long > 24 ? "ferry" : "motor", "Fishing boat"];
+  if (t === 31 || t === 32 || t === 52) return ["ferry", "Tugboat"];
+  if (t === 50) return ["motor", "Pilot boat"];
+  if (t >= 40 && t < 50) return ["ferry", "Fast ferry"];
+  if (t >= 60 && t < 70) return big ? ["ship", "Passenger ship"] : ["ferry", "Ferry"];
+  if (t >= 70 && t < 80) return [big ? "ship" : "ferry", "Cargo ship"];
+  if (t >= 80 && t < 90) return [big ? "ship" : "ferry", "Tanker"];
+  return null;
+}
+const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null), to = (v: number, step: number) => Math.round(v / step) * step || 0;
+export function fromOpenWaters(answer: any, at: { lat: number; lon: number }, now: number): Around {
+  const from = new Set<string>(), found: (Boat & { far: number })[] = [];
+  for (const f of Array.isArray(answer?.features) ? answer.features : []) {
+    const p = f?.properties ?? {}, lon = n(f?.geometry?.coordinates?.[0]), lat = n(f?.geometry?.coordinates?.[1]), source = sourceOf(p.source), long = n(p.length) ?? 0, kind = kindOf(p.type, long), sog = n(p.sog), cog = n(p.cog);
+    if (!source || !kind || lat === null || lon === null || sog === null || sog > 60) continue;
+    const age = now - Date.parse(p.position_at), moving = sog >= 0.8 && cog !== null;
+    // One that moves is where it was heading, for a few minutes. One that lies still only counts when it's big enough to sail around.
+    if (!(age > -MINUTE) || age > (moving ? 6 : 30) * MINUTE || (!moving && long < 80)) continue;
+    const h = moving ? cog! : n(p.heading) ?? cog ?? 0, gone = moving ? sog * KN * Math.max(0, age) / 1000 : 0;
+    const e = (lon - at.lon) * DEG * Math.cos(at.lat * rad) + Math.sin(h * rad) * gone, north = (lat - at.lat) * DEG + Math.cos(h * rad) * gone, far = Math.hypot(e, north);
+    if (far > 14_000) continue;
+    from.add(source); found.push({ kind: kind[0], word: kind[1], e: to(e, 50), n: to(north, 50), h: to(h, 5) % 360, v: moving ? to(sog, 0.5) : 0, far });
+  }
+  // The nearest first, and the moving ones before those at anchor.
+  const boats = found.sort((a, b) => Number(!a.v) - Number(!b.v) || a.far - b.far).slice(0, 40).map(({ far, ...b }) => b);
+  return { boats, from: boats.length ? [...from].sort() : [] };
+}
+
+const known = new Map<string, { at: number; asked: Promise<Around> }>();
+let minute = 0, asks = 0;
+/** null when this minute's asks are used up. */
+export async function around(at: { lat: number; lon: number }, app: string, { get = fetch, now = Date.now() }: { get?: Fetch; now?: number } = {}): Promise<Around | null> {
+  const key = `${at.lat},${at.lon}`, had = known.get(key);
+  if (had && now - had.at < FRESH && had.at <= now) return had.asked;
+  const m = Math.floor(now / MINUTE); if (m !== minute) { minute = m; asks = 0; }
+  if (asks >= ASKS) return null;
+  asks++;
+  const side = 0.14, wide = Math.min(1, side / Math.cos(at.lat * rad)), box = [at.lat - side, Math.max(-180, at.lon - wide), at.lat + side, Math.min(180, at.lon + wide)].map((v) => v.toFixed(2)).join(",");
+  const asked = (async () => {
+    // They ask every app to say what it is. The app's own address, and nothing about who's asking.
+    const r = await get(`https://ais.openwaters.io/v1/vessels?bbox=${box}&max_age=30m&kind=vessel`, { headers: { accept: "application/json", "user-agent": `daily-sail/1.0 (${app})` }, signal: AbortSignal.timeout(7000), redirect: "error" });
+    if (!r.ok) throw new Error(`ais.openwaters.io answered ${r.status}`);
+    return fromOpenWaters(await r.json(), at, now);
+  })();
+  known.set(key, { at: now, asked }); for (const [k, v] of known) if (known.size > KEPT || now - v.at > FRESH) { if (k !== key) known.delete(k); }
+  try { return await asked; } catch (e) { if (known.get(key)?.asked === asked) known.delete(key); throw e; }
+}

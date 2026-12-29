@@ -127,6 +127,20 @@ export function swimmer() {
   globe([1.6, 4.5, 0], [0.24, 0.24, 0.24], jacket)
   return mesh
 }
+// A ferry, 38 metres long: a low hull, two rows of windows and a wheelhouse. Tugs and other working boats borrow it. Bow towards +z.
+export function ferryBoat() {
+  const mesh = boatMesh(), { surface } = mesh, hullPaint = [0.86, 0.88, 0.87, 7], band = [0.1, 0.28, 0.42, 7], deck = [0.5, 0.52, 0.52, 7], glass = [0.06, 0.09, 0.12, 6], house = [0.94, 0.94, 0.92, 7]
+  const half = (t) => t > 0.62 ? 4.4 * Math.sqrt(Math.max(0, 1 - ((t - 0.62) / 0.38) ** 2)) : 4.4
+  for (const s of [-1, 1]) surface(18, 2, (u, v) => { const t = s > 0 ? u : 1 - u; return [s * half(t) * (0.82 + 0.18 * v), -1 + 3.6 * v, -19 + 38 * t] }, band)
+  surface(18, 2, (u, v) => [half(u) * (2 * v - 1), 2.5, -19 + 38 * u], deck)
+  const box = (x, y0, y1, z0, z1, colour) => mesh.box([0, (y0 + y1) / 2, (z0 + z1) / 2], [2 * x, y1 - y0, z1 - z0], colour)
+  box(4.3, -1, 2.5, -19.1, -18.9, band)
+  box(3.9, 2.5, 5, -17, 8, hullPaint); box(3.95, 3.3, 4.3, -16, 7.2, glass)
+  box(3.5, 5, 7.3, -14, 5, house); box(3.55, 5.7, 6.7, -13, 4.2, glass)
+  box(2.2, 7.3, 9.3, 0, 4.4, house); box(2.26, 8, 8.9, 0.6, 4.5, glass)
+  mesh.tube([0, 9.3, 2.5], [0, 13, 2.5], 0.12, metal)
+  return mesh
+}
 // A cargo ship, 180 metres long. Bow towards +z.
 export function cargoShip() {
   const mesh = boatMesh(), { surface } = mesh, hullPaint = [0.12, 0.17, 0.24, 7], deck = [0.42, 0.2, 0.15, 7], house = [0.9, 0.9, 0.87, 7]
