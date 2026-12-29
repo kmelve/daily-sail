@@ -169,16 +169,16 @@ export function makeHarbor(h, date, there, port) {
     current: (x, z) => { const [e, n] = spot.back(x, z), k = g.cell(e, n), f = k < 0 ? 200 : g.far[k], s = blocked(spot, x, z) ? 0 : clamp(f / 300, 0.12, 1); return [set[0] * s, set[1] * s] },
   })
 }
-/** Help you can ask for on the way in: a tow past an entrance the wind won't let you through, or another try at the landing. Null when there's no need. */
+/** Help you can ask for on the way in: a tow past an entrance the wind won't let you through, or another try at the landing. Offered after a miss, two bumps, or far too long. Null when there's no need. */
 export function helpFor(b, course, asked = false) {
   if (!course.again || b.lines || b.done) return null
-  const inside = b.next === course.marks.length - 1 || Math.hypot(course.berth.x - b.x, course.berth.z - b.z) < 60
-  return inside ? (asked || b.missed ? { kind: 'again', cost: 20 } : null) : asked || (b.trouble ?? 0) >= 2 ? { kind: 'tow', cost: 60 } : null
+  const trouble = (b.trouble ?? 0) >= 2 || b.t - (b.helped ?? 0) > (course.berth.par ?? 200) * 1.7, inside = b.next === course.marks.length - 1 || Math.hypot(course.berth.x - b.x, course.berth.z - b.z) < 60
+  return inside ? (asked || b.missed || trouble ? { kind: 'again', cost: 20 } : null) : asked || trouble ? { kind: 'tow', cost: 60 } : null
 }
 /** Puts the boat back where a landing begins, with the clock run on for it. */
 export function takeHelp(b, course, help, S) {
   const a = course.again, t = b.t + help.cost
-  S.putBoat(b, a); Object.assign(b, { next: a.next, t, missed: false, trouble: 0, close: undefined, lines: null, along: 0, beside: false, stuck: 0, tied: null, note: '', lastTurn: t, safe: null, astern: null, [help.kind === 'tow' ? 'tows' : 'tries']: (b[help.kind === 'tow' ? 'tows' : 'tries'] ?? 0) + 1 })
+  S.putBoat(b, a); Object.assign(b, { next: a.next, t, missed: false, trouble: 0, helped: t, close: undefined, lines: null, along: 0, beside: false, stuck: 0, tied: null, note: '', lastTurn: t, safe: null, astern: null, [help.kind === 'tow' ? 'tows' : 'tries']: (b[help.kind === 'tow' ? 'tows' : 'tries'] ?? 0) + 1 })
 }
 /** What to do next on the way in. */
 export const SAY = {
