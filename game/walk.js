@@ -128,7 +128,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
       await press(' ', { code: 'Space' }); must(`Space${name}`, t.hold(0).called); await press('v'); must('V', t.now() === 'race'); await press('v')
       await press('p'); must(`P for a pause${name}`, t.now() === 'paused'); await press('p'); await press('Escape')
       if (t.now() !== 'race') t.state('race')
-      await press('p'); await press('Enter'); must('Enter to sail on', t.now() === 'race'); await press('r', { metaKey: true }); must('leaving Command and R alone', !t.hold(0).reef)
+      await press('p'); document.activeElement?.blur(); await press('Enter'); must('Enter to sail on', t.now() === 'race'); await press('r', { metaKey: true }); must('leaving Command and R alone', !t.hold(0).reef)
     }
     if ($('opt-two').checked !== two) $('opt-two').click()
     for (const [land, more] of [['an American', { code: 'Slash' }], ['a Norwegian', { code: 'Minus' }]]) { t.sail('real'); await press('?', { shiftKey: true, ...more }); must(`? on ${land} keyboard`, t.now() === 'paused' && open() === 'keys'); await at('The list of keys', $('keys')); $('keys').close() }
