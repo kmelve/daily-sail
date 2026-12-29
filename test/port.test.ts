@@ -15,7 +15,7 @@ function phone(kept: Record<string, unknown> = {}) {
     document: { hidden: false, addEventListener() {}, getElementById: (id: string) => parts.get(id) ?? parts.set(id, part()).get(id) },
     fetch: async (path: string, o: any = {}) => { const body = o.body && JSON.parse(o.body); if (body?.changes) sent.push(body.changes); server.signals.push([path, !!o.signal]); const r = server.answer(path, body); return { ok: !r.error, status: r.status ?? (r.error ? 400 : 200), json: async () => r }; },
   });
-  return { sail: window.dailySail, el: (id: string) => parts.get(id), ls: (k: string) => JSON.parse(ls.get("daily-sail-" + k) ?? "null"), sent, server };
+  return { sail: window.dailySail, el: (id: string) => parts.get(id) ?? parts.set(id, part()).get(id), ls: (k: string) => JSON.parse(ls.get("daily-sail-" + k) ?? "null"), sent, server };
 }
 const lap = (date: string, who = "knut") => ({ date, who, kind: "lap", ms: 90_000, track: Array.from({ length: 900 }, (_, i) => i) });
 
