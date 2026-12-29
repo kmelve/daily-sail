@@ -43,7 +43,8 @@ export function makeTraffic(course, date, real = []) {
   const free = (x, z, room = 70) => !spot || (!blocked(spot, x, z) && clearance(spot, x, z) > room)
   const somewhere = (near, far) => { for (let i = 0; i < 40; i++) { const a = pick(0, 360) * rad, d = pick(near, far), x = 40 + Math.sin(a) * d, z = 80 + Math.cos(a) * d; if (free(x, z)) return { x, z } } return null }
   for (const kind of ['sloop', 'sloop', 'motor']) {
-    const at = somewhere(130, 230), to = somewhere(60, 200); if (!at || !to) continue
+    let at = null; for (let i = 0; i < 8 && !(at && Math.hypot(at.x, at.z) > 120); i++) at = somewhere(130, 230)   // room to get going first
+    const to = somewhere(60, 200); if (!at || !to || Math.hypot(at.x, at.z) < 100) continue
     others.push({ kind, ...at, h: Math.atan2(to.x - at.x, to.z - at.z) / rad, v: 0, to, tack: roll() < 0.5 ? 1 : -1, held: 0, skill: pick(0.85, 1), seed: Math.floor(pick(0, 1e6)) })
   }
   // A ferry or a ship far off, straight past the lap, where there's water for it.
