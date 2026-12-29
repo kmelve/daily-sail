@@ -7,12 +7,14 @@ import { capeDory } from './dory.js'
 import { uploadBoat } from './boat-mesh.js'
 import { resources } from './resources.js'
 import { glsl } from './shaders.js'
-import { sailsFor, otherSails, swimmer, cargoShip, markBuoy, liveMesh, lampMesh } from './sails.js'
+import { sailsFor, otherSails, swimmer, cargoShip, markBuoy, liveMesh } from './sails.js'
 import { linkSky, underSky } from './sky-link.js'
 import { N, bandTiles, microTile, trainTile, epochOf, randomSequence, spectrum } from './spectrum.js'
 
 const SPAN = 2 ** 20 // metres
 const CLOSEST = 0.3 // metres
+const SPARKS = 460 // lights in one picture
+const NONE = { lampCount: 0, 'lampAt[0]': new Float32Array(32), 'lampLight[0]': new Float32Array(24), spillCount: 0, 'spillAt[0]': new Float32Array(16), 'spillLight[0]': new Float32Array(12) }
 const full = `
 out vec2 uv;
 void main(){
@@ -59,6 +61,8 @@ async function initialize(canvas, gl, gpu, inspect, geometry, cumulus, waterEnvi
     'froth',
     'emission',
     'spray',
+    'glow',
+    'sparkAt',
     'drops',
     'packets',
     'rollers',
@@ -365,7 +369,8 @@ void main(){
         vessel.sails = liveMesh(gl, gpu)
         vessel.buoy = [true, false].map((lit) => uploadBoat(gl, gpu, markBuoy(lit)))
         vessel.sloop = [-1, 1].map((side) => uploadBoat(gl, gpu, otherSails(side)))
-        vessel.lamps = liveMesh(gl, gpu)
+        vessel.glow = program('glow', 'sparkAt')
+        vessel.sparks = map(3, SPARKS, gl.RGBA32F, false, false, false)
         vessel.person = uploadBoat(gl, gpu, swimmer())
         vessel.ship = uploadBoat(gl, gpu, cargoShip())
         vessel.flat = map(1, 1, gl.RGBA32F, false, false, false)
@@ -553,6 +558,7 @@ void main(){
       yacht, boatEnabled, voyageAt: voyage,
       decals: noiseMap,
       displayLut,
+      ...NONE,
       ...p,
       // Some fits put all short waves in the continuous tail. If the tail
       // is switched off, use its reference slope for the ripple control.
@@ -753,7 +759,8 @@ void main(){
       gl.enable(gl.DEPTH_TEST)
       gl.enable(gl.BLEND)
       gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE_MINUS_SRC_ALPHA)
-      if (p.rig) draw(vessel.sailing, scene, {}, vessel.sails)
+      const own = p.spill ?? {}   // her own lamps light only her
+      if (p.rig) draw(vessel.sailing, scene, own, vessel.sails)
       // Shores and buoys stand still, and the boat's shadow map does not reach them.
       const still = (x, z) => ({ yacht: [x, z, 0, 0], hullPose: vessel.flat, boatEnabled: false })
       if (p.land && vessel.landFrom !== p.land) {
@@ -770,8 +777,19 @@ void main(){
         else if (o.kind === 'motor') draw(vessel.sailing, scene, there, hull)
         else draw(vessel.sailing, scene, there, o.kind === 'ship' ? vessel.ship : vessel.person)
       }
-      draw(vessel.sailing, scene, {}, hull)
-      if (p.lamps?.length) { vessel.lamps.update(lampMesh(p.lamps)); draw(vessel.sailing, scene, { ...still(0, 0), lamp: p.lamp ?? 1 }, vessel.lamps) }
+      draw(vessel.sailing, scene, own, hull)
+      if (p.sparks?.count && vessel.glow) {
+        stage?.('Lights')
+        gl.activeTexture(gl.TEXTURE0)
+        gl.bindTexture(gl.TEXTURE_2D, vessel.sparks)
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 3, SPARKS, gl.RGBA, gl.FLOAT, p.sparks.data)
+        gl.depthMask(false)
+        gl.depthFunc(gl.LEQUAL)
+        gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_COLOR, gl.ZERO, gl.ONE)
+        draw(vessel.glow, scene, { sparks: vessel.sparks }, { strips: p.sparks.count, count: 4 })
+        gl.depthFunc(gl.LESS)
+        gl.depthMask(true)
+      }
       gl.disable(gl.BLEND)
       if (p.foam > 0 && p.breaking > 0) {
         stage?.('Spray')

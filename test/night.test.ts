@@ -7,7 +7,7 @@ import { spotFor } from "../game/geo.js";
 import * as K from "../tools/lessons.mjs";
 
 const near = (got: number, want: string, minutes = 3) => assert.ok(Math.abs(got - Date.parse(want)) < minutes * 6e4, `${new Date(got).toISOString()} is not ${want}`);
-const colors = (kind: string, h: number, toward: number) => lightsOf(kind, h, toward).map((l: any) => ({ "#ff3b30": "red", "#24e06a": "green", "#fff3d6": "white" } as any)[l.color]).sort().join(" ");
+const colors = (kind: string, h: number, toward: number) => lightsOf(kind, h, toward).filter((l: any) => l.strength > 0.5).map((l: any) => ({ "#ff3b30": "red", "#24e06a": "green", "#fff3d6": "white" } as any)[l.color]).sort().join(" ");
 
 test("the sun sets and rises when it should, in Richmond, Bilbao and Oslo", () => {
   near(crossing(Date.parse("2026-12-29T20:00Z"), 37.907, -122.363)!.t, "2026-12-30T00:59Z");
@@ -28,6 +28,23 @@ test("each side of a boat shows its own light", () => {
   assert.equal(colors("sloop", 350, 351), "green red"); assert.equal(colors("sloop", 0, 112), "green"); assert.equal(colors("sloop", 0, 113), "white");
   assert.equal(colors("motor", 90, 45), "red white"); assert.equal(colors("ship", 0, 0), "green red white white"); assert.equal(colors("ship", 0, 180), "white");
   assert.equal(colors("person", 0, 0), "");
+});
+test("a light fades over a few degrees at the edge of its arc, and never shows on the wrong side", () => {
+  const green = (toward: number) => lightsOf("sloop", 0, toward).find((l: any) => l.color === "#24e06a")?.strength ?? 0;
+  assert.equal(green(60), 1); assert.ok(green(112.5) > 0.4 && green(112.5) < 0.6); assert.equal(green(116), 0); assert.equal(green(-5), 0);
+  for (let a = 1; a < 180; a++) assert.ok(green(a + 1) <= green(a) + 1e-9, `the light grows again at ${a} degrees`);
+});
+test("the moon is in its real phase and place", () => {
+  const phase = (t: string) => skyFor(Date.parse(t), { lat: 37.907, lon: -122.363 }, 247).moon.full;
+  assert.ok(phase("2026-12-24T01:28Z") > 0.99, "full on December 23, 2026"); assert.ok(phase("2027-01-07T20:25Z") < 0.02, "new on January 7, 2027");
+});
+test("the lights fit their table, on a phone that keeps up and on one that doesn't", async () => {
+  const { createLamps, MOST } = await import("../game/lamps.js"), c: any = makeLesson("lights", spotFor);
+  c.sky = skyFor(Date.UTC(2026, 11, 30, 5), { lat: 37.907, lon: -122.363 }, c.from);
+  const b: any = { x: 0, z: 0, h: 0, heel: 5, t: 0.2, next: 0, others: [{ kind: "ship", x: 300, z: 300, h: 180 }] }, count = (few: boolean) => { const scene: any = { camera: { pos: [0, -12], height: 4 } }; createLamps()(scene, b, c, few); return [scene.sparks.count, scene.lampCount, scene.sparks.data.some(Number.isNaN)]; };
+  const full = count(false), few = count(true);
+  assert.ok(full[0] < MOST && full[0] > 100); assert.ok(few[0] < full[0]); assert.equal(few[1], 3); assert.equal(full[2], false);
+  c.sky = skyFor(Date.UTC(2026, 11, 29, 20), { lat: 37.907, lon: -122.363 }, c.from); assert.equal(count(false)[0], 0, "nothing shines by day");
 });
 test("the lesson shows the lights it talks about", () => {
   const c: any = makeLesson("lights", spotFor), seen: string[] = [];

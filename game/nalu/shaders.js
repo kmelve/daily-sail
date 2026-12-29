@@ -41,6 +41,85 @@ void main(){
   frag=vec4(s,0.,0.,1.);
 }
 `,
+'glow': String.raw`// Lamps, stars and the moon as a camera sees them at night: a small bright middle and the light it spreads in the eye.
+// Written for Daily sail. Every light is one square; sparkAt places it.
+in vec2 q;               // from the middle, in units of 1/540 of the picture's height
+flat in vec4 hue,more;
+flat in vec3 right,ahead;
+flat in int kind;
+flat in float reach;
+out vec4 frag;
+void main(){
+  float r=length(q),px=540./size.y;
+  if(kind==2){
+    // The moon: a ball with the sun on it, so its phase and its tilt are the real ones.
+    float R=more.w;vec2 p=q/R;
+    float disc=smoothstep(R+px*.7,R-px*.7,r);
+    vec3 up=cross(ahead,right),n=p.x*right+p.y*up-sqrt(max(0.,1.-dot(p,p)))*ahead;
+    float day=smoothstep(-.06,.16,dot(n,more.xyz)),marks=.84+.3*fbm(p*2.3+4.);
+    vec3 c=hue.rgb*(disc*(.035+day*marks)+hue.a*(.17*exp(-r*r/(5.*R*R))+.05*exp(-r/(5.*R)))*smoothstep(reach,reach*.55,r));
+    frag=vec4(min(c,vec3(1.)),0.);return;
+  }
+  if(kind==3){
+    // The path of a light far off, broken by the waves.
+    float t=.5+.5*q.y/reach,s=(1.-t)*reach;       // 0 at the light's end
+    float wide=more.x*(1.+1.6*(1.-t));
+    float broken=smoothstep(-.12,.3,noise(vec2(more.z+q.x*.05,s*(1.6-.7*(1.-t))+clock*1.1)));
+    float k=exp(-q.x*q.x/(2.*wide*wide))*smoothstep(0.,.04,1.-t)*pow(t,1.6)*mix(1.,broken,.85);
+    frag=vec4(hue.rgb*hue.a*k,0.);return;
+  }
+  float core=max(more.x,.62*px),s=more.y;
+  float k=smoothstep(core+.6*px,max(0.,core-.6*px),r);
+  float halo=(.62*exp(-r*r/(1.1*s*s))+.3/pow(1.+r*r/(s*s),1.5))*smoothstep(reach,.45*reach,r);
+  vec3 c=mix(hue.rgb,vec3(1.),more.z)*k+hue.rgb*halo*(kind==1?.35:1.);
+  frag=vec4(min(c*hue.a,vec3(1.)),0.);
+}
+`,
+'sparkAt': String.raw`uniform sampler2D sparks;   // three texels a light: place and kind, color and strength, sizes
+out vec2 q;
+flat out vec4 hue,more;
+flat out vec3 right,ahead;
+flat out int kind;
+flat out float reach;
+void main(){
+  vec4 a=texelFetch(sparks,ivec2(0,gl_InstanceID),0);
+  hue=texelFetch(sparks,ivec2(1,gl_InstanceID),0);more=texelFetch(sparks,ivec2(2,gl_InstanceID),0);
+  kind=int(a.w+.5);
+  vec2 corner=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
+  bool sky=kind==1||kind==2;
+  vec3 view=sky?a.xyz*1000.:a.xyz-vec3(boat.x,height,boat.y);
+  if(kind==3){ // mirrored where the water lies between the light and the eye
+    float far=length(view.xz),k=height/(height+a.y);
+    view=vec3(view.x*k,-height,view.z*k);
+  }
+  gl_Position=projectView(view);
+  float d=max(.3,length(view)),w=gl_Position.w;
+  right=vec3(0.);ahead=vec3(0.);
+  if(w<.3||hue.a<=0.){gl_Position=vec4(2.,2.,2.,1.);q=vec2(0.);reach=1.;return;}
+  float seen=1.;
+  if(kind==0){
+    // more: how big the lamp is, how strong, how white its middle is, and its own beat in the air.
+    float light=more.y*900./(d*d)*exp(-d/7000.);
+    if(d>300.)light*=1.+.22*sin(clock*7.3+more.w*17.)*sin(clock*4.1+more.w*5.);
+    float s=5.6*pow(light,.18);
+    seen=min(1.,1.7*pow(light,.13));
+    more=vec4(clamp(more.x/d*focal,.45,1.9)*min(1.,.55+.4*pow(light,.2)),s,more.z,0.);
+    reach=6.*s;
+    // A little nearer than it is, so the rail it stands on doesn't cut it.
+    gl_Position.z-=min(.25,.02*w);
+  }else if(kind==1)reach=6.*more.y;
+  else if(kind==2){right=normalize(vec3(a.z,0.,-a.x));ahead=normalize(a.xyz);reach=17.*more.w;}
+  else reach=more.y*focal/300.;
+  vec2 far=kind==3?vec2(4.*more.x,reach):vec2(reach);
+  q=corner*far;
+  vec2 at=kind==3?vec2(q.x,q.y-reach):q;
+  hue.a*=seen;
+  gl_Position.xy+=at/vec2(270.*size.x/size.y,270.)*w;
+  // It lies on the water all the way toward the eye, so it's as near as its near end.
+  if(kind==3){float close=max(30.,.3*w);gl_Position.z=(close-.2)/close*w;}
+  if(sky)gl_Position.z=w*.999999;
+}
+`,
 'coc': String.raw`// Inverse camera depth is linear in the depth attachment. Convert to
 // signed blur in pixels. Infinity maps to zero inverse depth. Positive
 // values are in front of the plane of focus.
@@ -1186,7 +1265,10 @@ layout(location=1) out vec4 relief;
 #endif
 uniform float mirrorBoat;
 uniform sampler2D decals;
-uniform float lamp;
+// The boat's own lamps on her rails and in the cockpit.
+uniform int spillCount;
+uniform vec4 spillAt[4];
+uniform vec3 spillLight[4];
 float thread(float u,float w){
   float px=max(.0002,fwidth(u));
   return (1.-smoothstep(w,w+px,abs(fract(u+.5)-.5)))*(1.-smoothstep(.16,.52,px));
@@ -1272,11 +1354,6 @@ void main(){
     bumpH+=.0009*grain;
   }
   n=bump(n,bumpH);
-  if(finish==24){
-    // A lamp: light of its own, whatever the sky gives.
-    frag=vec4(encode(albedo*lamp),1.);
-    return;
-  }
   if(finish==14){
     // A rail fixing is often smaller than a pixel. Light it diffusely,
     // without a mirror lobe or a subpixel flash from a polished dome.
@@ -1328,6 +1405,11 @@ void main(){
   vec3 color=(diffuse*bounce+reflectance)*ao;
   color+=directLight()*lit*(diffuse*(direct+thin)+gloss);
   color+=sail*vec3(.084,.072,.052)*directLight()*pow(max(dot(-v,l),0.),6.);
+  for(int i=0;i<4;i++){
+    if(i>=spillCount)break;
+    vec3 to=spillAt[i].xyz-pWorld;float d2=dot(to,to);
+    color+=spillLight[i]*(diffuse+.04*metalness)*(.3+.7*max(0.,dot(n,to)/sqrt(d2)))/(d2+spillAt[i].w)*smoothstep(9.,1.,d2);
+  }
   vec3 result=pow(max(color,vec3(0.)),vec3(1./2.2));
   frag=vec4(mirrorBoat>.5?result:fromPaint(result),cover);
 }
@@ -3267,6 +3349,10 @@ vec3 visibleFacet(vec3 v,vec3 n,float missing){
   return normalize(vec3(slope.x,1.,slope.y));
 }
 vec3 sunNow(){return simSun();}
+// Lamps near the water, mirrored by the same facets as the sun: long, broken paths toward the eye.
+uniform int lampCount;
+uniform vec4 lampAt[8];
+uniform vec3 lampLight[8];
 float masking(float cosine,float alpha2){
   return 2.*cosine/(cosine+sqrt(alpha2+(1.-alpha2)*cosine*cosine));
 }
@@ -3288,6 +3374,21 @@ vec3 sunlit(vec3 v,vec3 n,vec2 variance){
   float mean=.5*(alpha.x+alpha.y);
   float F=.02+.98*pow(1.-sat(dot(eye,h)),5.);
   return glint*sunNow()*D*F*masking(nv,mean)*masking(dot(n,light),mean)/(4.*nv);
+}
+vec3 lampsLit(vec3 at,vec3 v,vec3 n,vec2 variance){
+  vec3 sum=vec3(0.),eye=-v;
+  float nv=max(.02,dot(n,eye)),a=variance.x+variance.y+baseRoughness2+.0012;
+  for(int i=0;i<8;i++){
+    if(i>=lampCount)break;
+    vec3 l=lampAt[i].xyz-at;
+    float d2=dot(l,l);l/=sqrt(d2);
+    float nl=dot(n,l);if(nl<=0.)continue;
+    vec3 h=normalize(l+eye);
+    float c=max(.05,dot(n,h)),tan2=max(0.,1.-c*c)/(c*c);
+    float F=.02+.98*pow(1.-sat(dot(eye,h)),5.);
+    sum+=lampLight[i]*exp(-tan2/a)/(PI*a*c*c*c*c)*F*masking(nv,a)*masking(nl,a)/(4.*nv*(d2+6.));
+  }
+  return sum;
 }
 // Slope means and second moments, integrated over a projected pixel.
 // Each sample lies on the same world-space patch as the geometry.
@@ -3695,6 +3796,7 @@ void shade(){
     float apart=steepness*(1.-drawn);
     lit+=visible*sunlit(v,apart>0.?normalize(mix(n,level,apart)):n,variance*(1.-.53*(1.-steepness)*(1.-drawn)));
   }
+  if(lampCount>0)lit+=min(vec3(1.6),lampsLit(view+vec3(boat.x,height,boat.y),v,n,variance));
 #ifndef WATER_ENVIRONMENT
   if(boatEnabled)lit=churn(lit,view+vec3(boat.x,height,boat.y),froth,n,r);
 #endif

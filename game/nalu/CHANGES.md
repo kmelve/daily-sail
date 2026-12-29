@@ -17,3 +17,4 @@ From https://github.com/kylemcdonald/nalu.js, MIT, Copyright (c) 2026 Kyle McDon
 - ocean.js: shaders compile side by side while the start screen shows, the picture is sharpened a little when it's scaled up, and the boat's shadow map is 2048 wide on every device.
 - shaders.js: the boat's shadow is read from a weighted 4 by 4 patch, so its edge is soft and has no steps.
 - land.js: the training wall is a low heap of rocks.
+- shaders.js, ocean.js: a table of lights drawn as soft glows, and lights that shine on the waves and on the boat (`glow`, `sparkAt`, `lampAt`, `spillAt`).
