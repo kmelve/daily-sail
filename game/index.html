@@ -46,11 +46,14 @@
         <button id="call" type="button"><span id="callWord">Ready about?</span><small id="callWhy">Warn the crew before you tack</small></button>
         <button id="act" type="button"><span id="actWord"></span><small id="actWhy"></small></button>
       </div>
+      <div id="ropes">
+      <button id="pick" type="button"><span id="pickMain">Main</span><span id="pickJib">Jib</span></button>
       <div id="sheet" tabindex="0" role="slider" aria-label="Mainsheet" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
-        <span class="name">Mainsheet</span>
+        <span class="name" id="sheetName">Mainsheet</span>
         <span class="hint out">Let out</span>
-        <div class="rope"><i class="spot" id="spot"></i><i class="grip" id="grip"></i></div>
+        <div class="rope"><i class="spot" id="spot"></i><i class="other" id="other"></i><i class="grip" id="grip"></i></div>
         <span class="hint in">Haul in</span>
+      </div>
       </div>
     </div>
   </div>
@@ -111,9 +114,10 @@
     <details>
       <summary>Change how it sails</summary>
       <label class="check"><input type="checkbox" id="opt-wheel"><span>Steer like a car instead of with a tiller</span></label>
+      <label class="check"><input type="checkbox" id="opt-two"><span>Trim both sails, main and jib</span></label>
       <label class="check"><input type="checkbox" id="opt-spot"><span>Show the green mark for perfect trim</span></label>
       <label class="check"><input type="checkbox" id="opt-mini"><span>Show the small map</span></label>
-      <p class="small">Keys: left and right move the tiller, up lets the sheet out, down hauls it in, space calls the tack, R does what the second button says, V switches between the chart and 3D, C takes you into the cockpit and out again, M changes the small map.</p>
+      <p class="small">Keys: left and right move the tiller, up lets the sheet out, down hauls it in, space calls the tack, R does what the second button says, J swaps between the mainsheet and the jib sheet, V switches between the chart and 3D, C takes you into the cockpit and out again, M changes the small map.</p>
     </details>
     <details id="runs">
       <summary>How it runs here</summary>

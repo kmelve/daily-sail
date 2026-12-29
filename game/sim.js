@@ -143,25 +143,42 @@ export function newBoat(course) {
   return boat
 }
 
-// What the wind is doing to the sails right now.
-function sense(b, course, sheet) {
+// How well one sail pulls when its sheet lets it out as far as limit.
+function pull(a, ideal, limit) {
+  const under = Math.max(0, limit - ideal - 3) / Math.max(14, Math.min(a, 125) - ideal)
+  const over = Math.max(0, ideal - limit - 3) / 60
+  const slack = a > 150 ? 0 : Math.min(1, under)          // a sail cannot luff on a run
+  return { over, slack, drive: over > 0 ? 1 - 0.75 * Math.min(1, over) ** 0.8 : 1 - slack ** 1.3 }
+}
+
+// What the wind is doing to the sails right now. jib is null while the crew trims the jib, and then it follows the mainsail.
+function sense(b, course, sheet, jib = null) {
   const wind = windAt(course, b.t)
   const twa = norm(wind.from - b.h), a = Math.abs(twa)
   const limit = boomLimit(sheet), ideal = idealBoom(a)
   // Past the angle of the wind a slack sail only streams like a flag.
   const swing = Math.min(limit, a, 86)
-  const under = Math.max(0, limit - ideal - 3) / Math.max(14, Math.min(a, 125) - ideal)
-  const over = Math.max(0, ideal - limit - 3) / 60
-  const slack = a > 150 ? 0 : Math.min(1, under)          // a sail cannot luff on a run
-  const drive = over > 0 ? 1 - 0.75 * Math.min(1, over) ** 0.8 : 1 - slack ** 1.3
+  let { over, slack, drive } = pull(a, ideal, limit)
   const pinch = clamp((ZONE - 1 - a) / 9, 0, 1)
+  b.two = jib !== null
+  if (b.two) {
+    // Two sails, two sheets. A jib that's too tight sends its wind into the front of the mainsail, which then flutters
+    // though nobody touched it. On a run the mainsail takes the jib's wind.
+    const jibLimit = boomLimit(jib), front = pull(a, ideal, jibLimit), share = 0.4 * clamp((160 - a) / 14, 0, 1)
+    const choke = a > 150 ? 0 : 0.5 * clamp(front.over * 2, 0, 1)
+    const loose = slack
+    slack = Math.max(slack, choke)
+    const main = drive * (1 - 0.35 * choke)
+    drive = main * (1 - share) + front.drive * share
+    Object.assign(b, { jibSwing: Math.min(jibLimit, a, 86), jibOver: front.over, jibLuff: Math.max(front.slack, pinch), choke, lean: share ? front.slack - loose : 0 })
+  }
   Object.assign(b, { wind, twa, a, limit, ideal, swing, over, drive, pinch, luff: Math.max(slack, pinch) })
 }
 
-export function step(b, course, { tiller = 0, sheet = 0.4 }, dt) {
+export function step(b, course, { tiller = 0, sheet = 0.4, jib = null }, dt) {
   if (b.done) return b
   b.t += dt
-  sense(b, course, sheet)
+  sense(b, course, sheet, jib)
   // The sail takes a few seconds to come down or go up. That's for the eye: the boat feels it at once, so old laps keep their times.
   b.reefing = clamp((b.reefing ?? 0) + (b.reef ? dt : -dt) / 2.4, 0, 1)
   // More wind helps less and less: the hull has a top speed. A reef gives some of it up.
@@ -173,6 +190,9 @@ export function step(b, course, { tiller = 0, sheet = 0.4 }, dt) {
   if (b.a < 40 && b.v < 0.8) rate += -Math.sign(b.twa || 1) * 1.6   // the wind pushes a stalled bow away
   const tilt = Math.abs(b.heel ?? 0)
   if (course.strong && tilt > 18) rate += Math.sign(b.twa) * (tilt - 18) * 0.75 * Math.max(0, flow)   // weather helm
+
+  // Each sail pushes its own end of the boat: the mainsail turns the bow up into the wind, the jib turns it away.
+  if (b.two) rate += Math.sign(b.twa) * b.lean * 6 * Math.max(0, flow)
 
   // Hove to: jib left cleated through a tack, main out, tiller to leeward. They balance.
   b.backed = b.jib === 'held' && b.side !== b.jibSide && b.a > 30 && b.a < 110
@@ -236,6 +256,8 @@ export function step(b, course, { tiller = 0, sheet = 0.4 }, dt) {
   }
   const goal = b.side * b.swing, move = 150 * dt
   b.boom += clamp(goal - b.boom, -move, move)
+  if (b.two) b.jibBoom = (b.jibBoom ?? b.boom) + clamp(b.side * b.jibSwing - (b.jibBoom ?? b.boom), -move, move)
+  else b.jibBoom = null
 
   // Heel to leeward: most when close-hauled, none on a run.
   const power = b.pinch > 0.6 ? 0 : b.drive + 0.5 * Math.min(1, b.over)
@@ -259,7 +281,7 @@ export function step(b, course, { tiller = 0, sheet = 0.4 }, dt) {
 
 // A lesson is a list of steps, one thing at a time. ok() has to stay true for `hold` seconds.
 // fail() gives a reason, and the step starts over from where it began.
-export const KEEP = ['x', 'z', 'h', 'v', 'side', 'boom', 'heel', 'turn', 'reef', 'reefing', 'jib', 'jibSide', 'jibAt']
+export const KEEP = ['x', 'z', 'h', 'v', 'side', 'boom', 'heel', 'turn', 'reef', 'reefing', 'jib', 'jibSide', 'jibAt', 'jibBoom']
 function walk(b, course, dt, input) {
   const step = course.steps[b.stage]
   if (b.memo?.at !== b.stage) begin(b, course)
@@ -317,7 +339,7 @@ function aground(b) {
 }
 
 // Where the jib's foot points, degrees off the bow line. A jib whose sheet stays cleated keeps its place, whatever the boat does.
-export const jibAngle = (b) => b.jib === 'held' ? b.jibAt : b.boom * 0.8 + b.side * 9
+export const jibAngle = (b) => b.jib === 'held' ? b.jibAt : (b.jibBoom ?? b.boom) * 0.8 + b.side * 9
 export function holdJib(b, on = b.jib !== 'held') {
   if (on) { b.jibAt = b.side * clamp(Math.abs(jibAngle(b)), 14, 60); b.jibSide = b.side }
   b.jib = on ? 'held' : 'free'
@@ -381,6 +403,13 @@ export function coach(b, course) {
   if (b.t - b.lastTurn < 2.2) return ['turn', b.a < 90 ? 'Center the tiller when you reach the new course.' : 'Let the sheet run out on the new side.']
   if (b.pinch > 0.15) return ['pinch', 'Too close to the wind. Bear away until the sail stops flapping.']
   if (course.sea?.loss > 0.07 && b.a < 47 && b.v < 4.2 && b.luff < 0.12) return ['chop', 'The waves are stopping you. Bear away a little and ease the sheet to keep your speed.']
+  // With two sheets the jib comes first, because its wind reaches the mainsail too.
+  if (b.two && b.a < 150) {
+    if (b.jibOver > 0.1) return ['jib', b.choke > 0.2 ? 'The jib is too tight, so its wind makes the mainsail flutter. Let the jib out.' : 'The jib is too tight. Let it out a little.']
+    if (b.jibLuff > 0.12) return ['jib', b.jibLuff > 0.6 ? 'The jib is flapping. Haul in the jib sheet.' : 'The jib’s front edge is fluttering. Haul in the jib sheet until it just stops.']
+    if (b.luff > 0.12) return ['luff', 'The jib is right. Now haul in the mainsheet until the mainsail stops fluttering.']
+    if (b.over > 0.1) return ['tight', 'The jib is right, but the mainsail is too tight. Let the mainsheet out.']
+  }
   if (b.luff > 0.12) return ['luff', b.luff > 0.6 ? 'The sail is flapping. Haul in.' : 'The front edge is fluttering. Haul in until it just stops.']
   if (b.over > 0.1) return ['tight', 'Looks full, but it’s too tight. When in doubt, let it out.']
   if (b.a > 166) return ['run', 'Almost dead downwind. To jibe, haul the sheet in first.']

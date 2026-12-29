@@ -19,7 +19,7 @@ export function seaScene(sea, kn) {
 // What the sails and the tiller look like, from what the boat is doing. Whatever a control changes has to show here (test/drawn.test.ts).
 export const rigOf = (b, time) => ({
   boom: b.boom, side: b.side, luff: b.luff, reef: b.reefing ?? 0, tiller: b.tiller ?? 0, time,
-  jib: jibAngle(b), backed: jibAback(b), collapsed: b.jib === 'held' ? 0 : clamp((b.a - 160) / 12, 0, 1),
+  jibLuff: b.two ? b.jibLuff : b.luff, jib: jibAngle(b), backed: jibAback(b), collapsed: b.jib === 'held' ? 0 : clamp((b.a - 160) / 12, 0, 1),
 })
 // A clear afternoon on the Bay: brighter and warmer than the footage nalu's boat scene was matched to,
 // with the green-blue of the Bay's water and the small wake of a sailboat at five knots.

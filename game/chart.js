@@ -282,7 +282,7 @@ export function createChart(canvas) {
     }
     sail(0, -8, b.boom + b.side * 7 * r, 30 * (1 - REEF * 1.3 * r), 5 * (1 - 0.4 * r), 0)
     if (jibAback(b)) sail(0, -29, jibAngle(b), 21, -4, 2, 0)
-    else sail(0, -29, b.a > 165 && b.jib !== 'held' ? b.boom * 0.3 : jibAngle(b), 21, 4, 2)
+    else sail(0, -29, b.a > 165 && b.jib !== 'held' ? b.boom * 0.3 : jibAngle(b), 21, 4, 2, b.two ? b.jibLuff : b.luff)
     g.restore()
   }
   return { draw, reset() { scale = 0 } }

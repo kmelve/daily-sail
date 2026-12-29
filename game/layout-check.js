@@ -1,8 +1,8 @@
 // Measures the real boxes of the sailing screen and fails when two overlap or text is cut off.
 // Runs inside the page, in one go, so nothing of it is ever painted. Only a real browser gives a true answer.
 //   const { failures } = window.layoutCheck()          every state at the window's current size
-const PANELS = ['bar', 'task', 'mini', 'dial', 'note', 'coach', 'tiller', 'sheet', 'call', 'act', 'flash']
-const TEXT = ['leg', 'clock', 'speed', 'how2', 'taskText', 'note', 'coach', 'helmName', 'helmHint', 'callWord', 'callWhy', 'actWord', 'actWhy', 'view', 'look', 'pause']
+const PANELS = ['bar', 'task', 'mini', 'dial', 'note', 'coach', 'tiller', 'sheet', 'pick', 'call', 'act', 'flash']
+const TEXT = ['leg', 'clock', 'speed', 'how2', 'taskText', 'note', 'coach', 'helmName', 'helmHint', 'callWord', 'callWhy', 'actWord', 'actWhy', 'pickMain', 'pickJib', 'view', 'look', 'pause']
 const LONG = {
   task: 'Man overboard! Shout, throw something that floats, and sail away on a beam reach.',
   coach: 'Too close to the wind. Bear away until the sail stops flapping, then hold it there.',
@@ -15,6 +15,7 @@ export function states() {
     ['first lesson, tiller only', '', true, true], ['first lesson with the mainsheet', 'sheet', true, true], ['first lesson with Ready about?', 'call sheet', true, true],
     ['lesson with the jib', 'call sheet jib', false, true, ['Leave the jib', 'Keep it cleated in the tack']], ['daily course', 'call sheet', false, false],
     ['today’s real wind', 'call sheet reef', false, false, ['Reefed', 'Make the mainsail smaller']],
+    ['lesson with two sheets', 'call sheet both', false, true], ['daily course, both sails', 'call sheet both', false, false], ['today’s real wind, both sails', 'call sheet reef both', false, false, ['Reefed', 'Make the mainsail smaller']],
   ]) for (const words of ['none', 'coach', 'note', 'both', 'error']) for (const call of ['', 'asked', 'ready']) {
     if (call && (!shows.includes('call') || words === 'none' || words === 'error')) continue
     out.push({ name: `${name}, ${view}, ${words}${call ? ', ' + call : ''}`, view, shows, first, task, act, words, call })
@@ -46,7 +47,7 @@ export function look(where = '') {
     const holder = el.closest('#facts, #task, #tiller, #call, #act, #note, #coach, button'), h = holder.getBoundingClientRect()
     if (w.left < h.left - 1 || w.right > h.right + 1 || w.top < h.top - 1 || w.bottom > h.bottom + 1) bad.push(`${where}: “${el.textContent.slice(0, 24)}” is cut off`)
   }
-  for (const b of document.querySelectorAll('#tools button, #acts button, #mini')) { const r = seen(b); if (r && (r.width < 44 || r.height < 44)) bad.push(`${where}: ${b.id} is smaller than a thumb, ${Math.round(r.width)} × ${Math.round(r.height)}`) }
+  for (const b of document.querySelectorAll('#tools button, #acts button, #pick, #mini')) { const r = seen(b); if (r && (r.width < 44 || r.height < 44)) bad.push(`${where}: ${b.id} is smaller than a thumb, ${Math.round(r.width)} × ${Math.round(r.height)}`) }
   bad.push(...crooked(where, box))
   return bad
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { step, newBoat, holdJib, KEEP } from "../game/sim.js";
+import { step, newBoat, holdJib, KEEP, makeCourse, autopilot } from "../game/sim.js";
 import { makeLesson, LESSONS } from "../game/lessons.js";
 import { spotFor } from "../game/geo.js";
 import { rigOf } from "../game/deck.js";
@@ -23,7 +23,7 @@ const above = (b: any, course: any) => {
 };
 const lesson = (key: string) => makeLesson(key, spotFor) as any;
 const sail = (key: string, use: (b: any, input: any, t: number) => void, seconds = 6) => {
-  const course = lesson(key), b: any = newBoat(course), input = { tiller: 0, sheet: 0.4 };
+  const course = lesson(key), b: any = newBoat(course), input: any = { tiller: 0, sheet: 0.4, ...(key === "both" ? { jib: 0.4 } : {}) };
   for (let i = 0; i < seconds * 60; i++) { const t = i / 60; use(b, input, t); step(b, course, input, 1 / 60); b.tiller = input.tiller; }
   return { b, course };
 };
@@ -32,6 +32,8 @@ const CONTROLS: Record<string, { lesson: string; use: (b: any, input: any, t: nu
   tiller: { lesson: "trim", use: (_b, input, t) => { input.tiller = t > 5.5 ? 0.8 : 0; } },
   reef: { lesson: "reef", use: (b) => { b.reef = true; } },
   // Left cleated, the jib stays where it was while the main goes out.
+  // The jib's own sheet: the mainsail's stays where it is.
+  both: { lesson: "both", use: (_b, input) => { input.jib = 1; } },
   jib: { lesson: "hove", use: (b, input, t) => { if (!t) holdJib(b, true); if (t > 1) input.sheet = 0.9; } },
 };
 
@@ -56,4 +58,17 @@ test("a reef takes the sail down bit by bit", () => {
   assert.ok(heights[5] < full - 1.9, "about a quarter of the sail is gone"); assert.equal(b.reefing, 1);
   assert.equal(sailsFor(rigOf(b, 0) as any).verts.length, count, "the picture keeps its number of points");
   assert.ok(KEEP.includes("reefing") && KEEP.includes("jibAt"), "a saved sail comes back with it");
+});
+
+test("one sheet sails as it always did, and two are just as fast when both are right", () => {
+  const lap = (date: string, two: boolean) => { const c: any = makeCourse(date), b: any = newBoat(c), helm = autopilot(); while (!b.done && b.t < 420) { const n: any = helm(b, c, 1 / 30); if (two) n.jib = n.sheet; step(b, c, n, 1 / 30); } return b.t; };
+  // From before the jib had a sheet of its own. Old times stay comparable only while these stay the same.
+  for (const [date, t] of [["2026-12-28", "103.43"], ["2026-12-30", "139.63"], ["2027-01-01", "192.40"], ["2027-01-03", "148.43"], ["2027-01-05", "140.17"]]) { assert.equal(lap(date, false).toFixed(2), t, date); assert.ok(Math.abs(lap(date, true) / Number(t) - 1) < 0.03, `${date} with two sheets`); }
+});
+
+test("each sail turns the boat its own way, and a tight jib makes the mainsail flutter", () => {
+  const reach = (sheet: number, jib: number) => { const c = lesson("both"), b: any = newBoat(c); for (let i = 0; i < 240; i++) { b.h = 80; step(b, c, { tiller: 0, sheet, jib }, 1 / 60); } return b; };
+  const up = (b: any) => b.turn * Math.sign(b.twa), right = reach(0.44, 0.44), loose = reach(0.44, 1), alone = reach(1, 0.44), tight = reach(0.44, 0);
+  assert.ok(up(loose) > up(right) + 1, "the mainsail alone turns the bow into the wind"); assert.ok(up(alone) < up(right) - 1, "the jib alone turns it away");
+  assert.ok(right.luff < 0.1 && tight.luff > 0.3, "nobody touched the mainsheet"); assert.ok(right.v > loose.v && right.v > tight.v && right.v > alone.v);
 });
