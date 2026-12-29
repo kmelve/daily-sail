@@ -176,7 +176,11 @@ export async function walk({ only = '', n = Infinity } = {}) {
     }
     // What goes wrong, and what it says then.
     for (const view of ['chart', 'water']) for (const say of t.mistakes()) { stage.dataset.view = view; say.go(); await at(`On the water, ${say.name}, ${view}`, $('hud')) }
-    t.state('paused'); await at('Paused', stage); await openAll('Paused', $('paused'))
+    for (const real of [false, true]) {
+      for (const view of ['chart', 'water']) for (const line of t.boats(real)) { stage.dataset.view = view; $('note').textContent = ''; $('coach').className = ''; $('coach').textContent = line; await at(`On the water, other boats, ${view}, ${line.slice(0, 60)}`, $('hud')) }
+      t.state('paused'); await openAll(`Paused with ${real ? 'real' : 'made-up'} boats`, $('paused')); t.show('real'); await openAll(`Realistic with ${real ? 'real' : 'made-up'} boats`, $('menu'))
+    }
+    t.sail('real'); t.state('paused'); await at('Paused', stage); await openAll('Paused', $('paused'))
   }
   if (wants('done')) for (const [key, count] of t.asks) for (let q = 0; q < count; q++) {
     t.done(key, q); const where = `Done, ${key}, question ${q + 1}`; saw.questions++

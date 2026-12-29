@@ -63,6 +63,7 @@ const RED = '#ff3b30', GREEN = '#24e06a', WHITE = '#fff3d6'
 const LAMPS = {
   sloop: { red: [-0.35, 1.55, 3.9], green: [0.35, 1.55, 3.9], stern: [0, 1.1, -4.7] },
   motor: { red: [-0.35, 1.55, 3.9], green: [0.35, 1.55, 3.9], stern: [0, 1.1, -4.7], mast: [[0, 7.2, 1]] },
+  ferry: { red: [-3.6, 7, 4], green: [3.6, 7, 4], stern: [0, 6, -18.5], mast: [[0, 13, 3]] },
   ship: { red: [-12.5, 21, -64], green: [12.5, 21, -64], stern: [0, 12, -91], mast: [[0, 24, 76], [0, 36, -70]] },
 }
 /** The lights a boat shows to someone at a point, as { color, at, strength }. toward: from the boat to that point, both in degrees.

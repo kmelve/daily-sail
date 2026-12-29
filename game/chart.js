@@ -191,7 +191,7 @@ export function createChart(canvas) {
 
     // The light of the hour lies over the water, and under everything you have to read.
     if (lit(course.sky)) {
-      for (const o of b.others ?? []) lamps(X(o.x), Y(o.z), o.h, o.kind, o.kind === 'ship' ? 90 * scale : 38)
+      for (const o of b.others ?? []) lamps(X(o.x), Y(o.z), o.h, o.kind, o.kind === 'ship' ? 90 * scale : o.kind === 'ferry' ? 46 : 38)
       lamps(cx, cy, b.h, 'sloop', 46)
       const m = course.marks[b.next]; if (m && b.t % 2.5 < 1.1) glow(X(m.x), Y(m.z) - 6, 26, '255,179,92')
     }
@@ -269,10 +269,10 @@ export function createChart(canvas) {
       g.beginPath(); g.arc(x, y, 17 + 3 * Math.sin(clock * 3), 0, TAU); g.strokeStyle = pal.mark; g.stroke()
       return
     }
-    if (o.kind === 'ship') {
-      const long = 180 * scale, wide = 28 * scale
+    if (o.kind === 'ship' || o.kind === 'ferry') {
+      const k = o.kind === 'ship' ? 1 : 0.21, long = 180 * scale * k, wide = 28 * scale * (k < 1 ? 0.34 : 1), on = 260 * scale * (o.kind === 'ship' ? 1 : 0.3)
       g.save(); g.translate(x, y); g.rotate(o.h * rad)
-      g.setLineDash([10, 8]); g.strokeStyle = pal.mark; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -long / 2); g.lineTo(0, -long / 2 - 260 * scale); g.stroke(); g.setLineDash([])
+      if (o.v > 0.5) { g.setLineDash([10, 8]); g.strokeStyle = pal.mark; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -long / 2); g.lineTo(0, -long / 2 - on); g.stroke(); g.setLineDash([]) }
       g.beginPath(); g.moveTo(0, -long / 2); g.quadraticCurveTo(wide / 2, -long * 0.4, wide / 2, -long * 0.28); g.lineTo(wide / 2, long / 2); g.lineTo(-wide / 2, long / 2); g.lineTo(-wide / 2, -long * 0.28); g.quadraticCurveTo(-wide / 2, -long * 0.4, 0, -long / 2); g.closePath()
       g.fillStyle = pal.soft; g.fill(); g.strokeStyle = pal.ink; g.lineWidth = 1.6; g.stroke()
       g.fillStyle = pal.hull; g.fillRect(-wide * 0.36, long * 0.3, wide * 0.72, long * 0.12); g.strokeRect(-wide * 0.36, long * 0.3, wide * 0.72, long * 0.12)
