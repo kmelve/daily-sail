@@ -261,14 +261,14 @@ function brack(facts, line = Pel.speak(facts, store.get('heard', []))) {
   if (!walks) store.set('heard', [...store.get('heard', []).filter((id) => id !== line.id), line.id].slice(-Pel.KEEP))
   $('brackIs').innerHTML = Pel.pelican(line.mood); $('brackIs').setAttribute('aria-label', `${Pel.NAME} the pelican. Say something else`); $('brackSays').textContent = line.text
 }
-$('brackIs').onclick = () => { if (sailed) brack(sailed); $('brackIs').firstChild.classList.add('ruffled') }
+$('brackIs').onclick = () => { if (sailed && $('named').hidden) brack(sailed); $('brackIs').firstChild.classList.add('ruffled') }
 // The first time there's something worth keeping, it asks once what to call you. The answer stays on the phone until you're in a crew.
 const calledMe = () => app?.me ? app.names?.[app.me] : store.get('name', '')
 function askName(now = app && !app.me && !walks && store.get('name', null) === null) {
   $('named').hidden = !now; $('nameSay').textContent = ''; if (!now) return
-  brack(sailed ?? {}, { id: 'name', mood: 'soft', text: 'That’s in the log. What do I call you?' }); $('nameAsk').className = $('brack').hidden ? '' : 'vh'
+  brack(sailed ?? {}, { id: 'name', mood: 'suspicious', text: 'That’s in the log. What do I call you?' }); $('nameAsk').className = $('brack').hidden ? '' : 'vh'
 }
-$('named').onsubmit = (e) => { e.preventDefault(); const n = oneWord($('nameIs').value); if (!n) { $('nameSay').textContent = 'One word, up to 16 letters.'; return } store.set('name', n); $('named').hidden = true; if (sailed) brack(sailed, { id: 'name', mood: 'soft', text: `${n}. Fine. I’ll try to remember.` }) }
+$('named').onsubmit = (e) => { e.preventDefault(); const n = oneWord($('nameIs').value); if (!n) { $('nameSay').textContent = 'One word, up to 16 letters.'; return } store.set('name', n); $('named').hidden = true; if (sailed) brack(sailed, { id: 'name', mood: 'proud', text: `${n}. Fine. I’ll try to remember.` }) }
 $('nameSkip').onclick = () => { store.set('name', ''); $('named').hidden = true }
 $('brackName').textContent = Pel.NAME; $('brackWho').textContent = Pel.NAME
 function showWon(won = wonSince(hadThen)) {
