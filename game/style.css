@@ -301,6 +301,7 @@ dialog[data-frame=page][open]{display:flex;flex-direction:column}dialog[data-fra
 .f-say{margin:10px 0;min-height:clamp(28px,12dvh - 20px,84px);font-size:17px;line-height:1.4;align-self:start;max-width:60ch;scroll-margin-block:72px 8px}.f-say :is(.yes,.no){font-weight:600}.f-say .yes{color:var(--good)}.f-say .no,.f-say.no{color:var(--wind)}
 .f-keys{display:grid;gap:8px;align-content:end}.f-keys>:is(.main,.link){order:9;min-height:54px;width:100%;font-size:18px}.f-keys>.link{text-decoration:none;border:1.5px solid var(--soft);border-radius:10px;font-weight:600;text-align:center}.f-keys>.row>button{flex:1 1 auto}
 #play .f-keys:has(.choices):not(:has(>.main))::after{content:"";height:54px;order:9}   /* room for the button that comes, so nothing jumps */
+@media(max-height:660px) and (max-aspect-ratio:1/1){#play:has(.pictures .right) .f-ask{display:none}}   /* answered on a short phone: the names and the reason need the room */
 /* Nothing to look at but the question: then the question takes the room. */
 [data-frame=task]:has(.f-art:empty) .f-art{display:none}[data-frame=task][open]:has(.f-art:empty){grid-template-rows:auto minmax(auto,1fr) 0 min-content auto}[data-frame=task]:has(.f-art:empty) .f-ask{align-self:center;font-size:clamp(27px,7.6vw,46px)}
 .knot{display:block;pointer-events:none}.knot.tie{touch-action:none;pointer-events:auto;cursor:grab}
@@ -319,7 +320,7 @@ dialog[data-frame=page][open]{display:flex;flex-direction:column}dialog[data-fra
 .f-art,.f-art:has(.pictures){min-height:0}.f-ask{align-self:end;font-size:clamp(23px,3vw,40px)}.f-keys{align-content:start}.f-say{min-height:clamp(52px,17dvh - 20px,130px);font-size:clamp(16px,1.5vw,19px)}
 /* No picture: the question is what you look at, so it takes the large side. So does the result. */
 [data-frame=task][open]:has(.f-art:empty){grid-template:"head head" auto "ask say" minmax(min-content,1fr) "ask keys" auto "ask ." minmax(0,1fr)/minmax(0,1.35fr) minmax(0,1fr)}[data-frame=task]:has(.f-art:empty) .f-ask{align-self:center;font-size:clamp(25px,4vw,56px)}[data-frame=task]:has(.f-art:empty) .f-say{align-self:end}
-[data-frame=task][open]:has(.sum){grid-template:"head head" auto "ask keys" minmax(0,1fr) "art keys" minmax(0,1.6fr)/minmax(0,1.35fr) minmax(0,1fr)}[data-frame=task]:has(.sum) .f-keys{align-self:center}[data-frame=task]:has(.sum) .f-say{display:none}[data-frame=task]:has(.sum) .f-ask{font-size:clamp(28px,5vw,64px)}.sum{align-content:start}
+[data-frame=task][open]:has(.sum){grid-template:"head head" auto "ask keys" minmax(min-content,1fr) "art keys" minmax(min-content,1.6fr)/minmax(0,1.35fr) minmax(0,1fr)}[data-frame=task]:has(.sum) .f-keys{align-self:center}[data-frame=task]:has(.sum) .f-say{display:none}[data-frame=task]:has(.sum) .f-ask{font-size:clamp(28px,5vw,64px)}.sum{align-content:start}
 [data-frame=form][open]{column-gap:var(--gap);grid-template:"head head" auto "ask keys" auto "say keys" auto/minmax(0,1.35fr) minmax(0,1fr)}[data-frame=form] .f-keys{align-self:start;margin-top:clamp(8px,8dvh,90px)}
 .two{grid-template:"lead rest" auto "fine rest" 1fr/minmax(0,1fr) minmax(0,1.35fr);column-gap:var(--gap)}.lead{grid-area:lead}.rest{grid-area:rest}.fine{grid-area:fine}
 }
