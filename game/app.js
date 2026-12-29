@@ -249,7 +249,7 @@ function wonSince(had) {
 let hadThen = new Map()
 function showWon(won = wonSince(hadThen)) {
   $('won').hidden = !won.list.length
-  $('won').replaceChildren(...won.list.map((b) => { const p = el('p'); p.innerHTML = flag(b.flag); p.append(el('span', {}, el('b', { textContent: `New badge: ${b.name}` }), ` ${b.said}`)); return p }),
+  $('won').replaceChildren(...won.list.map((b) => { const p = el('p'); p.innerHTML = flag(b.flag); p.append(el('span', {}, el('b', { textContent: `New badge: ${b.name}.` }), ` ${b.said}`)); return p }),
     ...(won.rank ? [el('p', { className: 'up' }, el('span', {}, el('b', { textContent: `You’re ${/^[AEIOU]/.test(won.rank.name) ? 'an' : 'a'} ${won.rank.name.toLowerCase()} now.` }), ` ${won.rank.line}`))] : []))
 }
 $('tally').onclick = () => { renderPoints(); $('points').showModal(); $('points').focus({ preventScroll: true }) }
