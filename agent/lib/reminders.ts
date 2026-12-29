@@ -11,9 +11,10 @@ import { newPushKey, push, subscription, type PushKey, type Sent, type Subscript
 import type { Store } from "./store";
 import { wind, type Forecast } from "./wind";
 
-interface Phone extends Subscription { who: Person; mark: string; hour: number; zone: string; last: string; at: number; tested?: number }
-interface Reminders { key?: PushKey; phones: Record<string, Phone> }
-const FILE = "reminders", empty = (): Reminders => ({ phones: {} }), MOST = 6, LATE = 2; // a phone that missed its hour gets it up to two hours late
+interface Phone extends Subscription { who: Person; mark: string; hour: number; zone: string; last: string; at: number }
+/** Tests are counted per person, so turning the reminder off and on again doesn't start the count over. */
+interface Reminders { key?: PushKey; phones: Record<string, Phone>; tests?: Partial<Record<Person, { at: number; day: number; n: number }>> }
+const FILE = "reminders", empty = (): Reminders => ({ phones: {} }), MOST = 6, LATE = 2, PAUSE = 15_000, TESTS = 20; // a phone that missed its hour gets it up to two hours late
 const idOf = (endpoint: string) => createHash("sha256").update(endpoint).digest("hex").slice(0, 24);
 
 /** The day and hour on a phone's own clock. */
@@ -35,7 +36,7 @@ export async function turnOn(s: Store, me: Person, body: any, now = Date.now()) 
     const id = idOf(sub.endpoint), had = d.phones[id];
     // A new hour that has already come starts tomorrow. A new time zone on a trip never brings a second one on the same day.
     const last = had && had.hour === hour ? had.last : at.hour >= hour ? at.day : "";
-    d.phones[id] = { ...sub, who: me, mark: mark(me), hour, zone, last, at: now, ...(had?.tested ? { tested: had.tested } : {}) };
+    d.phones[id] = { ...sub, who: me, mark: mark(me), hour, zone, last, at: now };
     const mine = Object.entries(d.phones).filter(([, p]) => p.who === me).sort((a, b) => b[1].at - a[1].at);
     for (const [old] of mine.slice(MOST)) delete d.phones[old];
   });
@@ -78,13 +79,14 @@ export async function remind(s: Store, { origin, now = Date.now(), get, forecast
   if (gone.length || redo.length) await s.change(FILE, empty(), (d) => { for (const id of gone) delete d.phones[id]; for (const id of redo) if (d.phones[id]) d.phones[id].last = ""; });
   return count;
 }
-/** The same message, now, to the one phone that asks. */
+/** The same message, now, to the one phone that asks. One every 15 seconds and 20 a day for each person. */
 export async function test(s: Store, me: Person, endpoint: unknown, { origin, now = Date.now(), get, forecast = () => wind(s, "open"), wait = 0 }: How & { wait?: number }): Promise<Sent | "unknown" | "wait"> {
   const id = idOf(String(endpoint));
   const got = await s.change(FILE, empty(), (d) => {
     const p = d.phones[id]; if (!p || p.who !== me || !d.key) return "unknown" as const;
-    if (now - (p.tested ?? 0) < 15_000) return "wait" as const;
-    p.tested = now; return { key: d.key, p: { ...p } };
+    const day = Math.floor(now / 86_400_000), had = d.tests?.[me], n = had?.day === day ? had.n : 0;
+    if ((had && now - had.at < PAUSE) || n >= TESTS) return "wait" as const;
+    (d.tests ??= {})[me] = { at: now, day, n: n + 1 }; return { key: d.key, p: { ...p } };
   });
   if (typeof got === "string") return got;
   const [air] = await Promise.all([forecast().catch(() => null), new Promise((r) => setTimeout(r, wait))]);
