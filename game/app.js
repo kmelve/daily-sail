@@ -264,7 +264,10 @@ function brack(facts, line = Pel.speak(facts, store.get('heard', []))) {
 $('brackIs').onclick = () => { if (sailed) brack(sailed); $('brackIs').firstChild.classList.add('ruffled') }
 // The first time there's something worth keeping, it asks once what to call you. The answer stays on the phone until you're in a crew.
 const calledMe = () => app?.me ? app.names?.[app.me] : store.get('name', '')
-function askName() { $('named').hidden = !app || !!app.me || walks || store.get('name', null) !== null; $('nameSay').textContent = '' }
+function askName(now = app && !app.me && !walks && store.get('name', null) === null) {
+  $('named').hidden = !now; $('nameSay').textContent = ''; if (!now) return
+  brack(sailed ?? {}, { id: 'name', mood: 'soft', text: 'That’s in the log. What do I call you?' }); $('nameAsk').className = $('brack').hidden ? '' : 'vh'
+}
 $('named').onsubmit = (e) => { e.preventDefault(); const n = oneWord($('nameIs').value); if (!n) { $('nameSay').textContent = 'One word, up to 16 letters.'; return } store.set('name', n); $('named').hidden = true; if (sailed) brack(sailed, { id: 'name', mood: 'soft', text: `${n}. Fine. I’ll try to remember.` }) }
 $('nameSkip').onclick = () => { store.set('name', ''); $('named').hidden = true }
 $('brackName').textContent = Pel.NAME; $('brackWho').textContent = Pel.NAME
@@ -950,8 +953,8 @@ function finish() {
     const id = `${today}-feat-${who}`, did = Rk.shown(boat, { trim, two: allTwo, pennants: n, beat: !!par && boat.t <= par, dark: (course.sky?.height ?? 90) < -6, ...(course.real ? { knots: course.hour.kn, flow: Math.abs(course.water.v) } : {}) }), old = log.get(id)?.did ?? []
     if (did.some((d) => !old.includes(d))) save(id, { date: today, kind: 'feat', who, did: [...new Set([...old, ...did])] })
   }
-  askName(); $('brackWho').textContent = calledMe() ? `${Pel.NAME}, to ${calledMe()}` : Pel.NAME
-  setState('done')
+  $('brackWho').textContent = calledMe() ? `${Pel.NAME}, to ${calledMe()}` : Pel.NAME
+  setState('done'); askName()
   scrollTo(0, 0)
   $('done').scrollTop = 0
   $('how').open = $('quiz').open = false
@@ -1486,7 +1489,7 @@ if (walks) {
   window.tour = {
     lessons: LESSONS.map((l) => l.key), knots: TIES,
     /** Who's in the crew, by id, and the question that comes once: what to call you. */
-    crew(names) { setNames(names); renderPicks(); renderIdeas(); renderLog(); renderMenu() }, named() { $('named').hidden = false },
+    crew(names) { setNames(names); renderPicks(); renderIdeas(); renderLog(); renderMenu() }, named() { askName(true) },
     who(name) { who = name; setState('menu'); setCourse(); renderMenu() },
     show(what) { setState('menu'); set(what) }, state: setState, now: () => state, keys: openKeys,
     /** A moment of holding whatever keys are down, and where the tiller and the sheets are after it. */
