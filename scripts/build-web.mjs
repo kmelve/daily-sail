@@ -27,8 +27,8 @@ html = swap(html, '<link rel="stylesheet" href="style.css">', `<meta name="descr
 html = swap(html, '      <div class="row share"><claude-share></claude-share></div>\n', '')
 html = swap(html, 'Realistic uses AccuWeather’s hourly wind for Richmond, or wind you enter yourself.', 'Realistic uses the National Weather Service’s hourly wind for Richmond, or wind you enter yourself.')
 // Signing in has a screen of its own, opened from a line on the page, or from the first screen.
-html = swap(html, '<dialog id="book"', `<dialog id="crewBox" tabindex="-1" aria-labelledby="crewTitle">
-  <header><strong id="crewTitle"></strong><button id="crewClose" type="button">Close</button></header>
+html = swap(html, '<dialog id="book"', `<dialog id="crewBox" data-frame="page" tabindex="-1" aria-labelledby="crewTitle">
+  <header><strong id="crewTitle"></strong><button id="crewClose" type="button"></button></header>
   <p id="crewBack" hidden></p>
   <div id="install" hidden>
     <p>Tap Share, then <strong>Add to Home Screen</strong>, and open Daily sail from there. If you don’t see Share, it’s under the three dots beside the address. The app fills the screen and sails with no signal.</p>
@@ -36,16 +36,16 @@ html = swap(html, '<dialog id="book"', `<dialog id="crewBox" tabindex="-1" aria-
     <p id="installCode" hidden></p>
     <button id="crewHere" type="button" class="link">I want to use it in this browser</button>
   </div>
-  <div id="crewOut" hidden>
-    <p>A crew shares one log: the same daily course, a week you sail together and a friendly match. Everything also works alone, with a log on this phone.</p>
-    <form id="crew">
+  <div id="crewOut" class="two" hidden>
+    <p class="lead">A crew shares one log: the same daily course, a week you sail together and a friendly match. Everything also works alone, with a log on this phone.</p>
+    <div class="rest"><form id="crew">
       <label for="crewCode">Invite or code</label>
       <input id="crewCode" autocomplete="off" autocapitalize="characters" spellcheck="false" required maxlength="40">
       <div id="crewNamed" hidden><label for="crewName">What should the crew call you? One word.</label><input id="crewName" autocomplete="given-name" autocapitalize="words" spellcheck="false" maxlength="16"></div>
       <p id="crewSay" role="alert"></p>
       <div class="row"><button id="crewGo" class="main">Join</button><button id="crewKey" type="button" hidden>Use my passkey</button></div>
     </form>
-    <div id="crewStart" hidden><p>Nobody has invited you yet? Start a crew of your own, and invite people when you like.</p><button id="crewMake" type="button">Start a crew</button></div>
+    <div id="crewStart" hidden><p>Nobody has invited you yet? Start a crew of your own, and invite people when you like.</p><button id="crewMake" type="button">Start a crew</button></div></div>
   </div>
   <div id="crewIs" hidden>
     <p id="crewWho"></p>
@@ -88,7 +88,7 @@ writeFileSync(join(out, 'fonts/fonts.css'), [
   face('Barlow Semi Condensed', 600, 'normal', 'barlow-semi-condensed-latin-600-normal'), face('Barlow Semi Condensed', 700, 'normal', 'barlow-semi-condensed-latin-700-normal'),
 ].join('\n') + '\n')
 writeFileSync(join(out, 'app.css'), `/* Only in the app: the crew, the reminder and the version. */
-#crewBox section,#crewOut,#crew,#crewNamed,#crewStart,#install,#crewIs,#crewRename{display:grid;gap:10px;max-width:460px;justify-items:start}#crewBox form,#crewNamed{width:100%}#crewStart{margin-top:18px}#crewData[open]>*+*{margin-top:12px}#crewBox [hidden]{display:none}
+#crewBox section,#crew,#crewNamed,#crewStart,#install,#crewIs,#crewRename{display:grid;gap:10px;justify-items:start;align-content:start}#install,#crew,#crewStart,#crewRename{max-width:460px}#crewIs{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px clamp(20px,4vw,56px)}#crewIs>:is(#crewWho,#crewData){grid-column:1/-1;width:100%}#crewIs p{max-width:60ch}#crewBox form,#crewNamed{width:100%}#crewStart{margin-top:18px}#crewData[open]>*+*{margin-top:12px}#crewBox [hidden]{display:none}
 #crewBox label{font-weight:600}#crewBox h3{margin:10px 0 0}#crewBox input,#nameIs{width:100%;box-sizing:border-box;font:600 18px/1.2 inherit;font-family:inherit;padding:12px;border-radius:8px;border:1.5px solid var(--landsoft);background:var(--panel);color:var(--ink)}
 #crewBox #crewCode{font-family:ui-monospace,Menlo,monospace;letter-spacing:.05em;text-transform:uppercase}#crewRename .row{flex-wrap:nowrap;width:100%}#crewRename input{flex:1;min-width:0}
 #crewSay:empty,#dataSay:empty,#crewNew:empty,#inviteNew:empty{display:none}#crewSay{font-weight:600;color:var(--wind)}#dataSay,#crewBack{font-weight:600}

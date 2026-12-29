@@ -1,4 +1,5 @@
-// A sloop seen from the side, bow to the right, in a 400 by 500 box, and one big mainsail.
+// A sloop seen from the side, bow to the right, in a 400 by 500 box, and one big mainsail. Each question shows the part of it
+// that it's about, as large as there's room for.
 // Each part has a shape to draw and to tap: poly, line or spot [x, y, radius].
 
 const L = (...points) => ({ line: points })
@@ -49,9 +50,9 @@ export const SAIL = {
   batten: { name: 'Batten', what: 'A thin slat in a pocket that keeps the back edge from flapping.', shape: L([128, 310], [196, 322]), also: [L([192, 192], [248, 204]), L([94, 392], [170, 402])] },
 }
 export const SETS = [
-  { key: 'boat', title: 'The boat', parts: BOAT },
-  { key: 'rig', title: 'The rig', parts: RIG },
-  { key: 'sail', title: 'The sail', parts: SAIL },
+  { key: 'boat', title: 'The boat', parts: BOAT, box: '40 304 350 190' },
+  { key: 'rig', title: 'The rig', parts: RIG, box: '42 14 350 382' },
+  { key: 'sail', title: 'The sail', parts: SAIL, box: '36 4 296 478' },
 ]
 
 const NS = 'http://www.w3.org/2000/svg'
@@ -59,7 +60,7 @@ const node = (tag, attrs, text) => { const n = document.createElementNS(NS, tag)
 const d = (points, close) => 'M' + points.map((p) => p.join(' ')).join('L') + (close ? 'Z' : '')
 
 export function drawBoat(set) {
-  const svg = node('svg', { viewBox: '0 0 400 500', class: 'boat', role: 'img', 'aria-label': set.key === 'sail' ? 'A mainsail' : 'A sailboat from the side' })
+  const svg = node('svg', { viewBox: set.box, class: 'boat', role: 'img', 'aria-label': set.key === 'sail' ? 'A mainsail' : 'A sailboat from the side' })
   const add = (cls, attrs, tag = 'path') => svg.append(node(tag, { class: cls, ...attrs }))
   if (set.key === 'sail') {
     add('spar', { d: 'M312 14V474' }); add('spar', { d: 'M316 458L52 472' })

@@ -31,6 +31,45 @@ Upright, sideways and wide screens only change `grid-template-areas`. The parts 
 11. A canvas gets its colors from `colorsOf()` in `colors.js`. Safari hands a canvas `light-dark(…)` as it is written, and the canvas then paints black.
 12. On an upright phone, a sheet is part of the page and never scrolls inside itself. The main button sticks to the bottom, above the safe area.
 
+## One thing per screen
+
+- Nothing hides below the edge. What you have to see or press fits without scrolling. Two things that don't fit together become two steps, as after a sail: what you got, then the quick question, then how it went.
+- The main button is always in view, at the bottom, in the same place on every screen.
+- A long list may scroll (all lessons, badges, settings). Then “More below” stands at the bottom until you reach the end. `edges.js` puts it there, and nothing else may say so.
+- What appears after a tap appears in sight. The reason under an answer scrolls into view by itself.
+- The walk fails on content that is cut off with no sign of it, on a main button out of view, on an answer that appears out of sight, and on a framed screen that needs scrolling.
+- A question from Brack says what it asks for and why, and its box has a label. Brack grumbles around a question, never in place of it.
+
+## The frame
+
+Every small game, and every screen that isn't the page or the water, fills the window in one frame. Narrow and wide are the same parts in another order. No game and no screen has a layout of its own: `test/screens.test.ts` fails when one gets one. The rules are under "THE FRAME" in `style.css`, and `screens.js` opens and closes them.
+
+| `data-frame` | For | Parts |
+| --- | --- | --- |
+| `task` | a small game | `.f-ask` the question, `.f-art` the picture, `.f-say` the answer in words, `.f-keys` what you press |
+| `form` | something to type | the same without a picture |
+| `page` | a list you browse | `.two`, with `.lead` what it is and what you do, `.rest` the list, `.fine` the small print |
+
+| Room | Task | Page |
+| --- | --- | --- |
+| Narrow: upright phones and tablets, narrow windows | one column: question, picture, words, then the answers and the main button at the bottom | one column: lead, list, small print |
+| Wide: from 800 px, wider than high | the picture on the large side, the question and the answers beside it. Without a picture the question takes the large side | lead on the left, the list on the large side |
+| Low: a phone on its side, up to 560 px high | the same two sides, tighter. Answers you didn't pick make room for the reason | the same two sides |
+
+Sizes: 16 px at the sides, at most 1180 px of content. The large side is 1.35 times the small one, with a gap of 20 to 72 px. The main button is 54 px high, 46 px on a low phone, and nothing you press is less than 44 px. The question is 25 to 34 px narrow, 23 to 40 px wide, 20 to 28 px low. The picture takes all the room that's left, and upright never less than 22% of the height, or a third with four pictures. The words always get the room they need. On an upright phone up to 660 px high, the reason takes the question's place once you've answered.
+
+- On top: how far along you are, and one way out, the cross. Esc and the phone's Back do the same, and close only the screen on top.
+- A task and a form show all of themselves at once. A page scrolls, with "More below" until the end.
+- A form stays near the top, because the keyboard covers the bottom.
+- A right or wrong answer colors its first word only. The explanation is plain text.
+- What you tapped and what the thing is are two sentences: “That's the boom. The mainsail is lit up now.”
+- A part is easy to hit at any size. A finger covers 22 px each way, and where two parts meet, the smaller one wins.
+- A picture is drawn for the room it has, and again when the phone turns round.
+
+## Modals
+
+There are none. A box floating over the page is a small window on a small screen, with two things to scroll and a way out in the corner. Something new is a screen in the frame, a step, or part of the page you're on. Pause is a sheet over the water, because you stop for a moment and the boat waits behind it. “Sign out here?” and “Delete for good?” are the phone's own question: rare, and they should stop you.
+
 ## Tokens
 Set on `#stage`: space `--s1` 4, `--s2` 8, `--s3` 12, `--s4` 16; corners `--r2` 14, `--r3` 20; text `--t1` 13, `--t2` 15, `--t3` 17; `--tap` 44; `--dialsize`, `--ctl`, `--rope` for the instruments; `--glass`, `--edge`, `--text`, `--dim` for the panel style. Colours for wind, marks and good trim are on `:root`.
 

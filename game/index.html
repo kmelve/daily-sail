@@ -95,7 +95,6 @@
         <div id="wouldYou"><p>Would you take the boat out in this?</p><div class="row"><button id="wouldGo" type="button">Yes, I’d go</button><button id="wouldStay" type="button">No, I’d stay in</button></div></div>
         <p id="verdict" role="status"></p>
       </div>
-      <div class="row go"><button id="start" data-press="Enter" type="button" class="main">Cast off</button><button id="havenGo" type="button" class="link" hidden>Sail into a harbor</button><button id="onChart" type="button" class="link" hidden>Start on the chart</button><button id="openBook" type="button" class="link">All lessons</button></div>
       <details id="more">
         <summary id="moreWord">Where you’re sailing</summary>
         <dl id="water" hidden></dl>
@@ -103,12 +102,12 @@
         <div id="map"></div>
         <p id="target" class="small"></p>
       </details>
+      <div class="row go"><button id="start" data-press="Enter" type="button" class="main">Cast off</button><button id="havenGo" type="button" class="link" hidden>Sail into a harbor</button><button id="onChart" type="button" class="link" hidden>Start on the chart</button><button id="openBook" type="button" class="link">All lessons</button></div>
     </div>
   </div>
 
   <div id="paused" class="sheet" hidden>
     <h2>Paused</h2>
-    <div class="row"><button id="resume" data-press="Enter" type="button" class="main">Keep sailing</button><button id="landAgain" type="button" hidden>Try the landing again</button><button id="quit" type="button">Back to the dock</button></div>
     <label class="check"><input type="checkbox" id="opt-sound"><span>Sound</span></label>
     <label class="check" id="silentBox" hidden><input type="checkbox" id="opt-silent"><span>Play in Silent Mode (stops your own music)</span></label>
     <details>
@@ -129,19 +128,22 @@
       <dl id="stats"></dl>
       <p class="small">This stays on your phone. A picture of it helps with fixing things.</p>
     </details>
+    <div class="row go"><button id="resume" data-press="Enter" type="button" class="main">Keep sailing</button><button id="landAgain" type="button" hidden>Land again</button><button id="quit" type="button">Back to the dock</button></div>
   </div>
 
-  <div id="done" class="sheet" hidden>
-    <h2 id="result"></h2>
-    <p id="score" role="img"></p>
-    <p id="line"></p>
-    <p id="versus" hidden></p>
-    <div id="earned" hidden><span id="earnedWay" class="fairway" aria-hidden="true"></span><p><b id="earnedNow"></b> <span id="earnedWord"></span></p><div id="won" hidden></div></div>
-    <div id="brack" hidden><button id="brackIs" type="button"></button><p><b id="brackWho"></b> <span id="brackSays"></span></p></div>
-    <form id="named" hidden><label id="nameAsk" for="nameIs">What should we call you?</label><div class="row"><input id="nameIs" placeholder="One word" autocomplete="given-name" autocapitalize="words" spellcheck="false" maxlength="16" required><button type="submit">Save</button><button id="nameSkip" type="button" class="link">Skip</button></div><p id="nameSay" role="alert"></p></form>
-    <div class="row go"><button id="next" data-press="Enter" type="button" class="main"></button><button id="again" data-press="Enter" type="button">Sail it again</button><button id="book2" type="button">All lessons</button><button id="ashore" data-press="Escape" type="button">Back to the dock</button></div>
-    <details id="how"><summary>How it went</summary><p id="detail"></p><button id="copy" type="button">Copy result</button></details>
-    <details id="quiz"><summary>One quick question</summary><p id="ask"></p><div id="answers"></div><p id="why"></p></details>
+  <div id="done" class="sheet" data-step="got" hidden>
+    <div id="got" class="step">
+      <h2 id="result" tabindex="-1"></h2>
+      <p id="score" role="img"></p>
+      <p id="line"></p>
+      <p id="versus" hidden></p>
+      <div id="earned" hidden><span id="earnedWay" class="fairway" aria-hidden="true"></span><p><b id="earnedNow"></b> <span id="earnedWord"></span></p><div id="won" hidden></div></div>
+      <div id="brack" hidden><button id="brackIs" type="button"></button><p><b id="brackWho"></b> <span id="brackSays"></span></p></div>
+      <div id="then"><button id="toQuiz" type="button">One quick question</button><button id="toHow" type="button">How it went</button></div>
+    </div>
+    <div id="quiz" class="step" hidden><h2 tabindex="-1">One quick question</h2><p id="ask"></p><div id="answers"></div><p id="why" role="status"></p></div>
+    <div id="how" class="step" hidden><h2 tabindex="-1">How it went</h2><ul id="detail"></ul><button id="copy" type="button">Copy result</button></div>
+    <div class="row go"><button id="next" data-press="Enter" type="button" class="main"></button><button id="again" data-press="Enter" type="button">Sail it again</button><button id="book2" type="button">All lessons</button><button id="ashore" data-press="Escape" type="button">Back to the dock</button><button id="back" data-press="Enter Escape" type="button" hidden>Back to the result</button></div>
   </div>
 </section>
 
@@ -203,52 +205,71 @@
 <footer>
   <p>Water by <a href="https://github.com/kylemcdonald/nalu.js">nalu.js</a>, © 2026 Kyle McDonald, <a href="https://github.com/kylemcdonald/nalu.js/blob/main/LICENSE">MIT License</a>, changed for this game.</p>
 </footer>
-<dialog id="havens" tabindex="-1" aria-labelledby="havensTitle">
-  <header><strong id="havensTitle">Sail into a harbor</strong><button id="havenClose" type="button">Close</button></header>
-  <p id="havenSay" role="status"></p>
-  <div id="havenList"></div>
-  <div class="row"><button id="havenOff" type="button" hidden>Open water</button></div>
-  <p class="small">Shores and docks © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL. Docks change and depths are missing, so never for navigation.</p>
+<dialog id="havens" data-frame="page" tabindex="-1" aria-labelledby="havensTitle">
+  <header><strong id="havensTitle">Sail into a harbor</strong><button id="havenClose" type="button"></button></header>
+  <div class="two">
+  <div class="lead"><p id="havenSay" role="status"></p>
+  <p>Your harbor becomes the finish: sail in, slow down and tie up at a real dock.</p></div>
+  <div id="havenList" class="rest"></div>
+  <div class="fine"><div class="row"><button id="havenOff" type="button" hidden>Open water</button></div>
+  <p class="small">Shores and docks © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL. Docks change and depths are missing, so never for navigation.</p></div>
+  </div>
 </dialog>
 
-<dialog id="where" tabindex="-1" aria-labelledby="whereTitle">
-  <header><strong id="whereTitle">Where do you want to sail?</strong><button id="whereClose" type="button">Close</button></header>
-  <form id="whereForm"><label for="whereName">A town by the sea</label><div class="row"><input id="whereName" type="search" autocomplete="off" autocapitalize="words" enterkeyhint="search" spellcheck="false" maxlength="60" required><button type="submit" class="main">Search</button></div></form>
-  <p id="whereSay" role="status"></p>
-  <div id="whereList"></div>
-  <div class="row"><button id="whereNear" type="button">Near me</button><button id="whereHome" type="button">Richmond, where your class sails</button></div>
+<dialog id="where" data-frame="page" tabindex="-1" aria-labelledby="whereTitle">
+  <header><strong id="whereTitle">Where do you want to sail?</strong><button id="whereClose" type="button"></button></header>
+  <div class="two">
+  <div class="lead"><form id="whereForm"><label for="whereName">A town by the sea</label><div class="row"><input id="whereName" type="search" autocomplete="off" autocapitalize="words" enterkeyhint="search" spellcheck="false" maxlength="60" required><button type="submit" class="main">Search</button></div></form>
+  <p id="whereSay" role="status"></p></div>
+  <div id="whereList" class="rest"></div>
+  <div class="fine">  <div class="row"><button id="whereNear" type="button">Near me</button><button id="whereHome" type="button">Richmond, where your class sails</button></div>
   <p class="small">“Near me” asks your phone where it is, and rounds that to about 6 miles right away. Only the rounded place goes to our server, to get the wind and the tide. It isn’t kept with your name or in your log.</p>
-  <p class="small">The shore is from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, wind, tide and current from <a href="https://open-meteo.com/">Open-Meteo</a>, and place names from <a href="https://www.geonames.org/">GeoNames</a>. The shore can be 100 meters or more off, depths and marks are missing, and the current is a rough estimate. Not for navigation.</p>
+  <p class="small">The shore is from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, wind, tide and current from <a href="https://open-meteo.com/">Open-Meteo</a>, and place names from <a href="https://www.geonames.org/">GeoNames</a>. The shore can be 100 meters or more off, depths and marks are missing, and the current is a rough estimate. Not for navigation.</p></div>
+  </div>
 </dialog>
-<dialog id="points" tabindex="-1" aria-labelledby="pointsTitle">
-  <header><strong id="pointsTitle">Points and badges</strong><button id="pointsClose" type="button">Close</button></header>
-  <span id="pointsWay" class="fairway" aria-hidden="true"></span>
+<dialog id="nameBox" data-frame="form" data-leave="Skip this" tabindex="-1" aria-labelledby="nameTitle">
+  <header><strong>Daily sail</strong><button id="nameClose" type="button"></button></header>
+  <h2 id="nameTitle" class="f-ask">What’s your first name?</h2>
+  <p id="nameWhy" class="f-say"></p>
+  <form id="named" class="f-keys"><label for="nameIs">Your first name</label><input id="nameIs" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" spellcheck="false" maxlength="16"><p id="nameSay" role="alert"></p><div class="row"><button type="submit" class="main">Save</button><button id="nameSkip" type="button" class="link">Skip this</button></div></form>
+</dialog>
+<dialog id="points" data-frame="page" tabindex="-1" aria-labelledby="pointsTitle">
+  <header><strong id="pointsTitle">Points and badges</strong><button id="pointsClose" type="button"></button></header>
+  <div class="two">
+  <div class="lead"><span id="pointsWay" class="fairway" aria-hidden="true"></span>
   <p id="pointsNow"></p>
   <dl id="pointsToday"></dl>
   <fieldset id="goals"></fieldset>
-  <section id="weekBox"><h3 id="weekTitle"></h3><progress id="weekWay"></progress><p id="weekNow"></p>
+  <p id="calls" hidden><span id="callsYou"></span> <button id="callsNew" type="button" class="link"></button></p></div>
+  <div class="rest"><section id="weekBox"><h3 id="weekTitle"></h3><progress id="weekWay"></progress><p id="weekNow"></p>
     <div id="matchBox"><h3>The friendly match</h3><p><b id="matchNow"></b> <span id="matchStakes"></span></p></div></section>
   <section id="rankBox"><h3 id="rankName"></h3><p id="rankLine"></p><p id="rankNext" class="small"></p><ul id="badges"></ul></section>
   <dl id="pointsAll"></dl>
-  <p class="small">A new lesson gives 20 points and an old one 10. A lap gives 15 to 25, with 5 for each pennant, and a medium or long Realistic sail gives 5 or 10 more. Small games give 5 to 10, and something off the screen gives 10. One missed day in seven keeps your days in a row. Each badge flies the signal flag of its first letter.</p>
+  </div>
+  <p class="small fine">A new lesson gives 20 points and an old one 10. A lap gives 15 to 25, with 5 for each pennant, and a medium or long Realistic sail gives 5 or 10 more. Small games give 5 to 10, and something off the screen gives 10. One missed day in seven keeps your days in a row. Each badge flies the signal flag of its first letter.</p>
+  </div>
 </dialog>
-<dialog id="book" tabindex="-1" aria-labelledby="bookTitle">
-  <header><strong id="bookTitle">All lessons</strong><span id="bookCount"></span><button id="bookClose" type="button">Close</button></header>
-  <p>Follow the buoys, or go straight to the one you want.</p>
-  <div id="bookList"></div>
+<dialog id="book" data-frame="page" tabindex="-1" aria-labelledby="bookTitle">
+  <header><strong id="bookTitle">All lessons</strong><span id="bookCount"></span><button id="bookClose" type="button"></button></header>
+  <div class="two">
+  <div class="lead"><p>Follow the buoys, or go straight to the one you want.</p><button id="bookNext" type="button" class="main"></button></div>
+  <div id="bookList" class="rest"></div>
+  </div>
 </dialog>
-<dialog id="play" tabindex="-1" aria-labelledby="playTitle">
-  <header><strong id="playTitle"></strong><span id="playCount"></span><button id="playClose" type="button">Close</button></header>
-  <h2 id="playAsk" aria-live="polite"></h2>
-  <div id="playArt"></div>
-  <p id="playSay" role="status"></p>
-  <div id="playKeys"></div>
+<dialog id="play" data-frame="task" data-leave="Leave the game" tabindex="-1" aria-labelledby="playTitle">
+  <header><strong id="playTitle"></strong><span id="playWay" aria-hidden="true"><i></i></span><span id="playCount"></span><button id="playClose" type="button"></button></header>
+  <h2 id="playAsk" class="f-ask" aria-live="polite"></h2>
+  <div id="playArt" class="f-art"></div>
+  <p id="playSay" class="f-say" role="status"></p>
+  <div id="playKeys" class="f-keys"></div>
 </dialog>
-<dialog id="keys" tabindex="-1" aria-labelledby="keysTitle">
-  <header><strong id="keysTitle">Keyboard shortcuts</strong><button id="keysClose" type="button">Close</button></header>
-  <div id="keysList"></div>
-  <label class="check"><input type="checkbox" id="opt-letters"><span>Letters and numbers work as shortcuts</span></label>
-  <p class="small">Turn this off if keys do things you didn’t mean, for example when you dictate. Tab, the arrows, Space, Enter and Esc keep working.</p>
+<dialog id="keys" data-frame="page" tabindex="-1" aria-labelledby="keysTitle">
+  <header><strong id="keysTitle">Keyboard shortcuts</strong><button id="keysClose" type="button"></button></header>
+  <div class="two">
+  <div class="lead"><label class="check"><input type="checkbox" id="opt-letters"><span>Letters and numbers work as shortcuts</span></label>
+  <p class="small">Turn this off if keys do things you didn’t mean, for example when you dictate. Tab, the arrows, Space, Enter and Esc keep working.</p></div>
+  <div id="keysList" class="rest"></div>
+  </div>
 </dialog>
 <script type="module" src="app.js"></script>
 </body>

@@ -21,6 +21,8 @@ import * as Rk from './ranks.js'
 import { flag } from './flags.js'
 import { everyone, nameOf, oneWord, setNames, todayLine } from './people.js'
 import * as Pel from './pelican.js'
+import { createEdges } from './edges.js'
+import { createScreens } from './screens.js'
 import * as A from './again.js'
 import { ideasFor, IDEAS, KINDS, LONGER, QUESTIONS } from './ideas.js'
 import { QUIZ } from './quiz.js'
@@ -264,22 +266,29 @@ function brack(facts, line = Pel.speak(facts, store.get('heard', []))) {
   if (!walks) store.set('heard', [...store.get('heard', []).filter((id) => id !== line.id), line.id].slice(-Pel.KEEP))
   $('brackIs').innerHTML = Pel.pelican(line.mood); $('brackIs').setAttribute('aria-label', `${Pel.NAME} the pelican. Say something else`); $('brackSays').textContent = line.text
 }
-$('brackIs').onclick = () => { if (sailed && $('named').hidden) brack(sailed); $('brackIs').firstChild.classList.add('ruffled') }
-// The first time there's something worth keeping, it asks once what to call you. The answer stays on the phone until you're in a crew.
+$('brackIs').onclick = () => { if (sailed) brack(sailed); $('brackIs').firstChild.classList.add('ruffled') }
+// Once, on the first way back to the dock, it asks for your first name, on a screen of its own. The answer stays on the phone until you're in a crew.
 const calledMe = () => app?.me ? app.names?.[app.me] : store.get('name', '')
-function askName(now = app && !app.me && !walks && store.get('name', null) === null) {
-  $('named').hidden = !now; $('nameSay').textContent = ''; if (!now) return
-  brack(sailed ?? {}, { id: 'name', mood: 'suspicious', text: 'That’s in the log. What do I call you?' }); $('nameAsk').className = $('brack').hidden ? '' : 'vh'
+function askName() {
+  $('nameSay').textContent = ''; $('nameIs').value = calledMe() || ''
+  $('nameWhy').textContent = `${Pel.NAME}, the pelican with an opinion about every sail, uses it when talking to you. It stays on this phone, and others only see it if you join a crew.`
+  $('nameBox').showModal(); if (matchMedia('(pointer: fine)').matches) $('nameIs').focus()
 }
-$('named').onsubmit = (e) => { e.preventDefault(); const n = oneWord($('nameIs').value); if (!n) { $('nameSay').textContent = 'One word, up to 16 letters.'; return } store.set('name', n); $('named').hidden = true; if (sailed) brack(sailed, { id: 'name', mood: 'proud', text: `${n}. Fine. I’ll try to remember.` }) }
-$('nameSkip').onclick = () => { store.set('name', ''); $('named').hidden = true }
+$('named').onsubmit = (e) => { e.preventDefault(); const n = oneWord($('nameIs').value); if (!n) { $('nameSay').textContent = 'One word, up to 16 letters.'; return } store.set('name', n); $('nameBox').close() }
+$('nameSkip').onclick = $('nameClose').onclick = () => $('nameBox').close()
+$('nameBox').addEventListener('close', () => { if (store.get('name', null) === null) store.set('name', ''); renderCalls() })   // it never asks twice
+$('callsNew').onclick = askName
+function renderCalls() {
+  $('calls').hidden = !app || !!app.me; const n = calledMe()
+  $('callsYou').textContent = n ? `${Pel.NAME} calls you ${n}.` : `${Pel.NAME} doesn’t know your name.`; $('callsNew').textContent = n ? 'Change it' : 'Tell it'
+}
 $('brackName').textContent = Pel.NAME; $('brackWho').textContent = Pel.NAME
 function showWon(won = wonSince(hadThen)) {
   $('won').hidden = !won.list.length
   $('won').replaceChildren(...won.list.map((b) => { const p = el('p'); p.innerHTML = flag(b.flag); p.append(el('span', {}, el('b', { textContent: `New badge: ${b.name}.` }), ` ${b.said}`)); return p }),
     ...(won.rank ? [el('p', { className: 'up' }, el('span', {}, el('b', { textContent: `You’re ${/^[AEIOU]/.test(won.rank.name) ? 'an' : 'a'} ${won.rank.name.toLowerCase()} now.` }), ` ${won.rank.line}`))] : []))
 }
-$('tally').onclick = () => { renderPoints(); $('points').showModal(); $('points').focus({ preventScroll: true }) }
+$('tally').onclick = () => { renderPoints(); renderCalls(); $('points').showModal() }
 $('pointsClose').onclick = () => $('points').close()
 // The end of a sail: the points count up, and the little boat sails on.
 let counting = 0
@@ -690,10 +699,11 @@ const placeRow = (p) => { const b = el('button', { type: 'button' }, el('strong'
 function openWhere() {
   $('whereSay').textContent = ''; $('whereName').value = ''; $('whereNear').hidden = !navigator.geolocation
   $('whereList').replaceChildren(...store.get('been', [{ name: 'Bilbao', where: 'Basque Country, Spain', country: 'ES', lat: 43.263, lon: -2.925 }, { name: 'Oslo', where: 'Norway', country: 'NO', lat: 59.913, lon: 10.746 }]).map(placeRow))
-  $('where').showModal(); $('where').focus({ preventScroll: true })
+  $('where').showModal()
 }
 $('whereGo').onclick = openWhere
-$('whereClose').onclick = () => { seeking++; $('where').close() }
+$('whereClose').onclick = () => $('where').close()
+for (const id of ['where', 'havens']) $(id).addEventListener('close', () => { if (!$(id).open) seeking++ })   // a search you left doesn't come back
 $('whereHome').onclick = () => { goHome(); settle() }
 $('whereForm').onsubmit = async (e) => {
   e.preventDefault(); const name = $('whereName').value.trim(), mine = ++seeking; if (name.length < 2) return
@@ -719,7 +729,7 @@ let havenList = { key: '', list: [] }
 async function openHavens() {
   const mine = ++seeking, at = there?.world.here ?? TRADEWINDS, lat = roughly(at.lat), lon = roughly(at.lon), key = `${lat},${lon}`, close = (h) => Math.hypot(h.lat - at.lat, (h.lon - at.lon) * Math.cos(at.lat * Math.PI / 180)) < 0.25
   const show = (list) => $('havenList').replaceChildren(...list.map(havenRow)), kept = havens().filter(close)
-  $('havenOff').hidden = !haven; $('havenOff').textContent = `Open water ${there ? `near ${there.name}` : 'off Richmond'}`; $('havenSay').textContent = ''; $('havens').showModal(); $('havens').focus({ preventScroll: true })
+  $('havenOff').hidden = !haven; $('havenOff').textContent = `Open water ${there ? `near ${there.name}` : 'off Richmond'}`; $('havenSay').textContent = ''; $('havens').showModal()
   if (havenList.key === key) return show(havenList.list)
   show(kept); $('havenSay').textContent = 'Looking for harbors…'
   try {
@@ -741,7 +751,7 @@ async function pickHaven(h) {
   $('havens').close(); show('real'); scrollTo(0, 0); $('start').focus({ preventScroll: true })
 }
 $('havenGo').onclick = openHavens
-$('havenClose').onclick = () => { seeking++; $('havens').close() }
+$('havenClose').onclick = () => $('havens').close()
 $('havenOff').onclick = () => { haven = null; $('havens').close(); show('real'); $('start').focus({ preventScroll: true }) }
 function harborWord() {
   const { a, beat, tight } = course.berth, wide = metric() ? `${Math.round(tight * 2)} meters` : `${Math.round(tight * 2 / 0.3048 / 10) * 10} feet`
@@ -755,7 +765,7 @@ function pickLesson(key) { lessonKey = key; picked = true; if (state !== 'menu')
 const BUOY = { flag: '<path class="p" d="M20 13V-1"/><path class="f" d="M20 -1v9l10-4.5Z"/>', done: '<path class="b" d="M10 34 14 13h12l4 21Z"/><path class="t" d="M16.5 24.5l3 3 5-6.5"/><path class="w" d="M4 36q4-3 8 0t8 0 8 0 8 0"/>', next: '<path class="b" d="M10 34 14 13h12l4 21Z"/><path class="p" d="M20 13V6"/><circle class="l" cx="20" cy="5" r="3"/><path class="w" d="M4 36q4-3 8 0t8 0 8 0 8 0"/>' }
 function openBook() {
   const done = doneLessons(), n = LESSONS.filter((l) => done.has(l.key)).length, next = nextLesson(), back = new Set(dueLessons())
-  $('bookCount').textContent = `${n} of ${LESSONS.length} done`
+  $('bookCount').textContent = `${n} of ${LESSONS.length} done`; $('bookNext').textContent = `Next: ${lessonOf(next).title.toLowerCase()}`; $('bookNext').onclick = () => { $('book').close(); pickLesson(next) }
   const way = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); way.setAttribute('aria-hidden', 'true'); way.setAttribute('class', 'way')
   $('bookList').replaceChildren(way, ...GROUPS.map((group, g) => {
     const mine = LESSONS.filter((l) => l.group === g), got = mine.filter((l) => done.has(l.key)).length
@@ -770,8 +780,8 @@ function openBook() {
       return el('li', {}, b)
     })))
   }))
-  $('book').showModal(); $('book').focus({ preventScroll: true }); drawWay()
-  $('lesson-' + next)?.scrollIntoView({ block: 'center' })
+  $('book').showModal(); drawWay()
+  if (n) $('lesson-' + next)?.scrollIntoView({ block: 'center' })
 }
 // The dotted line from buoy to buoy, laid through wherever they ended up. It's a full line as far as you've sailed without a gap.
 function drawWay() {
@@ -792,11 +802,11 @@ function setState(next) {
   state = next; free = null; since = performance.now(); resetPace()
   stage.dataset.state = next; label()
   $('menu').hidden = next !== 'menu'
-  $('paused').hidden = next !== 'paused'; { const help = next === 'paused' && course.port ? helpFor(boat, course, true) : null; $('landAgain').hidden = !help; if (help) $('landAgain').textContent = help.kind === 'tow' ? 'Take a tow to your berth' : 'Try the landing again' }
+  $('paused').hidden = next !== 'paused'; { const help = next === 'paused' && course.port ? helpFor(boat, course, true) : null; $('landAgain').hidden = !help; if (help) $('landAgain').textContent = HELP[help.kind][0] }
   $('done').hidden = next !== 'done'
   renderScene()
   if (next === 'race') looked = 0; else sound.sail(null)
-  if (next === 'menu') { dispatchEvent(new Event('ashore')); if (!deck && !deckLoading && wants3d() && shown) loadWater() }
+  if (next === 'menu') { note(''); dispatchEvent(new Event('ashore')); if (!deck && !deckLoading && wants3d() && shown) loadWater() }
   document.documentElement.style.overflow = next === 'race' || next === 'paused' ? 'hidden' : ''
   stayAwake()
 }
@@ -984,16 +994,10 @@ function finish() {
     if (did.some((d) => !old.includes(d))) save(id, { date: today, kind: 'feat', who, did: [...new Set([...old, ...did])] })
   }
   $('brackWho').textContent = calledMe() ? `${Pel.NAME}, to ${calledMe()}` : Pel.NAME
-  setState('done'); askName()
-  scrollTo(0, 0)
-  $('done').scrollTop = 0
-  $('how').open = $('quiz').open = false
+  setState('done'); showStep('got')
   const lesson = course.lesson
-  for (const id of ['score', 'how']) $(id).hidden = !!lesson
-  $('book2').hidden = !lesson
-  $('next').hidden = !lesson
+  for (const id of ['score', 'toHow']) $(id).hidden = !!lesson
   $('again').className = lesson ? '' : 'main'
-  $('ashore').hidden = !!lesson
   if (lesson) {
     $('versus').hidden = true
     $('result').textContent = course.learned
@@ -1023,7 +1027,7 @@ function finish() {
   if (n < 3 && course.port) bits.push(boat.knocks || boat.aground || boat.tows ? 'For another pennant, sail all the way in and touch nothing but your own dock.' : 'For the third pennant, beat the clock.')
   else if (n < 3) bits.push(trim < 75 ? 'For the third pennant, keep the sail in trim 75% of the time and beat the clock.' : boat.t > par ? 'For more pennants, beat the clock.' : '')
   if (slips.length) bits.push(`${slips.map((k) => `“${lessonOf(k).title}”`).join(' and ').replace(/ and (?=.* and )/g, ', ')} ${slips.length === 1 ? 'comes' : 'come'} back tomorrow.`)
-  $('detail').textContent = bits.filter(Boolean).join(' ')
+  $('detail').replaceChildren(...bits.filter(Boolean).map((b) => el('li', { textContent: b })))
   if (course.real) {
     const w = course.water, set = Math.abs(w.v).toFixed(1)
     bits.push(`Wind ${C.windWord(course.hour)}, current ${w.known === false ? 'unknown' : w.slack ? 'slack' : `${set} knots`}, waves about ${heightWord(course.sea.H, metric())}.${course.hour.kn > 13 && !boat.reef ? ' A reef would have made this easier.' : ''}`)
@@ -1035,7 +1039,7 @@ function finish() {
     // The best one of the day stays, like the daily course.
     const old = log.get(`${today}-real-${who}`), entry = { date: today, kind: 'real', who, ms, par, pennants: n, trim, kn: course.hour.kn, from: course.from, flow: Math.round(course.water.v * 10) / 10, ...(course.port ? {} : { far: course.far ?? 'short', miles: Math.round(milesOf(course) * 10) / 10 }), ...two }
     earn(better(entry, old, P.worth) ? save(`${today}-real-${who}`, entry) : 0)
-    $('detail').textContent = bits.filter(Boolean).join(' '); ask(); $('copy').textContent = 'Copy result'
+    $('detail').replaceChildren(...bits.filter(Boolean).map((b) => el('li', { textContent: b }))); ask(); $('copy').textContent = 'Copy result'
     return
   }
   const before = lap(who)
@@ -1043,6 +1047,15 @@ function finish() {
   ask()
   $('copy').textContent = 'Copy result'
 }
+// One thing at a time: what you did, or the quick question, or how it went. The buttons below stay where they are.
+function showStep(which, focus = false) {
+  $('done').dataset.step = which; for (const id of ['got', 'quiz', 'how']) $(id).hidden = id !== which
+  const got = which === 'got', lesson = !!course.lesson
+  $('again').hidden = !got; $('next').hidden = $('book2').hidden = !got || !lesson; $('ashore').hidden = !got || lesson; $('back').hidden = got
+  $('done').scrollTop = 0; scrollTo(0, 0)
+  if (focus) $(which).querySelector('h2').focus({ preventScroll: true })
+}
+$('toQuiz').onclick = () => { showStep('quiz', true); sawIt() }; $('toHow').onclick = () => showStep('how', true); $('back').onclick = () => showStep('got', true)
 function pennant(on) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   svg.setAttribute('viewBox', '0 0 40 40')
@@ -1057,22 +1070,22 @@ function pennant(on) {
 let asked = null, asking = null   // the walk picks its own
 const askedYet = () => Ask.moved(store.get('asked', null), QUESTIONS)
 const sawIt = () => { if (asking && !walks) store.set('asked', Ask.seen(askedYet(), asking)) }
-$('quiz').addEventListener('toggle', () => { if ($('quiz').open) sawIt() })
 function ask() {
   const own = QUESTIONS[course.key]
   asking = asked === null ? Ask.pick(askedYet(), Ask.line(course.key, QUESTIONS, QUIZ, LESSONS.map((l) => l.key), doneLessons())) : own[asked % own.length]
   const [q, choices, why] = asking
-  $('ask').textContent = q; $('why').textContent = ''
+  $('ask').textContent = q; $('why').textContent = $('why').className = $('back').className = ''; $('toQuiz').textContent = 'One quick question'
   const order = choices.map((c, i) => [c, i]).sort((a, b) => S.seeded(today + a[0])() - S.seeded(today + b[0])())
   $('answers').replaceChildren(...order.map(([text, i], n) => {
     const b = el('button', { type: 'button', id: 'answer-' + n, textContent: text })
     if (walks && i === 0) b.dataset.right = ''
     b.onclick = () => {
       sound.play(i ? 'wrong' : 'right')
-      if (i !== 0) { if (!walks) store.set('asked', Ask.missed(askedYet(), asking)); b.className = 'wrong'; b.disabled = true; $('why').textContent = 'Not that one. Try again.'; return }
-      b.className = 'right'
-      for (const other of $('answers').children) other.disabled = true
-      $('why').textContent = `Right. ${why}`
+      if (i !== 0) { if (!walks) store.set('asked', Ask.missed(askedYet(), asking)); b.className = 'wrong'; b.disabled = true; b.append(el('small', { textContent: 'Not this one' })); $('why').className = 'unseen'; $('why').textContent = 'Not that one. Try again.'; return }
+      // The other answers make room, so the reason stands where you're looking.
+      b.className = 'right'; b.disabled = true; for (const other of $('answers').children) other.hidden = other !== b
+      $('why').className = ''; $('why').textContent = `Right. ${why}`; $('why').scrollIntoView({ block: 'nearest' })
+      $('back').className = 'main'; $('toQuiz').textContent = 'Question answered'
     }
     return b
   }))
@@ -1087,7 +1100,8 @@ $('next').onclick = () => {
   if (doneLessons().size >= LESSONS.length) { setState('menu'); return show('real') }
   pickLesson(nextLesson(course.key))
 }
-$('ashore').onclick = $('quit').onclick = dock
+$('quit').onclick = dock
+$('ashore').onclick = () => { dock(); if (app && !app.me && !walks && store.get('name', null) === null) askName() }
 $('landAgain').onclick = landAgain
 press('pause', () => { if (state === 'race') { setState('paused'); $('resume').focus({ preventScroll: true }) } })
 $('resume').onclick = () => { applyOptions(); setState('race') }
@@ -1192,6 +1206,8 @@ const buzz = (ms) => { try { if (small && !calm) navigator.vibrate?.(ms) } catch
 // How often each key was used, so that its label can go once you know it.
 const known = store.get('keys', {}), learned = (name) => { if ((known[name] ?? 0) < 4) { known[name] = (known[name] ?? 0) + 1; store.set('keys', known); label() } }
 let shifted = false
+createScreens(document.querySelectorAll('dialog[data-frame]'), () => walks)
+createEdges([...document.querySelectorAll('.sheet,dialog')])
 var shortcuts = createKeys({
   state: () => state, held: keys, letters: () => options.letters !== false, list: () => openKeys(), used: (name) => known[name] ?? 0,
   // On the water the tiller and the sheets move for as long as you hold the key. True when the key is taken.
@@ -1222,7 +1238,7 @@ $('hud').addEventListener('click', (e) => { if (e.detail > 0) e.target.closest('
 function openKeys() {
   $('keysList').replaceChildren(...LIST.flatMap(([title, rows]) => [el('h3', { textContent: title }), el('dl', {}, ...rows.map(([name, ...all]) => el('div', {}, el('dt', { textContent: name }), el('dd', {}, ...all.flatMap((k) => k === 'with either' ? [` ${k}`] : [el('kbd', { textContent: k })])))))]))
   $('opt-letters').checked = options.letters !== false
-  $('keys').showModal(); $('keys').focus({ preventScroll: true }); $('keys').scrollTop = 0
+  $('keys').showModal()
 }
 $('allKeys').onclick = $('keysRow').onclick = openKeys
 $('keysClose').onclick = () => $('keys').close()
@@ -1527,7 +1543,7 @@ if (walks) {
   window.tour = {
     lessons: LESSONS.map((l) => l.key), knots: TIES,
     /** Who's in the crew, by id, and the question that comes once: what to call you. */
-    crew(names) { setNames(names); renderPicks(); renderIdeas(); renderLog(); renderMenu() }, named() { askName(true) },
+    crew(names) { setNames(names); renderPicks(); renderIdeas(); renderLog(); renderMenu() }, named: askName, step: showStep,
     who(name) { who = name; setState('menu'); setCourse(); renderMenu() },
     show(what) { setState('menu'); set(what) }, state: setState, now: () => state, keys: openKeys,
     /** A moment of holding whatever keys are down, and where the tiller and the sheets are after it. */
