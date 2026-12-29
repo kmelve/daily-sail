@@ -105,7 +105,7 @@ export function findBerth(port, windFrom) {
       if (!free(x + sx * 4.5, z + sz * 4.5, 1.2) || !free(x, z, 1.5) || !free(x - sx * 4.5, z - sz * 4.5, 1.2) || !free(x + nx * 7, z + nz * 7, 5)) continue
       let k = -1; for (const wide of [6, 9, 12]) { const c = here(x - sx * 11 + nx * wide, z - sz * 11 + nz * wide); if (c >= 0 && from.cost[c] < Infinity) { k = c; break } }
       if (k < 0) continue
-      list.push({ x, z, h, a, dock: [s.ax + s.dx * t, s.az + s.dz * t], k, score: a + from.cost[k] * 0.02 })
+      list.push({ x, z, h, a, dock: [s.ax + s.dx * t, s.az + s.dz * t], k, score: a + from.cost[k] * 0.02 + Math.hypot(x, z) * 0.12 })
     }
   }
   list.sort((a, b) => a.score - b.score)
