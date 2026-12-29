@@ -9,11 +9,12 @@ import { worldAt, pieceOf, roughly } from './world.js'
 import { spotFor, blocked, compassWord, TRADEWINDS, MAINLAND, BROOKS, FLATS, WALL, PIER, CHANNEL, NAMES as PLACES } from './geo.js'
 import { heightWord, SEA } from './sea.js'
 import { createMini } from './mini.js'
-import { createGames, GAMES, gameOfDay, knotOfDay, TIES } from './games.js'
+import { createGames, GAMES, gameOfDay, knotOfDay, question, TIES } from './games.js'
 import { KNOTS } from './knots.js'
 import { createSound } from './sound.js'
 import { createKeys, HOLD, LIST, plain, PRESS } from './keys.js'
 import * as P from './points.js'
+import * as A from './again.js'
 import { IDEAS, KINDS, LONGER, QUESTIONS } from './ideas.js'
 
 const $ = (id) => document.getElementById(id)
@@ -50,6 +51,7 @@ let mode = store.get('mode', null), lessonKey = null, forecast = store.get('fore
 const people = () => who === 'me' ? ['me'] : ['both', 'knut', 'olga']
 const doneLessons = () => new Set(entries().filter((e) => e.kind === 'lesson' && (e.who === who || e.who === 'both')).map((e) => e.lesson ?? ['steer', 'trim', 'tack'][e.level - 2]))
 const nextLesson = (after) => {
+  const back = dueLessons().find((k) => k !== after); if (back) return back
   const done = doneLessons(), from = after ? LESSONS.findIndex((l) => l.key === after) + 1 : 0
   return ([...LESSONS.slice(from), ...LESSONS].find((l) => !done.has(l.key)) ?? LESSONS[from % LESSONS.length]).key
 }
@@ -120,6 +122,13 @@ function save(id, entry) {
   return now.today - before.today
 }
 const inARow = () => P.streak(entries(), today)
+// What was missed, for another day. knew says whether you had it right. Something you know is only noted when it was due.
+const dueNow = () => who ? A.due(entries(), who, today) : [], dueLessons = () => dueNow().filter((id) => id.startsWith('lesson:') && lessonOf(id.slice(7))).map((id) => id.slice(7))
+function noteAgain(id, knew) {
+  if (!who || (knew && !dueNow().includes(id))) return
+  const key = `${today}-again-${who}`, e = A.note(log.get(key), id, knew)
+  if (e) save(key, { date: today, kind: 'again', who, ...e })
+}
 
 // What waits goes first, so it still fits if the phone's storage for the app runs full. A lap's track is only for racing
 // it the same day, and it is by far the biggest part, so older ones stay in the shared log and not on the phone.
@@ -154,7 +163,7 @@ async function connect() {
   db.collection('log').onSnapshot((snap) => {
     if (!snap.metadata.fromCache) log.clear()
     for (const d of snap.docs) { const e = d.data(); if (e && typeof e.date === 'string') log.set(d.id, e) }
-    for (const [id, entry] of queue) if (entry) log.set(id, entry); else log.delete(id)
+    for (const [id, entry] of queue) if (entry?.kind === 'again' && log.has(id)) { const e = A.joined(entry, log.get(id)); queue.set(id, e); log.set(id, e) } else if (entry) log.set(id, entry); else log.delete(id)
     if (['waiting', 'later'].includes(canSave) && !snap.metadata.fromCache) { canSave = 'yes'; flush() }
     keep(); renderLog(); renderPicks()
     if (state === 'menu' && modeNow() === 'learn' && !picked && nextLesson() !== lessonKey) { lessonKey = null; setCourse(); demo() }
@@ -195,7 +204,7 @@ function renderTally() {
   $('tallyDays').textContent = days(n); $('tallyDays').hidden = !n
   $('tally').setAttribute('aria-label', `${t.today} of ${t.goal} points today${t.reached ? ', goal reached' : ''}. ${n ? `${days(n)} in a row. ` : ''}Points and your goal`)
 }
-const WHAT = (e) => e.kind === 'lap' ? 'Daily course' : e.kind === 'real' ? 'Realistic' : e.kind === 'lesson' ? `Lesson: ${(LESSONS.find((l) => l.key === e.lesson)?.title ?? 'one').toLowerCase()}` : e.kind === 'game' ? GAMES.find((g) => g.key === e.game)?.name ?? 'Small game' : IDEAS.find((i) => i.id === e.idea)?.name ?? 'Off the screen'
+const WHAT = (e) => e.kind === 'lap' ? 'Daily course' : e.kind === 'real' ? 'Realistic' : e.kind === 'lesson' ? `Lesson: ${(LESSONS.find((l) => l.key === e.lesson)?.title ?? 'one').toLowerCase()}` : e.kind === 'game' ? e.game === 'again' ? 'One more time' : GAMES.find((g) => g.key === e.game)?.name ?? 'Small game' : IDEAS.find((i) => i.id === e.idea)?.name ?? 'Off the screen'
 function renderPoints() {
   const list = entries(), t = P.tally(list, who, today), mate = who === 'both' ? null : mates()[0], row = (a, b) => el('div', {}, el('dt', { textContent: a }), el('dd', { textContent: b }))
   fairway($('pointsWay'), t)
@@ -293,7 +302,8 @@ const games = createGames({
     const before = gameLog(key, who)
     return who && (!before || score / of > before.score / before.of) ? save(`${today}-game-${key}-${who}`, { date: today, kind: 'game', who, game: key, score, of, ms }) : 0
   },
-  closed: () => { renderGames() }, hear: (name) => sound.play(name),
+  note: (id, ok) => noteAgain(id, ok), left: () => dueNow().filter((id) => question(id)),
+  closed: () => { renderGames(); renderMenu() }, hear: (name) => sound.play(name),
 })
 function renderGames() {
   const g = gameOfDay(today), said = (key) => [...people()].reverse().filter((n) => gameLog(key, n)).map((n) => key === 'tie' ? `${NAMES[n]} tied one` : `${NAMES[n]} ${gameLog(key, n).score} of ${gameLog(key, n).of}`).join(', ')
@@ -301,6 +311,9 @@ function renderGames() {
   $('smallLine').textContent = said(g.key) ? `Today: ${said(g.key)}.` : g.line
   $('smallGo').textContent = gameLog(g.key, who) ? 'Play again' : 'Play'
   $('smallGo').onclick = () => games.open(g.key)
+  const back = dueNow().filter((id) => question(id)).length
+  $('backBox').hidden = !back; $('smallGo').className = back ? '' : 'main'
+  $('backWord').textContent = back === 1 ? 'One question you missed is ready for another try.' : `${back} questions you missed are ready for another try.`
   $('gameList').replaceChildren(...GAMES.map((q) => {
     const b = el('button', { type: 'button', textContent: 'Play', onclick: () => games.open(q.key) })
     b.setAttribute('aria-label', `Play ${q.name}`)
@@ -471,7 +484,7 @@ function renderMenu() {
   $('ready').hidden = false
   const what = modeNow(), done = doneLessons()
   $('mode-' + what).checked = true
-  $('kicker').textContent = course.lesson ? `Lesson ${course.lesson} of ${LESSONS.length}` : what === 'real' ? '' : 'Today’s course'
+  $('kicker').textContent = course.lesson ? `Lesson ${course.lesson} of ${LESSONS.length}${dueLessons().includes(course.key) ? ', worth sailing again' : ''}` : what === 'real' ? '' : 'Today’s course'
   if (what !== 'real') $('title').textContent = course.title
   $('idea').textContent = course.lesson ? `${course.idea} ${course.how}` : what === 'real' ? '' : course.goal
   $('water').hidden = $('moreWind').hidden = what !== 'real'
@@ -575,20 +588,20 @@ $('whereNear').onclick = () => {
 let picked = false
 function pickLesson(key) { lessonKey = key; picked = true; if (state !== 'menu') setState('menu'); show('learn'); scrollTo(0, 0); $('start').focus({ preventScroll: true }) }
 // A chart with a buoy for each lesson. The one that's next has your boat beside it, and all of them are open.
-const BUOY = { done: '<path class="b" d="M10 34 14 13h12l4 21Z"/><path class="t" d="M16.5 24.5l3 3 5-6.5"/><path class="w" d="M4 36q4-3 8 0t8 0 8 0 8 0"/>', next: '<path class="b" d="M10 34 14 13h12l4 21Z"/><path class="p" d="M20 13V6"/><circle class="l" cx="20" cy="5" r="3"/><path class="w" d="M4 36q4-3 8 0t8 0 8 0 8 0"/>' }
+const BUOY = { flag: '<path class="p" d="M20 13V-1"/><path class="f" d="M20 -1v9l10-4.5Z"/>', done: '<path class="b" d="M10 34 14 13h12l4 21Z"/><path class="t" d="M16.5 24.5l3 3 5-6.5"/><path class="w" d="M4 36q4-3 8 0t8 0 8 0 8 0"/>', next: '<path class="b" d="M10 34 14 13h12l4 21Z"/><path class="p" d="M20 13V6"/><circle class="l" cx="20" cy="5" r="3"/><path class="w" d="M4 36q4-3 8 0t8 0 8 0 8 0"/>' }
 function openBook() {
-  const done = doneLessons(), n = LESSONS.filter((l) => done.has(l.key)).length, next = nextLesson()
+  const done = doneLessons(), n = LESSONS.filter((l) => done.has(l.key)).length, next = nextLesson(), back = new Set(dueLessons())
   $('bookCount').textContent = `${n} of ${LESSONS.length} done`
   const way = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); way.setAttribute('aria-hidden', 'true'); way.setAttribute('class', 'way')
   $('bookList').replaceChildren(way, ...GROUPS.map((group, g) => {
     const mine = LESSONS.filter((l) => l.group === g), got = mine.filter((l) => done.has(l.key)).length
     return el('section', {}, el('h3', {}, group, el('small', { textContent: got === mine.length ? 'All done' : `${got} of ${mine.length}` })), el('ol', {}, ...mine.map((l) => {
-      const i = LESSONS.indexOf(l), on = done.has(l.key), now = l.key === next && !on, b = el('button', { type: 'button', id: 'lesson-' + l.key, className: on ? 'on' : now ? 'now' : '' })
-      const mark = el('span', { className: 'can', innerHTML: `<svg viewBox="0 0 40 40" aria-hidden="true">${on ? BUOY.done : BUOY.next}</svg>` })
+      const i = LESSONS.indexOf(l), on = done.has(l.key), twice = on && back.has(l.key), now = l.key === next && !on, b = el('button', { type: 'button', id: 'lesson-' + l.key, className: on ? 'on' : now ? 'now' : '' })
+      const mark = el('span', { className: 'can', innerHTML: `<svg viewBox="0 0 40 40" aria-hidden="true">${on ? BUOY.done : BUOY.next}${twice ? BUOY.flag : ''}</svg>` })
       if (now) mark.append(el('span', { className: 'tiny', innerHTML: TINY }))
-      b.append(mark, el('span', { className: 'name' }, el('span', { textContent: `${i + 1}. ${l.title}` }), ...(now ? [el('small', { textContent: `Next. ${l.idea}` })] : [])))
+      b.append(mark, el('span', { className: 'name' }, el('span', { textContent: `${i + 1}. ${l.title}` }), ...(now ? [el('small', { textContent: `Next. ${l.idea}` })] : twice ? [el('small', { textContent: 'Worth sailing again' })] : [])))
       b.style.setProperty('--x', (0.5 - 0.5 * Math.cos(i * 1.05)).toFixed(3))
-      b.setAttribute('aria-label', `${l.title}${on ? ', done' : now ? `, next. ${l.idea}` : ''}`)
+      b.setAttribute('aria-label', `${l.title}${twice ? ', worth sailing again' : on ? ', done' : now ? `, next. ${l.idea}` : ''}`)
       b.onclick = () => { $('book').close(); pickLesson(l.key) }
       return el('li', {}, b)
     })))
@@ -606,6 +619,7 @@ function drawWay() {
   way.replaceChildren(line(at, 'ahead'), ...(far > 1 ? [line(at.slice(0, far), 'sailed')] : []))
 }
 new ResizeObserver(drawWay).observe($('bookList'))
+$('backGo').onclick = () => games.again(dueNow())
 $('openBook').onclick = $('book2').onclick = openBook
 $('bookClose').onclick = () => $('book').close()
 
@@ -789,7 +803,7 @@ function finish() {
     $('line').textContent = `On the real boat: ${course.real}`
     earn(save(`${today}-lesson-${course.key}-${who}`, { date: today, kind: 'lesson', who, lesson: course.key, ms }))
     const left = LESSONS.filter((l) => !doneLessons().has(l.key)).length, key = nextLesson(course.key)
-    $('next').textContent = left ? `Next: ${lessonOf(key).title.toLowerCase()}` : 'Sail in realistic conditions'
+    $('next').textContent = left || dueLessons().length ? `Next: ${lessonOf(key).title.toLowerCase()}` : 'Sail in realistic conditions'
     ask()
     return
   }
@@ -798,12 +812,14 @@ function finish() {
   $('score').setAttribute('aria-label', `${n} of 3 pennants`)
   $('line').textContent = par ? `${clockText(boat.t)}, against ${clockText(par)} to beat.` : `${clockText(boat.t)}, in conditions that beat our own helmsman.`
   const bits = [allTwo ? `Both sails in trim ${trim}% of the time.` : `Sail in trim ${trim}% of the time.`], two = allTwo ? { two: true } : {}
+  const slips = who ? A.slips(boat).map((id) => id.slice(7)).filter((k) => doneLessons().has(k)) : []; for (const k of slips) noteAgain('lesson:' + k, false)
   if (boat.tacks) bits.push(boat.called ? `${boat.called} of ${boat.tacks} tacks called.` : `${boat.tacks} ${boat.tacks === 1 ? 'tack' : 'tacks'}, none called. Tap “Ready about?” first and you keep more speed.`)
   if (boat.crashes) bits.push('One jibe got away from you.')
   if (boat.risk?.mobs) bits.push(boat.risk.mobs === 1 ? 'Someone went in the water, and you got them back.' : `${boat.risk.mobs} times someone went in the water. You got them all back.`)
   if (boat.risk?.broaches) bits.push(`The boat turned into the wind by herself ${boat.risk.broaches === 1 ? 'once' : boat.risk.broaches + ' times'}. Ease or reef sooner.`)
   if (boat.aground) bits.push(`Aground ${boat.aground === 1 ? 'once' : boat.aground + ' times'}.`)
   if (n < 3) bits.push(trim < 75 ? 'For the third pennant, keep the sail in trim 75% of the time and beat the clock.' : boat.t > par ? 'For more pennants, beat the clock.' : '')
+  if (slips.length) bits.push(`${slips.map((k) => `“${lessonOf(k).title}”`).join(' and ').replace(/ and (?=.* and )/g, ', ')} ${slips.length === 1 ? 'comes' : 'come'} back tomorrow.`)
   $('detail').textContent = bits.filter(Boolean).join(' ')
   if (course.real) {
     const w = course.water, set = Math.abs(w.v).toFixed(1)
@@ -1324,6 +1340,8 @@ if (walks) {
       useForecast({ source: 'Open-Meteo', at: now, alerts: [], hours: Array.from({ length: 12 }, (_, i) => ({ t: t0 + i * 36e5, kn: 9 + i % 5, gust: 15, from: 290, miles: 6, words: 'Partly cloudy' })), ...(sea ? { level: list(34, (i) => ({ m: Math.sin(i / 2) * 1.6 })), current: list(34, (i) => ({ kn: Math.abs(Math.sin(i / 2)), to: 120 })) } : {}) })
     },
     points() { const put = (kind, name, more) => log.set(`${today}-${kind}-${name}`, { date: today, kind, who: name, ...more }); for (const p of ['knut', 'olga']) { put('lap', p, { pennants: 3, ms: 9e4 }); put('real', p, { pennants: 2, ms: 9e4 }); for (const g of GAMES) log.set(`${today}-game-${g.key}-${p}`, { date: today, kind: 'game', who: p, game: g.key, score: 1, of: 1 }) } for (let i = 1; i < 130; i++) log.set(`${shift(today, -i)}-lap-knut`, { date: shift(today, -i), kind: 'lap', who: 'knut', pennants: 3, ms: 9e4 }); renderLog() },
+    /** Something missed yesterday, from every game and two lessons. */
+    missed() { const d = shift(today, -1), miss = ['lesson:tack', 'lesson:mob', ...new Set(games.tour().games().map((g) => g.id).filter((id, i) => i % 9 === 0))]; for (const k of ['tack', 'mob']) log.set(`${d}-lesson-${k}-knut`, { date: d, kind: 'lesson', who: 'knut', lesson: k }); log.set(`${d}-again-knut`, { date: d, kind: 'again', who: 'knut', miss, ok: [] }); lessonKey = null; this.who('knut'); this.show('learn'); renderGames() },
     where(list) { openWhere(); if (list) $('whereList').replaceChildren(...list.map(placeRow)) }, home() { goHome(); set('real') },
     done(key, n) { go(key); setCourse(); stageCourse = course; place0(); boat.t = 252; boat.tacks = 3; asked = n; finish() },
     ...games.tour(),
