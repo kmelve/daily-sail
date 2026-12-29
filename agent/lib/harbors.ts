@@ -1,4 +1,5 @@
-// Harbors from OpenStreetMap, asked for through the Overpass API: which ones are near, and what one looks like up close.
+// Harbors from OpenStreetMap: which ones are near, and what one looks like up close. Asked for from the Overpass server of Private.coffee,
+// which is open to any project. The main one, overpass-api.de, is for people who edit the map and asks apps to stay away, so don't move there.
 // The data is © OpenStreetMap contributors, under the Open Database License. A phone keeps each harbor it has sailed into, so it asks once.
 // Nothing about who asks goes along, and nothing is written down here. Never for navigation: there are no depths, and docks change.
 export interface Named { name: string; lat: number; lon: number; /** Metres across. */ wide: number }
@@ -104,9 +105,9 @@ async function ask<T>(key: string, words: string, make: (answer: any) => T, app:
   const had = known.get(key); if (had && now - had.at < DAY && had.at <= now) return had.asked;
   const m = Math.floor(now / MINUTE); if (m !== minute) { minute = m; asks = 0; } if (asks++ >= ASKS) return null;
   const asked = (async () => {
-    const r = await get("https://overpass-api.de/api/interpreter", { method: "POST", headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded", "user-agent": `daily-sail/1.0 (${app})` }, body: new URLSearchParams({ data: words }), signal: AbortSignal.timeout(28_000), redirect: "error" });
-    if (!r.ok) throw new Error(`overpass-api.de answered ${r.status}`);
-    const a = await r.json(); if (a?.remark && !a?.elements?.length) throw new Error("overpass-api.de gave up"); return make(a);
+    const r = await get("https://overpass.private.coffee/api/interpreter", { method: "POST", headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded", "user-agent": `daily-sail/1.0 (${app})` }, body: new URLSearchParams({ data: words }), signal: AbortSignal.timeout(28_000), redirect: "error" });
+    if (!r.ok) throw new Error(`overpass.private.coffee answered ${r.status}`);
+    const a = await r.json(); if (a?.remark && !a?.elements?.length) throw new Error("overpass.private.coffee gave up"); return make(a);
   })();
   known.set(key, { at: now, asked }); while (known.size > KEPT) known.delete(known.keys().next().value!);
   try { return await asked; } catch (e) { if (known.get(key)?.asked === asked) known.delete(key); throw e; }
