@@ -421,7 +421,7 @@ async function getWind(quiet = false) {
       : C.readForecast((await mcp.callTool('AccuWeather®', 'widgets-hourly-claude', { queryParams: { locationKey: C.RICHMOND, unit: 'imperial' } })).payload, Date.now())
     if (!f) throw { code: 'empty' }
     getting = false
-    if (asked !== there) return void windNow()   // you've moved on meanwhile
+    if (asked !== there) { renderReal(); return void windNow() }   // you've moved on meanwhile
     if (there && f.zone) there.zone = f.zone
     useForecast(f, quiet)
   } catch (e) { console.warn(e); if (!quiet) windNote = (app ? e?.code === 'offline' || navigator.onLine === false ? 'No signal right now, so the wind couldn’t load.' : e?.code === 'busy' || e?.code === 'slow_down' ? 'Too many places at once just now. Try again in a while, or enter the wind yourself.' : 'The weather service didn’t answer.' : WHY[e?.code] ?? 'AccuWeather didn’t answer.') }
