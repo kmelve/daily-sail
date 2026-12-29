@@ -149,6 +149,15 @@ How a change goes live is in the README.
 - Only sources whose terms let an app show their boats are used (`sourceOf` in `agent/lib/boats.ts`), each with its credit under Pause and on the water. A new source stays out until somebody has read its terms.
 - The page always says which kind you're looking at, that not every boat is shown, and that it's never for navigation. No answer means made-up boats only, and it says so.
 
+## How far a Realistic sail goes
+
+- You choose: Short (3 marks), Medium (5) or Long (8). The phone remembers it, and Medium is where it starts. The screen says how many marks, how many nautical miles and about how many minutes.
+- The time decides the distance. Light wind gives shorter legs, so Long is around ten minutes on any day and nobody drifts for half an hour.
+- `routes.js` puts the marks out for today's wind, each leg on another point of sail, clear of land with room to tack. A robot sails it first, and that's also the time to beat. Where a longer one doesn't fit, the screen says so.
+- A mark can be out of sight. The leg then shows how far there's left, and the chart has an arrow at its edge.
+- A longer sail gives 5 or 10 points more. One Realistic sail a day stays in the log: the one worth most.
+- The other boats come along, or a long sail gets lonely.
+
 ## Docks and harbors
 
 - `dock.js` knows what a dock does to a boat, and nothing about where docks are. A wall is a line with a width, and its kind: pontoon, pier, quay, rock, or an entrance light.
