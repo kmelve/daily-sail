@@ -181,9 +181,10 @@ function renderSaving() {
 }
 
 /* Points for the day. A small boat sails to the buoy, which is the goal you picked. */
+const TINY = '<svg class="tiny" viewBox="0 0 26 26"><path class="s" d="M12 2v15H3Q9 11 12 2Z"/><path class="s j" d="M14 5v12h7Q19 9 14 5Z"/><path class="b" d="M2 19h22q-2 5-6 5H8q-4 0-6-5Z"/></svg>'
 function fairway(box, t) {
   const at = Math.min(1, t.today / t.goal)
-  if (!box.firstChild) box.innerHTML = '<svg class="sea" viewBox="0 0 120 8" preserveAspectRatio="none"><path d="M0 4q5-4 10 0t10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0"/></svg><svg class="tiny" viewBox="0 0 26 26"><path class="s" d="M12 2v15H3Q9 11 12 2Z"/><path class="s j" d="M14 5v12h7Q19 9 14 5Z"/><path class="b" d="M2 19h22q-2 5-6 5H8q-4 0-6-5Z"/></svg><svg class="buoy" viewBox="0 0 20 26"><path class="f" d="M10 1v11l9-5.5Z"/><path class="p" d="M10 1v14"/><path class="b" d="M4 24 7 13h6l3 11Z"/></svg>'
+  if (!box.firstChild) box.innerHTML = '<svg class="sea" viewBox="0 0 120 8" preserveAspectRatio="none"><path d="M0 4q5-4 10 0t10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0"/></svg>' + TINY + '<svg class="buoy" viewBox="0 0 20 26"><path class="f" d="M10 1v11l9-5.5Z"/><path class="p" d="M10 1v14"/><path class="b" d="M4 24 7 13h6l3 11Z"/></svg>'
   box.style.setProperty('--at', at); box.classList.toggle('there', t.reached)
 }
 const days = (n) => n === 1 ? '1 day' : `${n} days`
@@ -573,27 +574,38 @@ $('whereNear').onclick = () => {
 /* All the lessons, open in any order */
 let picked = false
 function pickLesson(key) { lessonKey = key; picked = true; if (state !== 'menu') setState('menu'); show('learn'); scrollTo(0, 0); $('start').focus({ preventScroll: true }) }
+// A chart with a buoy for each lesson. The one that's next has your boat beside it, and all of them are open.
+const BUOY = { done: '<path class="b" d="M10 34 14 13h12l4 21Z"/><path class="t" d="M16.5 24.5l3 3 5-6.5"/><path class="w" d="M4 36q4-3 8 0t8 0 8 0 8 0"/>', next: '<path class="b" d="M10 34 14 13h12l4 21Z"/><path class="p" d="M20 13V6"/><circle class="l" cx="20" cy="5" r="3"/><path class="w" d="M4 36q4-3 8 0t8 0 8 0 8 0"/>' }
 function openBook() {
-  const done = doneLessons(), n = LESSONS.filter((l) => done.has(l.key)).length
+  const done = doneLessons(), n = LESSONS.filter((l) => done.has(l.key)).length, next = nextLesson()
   $('bookCount').textContent = `${n} of ${LESSONS.length} done`
-  $('bookList').replaceChildren(...GROUPS.map((group, g) => el('section', {}, el('h3', { textContent: group }), el('ol', {}, ...LESSONS.map((l, i) => {
-    if (l.group !== g) return ''
-    const b = el('button', { type: 'button', id: 'lesson-' + l.key }, tickMark(done.has(l.key)), el('span', { textContent: `${i + 1}. ${l.title}` }), el('small', { textContent: l.idea }))
-    b.setAttribute('aria-label', `${l.title}${done.has(l.key) ? ', done' : ''}`)
-    b.onclick = () => { $('book').close(); pickLesson(l.key) }
-    return el('li', {}, b)
-  }).filter(Boolean)))))
-  $('book').showModal(); $('book').focus({ preventScroll: true })
+  const way = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); way.setAttribute('aria-hidden', 'true'); way.setAttribute('class', 'way')
+  $('bookList').replaceChildren(way, ...GROUPS.map((group, g) => {
+    const mine = LESSONS.filter((l) => l.group === g), got = mine.filter((l) => done.has(l.key)).length
+    return el('section', {}, el('h3', {}, group, el('small', { textContent: got === mine.length ? 'All done' : `${got} of ${mine.length}` })), el('ol', {}, ...mine.map((l) => {
+      const i = LESSONS.indexOf(l), on = done.has(l.key), now = l.key === next && !on, b = el('button', { type: 'button', id: 'lesson-' + l.key, className: on ? 'on' : now ? 'now' : '' })
+      const mark = el('span', { className: 'can', innerHTML: `<svg viewBox="0 0 40 40" aria-hidden="true">${on ? BUOY.done : BUOY.next}</svg>` })
+      if (now) mark.append(el('span', { className: 'tiny', innerHTML: TINY }))
+      b.append(mark, el('span', { className: 'name' }, el('span', { textContent: `${i + 1}. ${l.title}` }), ...(now ? [el('small', { textContent: `Next. ${l.idea}` })] : [])))
+      b.style.setProperty('--x', (0.5 - 0.5 * Math.cos(i * 1.05)).toFixed(3))
+      b.setAttribute('aria-label', `${l.title}${on ? ', done' : now ? `, next. ${l.idea}` : ''}`)
+      b.onclick = () => { $('book').close(); pickLesson(l.key) }
+      return el('li', {}, b)
+    })))
+  }))
+  $('book').showModal(); $('book').focus({ preventScroll: true }); drawWay()
+  $('lesson-' + next)?.scrollIntoView({ block: 'center' })
 }
-function tickMark(on) {
-  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), c = document.createElementNS(NS, 'circle'), p = document.createElementNS(NS, 'path')
-  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true')
-  for (const [k, v] of [['cx', 12], ['cy', 12], ['r', 10]]) c.setAttribute(k, v)
-  c.setAttribute('style', `fill:${on ? 'var(--good)' : 'none'};stroke:var(${on ? '--good' : '--soft'});stroke-width:1.8`)
-  p.setAttribute('d', 'M7 12.5l3.4 3.4L17 9'); p.setAttribute('style', `fill:none;stroke:${on ? 'var(--panel)' : 'none'};stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round`)
-  svg.append(c, p)
-  return svg
+// The dotted line from buoy to buoy, laid through wherever they ended up. It's a full line as far as you've sailed without a gap.
+function drawWay() {
+  const way = $('bookList').querySelector('.way'), box = $('bookList').getBoundingClientRect(); if (!way || !box.width) return
+  way.setAttribute('viewBox', `0 0 ${box.width.toFixed(0)} ${box.height.toFixed(0)}`)
+  const at = [...$('bookList').querySelectorAll('.can')].map((c) => { const r = c.getBoundingClientRect(); return [r.left + r.width / 2 - box.left, r.top + r.height * 0.8 - box.top] })
+  const bend = (list) => list.map(([x, y], i) => { if (!i) return `M${x.toFixed(1)} ${y.toFixed(1)}`; const [a, b] = list[i - 1], m = (b + y) / 2; return `C${a.toFixed(1)} ${m.toFixed(1)} ${x.toFixed(1)} ${m.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}` }).join('')
+  const done = doneLessons(), first = LESSONS.findIndex((l) => !done.has(l.key)), far = first < 0 ? at.length : first + 1, line = (list, c) => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', bend(list)); p.setAttribute('class', c); return p }
+  way.replaceChildren(line(at, 'ahead'), ...(far > 1 ? [line(at.slice(0, far), 'sailed')] : []))
 }
+new ResizeObserver(drawWay).observe($('bookList'))
 $('openBook').onclick = $('book2').onclick = openBook
 $('bookClose').onclick = () => $('book').close()
 
