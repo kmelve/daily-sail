@@ -481,8 +481,8 @@ export function autopilot() {
   }
 }
 
-export function sailBot(course, limit = 420) {
-  const boat = newBoat(course), helm = autopilot(), dt = 1 / 30
+export function sailBot(course, limit = 420, dt = 1 / 30) {
+  const boat = newBoat(course), helm = autopilot()
   boat.reef = !!course.reefed
   while (!boat.done && boat.t < limit) step(boat, course, helm(boat, course, dt), dt)
   return boat
