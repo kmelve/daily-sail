@@ -294,10 +294,10 @@ dialog[data-frame=page][open]{display:flex;flex-direction:column}dialog[data-fra
 [data-frame]>header>span[id$=Count]{grid-area:1/3/3/4;font-weight:600;white-space:nowrap;color:var(--soft);font-variant-numeric:tabular-nums}
 #playWay{grid-area:2/2;height:10px;border-radius:5px;margin-top:3px;background:color-mix(in srgb,var(--soft) 26%,transparent);overflow:hidden}#playWay i{display:block;height:100%;border-radius:5px;background:var(--flow);width:calc(var(--at,0)*100%);transition:width .35s}
 /* A task, narrow: the picture takes what's left, and the answers and the main button stand at the bottom. */
-[data-frame=task][open]{display:grid;grid-template:"head" auto "ask" auto "art" minmax(min(150px,22dvh),1fr) "say" minmax(clamp(48px,12dvh,104px),auto) "keys" auto/minmax(0,1fr)}
+[data-frame=task][open]{display:grid;grid-template:"head" auto "ask" auto "art" minmax(auto,1fr) "say" minmax(clamp(48px,12dvh,104px),auto) "keys" auto/minmax(0,1fr)}
 [data-frame]>header{grid-area:head}.f-ask{grid-area:ask}.f-art{grid-area:art}.f-say{grid-area:say}.f-keys{grid-area:keys}
 .f-ask{margin:6px 0 10px;font-size:clamp(25px,6.6vw,34px);line-height:1.12;text-wrap:balance}
-.f-art{position:relative;min-height:0;display:grid;place-items:center}.f-art:empty{min-height:0}.f-art>:is(svg,.knot,.pictures){position:absolute;inset:0;width:100%;height:100%}.f-art svg{display:block;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.f-art{position:relative;min-height:min(150px,22dvh);display:grid;place-items:center}.f-art:empty{min-height:0}.f-art:has(.pictures){min-height:min(46dvh,140px + 5.2em)}.f-art>:is(svg,.knot,.pictures){position:absolute;inset:0;width:100%;height:100%}.f-art svg{display:block;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .f-say{margin:10px 0;font-size:17px;line-height:1.4;align-self:start;max-width:60ch;scroll-margin-block:72px 8px}.f-say :is(.yes,.no){font-weight:600}.f-say .yes{color:var(--good)}.f-say .no,.f-say.no{color:var(--wind)}
 .f-keys{display:grid;gap:8px;align-content:end}.f-keys>:is(.main,.link){order:9;min-height:54px;width:100%;font-size:18px}.f-keys>.link{text-decoration:none;border:1.5px solid var(--soft);border-radius:10px;font-weight:600;text-align:center}.f-keys>.row>button{flex:1 1 auto}
 #play .f-keys:has(.choices):not(:has(>.main))::after{content:"";height:54px;order:9}   /* room for the button that comes, so nothing jumps */
@@ -316,7 +316,7 @@ dialog[data-frame=page][open]{display:flex;flex-direction:column}dialog[data-fra
 /* Wide, or sideways: two sides. A picture stands on the large one with the question and the answers beside it. */
 @media(min-width:800px) and (min-aspect-ratio:1/1),(max-height:560px) and (min-aspect-ratio:1/1){
 [data-frame=task][open]{column-gap:var(--gap);grid-template:"head head" auto "art ask" minmax(0,1fr) "art say" minmax(clamp(72px,17dvh,150px),auto) "art keys" minmax(0,1fr)/minmax(0,1.35fr) minmax(0,1fr)}
-.f-ask{align-self:end;font-size:clamp(23px,3vw,40px)}.f-keys{align-content:start}.f-say{font-size:clamp(16px,1.5vw,19px)}
+.f-art,.f-art:has(.pictures){min-height:0}.f-ask{align-self:end;font-size:clamp(23px,3vw,40px)}.f-keys{align-content:start}.f-say{font-size:clamp(16px,1.5vw,19px)}
 /* No picture: the question is what you look at, so it takes the large side. So does the result. */
 [data-frame=task][open]:has(.f-art:empty){grid-template:"head head" auto "ask say" minmax(min-content,1fr) "ask keys" auto "ask ." minmax(0,1fr)/minmax(0,1.35fr) minmax(0,1fr)}[data-frame=task]:has(.f-art:empty) .f-ask{align-self:center;font-size:clamp(25px,4vw,56px)}[data-frame=task]:has(.f-art:empty) .f-say{align-self:end}
 [data-frame=task][open]:has(.sum){grid-template:"head head" auto "ask keys" minmax(0,1fr) "art keys" minmax(0,1.6fr)/minmax(0,1.35fr) minmax(0,1fr)}[data-frame=task]:has(.sum) .f-keys{align-self:center}[data-frame=task]:has(.sum) .f-say{display:none}[data-frame=task]:has(.sum) .f-ask{font-size:clamp(28px,5vw,64px)}.sum{align-content:start}
@@ -329,7 +329,7 @@ dialog[data-frame]{--gap:20px}dialog[data-frame][open]{padding-bottom:max(10px,v
 [data-frame=task][open]{grid-template-rows:auto auto minmax(min-content,1fr) auto}[data-frame=task] .f-keys{align-content:end}
 [data-frame=task][open]:has(.f-art:empty){grid-template:"head head" auto "ask keys" minmax(min-content,1fr) "say keys" minmax(min-content,1fr)/minmax(0,1.35fr) minmax(0,1fr)}[data-frame=task]:has(.f-art:empty) .f-keys{align-content:center}[data-frame=task]:has(.f-art:empty) .f-ask{align-self:end;font-size:clamp(22px,4vw,30px)}[data-frame=task]:has(.f-art:empty) .f-say{align-self:start}
 .sum{gap:6px;font-size:16px}#play .choices:has(.right) button:last-child:nth-child(odd){grid-column:auto}.f-ask,[data-frame=form] .f-ask{margin:0 0 4px;font-size:clamp(20px,3vw,28px)}.f-say{margin-block:4px 8px;font-size:15.5px;line-height:1.35}
-#play .f-keys>:is(.main,.link){min-height:46px}#play .f-keys:has(.choices):not(:has(>.main))::after{display:none}
+#play .f-keys>:is(.main,.link){min-height:46px}#play .f-keys:has(>.choices)>.main{order:-1}#play .f-keys:has(.choices):not(:has(>.main))::after{display:none}
 /* Answered: what you didn't pick makes room for the reason, and so does the question beside a picture. */
 #play .choices button:disabled:not(.right,.wrong),[data-frame=task]:has(.f-keys>.main):not(:has(.sum),:has(.f-art:empty)) .f-ask{display:none}
 [data-frame=form] .f-keys{margin-top:0}[data-frame=form] .row{flex-wrap:nowrap}.pictures.two{grid-template:minmax(0,1fr)/repeat(2,minmax(0,1fr))}.pictures button{padding:3px}

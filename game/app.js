@@ -806,7 +806,7 @@ function setState(next) {
   $('done').hidden = next !== 'done'
   renderScene()
   if (next === 'race') looked = 0; else sound.sail(null)
-  if (next === 'menu') { dispatchEvent(new Event('ashore')); if (!deck && !deckLoading && wants3d() && shown) loadWater() }
+  if (next === 'menu') { note(''); dispatchEvent(new Event('ashore')); if (!deck && !deckLoading && wants3d() && shown) loadWater() }
   document.documentElement.style.overflow = next === 'race' || next === 'paused' ? 'hidden' : ''
   stayAwake()
 }
