@@ -138,7 +138,7 @@ export function newBoat(course) {
     t: 0, x, z, h, v: stopped ? 0 : 3, turn: 0, side: norm(0 - h) >= 0 ? -1 : 1, boom: 0,
     next: 0, done: false, events: [], calledUntil: -1, lastTurn: -9,
     trimmed: 0, sailed: 0, tacks: 0, called: 0, jibes: 0, crashes: 0,
-    reef: false, reefing: 0, jib: 'free', stage: 0, others: [], drift: [0, 0], heel: 0,
+    reef: false, reefing: 0, jib: 'free', stage: 0, others: [], drift: [0, 0], stream: [0, 0], heel: 0,
   }
   sense(boat, course, 0.4)
   boat.boom = boat.side * boat.swing
@@ -232,7 +232,7 @@ export function step(b, course, { tiller = 0, sheet = 0.4, jib = null }, dt) {
   b.x += Math.sin(b.h * rad) * m
   b.z += Math.cos(b.h * rad) * m
   // The current carries the boat whichever way it points.
-  b.drift = course.current ? course.current(b.x, b.z) : [0, 0]
+  b.stream = b.drift = course.current ? course.current(b.x, b.z) : [0, 0]   // the water alone, and with the wind on the hull
   if (course.harbor) { const w = blown(b); b.drift = [b.drift[0] + w[0], b.drift[1] + w[1]] }
   b.x += b.drift[0] * KN * PACE * dt
   b.z += b.drift[1] * KN * PACE * dt
