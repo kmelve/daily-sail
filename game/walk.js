@@ -102,6 +102,7 @@ export async function honest(where, root) {
   const bad = [], sheet = root.matches('.sheet'), go = sheet ? [...root.querySelectorAll('.go')].find(visible) : null, own = scrolls(root), page = document.documentElement
   if (!sheet && !own && root.matches('dialog')) { const low = lowest(root); return low > innerHeight ? [`${where}: goes on below the screen and can’t be scrolled`] : [] }
   for (const el of root.querySelectorAll('*')) if (visible(el) && scrolls(el)) bad.push(`${where}: ${nameOf(el)} scrolls inside something else`)
+  scrollTo({ top: 0, behavior: 'instant' })
   const box = own ? root : page, end = own ? root.scrollHeight - root.clientHeight : Math.max(0, root.getBoundingClientRect().bottom + scrollY - innerHeight)
   for (const k of [0, 0.5, 1]) {
     box.scrollTo({ top: end * k, behavior: 'instant' }); await rest(70)

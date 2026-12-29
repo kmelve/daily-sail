@@ -1051,7 +1051,7 @@ function ask() {
       if (i !== 0) { b.className = 'wrong'; b.disabled = true; b.append(el('small', { textContent: 'Not this one' })); $('why').className = 'unseen'; $('why').textContent = 'Not that one. Try again.'; return }
       // The other answers make room, so the reason stands where you're looking.
       b.className = 'right'; b.disabled = true; for (const other of $('answers').children) other.hidden = other !== b
-      $('why').className = ''; $('why').textContent = `Right. ${why}`
+      $('why').className = ''; $('why').textContent = `Right. ${why}`; $('why').scrollIntoView({ block: 'nearest' })
       $('back').className = 'main'; $('toQuiz').textContent = 'Question answered'
     }
     return b
