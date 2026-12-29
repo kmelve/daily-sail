@@ -1193,7 +1193,7 @@ for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'])
     if (!canLook() || !inWater(e) || e.button > 0 || beside('tiller', e) || (shows('sheet') && beside('sheet', e))) return
     if (gaze.down(e.pointerId, e.clientX, e.clientY)) { stage.dataset.looking = ''; try { stage.setPointerCapture(e.pointerId) } catch { /* gone already */ } }
   } else if (type === 'pointermove') gaze.move(e.pointerId, e.clientX, e.clientY, stage.clientWidth, atHelm)
-  else { gaze.up(e.pointerId); delete stage.dataset.looking }
+  else if (gaze.up(e.pointerId)) delete stage.dataset.looking
 })
 /* Once a frame. A look to the side shortly before a call is what a good helm does, and Brack may say so. */
 function turnHead(dt) {
@@ -1206,7 +1206,7 @@ function turnHead(dt) {
 }
 for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) stage.addEventListener(type, (e) => {
   if (type === 'pointerdown') {
-    if (state !== 'race' || e.pointerType === 'mouse' || !inWater(e) || gaze.away && stage.dataset.looking === '') return
+    if (state !== 'race' || e.pointerType === 'mouse' || !inWater(e)) return
     if (canLook() && !beside('tiller', e) && !(shows('sheet') && beside('sheet', e))) return
     const steer = !shows('sheet') || e.clientX < stage.clientWidth / 2
     if ([...fingers.values()].some((f) => f.steer === steer)) return
@@ -1569,6 +1569,8 @@ if (walks) {
     crew(names) { setNames(names); renderPicks(); renderIdeas(); renderLog(); renderMenu() }, named: askName, step: showStep,
     who(name) { who = name; setState('menu'); setCourse(); renderMenu() },
     show(what) { setState('menu'); set(what) }, state: setState, now: () => state, keys: openKeys,
+    /** A moment of looking round: how far the view is turned, and whether a finger holds it. */
+    glance(dt = 0.1) { turnHead(dt); return { yaw: gaze.yaw, pitch: gaze.pitch, held: stage.dataset.looking === '' } },
     /** A moment of holding whatever keys are down, and where the tiller and the sheets are after it. */
     hold(dt = 0.4) { readInput(dt); return { tiller: stick, main: input.sheet, jib: input.jib, view: stage.dataset.view, helm: !!helm, reef: !!boat.reef, called: $('call').dataset.on ?? '' } },
     pick: go, day: (d) => refreshDay(shift(first, d)),

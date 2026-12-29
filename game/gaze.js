@@ -19,7 +19,7 @@ export function createGaze(calm = false) {
       g.yaw = r.yaw < 180 ? clamp(g.yaw - (px - x) * k, -r.yaw, r.yaw) : norm(g.yaw - (px - x) * k)
       g.pitch = clamp(g.pitch + (py - y) * k * 0.7, -r.down, r.up); x = px; y = py
     },
-    up(p) { if (p === id) { id = null; rest = WAIT } },
+    up(p) { if (p !== id) return false; id = null; rest = WAIT; return true },
     /** dir: -1 to port, 1 to starboard, 0 when the key is let go. */
     turn(dir) { if (!dir && key) rest = 0.15; key = dir },
     clear() { id = null; key = 0; rest = 0; g.yaw = g.pitch = 0 },

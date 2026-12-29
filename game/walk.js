@@ -182,6 +182,23 @@ export async function walk({ only = '', n = Infinity } = {}) {
     t.open('parts'); await press('ArrowDown'); must('an arrow for the first part', $('playArt').querySelector('.aim') || $('playKeys').querySelector('.choices')); $('play').close()
     t.tie(t.knots[0], false); const first = $('playCount').textContent; for (let i = 0; i < 90 && $('playCount').textContent === first; i++) await press('ArrowRight'); must('the right arrow along the rope', $('playCount').textContent !== first); $('play').close()
   }
+  // Looking round with one finger while another one steers. Only in 3D, and close to the tiller the water still steers.
+  if (wants('look')) {
+    t.sail('daily'); document.activeElement?.blur(); for (let i = 0; i < 40 && stage.dataset.view !== 'water'; i++) await rest(100)
+    const must = (what, ok) => { places++; if (!ok) bad.add(`Looking round: ${what}`) }, box = stage.getBoundingClientRect(), tiller = $('tiller').getBoundingClientRect(), still = t.hold(0).tiller
+    const finger = (id, type, x, y, on = $('three') ?? stage.querySelector('canvas')) => on.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', bubbles: true, cancelable: true, clientX: x, clientY: y }))
+    const x = box.left + box.width / 2, y = box.top + box.height * 0.42, low = tiller.top - 24, mid = tiller.left + tiller.width / 2
+    if (stage.dataset.view === 'water') {
+      finger(71, 'pointerdown', x, y); finger(71, 'pointermove', x - 90, y); const turned = t.glance(), steered = t.hold(0).tiller
+      must('a drag to the left didn’t turn the view to the right', turned.yaw > 15 && turned.held); must('a drag on the water moved the tiller', steered === still)
+      finger(72, 'pointerdown', mid, low); finger(72, 'pointermove', mid + 50, low); const both = t.hold(0.3).tiller, kept = t.glance()
+      must('a second finger by the tiller didn’t steer', Math.abs(both - still) > 0.05); must('steering let go of the view', kept.held && Math.abs(kept.yaw - turned.yaw) < 0.01)
+      finger(72, 'pointerup', mid + 50, low); must('lifting the steering finger let go of the view', t.glance().held)
+      finger(71, 'pointerup', x - 90, y); for (let i = 0; i < 60; i++) t.glance(); must('it didn’t come back ahead', t.glance().yaw === 0)
+      finger(73, 'pointerdown', mid, low); finger(73, 'pointermove', mid - 50, low); must('a drag by the tiller turned the view', !t.glance().held && t.glance().yaw === 0); finger(73, 'pointerup', mid - 50, low)
+    } else must('there was no 3D to look round in', false)
+    t.state('menu')
+  }
   if (wants('page')) {
     await openAll('Page', document.querySelector('main'))
     $('silentRow').click(); await at('Sound in Silent Mode, switched'); $('silentRow').click()
