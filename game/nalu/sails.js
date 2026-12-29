@@ -114,6 +114,17 @@ export function liveMesh(gl, gpu) {
 // Another sloop's sails, set for its own course. Side is where the boom is.
 export const otherSails = (side) => sailsFor({ boom: side * 32, side, luff: 0, time: 0 })
 
+// Lamps, as { at, color, size } in the world's metres. Always as many globes, so the buffer never changes size.
+const LAMPS = 14
+export function lampMesh(lamps) {
+  const mesh = boatMesh()
+  for (let i = 0; i < LAMPS; i++) {
+    const l = lamps[i], r = l?.size ?? 0
+    mesh.globe(l?.at ?? [0, -50, 0], [r, r, r], [...(l?.color ?? [0, 0, 0]), 40])
+  }
+  return mesh
+}
+
 // Someone in the water, in an orange lifejacket, waving.
 export function swimmer() {
   const mesh = boatMesh(), { tube, globe } = mesh, jacket = [0.95, 0.33, 0.05, 6], skin = [0.72, 0.5, 0.38, 6]
@@ -136,6 +147,7 @@ export function cargoShip() {
   const box = (x0, x1, y0, y1, z0, z1, colour) => mesh.box([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [x1 - x0, y1 - y0, z1 - z0], colour)
   box(-14, 14, -2, 10.4, -90.5, -89.9, hullPaint)
   box(-12, 12, 10.4, 30, -80, -66, house)
+  mesh.tube([0, 10, 76], [0, 24, 76], 0.35, metal); mesh.tube([0, 30, -70], [0, 36, -70], 0.35, metal)
   const paint = [[0.62, 0.22, 0.14, 6], [0.2, 0.34, 0.5, 6], [0.7, 0.66, 0.55, 6], [0.25, 0.42, 0.33, 6]]
   for (let i = 0; i < 7; i++) box(-12, 12, 10.4, 16 + 5 * ((i * 5) % 3), -60 + i * 18, -45 + i * 18, paint[i % 4])
   return mesh

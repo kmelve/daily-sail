@@ -168,6 +168,20 @@ export const LESSONS = [
       { say: 'You’re catching a slower boat. Overtake without getting close.', start: (b) => { putBoat(b, { x: 0, z: 0, h: 88, v: 5 }); b.others = [{ kind: 'sloop', x: 70, z: 2, h: 88, v: 2.4 }] }, ok: (b, m) => b.x > b.others[0].x + 22, fail: (b) => far(b, b.others[0]) < 20 ? 'Too close. The overtaking boat keeps clear.' : (b.a < 30 || far(b, b.others[0]) > 190) && 'You lost them. Try again, a little closer.', tip: () => 'Give them at least two boat lengths.' },
     ] },
 
+  { key: 'lights', group: 2, title: 'Lights at night', shows: ALL, needs: ['rules'], night: true,
+    idea: 'From sunset to sunrise every boat shows lights, and the colors tell you which side of it you see. Red is its left side, green its right, white its stern.',
+    how: 'Red means it moves to the left as you look at it, green to the right. Both colors at once, and it points at you. A white light above them means an engine.', head: 88, learned: 'You can read the lights',
+    real: 'Leave night sailing for later. For now, read the lights from the shore after dark.',
+    steps: [
+      { say: 'One white light ahead and no colors. That’s a stern, so you’re catching up. Pass with room to spare.', start: (b) => { putBoat(b, { x: 0, z: 0, h: 88, v: 5 }); b.others = [{ kind: 'sloop', x: 70, z: 2, h: 88, v: 2.4 }] }, ok: (b, m) => b.x > b.others[0].x + 22, fail: (b) => far(b, b.others[0]) < 20 ? 'Too close. The overtaking boat keeps clear.' : (b.a < 30 || far(b, b.others[0]) > 190) && 'You lost them. Try again, a little closer.', tip: () => 'Give them at least two boat lengths.' },
+      { say: 'A red light. You see their left side, so they’re crossing to the left. You’re on port tack: turn right, behind them.', start: (b) => meet(b, { h: 78 }, { h: -62, v: 4.6 }), ...clearOf('Too close. Red moves to the left, so turn right early and pass behind.'), tip: () => 'Turn right until you see their white stern light.' },
+      { say: 'Red and green with white above: an engine boat, straight at you. It gives way, so hold your course.', ...standOn(-60), start: (b) => meet(b, { h: 78 }, { kind: 'motor', h: -102, v: 4.6 }), tip: (b) => Math.abs(norm(b.others[0].h + 102)) > 8 ? 'The green light is gone. They’ve turned, and you see only their left side.' : 'Both colors still show. Be ready to turn.' },
+      { say: 'Two white lights, one higher, and a green one: a ship. Let it pass, then cross behind it.',
+        start: (b) => { putBoat(b, { x: 0, z: 0, h: -52, v: 4.6 }); b.others = [{ kind: 'ship', x: -260, z: -40, h: 38, v: 9 }] },
+        ok: (b, m) => ahead(b) < -115 && m.t > 5, fail: (b) => { const s = ahead(b), side = Math.abs(across(b)); return ((side < 26 && Math.abs(s) < 100) || (side < 80 && s > 0 && s < 260)) && 'Too close in front of a ship. It can’t stop or turn for you.' },
+        tip: (b) => ahead(b) > 30 ? 'The lower white light is at its bow. Slow down until it has gone by.' : 'Wait for the white light on its stern.' },
+    ] },
+
   { key: 'mob', group: 2, title: 'Man overboard', shows: ALL, needs: ['stop', 'tack'],
     idea: 'You sail away first, to get room to come back slowly. It feels wrong, and it works.',
     how: 'Beam reach away, tack, broad reach back, then a close reach to stop beside them. A figure eight, with no jibe.', head: 88, learned: 'You got them back',

@@ -67,6 +67,10 @@ export const QUESTIONS = {
     ['Why slow down on a close reach?', ['The sail can go completely slack, and fill again', 'It’s the fastest', 'The boom is right out'], 'Let go to slow, haul in for a little more.'],
     ['Which side of a buoy do you stop on?', ['Downwind of it', 'Upwind of it', 'Either'], 'Stop upwind and you’ll be blown onto it.'],
   ],
+  lights: [
+    ['You see one red light and nothing else. Which side of the boat is it?', ['Its left side, port', 'Its right side, starboard', 'Its stern'], 'Port is red. The boat is moving to your left.'],
+    ['Two white lights, one higher, and red and green below. What is it?', ['A ship coming straight at you', 'A ship going away', 'Two sailboats side by side'], 'The white lights stand in line and both sides show. Get out of its way.'],
+  ],
   mob: [
     ['Someone falls in. What does one person do, and nothing else?', ['Point at them and never look away', 'Steer', 'Find a towel'], 'A head in the water vanishes behind the first wave.'],
     ['Why sail away first?', ['To get room for a slow approach', 'To find help', 'To dry the sails'], 'Four to six boat lengths on a beam reach is about right.'],

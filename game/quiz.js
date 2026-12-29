@@ -36,6 +36,8 @@ export const QUIZ = [
   ['How far do you stay from a naval ship?', ['At least 500 feet', 'At least 50 feet', 'There’s no limit'], 'That’s what the course teaches. By law, 100 yards is the closest you may come, and within 500 yards you go as slowly as you can still steer.'],
   ['Which color is the port sidelight?', ['Red', 'Green', 'White'], 'Port is red, starboard is green, stern is white.'],
   ['At night you see both red and green ahead. What is it?', ['A boat coming straight at you', 'A boat going away', 'Two buoys'], 'You only see both sidelights from dead ahead.'],
+  ['When do you have to show navigation lights?', ['From sunset to sunrise, and when it’s hard to see', 'Only after midnight', 'Only when another boat is near'], 'In fog and heavy rain too, whatever the hour.'],
+  ['A white light above a green one. What do you see?', ['The right side of a boat with its engine on', 'The left side of a sailboat', 'A boat at anchor'], 'The white light up the mast means an engine. A boat under sail alone doesn’t show it.'],
   ['Who needs a life jacket aboard?', ['Everybody, in the right size', 'Only the children', 'Only people who can’t swim'], 'Know where yours is, and try it on before you leave.'],
   ['Someone falls in. What do you do first?', ['Shout “Man overboard!” and throw something that floats', 'Jump in after them', 'Start the engine'], 'And one person keeps pointing at them the whole time.'],
   ['You sail back to someone in the water. Which way in?', ['Slowly, on a close reach', 'Fast, on a run', 'Backwards'], 'On a close reach you can slow down by letting the sails flutter.'],

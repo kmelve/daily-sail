@@ -1186,6 +1186,7 @@ layout(location=1) out vec4 relief;
 #endif
 uniform float mirrorBoat;
 uniform sampler2D decals;
+uniform float lamp;
 float thread(float u,float w){
   float px=max(.0002,fwidth(u));
   return (1.-smoothstep(w,w+px,abs(fract(u+.5)-.5)))*(1.-smoothstep(.16,.52,px));
@@ -1271,6 +1272,11 @@ void main(){
     bumpH+=.0009*grain;
   }
   n=bump(n,bumpH);
+  if(finish==24){
+    // A lamp: light of its own, whatever the sky gives.
+    frag=vec4(encode(albedo*lamp),1.);
+    return;
+  }
   if(finish==14){
     // A rail fixing is often smaller than a pixel. Light it diffusely,
     // without a mirror lobe or a subpixel flash from a polished dome.

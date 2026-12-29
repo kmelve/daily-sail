@@ -3,6 +3,7 @@ import { createChart, createDial, palette } from './chart.js'
 import { LESSONS, GROUPS, lessonOf, makeLesson } from './lessons.js'
 import * as C from './conditions.js'
 import { layoutCheck, viewCheck } from './layout-check.js'
+import { skyFor, crossing, lit } from './sky.js'
 import { drawWater, tideDay, letters } from './start.js'
 import { spotFor, blocked, compassWord, MAINLAND, BROOKS, FLATS, WALL, PIER, CHANNEL, NAMES as PLACES } from './geo.js'
 import { heightWord, SEA } from './sea.js'
@@ -39,7 +40,7 @@ const shift = (date, n) => {
 }
 const clockText = (t) => `${Math.floor(t / 60)}:${pad(Math.floor(t % 60))}`
 
-let who = store.get('who', null), place = store.get('place', null), course, par
+let who = store.get('who', null), place = store.get('place', null), course, par, stageCourse = null
 let today = dayOf(new Date())
 let mode = store.get('mode', null), lessonKey = null, forecast = store.get('forecast', null), hourAt = 0, call = null, getting = false, windNote = '', mcp = null
 /* What to sail: a lesson, today's course, or today's real wind and water. */
@@ -60,22 +61,32 @@ function setCourse() {
   course.spot ??= spotFor(course.key, course.from)
   const { spot } = course
   course.blocked = (x, z) => blocked(spot, x, z)
+  course.sky = skyOf(course)
   course.green = [12, 1, 2, 3, 4, 5].includes(+today.slice(5, 7))
   if (course.steps && course.group === 0) stage.dataset.first = ''; else delete stage.dataset.first
   showControls()
   par = course.lesson ? 0 : S.parFor(course)
 }
+// The light of the hour: now for the daily course, the hour you picked for Realistic. Lessons have daylight, but for the one about lights.
+const RICHMOND = { lat: 37.907, lon: -122.363 }
+function skyOf(c) {
+  if (c.night) return skyFor(Date.UTC(2026, 11, 30, 5), RICHMOND, c.from)
+  if (c.steps || options.daylight) return null
+  return skyFor(c.real && hourAt ? c.hour.t : Date.now(), RICHMOND, c.from)
+}
 function showControls() {
   stage.dataset.shows = (course.shows ?? ['call', 'sheet', ...(course.real && course.wind.speed + (course.wind.puff?.add ?? 0) > 12 ? ['reef'] : []), ...(options.two ? ['both'] : [])]).join(' ')
 }
-const options = { wheel: false, two: false, risk: true, spot: true, mini: true, sound: true, silent: false, ...store.get('options', {}) }
+const options = { wheel: false, two: false, risk: true, daylight: false, spot: true, mini: true, sound: true, silent: false, ...store.get('options', {}) }
 const sound = createSound({ on: options.sound, loud: options.silent, able: !asks })
 let water = [72, 170], free = null   // the open water above and below, as the layout leaves it
 let state = 'menu', boat, helm, input, trail, ghost, record, last = 0, clock = 100, pal, deck = null, deckLoading = false
 
 const stage = $('stage'), chart = createChart($('chart')), dial = createDial($('dial')), mini = createMini($('mini').querySelector('canvas'))
 let glass   // the colors on the dark instruments
-const repaint = () => { pal = palette(stage); glass = { ...palette($('open')), dark: true, hull: '#fffaf0', chartland: '#a89d7e', line: '#12303f', shoal: '#1a4760', deep: '#113248', flats: '#5d7467' } }
+// After dusk the chart turns dark, whatever the phone's own theme is. Buttons and words keep the theme.
+const night = () => (stageCourse?.sky?.height ?? 90) < -4
+const repaint = () => { stage.toggleAttribute('data-night', night()); pal = palette($('chart'), night()); glass = { ...palette($('open')), dark: true, hull: '#fffaf0', chartland: '#a89d7e', line: '#12303f', shoal: '#1a4760', deep: '#113248', flats: '#5d7467' } }
 new MutationObserver(() => { repaint(); look() }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { repaint(); look() })
 repaint()
@@ -330,6 +341,7 @@ function renderReal() {
     row('Tide', `${feet(w.height)} feet and ${w.tide?.kind === 'high' ? 'rising' : 'falling'}. ${w.tide?.kind === 'high' ? 'High' : 'Low'} water ${bayTime(w.tide.t)}, ${feet(w.tide.v)} feet.`),
     row('Current', (w.slack ? 'Slack, hardly moving.' : `${knots} knots, ${C.wayWord(w)} to the ${w.way === 'flood' ? 'north-northwest' : 'southeast'}.`) + (next ? ` Strongest ${bayTime(next.t)}, ${Math.abs(next.v).toFixed(1)} knots.` : '') + (w.slackAt && !w.slack ? ` Slack ${bayTime(w.slackAt.t)}.` : '')),
     row('Waves', C.seaWord(course.sea)),
+    row('Sun', sunWord(h.t)),
     ...(h.words ? [row('Sky', `${h.words}${h.miles != null ? `, you can see ${h.miles} miles` : ''}.`)] : []),
   )
   $('source').textContent = (getting ? 'Getting today’s wind…' : windNote ? `${windNote} These numbers are ${known ? `from ${bayTime(f.at)}` : 'a guess'}.` : { AccuWeather: `AccuWeather, ${bayTime(f.at)}.`, NWS: `National Weather Service, ${bayTime(f.at)}.`, hand: `Wind entered by hand, ${bayTime(f.at)}.`, usual: 'No forecast yet, so the wind is a guess.' }[f.source]) + ' Not for navigation.'
@@ -341,6 +353,11 @@ function renderReal() {
   const j = C.judge(h, w, f.alerts)
   $('wouldYou').hidden = !known || call !== null
   $('verdict').textContent = call === null || !known ? '' : `${call === j.go ? (j.go ? 'Agreed, go.' : 'Good call, stay in.') : j.go ? 'You could go.' : 'Better to stay in.'} ${j.why}${j.go ? '' : ' Sail it here instead.'}${course.capped ? ` The game stops at ${C.TOP} knots.` : ''}`
+}
+// When it gets dark, or light again, at the place you sail.
+function sunWord(t) {
+  const next = crossing(t, RICHMOND.lat, RICHMOND.lon)
+  return !next ? 'It doesn’t cross the horizon today.' : next.up ? `Down, so boats show their lights. Up again ${bayTime(next.t)}.` : `Up until ${bayTime(next.t)}. After that, boats show their lights.`
 }
 /* The tide through the day, with the hour you're looking at. Drag along it, or use the arrow keys. */
 let nearest = null
@@ -430,7 +447,8 @@ const windNow = () => {
 }
 for (const m of ['learn', 'daily', 'real']) $('mode-' + m).onchange = () => { show(m); windNow() }
 addEventListener('online', windNow); addEventListener('ashore', windNow)
-setInterval(() => { if (!document.hidden) windNow() }, 5 * 6e4)
+// The sun moves on while you're ashore, too.
+setInterval(() => { if (document.hidden) return; windNow(); if (state === 'menu' && stageCourse?.sky && !hourAt) { stageCourse.sky = skyOf(stageCourse); repaint() } }, 5 * 6e4)
 for (const n of ['both', 'knut', 'olga']) $('who-' + n).onchange = () => { who = n; store.set('who', n); lessonKey = null; setCourse(); demo(); renderMenu(); renderPicks(); $('start').focus({ preventScroll: true }) }
 $('change').onclick = () => { who = null; store.set('who', null); for (const n of ['both', 'knut', 'olga']) $('who-' + n).checked = false; setCourse(); demo(); renderMenu(); renderPicks() }
 
@@ -489,11 +507,10 @@ function demo() {
     sea.spot = spotFor(sea.key, sea.from); sea.blocked = (x, z) => blocked(sea.spot, x, z); sea.green = keep.green
     course = sea
   }
-  stageCourse = course
+  stageCourse = course; repaint()
   place0(); look(); helm = S.autopilot(); ghost = null; boat.reef = !!course.reefed; boat.reefing = +boat.reef
   course = keep
 }
-let stageCourse = null
 function dock() { setState('menu'); if (course.lesson) lessonKey = doneLessons().has(course.key) ? nextLesson(course.key) : course.key; setCourse(); demo(); renderMenu(); $('note').textContent = '' }
 
 // The lap the other one has sailed today.
@@ -505,7 +522,7 @@ function start() {
   if (!who) return
   const now = dayOf(new Date())
   if (now !== today) refreshDay(now)
-  setCourse(); stageCourse = course; place0(); helm = null; stick = 0
+  setCourse(); stageCourse = course; repaint(); place0(); helm = null; stick = 0
   if (shows('both')) input.jib = input.sheet
   allTwo = shows('both'); hold(course.key === 'both' ? 'jib' : 'main')
   // Race the best lap somebody else has sailed today, or your own.
@@ -725,7 +742,9 @@ for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { si
 /* Controls: two pointers at once, or the keyboard */
 function applyOptions() {
   options.wheel = $('opt-wheel').checked; options.two = $('opt-two').checked; options.spot = $('opt-spot').checked; options.mini = $('opt-mini').checked
+  options.daylight = $('opt-day').checked
   store.set('options', options); showMini(); showControls()
+  if (stageCourse && !stageCourse.steps) { stageCourse.sky = skyOf(stageCourse); repaint() }
   // The daily course and Realistic only. Lessons stay gentle.
   options.risk = $('opt-risk').checked; store.set('options', options)
   if (boat && state !== 'menu' && !course.steps) { if (!options.risk) { boat.others = boat.others.filter((o) => o !== S.swimmer(boat)); boat.risk = null } else boat.risk ??= S.risks(today) }
@@ -752,7 +771,7 @@ function turnSound(on) { options.sound = on; store.set('options', options); show
 $('opt-sound').onchange = () => turnSound($('opt-sound').checked)
 $('soundRow').onclick = () => turnSound(!options.sound)
 showSound()
-$('opt-wheel').checked = options.wheel; $('opt-two').checked = options.two; $('opt-risk').checked = options.risk !== false; $('opt-spot').checked = options.spot; $('opt-mini').checked = options.mini
+$('opt-wheel').checked = options.wheel; $('opt-two').checked = options.two; $('opt-risk').checked = options.risk !== false; $('opt-day').checked = options.daylight; $('opt-spot').checked = options.spot; $('opt-mini').checked = options.mini
 const keys = new Set()
 let steerTo = 0, held = false
 // One rope for your thumb. With two sheets you pick which sail it moves.

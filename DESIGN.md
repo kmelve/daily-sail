@@ -64,6 +64,14 @@ The first lessons have one sheet, and the jib follows the mainsail. “Trim two 
 - Serious, never graphic. The person floats and waves. Nobody is shown hurt.
 - What's true: tacks and jibes play a part in 30% of keelboat injuries ([a survey of 1,860 sailors](https://journals.sagepub.com/doi/full/10.1016/j.wem.2010.06.006)), and too much heel makes the rudder lose its grip, so the boat turns into the wind ([Practical Boat Owner](https://www.pbo.co.uk/seamanship/broaching-on-a-boat-and-how-to-prevent-it-87340)). How often it happens here is made up, and the page says so.
 
+## The light of the hour
+
+- `sky.js` works out where the sun stands, from the clock and the place. Daily course uses now, Realistic the hour you pick, and lessons keep daylight, except “Lights at night”. "Always daylight" under Pause turns it off.
+- By day and at dusk the 3D view uses nalu's own sky. After that a true night would show nothing, so the game lights it as if the moon stood high. What you have to read wins over what's true, and the page says so.
+- The chart turns dark at dusk by itself. Menus and words keep the phone's own theme.
+- Boats show lights from sunset to sunrise, by [rules 20 to 25](https://navcen.uscg.gov/navigation-rules-amalgamated): `lightsOf()` gives the ones you'd see from where you are, and both pictures use the same sectors. The mark you sail for flashes.
+- "Leave night sailing for later" is advice about the real boat. It never stops a sail here.
+
 ## Every action has a key
 
 - What you use often has a letter, set as `data-press` on the element. Everything else you can see gets a number, in the order it stands (`game/keys.js`). So a new button has a key from the start, and it gets a letter only if people will use it a lot.

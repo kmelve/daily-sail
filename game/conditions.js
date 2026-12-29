@@ -3,6 +3,7 @@ import * as T from './tide.js'
 import { compassWord, clearance, blocked, spotFor } from './geo.js'
 import { seeded, clamp } from './sim.js'
 import { seaFor, SEA, heightWord } from './sea.js'
+import { sunAt, SET } from './sky.js'
 
 export const RICHMOND = '337216'      // AccuWeather's number for Richmond, CA
 export const KNOT = 1.15078           // miles per hour in a knot
@@ -40,14 +41,8 @@ export function water(t) {
 // The current as the boat meets it: across the wind, and up into it. Knots.
 export const setOf = (w, from) => { const a = (w.to - from) * Math.PI / 180, v = Math.abs(w.v); return [Math.sin(a) * v, Math.cos(a) * v] }
 
-// Is the sun down off Richmond? Near enough to know day from night. The server works out the same (agent/lib/wind.ts).
-export function isDark(t, lat = 37.907, lon = -122.363) {
-  const rad = Math.PI / 180, days = t / 864e5 - 10957.5, g = (357.529 + 0.98560028 * days) * rad
-  const sun = (280.459 + 0.98564736 * days + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * rad, tilt = 23.439 * rad
-  const up = Math.asin(Math.sin(tilt) * Math.sin(sun)), along = Math.atan2(Math.cos(tilt) * Math.sin(sun), Math.cos(sun))
-  const turn = (18.697374558 + 24.06570982441908 * days) * 15 * rad + lon * rad - along
-  return Math.asin(Math.sin(lat * rad) * Math.sin(up) + Math.cos(lat * rad) * Math.cos(up) * Math.cos(turn)) < -0.0145
-}
+// Is the sun down off Richmond? The server works out the same (agent/lib/wind.ts).
+export const isDark = (t, lat = 37.907, lon = -122.363) => sunAt(t, lat, lon).height < SET
 
 const WIND = /wind|gale|small craft|storm|thunder|hurricane|tornado|marine/i
 // Would a careful skipper take two new sailors out in this?
