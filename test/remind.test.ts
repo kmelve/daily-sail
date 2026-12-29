@@ -1,6 +1,7 @@
 // The daily reminder: sealed the way the standard says, sent once, at the right hour, to the right phone.
 import assert from "node:assert/strict";
 import { createDecipheriv, createECDH, createPublicKey, hkdfSync, randomBytes, verify } from "node:crypto";
+import { createServer } from "node:http";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,7 +9,7 @@ import { test } from "node:test";
 import vm from "node:vm";
 import { hashCode } from "../agent/lib/config";
 import { write } from "../agent/lib/log";
-import { seal, subscription } from "../agent/lib/push";
+import { newPushKey, push, seal, subscription } from "../agent/lib/push";
 import { clockIn, follow, message, pushKey, remind, test as tryOut, turnOff, turnOn } from "../agent/lib/reminders";
 import { folderFiles, storeOn } from "../agent/lib/store";
 
@@ -93,10 +94,29 @@ test("a service that’s down gets another try, and a phone that’s gone is for
   await turnOn(s, "knut", { ...k.sub, hour: 8, zone: LA }, at("2027-01-01T02:00:00Z")); const old = process.env.CREW_CODE_KNUT; process.env.CREW_CODE_KNUT = hashCode("NEW"); assert.equal((await go("2027-01-01T16:00:10Z")).sent, 0); process.env.CREW_CODE_KNUT = old; assert.equal((await go("2027-01-02T16:00:10Z")).sent, 0);
 });
 
+test("a push service can't send the server on to another address", async () => {
+  const hits: string[] = [], web = createServer((q, r) => { hits.push(q.url!); q.resume(); r.writeHead(q.url === "/start" ? 307 : 201, { location: "/inside" }).end(); });
+  await new Promise<void>((r) => web.listen(0, "127.0.0.1", r)); const { port } = web.address() as { port: number }, { sub } = phone("a");
+  assert.equal(await push(newPushKey(), { endpoint: `http://127.0.0.1:${port}/start`, ...sub.keys }, {}, { origin: O, topic: "t", minutes: 1 }), "refused");
+  assert.deepEqual(hits, ["/start"]); web.closeAllConnections(); web.close();
+});
+
+test("six phones each, and the oldest makes room", async () => {
+  const s = fresh(), apple = service(), start = at("2026-12-29T02:00:00Z"), mine = Array.from({ length: 9 }, (_, i) => phone("k" + i)), olga = phone("o"); await pushKey(s);
+  await turnOn(s, "olga", { ...olga.sub, hour: 8, zone: LA }, start);
+  for (const [i, p] of mine.entries()) await turnOn(s, "knut", { ...p.sub, hour: 8, zone: LA }, start + 1000 * i);
+  assert.equal((await remind(s, { origin: O, now: at("2026-12-29T16:00:10Z"), get: apple.get, forecast: none })).sent, 7);
+  assert.deepEqual(apple.got.map((g) => g.url.slice(-2)).sort(), ["/o", "k3", "k4", "k5", "k6", "k7", "k8"]);
+});
+
 test("the test goes to the phone that asks, and not in a row", async () => {
   const s = fresh(), apple = service(), k = phone("k"), now = at("2026-12-29T20:00:00Z"), how = { origin: O, get: apple.get, forecast: none }; await pushKey(s); await turnOn(s, "knut", { ...k.sub, hour: 8, zone: LA }, now);
   assert.equal(await tryOut(s, "olga", k.sub.endpoint, { ...how, now }), "unknown"); assert.equal(await tryOut(s, "knut", k.sub.endpoint, { ...how, now }), "sent"); assert.equal(await tryOut(s, "knut", k.sub.endpoint, { ...how, now: now + 5000 }), "wait");
   assert.match(k.open(apple.got[0].body).notification.title, /^Test\. Today’s course/); assert.equal(apple.got.length, 1);
+  // Off and on again, or from another phone, doesn't get around it.
+  await turnOff(s, "knut", k.sub.endpoint); await turnOn(s, "knut", { ...k.sub, hour: 8, zone: LA }, now + 6000); assert.equal(await tryOut(s, "knut", k.sub.endpoint, { ...how, now: now + 7000 }), "wait");
+  let sent = 1, t = now; for (let i = 0; i < 40; i++) if (await tryOut(s, "knut", k.sub.endpoint, { ...how, now: (t += 20_000) }) === "sent") sent++;
+  assert.equal(sent, 20, "twenty a day"); assert.equal(await tryOut(s, "knut", k.sub.endpoint, { ...how, now: now + 86_400_000 }), "sent");
 });
 
 test("what it says: the wind when there is a forecast, and never a score or a name", () => {

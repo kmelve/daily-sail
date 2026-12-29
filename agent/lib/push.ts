@@ -40,10 +40,11 @@ export type Sent = "sent" | "gone" | "later" | "refused";
 export async function push(key: PushKey, to: Subscription, message: unknown, { origin, topic, minutes, get = fetch }: { origin: string; topic: string; minutes: number; get?: typeof fetch }): Promise<Sent> {
   try {
     const r = await get(to.endpoint, {
-      method: "POST", redirect: "error", signal: AbortSignal.timeout(10_000), body: new Uint8Array(seal(JSON.stringify(message), to)),
+      method: "POST", redirect: "manual", signal: AbortSignal.timeout(10_000), body: new Uint8Array(seal(JSON.stringify(message), to)),
       headers: { authorization: pass(key, to.endpoint, origin), "content-encoding": "aes128gcm", "content-type": "application/octet-stream", ttl: String(minutes * 60), urgency: "normal", topic },
     });
     if (r.ok) return "sent";
+    // A push service never sends us on to another address. If one does, we stop there: a redirect is "refused".
     // The address of a phone stays out of the server's own notes.
     console.warn("Push", new URL(to.endpoint).hostname, r.status, (await r.text().catch(() => "")).slice(0, 120));
     return r.status === 404 || r.status === 410 ? "gone" : r.status === 429 || r.status >= 500 ? "later" : "refused";
