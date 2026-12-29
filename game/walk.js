@@ -88,29 +88,54 @@ export function inspect(where, root) {
   }
   return bad
 }
+/* Nothing may go on below the edge without a sign. This looks at what a person sees before they've scrolled, halfway and at the end. */
+const scrolls = (el) => /auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 10
+const lowest = (root, but) => { const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), r = document.createRange(); let low = -Infinity; while (w.nextNode()) { const el = w.currentNode.parentElement; if (!w.currentNode.data.trim() || el.closest('.cue') || but?.contains(el) || !visible(el) || getComputedStyle(el).clipPath !== 'none') continue; r.selectNodeContents(w.currentNode); low = Math.max(low, r.getBoundingClientRect().bottom) } return low }
+export async function honest(where, root) {
+  const bad = [], sheet = root.matches('.sheet'), go = sheet ? [...root.querySelectorAll('.go')].find(visible) : null, own = scrolls(root), page = document.documentElement
+  if (!sheet && !own && root.matches('dialog')) { const low = lowest(root); return low > innerHeight ? [`${where}: goes on below the screen and can’t be scrolled`] : [] }
+  for (const el of root.querySelectorAll('*')) if (visible(el) && scrolls(el)) bad.push(`${where}: ${nameOf(el)} scrolls inside something else`)
+  const box = own ? root : page, end = own ? root.scrollHeight - root.clientHeight : Math.max(0, root.getBoundingClientRect().bottom + scrollY - innerHeight)
+  for (const k of [0, 0.5, 1]) {
+    box.scrollTo({ top: end * k, behavior: 'instant' }); await rest(70)
+    const q = root.getBoundingClientRect(), edge = Math.min(innerHeight, q.bottom, go ? go.getBoundingClientRect().top : Infinity), left = lowest(root, go) - edge
+    const cue = [...root.querySelectorAll('.cue')].find(visible), c = cue?.firstElementChild.getBoundingClientRect(), hit = c && document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2)
+    if (left > 14 && !(cue && cue.contains(hit) && c.bottom <= innerHeight + 1)) bad.push(`${where}: something is cut off below with no sign of it`)
+    if (left <= 0 && cue) bad.push(`${where}: says there’s more below when there isn’t`)
+    if (go && k === 0) { const g = go.getBoundingClientRect(); if (g.top < 0 || g.bottom > innerHeight + 1.5) bad.push(`${where}: the main buttons aren’t in view`) }
+  }
+  box.scrollTo({ top: 0, behavior: 'instant' }); return bad
+}
+/* What an answer brings has to show up where the person is looking. */
+function inView(where, el, root) {
+  const r = el.getBoundingClientRect(), q = root.getBoundingClientRect(), go = [...root.querySelectorAll('.go')].find((g) => visible(g) && !g.contains(el)), head = root.querySelector(':scope>header')
+  const top = Math.max(0, q.top, head ? head.getBoundingClientRect().bottom - 2 : 0), low = Math.min(innerHeight, q.bottom, go ? go.getBoundingClientRect().top : Infinity)
+  return r.height && (r.top < top - 1.5 || r.bottom > low + 1.5) ? [`${where}: ${nameOf(el)} appears out of sight`] : []
+}
 const pressIt = (el) => { for (const type of ['pointerdown', 'pointerup']) el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'mouse' })); el.click() }
 export async function walk({ only = '', n = Infinity } = {}) {
   const t = window.tour, bad = new Set(), saw = { panels: 0, questions: 0, wrong: 0 }; let places = 0, from = performance.now()
   const stage = $('stage'), page = document.body, wants = (part) => !only || only.split(',').includes(part)
   const at = async (where, root = page) => { places++; for (const b of inspect(where, root)) bad.add(b); if (performance.now() - from > 60) { await rest(); from = performance.now() } }
+  const edge = async (where, root) => { for (const b of await honest(where, root)) bad.add(b) }, there = (where, el, root) => { for (const b of inView(where, el, root)) bad.add(b) }
   const openAll = async (where, root) => {   // one by one, then all together
     const list = [...root.querySelectorAll('details')].filter((d) => visible(d))
     for (const d of list) { d.open = true; saw.panels++; await at(`${where}, ${d.id ? '#' + d.id : words(d.querySelector('summary').textContent)} open`, d); d.open = false }
     for (const d of list) d.open = true
-    await at(`${where}, all open`, root)
+    await at(`${where}, all open`, root); if (root.matches('.sheet,dialog')) await edge(`${where}, all open`, root)
     for (const d of list) d.open = false
   }
   if (wants('start')) {
     t.who('me'); await at('Someone new', page); t.who('ana')
-    for (const mode of ['learn', 'daily', 'real']) { t.show(mode); await at(`Start, ${mode}`); await openAll(`Start, ${mode}`, $('menu')) }
+    for (const mode of ['learn', 'daily', 'real']) { t.show(mode); await at(`Start, ${mode}`); await edge(`Start, ${mode}`, $('menu')); await openAll(`Start, ${mode}`, $('menu')) }
     for (const key of t.lessons) { t.pick(key); await at(`Start, ${key}`, stage) }
     for (let d = 0; d < 7; d++) { t.day(d); t.show('daily'); await at(`Start, daily course ${d + 1}`, stage) }
     t.day(0); t.show('real'); $('byHand').click(); await at('Realistic, by hand'); $('byHand').click()
-    for (const kn of [0, 8, 17, 34]) for (const yes of ['wouldGo', 'wouldStay']) { t.wind(kn); await at(`Realistic, ${kn} knots`, stage); $(yes).click(); await at(`Realistic, ${kn} knots, ${yes}`, stage) }
+    for (const kn of [0, 8, 17, 34]) for (const yes of ['wouldGo', 'wouldStay']) { t.wind(kn); await at(`Realistic, ${kn} knots`, stage); await edge(`Realistic, ${kn} knots`, $('menu')); $(yes).click(); await at(`Realistic, ${kn} knots, ${yes}`, stage) }
     t.hours(6); await at('Realistic, a whole day'); await openAll('Realistic, a whole day', $('menu'))
     for (let i = 0; i <= +$('hour').max; i++) { $('hour').value = i; $('hour').dispatchEvent(new Event('input')); await at(`Realistic, hour ${i + 1}`, stage) }
-    t.points(); $('tally').click(); await at('Points', $('points')); for (const g of $('points').querySelectorAll('input')) { g.click(); await at('Points, another goal', $('points')) } $('points').close(); await at('Start, with points', stage); t.who('me'); $('tally').click(); await at('Points for someone alone', $('points')); $('points').close(); t.who('ana')
-    t.show('learn'); $('openBook').click(); await at('Lesson book', $('book')); $('book').close()
+    t.points(); $('tally').click(); await at('Points', $('points')); await edge('Points', $('points')); for (const g of $('points').querySelectorAll('input')) { g.click(); await at('Points, another goal', $('points')) } $('points').close(); await at('Start, with points', stage); t.who('me'); $('tally').click(); await at('Points for someone alone', $('points')); $('points').close(); t.who('ana')
+    t.show('learn'); $('openBook').click(); await at('Lesson book', $('book')); await edge('Lesson book', $('book')); $('book').close()
     t.missed(); await at('Something missed comes back'); $('openBook').click(); await at('Lesson book, with some to sail again', $('book')); $('book').close()
     $('backGo').click(); for (let i = 0; i < 20 && $('play').open; i++) { await at(`One more time, ${i + 1}`, $('play')); if (t.answer(null, i % 3 === 1)) await at(`One more time, ${i + 1}, answered`, $('play')); $('playKeys').querySelector('.main')?.click() } if ($('play').open) { bad.add('One more time never ends'); $('play').close() }
   }
@@ -134,7 +159,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
       await press('p'); document.activeElement?.blur(); await press('Enter'); must('Enter to sail on', t.now() === 'race'); await press('r', { metaKey: true }); must('leaving Command and R alone', !t.hold(0).reef)
     }
     if ($('opt-two').checked !== two) $('opt-two').click()
-    for (const [land, more] of [['an American', { code: 'Slash' }], ['a Norwegian', { code: 'Minus' }]]) { t.sail('real'); await press('?', { shiftKey: true, ...more }); must(`? on ${land} keyboard`, t.now() === 'paused' && open() === 'keys'); await at('The list of keys', $('keys')); $('keys').close() }
+    for (const [land, more] of [['an American', { code: 'Slash' }], ['a Norwegian', { code: 'Minus' }]]) { t.sail('real'); await press('?', { shiftKey: true, ...more }); must(`? on ${land} keyboard`, t.now() === 'paused' && open() === 'keys'); await at('The list of keys', $('keys')); await edge('The list of keys', $('keys')); $('keys').close() }
     t.show('learn'); document.activeElement?.blur(); for (const k of ['l', 'd', 'b', '1', 'q', 'x']) await press(k); must('leaving the other letters alone', t.now() === 'menu' && !open() && $('mode-learn').checked)
     t.sail('real'); t.state('paused'); $('opt-letters').click(); await press('p'); must('turning the letters off', t.now() === 'paused'); $('opt-letters').click(); await press('p'); must('and on again', t.now() === 'race'); t.state('menu')
     t.open('quiz'); await press('2'); must('2 for the second answer', $('playKeys').querySelector('.main')); $('play').close()
@@ -149,27 +174,27 @@ export async function walk({ only = '', n = Infinity } = {}) {
     if (remind) { remind.open = true; for (const state of window.dailySail.remind.every()) await at(`Daily reminder, ${state}`, remind); remind.open = false }
     if (window.dailySail) {   // somewhere else than Richmond
       for (const [name, sea] of [['Bilbao', true], ['Llanfairpwllgwyngyll', false]]) { await t.there(name, sea); await at(`Realistic in ${name}`); $('more').open = true; await at(`Realistic in ${name}, more`); $('more').open = false; for (const view of ['chart', 'water']) { t.sail('real'); stage.dataset.view = view; await at(`On the water in ${name}, ${view}`, $('hud')) } t.state('menu') }
-      t.where(); await at('Where to sail', $('where')); $('where').close()
+      t.where(); await at('Where to sail', $('where')); await edge('Where to sail', $('where')); $('where').close()
       t.where([['Santa Cruz de la Sierra del Mar', 'Comunidad Autónoma de Canarias, Spain'], ['Bergen', 'Vestland, Norway'], ['A', '']].map(([name, where]) => ({ name, where, lat: 0, lon: 0 })))
       $('whereSay').textContent = 'There’s no sea with room to sail near Santa Cruz de la Sierra del Mar. Try a town by the coast.'; await at('Where to sail, places found', $('where')); $('whereSay').textContent = ''; $('where').close(); t.home()
       // Into a harbor: the start, the list, and the way in with everything you can hear there.
-      for (const name of ['Marina Bay Yacht Harbor', 'Puerto Deportivo de Santa Cruz de la Palma']) { t.haven(name); await at(`Into ${name}`); $('more').open = true; await at(`Into ${name}, more`); $('more').open = false }
-      for (const say of [undefined, 'Puerto Deportivo de Santa Cruz de la Palma has no way in that’s wide enough to sail, or no dock on the map. Try another one.']) { t.havens(['Marina Bay Yacht Harbor', 'Puerto Deportivo de Santa Cruz de la Palma', 'A'].map((name, i) => ({ name, lat: 37.9 + i / 20, lon: -122.3 })), say); await at('The list of harbors', $('havens')) }
+      for (const name of ['Marina Bay Yacht Harbor', 'Puerto Deportivo de Santa Cruz de la Palma']) { t.haven(name); await at(`Into ${name}`); await edge(`Into ${name}`, $('menu')); $('more').open = true; await at(`Into ${name}, more`); $('more').open = false }
+      for (const say of [undefined, 'Puerto Deportivo de Santa Cruz de la Palma has no way in that’s wide enough to sail, or no dock on the map. Try another one.']) { t.havens(['Marina Bay Yacht Harbor', 'Puerto Deportivo de Santa Cruz de la Palma', 'A'].map((name, i) => ({ name, lat: 37.9 + i / 20, lon: -122.3 })), say); await at('The list of harbors', $('havens')); await edge('The list of harbors', $('havens')) }
       $('havens').close(); const tips = t.pilot()
       for (const view of ['chart', 'water']) { t.sail('real'); stage.dataset.view = view; for (const [i, tip] of tips.entries()) { $('coach').textContent = tip; await at(`On the way in, ${view}, ${i + 1}`, $('hud')) } }
-      t.docked(); await at('Alongside'); t.state('menu'); t.home()
+      t.docked(); await at('Alongside'); await edge('Alongside', $('done')); $('toHow').click(); await at('Alongside, how it went', stage); t.state('menu'); t.home()
     }
     // Alone, two and a full crew, with the longest names there can be.
     const LONG = ['Bartholomew', 'Wilhelmina', 'Maximilian-Alexa', 'Bo', 'Aleksandra', 'Christopher-Lee', 'Ada', 'Guðmundsdóttir']
     for (const n of [1, 2, 8]) {
       t.crew(Object.fromEntries(['ana', 'bo', 'cy', 'di', 'ed', 'flo', 'gus', 'hal'].slice(0, n).map((id, i) => [id, LONG[i]]))); t.who('ana'); t.points(['ana', 'bo', 'cy', 'di', 'ed', 'flo', 'gus', 'hal'].slice(0, Math.max(2, n))); await at(`A crew of ${n}`)
-      $('tally').click(); await at(`A crew of ${n}, points`, $('points')); $('points').close()
+      $('tally').click(); await at(`A crew of ${n}, points`, $('points')); await edge(`A crew of ${n}, points`, $('points')); $('points').close()
     }
     t.crew({}); t.who('me')
     const box = $('crewBox')
     if (box) {
       const all = [...box.querySelectorAll('[id]')], were = all.map((e) => [e, e.hidden, e.firstElementChild || e.matches('input') ? null : e.textContent])
-      const show = async (where, panel, set, open = []) => { for (const b of ['install', 'crewOut', 'crewIs']) $(b).hidden = b !== panel; for (const id of open) $(id).hidden = false; for (const [id, words] of Object.entries(set)) $(id).textContent = words; saw.panels++; await at(where, box) }
+      const show = async (where, panel, set, open = []) => { for (const b of ['install', 'crewOut', 'crewIs']) $(b).hidden = b !== panel; for (const id of open) $(id).hidden = false; for (const [id, words] of Object.entries(set)) $(id).textContent = words; saw.panels++; await at(where, box); await edge(where, box) }
       $('crewOpen').click(); await at('Your crew', box)
       await show('Put it on the Home Screen, with an invite', 'install', { installCode: 'Your invite is ABCD-EFGH-JKLM' }, ['installCode'])
       for (const e of box.querySelectorAll('#crewSay')) for (const say of ['That one isn’t right, or it was used already. Ask for a new invite. For a phone of your own, make a code on one that’s signed in.', 'No passkey was used. If you have none on this phone, enter an invite or a code.']) await show('Join a crew', 'crewOut', { [e.id]: say }, ['crewNamed', 'crewKey', 'crewStart'])
@@ -200,28 +225,28 @@ export async function walk({ only = '', n = Infinity } = {}) {
       for (const view of ['chart', 'water']) for (const line of t.boats(real)) { stage.dataset.view = view; $('note').textContent = ''; $('coach').className = ''; $('coach').textContent = line; await at(`On the water, other boats, ${view}, ${line.slice(0, 60)}`, $('hud')) }
       t.state('paused'); await openAll(`Paused with ${real ? 'real' : 'made-up'} boats`, $('paused')); t.show('real'); await openAll(`Realistic with ${real ? 'real' : 'made-up'} boats`, $('menu'))
     }
-    t.sail('real'); t.state('paused'); await at('Paused', stage); await openAll('Paused', $('paused'))
+    t.sail('real'); t.state('paused'); await at('Paused', stage); await edge('Paused', $('paused')); await openAll('Paused', $('paused'))
   }
   if (wants('done')) for (const [key, count] of t.asks) for (let q = 0; q < count; q++) {
-    t.done(key, q); const where = `Done, ${key}, question ${q + 1}`; saw.questions++
-    await at(where, stage)
-    $('quiz').open = true; await at(where, stage)
-    const buttons = [...$('answers').children], good = buttons.find((b) => b.dataset.right !== undefined)
-    for (const b of buttons) if (b !== good) { b.click(); saw.wrong++; await at(where + ', wrong', stage) }
-    good.click(); if (!good.classList.contains('right')) bad.add(`${where}: the right answer doesn’t count`)
-    await at(where + ', right', stage)
-    if (!$('how').hidden) { $('how').open = true; await at(where + ', all open', stage) }
+    t.done(key, q); const where = `Done, ${key}, question ${q + 1}`, done = $('done'); saw.questions++
+    if (!q) { await edge(where, done); await at(where, stage); if (!$('toHow').hidden) { $('toHow').click(); await edge(`${where}, how it went`, done); await at(`${where}, how it went`, stage); $('back').click(); if ($('got').hidden) bad.add(`${where}: no way back to the result`) } }
+    $('toQuiz').click(); await edge(`${where}, asked`, done); await at(where, stage)
+    const buttons = [...$('answers').children], good = buttons.find((b) => b.dataset.right !== undefined), press = (b) => { b.scrollIntoView({ block: 'nearest', behavior: 'instant' }); b.click() }
+    for (const b of buttons) if (b !== good) { press(b); saw.wrong++; there(where + ', wrong', b.lastElementChild, done); await at(where + ', wrong', stage) }
+    press(good); if (!good.classList.contains('right')) bad.add(`${where}: the right answer doesn’t count`)
+    there(where + ', right', $('why'), done); await edge(where + ', right', done); await at(where + ', right', stage)
   }
-  if (wants('done')) { t.done('day0', 0); for (let i = 0; i < t.badges; i += 2) { t.win(i, i + 2); await at(`Done, new badges ${i + 1}`, stage) } t.win(0, 1); await at('Done, a first badge', stage) }
-  if (wants('done')) { t.done('day0', 0); t.named(); await at('Done, what to call you', stage); $('nameSay').textContent = 'One word, up to 16 letters.'; await at('Done, not a name', stage); $('named').hidden = true }
+  if (wants('done')) { t.done('day0', 0); for (let i = 0; i < t.badges; i += 2) { t.win(i, i + 2); await at(`Done, new badges ${i + 1}`, stage) } await edge('Done, new badges', $('done')); t.win(0, 1); await at('Done, a first badge', stage) }
+  if (wants('done') && $('nameBox')) { t.state('menu'); t.named(); await at('What to call you', $('nameBox')); await edge('What to call you', $('nameBox')); $('nameSay').textContent = 'One word, up to 16 letters.'; await at('Not a name', $('nameBox')); $('nameBox').close() }
   if (wants('done')) { t.done('day0', 0); for (const line of t.lines) { t.says(line); await at(`Done, the pelican, ${line.join(' ')}`, stage) } }
   if (wants('games')) {
     const box = $('play')
     for (const { key, name, item, go } of t.games()) for (const [k, wrong] of [['wrong', true], ['right', false]]) {
-      go(); const where = `${key}, ${name}`; await rest(20); await at(where, box)
+      go(); const where = `${key}, ${name}`; await rest(20); if (!wrong) await edge(where, box); await at(where, box); box.scrollTop = box.scrollHeight
       saw.questions++; if (wrong) saw.wrong++
       if (!t.answer(item, wrong)) { bad.add(`${where}: can’t be answered`); continue }
-      await rest(); await at(`${where}, ${k}`, box)
+      await rest(20); there(`${where}, ${k}`, $('playSay'), box); if (box.querySelector('#playKeys .main')) there(`${where}, ${k}`, box.querySelector('#playKeys .main'), box)
+      await at(`${where}, ${k}`, box)
       const next = box.querySelector('#playKeys .main'); if (!next) { bad.add(`${where}: no way on`); continue }
       next.click(); await at(`${where}, ${k}, the result`, box)
     }
