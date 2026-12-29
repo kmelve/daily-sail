@@ -113,7 +113,7 @@ export async function honest(where, root) {
       found = []; const q = root.getBoundingClientRect(), edge = Math.min(innerHeight, q.bottom, go ? go.getBoundingClientRect().top : Infinity), left = lowest(root, go) - edge
       const cue = [...root.querySelectorAll('.cue')].find(visible), c = cue?.firstElementChild.getBoundingClientRect(), hit = c && document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2)
       if (left > 14 && !(cue && cue.contains(hit) && c.bottom <= innerHeight + 1)) found.push(`${where}: something is cut off below with no sign of it`)
-      if (cue && (k === 1 ? left <= 0 : left < -24)) found.push(`${where}: says there’s more below when there isn’t`)
+      if (cue && (k === 1 ? left <= 0 : left < -24)) found.push(`${where}: says there’s more below when there isn’t k${k} left${Math.round(left)} end${Math.round(end)} top${Math.round(box.scrollTop)} max${Math.round(root.scrollHeight-root.clientHeight)} kids ${[...go.parentElement.children].filter(visible).map((e)=>(e.id||e.className)+Math.round(e.getBoundingClientRect().bottom)).join()} go${Math.round(go.getBoundingClientRect().top)}`)
       if (!found.length) break
     }
     bad.push(...found)
