@@ -1577,7 +1577,7 @@ if (walks) {
     /** Who's in the crew, by id, and the question that comes once: what to call you. */
     crew(names) { setNames(names); renderPicks(); renderIdeas(); renderLog(); renderMenu() }, named: askName, step: showStep,
     /** Somebody who opens the app for the first time. */
-    fresh() { newHere = 'test'; setState('menu'); lessonKey = null; set('learn') },
+    fresh() { newHere = 'test'; setState('menu'); lessonKey = 'steer'; set('learn') },
     who(name) { who = name; setState('menu'); setCourse(); renderMenu() },
     show(what) { setState('menu'); set(what) }, state: setState, now: () => state, keys: openKeys,
     /** A moment of looking round: how far the view is turned, and whether a finger holds it. */
