@@ -75,7 +75,7 @@ export function createGames(api) {
   // What you missed on earlier days, from all the games at once. Seven at most, and the rest waits for the next round.
   function again(ids) {
     const list = ids.map(question).filter(Boolean).slice(0, 7); if (!list.length) return
-    open('quiz', null, list[0].item); mix = order = list; game = list[0].game
+    open(list[0].game, null, list[0].item); mix = order = list
     title.textContent = 'One more time'; show()
   }
   function clear() { stop(); stop = () => {}; art.replaceChildren(); keys.replaceChildren(); say.textContent = ''; say.className = ''; ask.textContent = ''; best = '' }
