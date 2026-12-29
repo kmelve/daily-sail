@@ -12,7 +12,8 @@ import { createMini } from './mini.js'
 import { createGames, GAMES, gameOfDay, knotOfDay, question, TIES } from './games.js'
 import { KNOTS } from './knots.js'
 import * as T from './traffic.js'
-import { cleanHarbor, openHarbor, makeHarbor, pilot, SAY } from './harbor.js'
+import { stretch, lengthOf, milesOf, better } from './routes.js'
+import { cleanHarbor, openHarbor, makeHarbor, pilot, SAY, helpFor, takeHelp } from './harbor.js'
 import { createSound } from './sound.js'
 import { createKeys, HOLD, LIST, plain, PRESS } from './keys.js'
 import * as P from './points.js'
@@ -72,7 +73,7 @@ const wind0 = () => C.fresh(heard(), Date.now()) ? heard() : C.usual(Date.now(),
 const hours = () => { const f = wind0(), left = C.ahead(f, Date.now()); return left.length ? left : [f.hours.at(-1)] }
 // Realistic, on open water or into the harbor you picked.
 let haven = null
-const realCourse = (i = Math.min(hourAt, hours().length - 1)) => (haven && makeHarbor(hours()[i], today, there, haven)) || C.makeReal(hours()[i], today, there)
+const realCourse = (i = Math.min(hourAt, hours().length - 1)) => (haven && makeHarbor(hours()[i], today, there, haven)) || stretch(C.makeReal(hours()[i], today, there), options.far)
 function setCourse() {
   const what = who ? modeNow() : 'daily'
   if (what === 'learn') course = makeLesson(lessonKey ??= nextLesson(), spotFor)
@@ -85,7 +86,7 @@ function setCourse() {
   course.green = [12, 1, 2, 3, 4, 5].includes(+today.slice(5, 7))
   if (course.steps && course.group === 0) stage.dataset.first = ''; else delete stage.dataset.first
   showControls()
-  par = course.lesson ? 0 : course.berth?.par ?? S.parFor(course)
+  par = course.lesson ? 0 : course.berth?.par ?? (course.far && course.par || S.parFor(course))
 }
 // The light of the hour: now for the daily course, the hour you picked for Realistic. Lessons have daylight, but for the one about lights.
 const herePlace = () => there?.world.here ?? TRADEWINDS
@@ -97,7 +98,7 @@ function skyOf(c) {
 function showControls() {
   stage.dataset.shows = (course.shows ?? ['call', 'sheet', ...(course.real && course.wind.speed + (course.wind.puff?.add ?? 0) > 12 ? ['reef'] : []), ...(options.two ? ['both'] : [])]).join(' ')
 }
-const options = { wheel: false, two: false, risk: true, daylight: false, spot: true, mini: true, brack: true, sound: true, silent: false, ...store.get('options', {}) }
+const options = { wheel: false, two: false, risk: true, daylight: false, spot: true, mini: true, brack: true, far: 'medium', sound: true, silent: false, ...store.get('options', {}) }
 const sound = createSound({ on: options.sound, loud: options.silent, able: !asks })
 let water = [72, 170], free = null   // the open water above and below, as the layout leaves it
 let state = 'menu', boat, helm, input, trail, ghost, record, last = 0, clock = 100, pal, deck = null, deckLoading = false
@@ -216,7 +217,7 @@ function renderTally() {
   $('tallyDays').textContent = days(n); $('tallyDays').hidden = !n
   $('tally').setAttribute('aria-label', `${t.today} of ${t.goal} points today${t.reached ? ', goal reached' : ''}. ${n ? `${days(n)} in a row. ` : ''}Points and your goal`)
 }
-const WHAT = (e) => e.kind === 'lap' ? 'Daily course' : e.kind === 'real' ? 'Realistic' : e.kind === 'lesson' ? `Lesson: ${(LESSONS.find((l) => l.key === e.lesson)?.title ?? 'one').toLowerCase()}` : e.kind === 'game' ? e.game === 'again' ? 'One more time' : GAMES.find((g) => g.key === e.game)?.name ?? 'Small game' : IDEAS.find((i) => i.id === e.idea)?.name ?? 'Off the screen'
+const WHAT = (e) => e.kind === 'lap' ? 'Daily course' : e.kind === 'real' ? `Realistic${e.far === 'long' || e.far === 'medium' ? `, ${e.far}` : ''}` : e.kind === 'lesson' ? `Lesson: ${(LESSONS.find((l) => l.key === e.lesson)?.title ?? 'one').toLowerCase()}` : e.kind === 'game' ? e.game === 'again' ? 'One more time' : GAMES.find((g) => g.key === e.game)?.name ?? 'Small game' : IDEAS.find((i) => i.id === e.idea)?.name ?? 'Off the screen'
 function renderPoints() {
   const list = entries(), t = P.tally(list, who, today), others = who === 'both' ? [] : mates(), row = (a, b) => el('div', {}, el('dt', { textContent: a }), el('dd', { textContent: b }))
   fairway($('pointsWay'), t)
@@ -471,6 +472,14 @@ async function getWind(quiet = false) {
   } catch (e) { console.warn(e); if (!quiet) windNote = (app ? e?.code === 'offline' || navigator.onLine === false ? 'No signal right now, so the wind couldn’t load.' : e?.code === 'busy' || e?.code === 'slow_down' ? 'Too many places at once just now. Try again in a while, or enter the wind yourself.' : 'The weather service didn’t answer.' : WHY[e?.code] ?? 'AccuWeather didn’t answer.') }
   getting = false; renderReal()
 }
+/* How long a Realistic sail is. */
+function renderFar() {
+  $('lengths').hidden = !!course.port; if (course.port) return
+  for (const r of $('lengths').querySelectorAll('input')) r.checked = r.value === lengthOf(options.far).key
+  const miles = milesOf(course), least = Math.max(1, Math.round(par / 60))
+  $('farSay').textContent = `${course.marks.length} marks, ${miles.toFixed(1)} nautical ${miles.toFixed(1) === '1.0' ? 'mile' : 'miles'}${par ? `, ${least} min` : ''}.${course.short ? ' There’s no room for a longer one here in this wind.' : ''}`
+}
+for (const r of $('lengths').querySelectorAll('input')) r.onchange = () => { options.far = r.value; store.set('options', options); setCourse(); renderReal(); renderScene() }
 function renderReal() {
   if (modeNow() !== 'real' || !course.real) return
   const f = wind0(), list = hours(), h = course.hour, w = course.water, known = f.source !== 'usual', when = hourAt && list[hourAt] ? bayTime(h.t) : 'right now'
@@ -482,7 +491,7 @@ function renderReal() {
     tile('Gusts', h.gust, 'knots', h.gust > h.kn + 1 ? `${h.gust - h.kn} more` : 'steady', ''),
     metric() ? course.sea.H < 0.95 ? tile('Waves', Math.max(5, Math.round(course.sea.H * 20) * 5), 'cm', SEA[course.sea.rough].toLowerCase(), '') : tile('Waves', course.sea.H.toFixed(1), 'meters', SEA[course.sea.rough].toLowerCase(), '')
       : ft < 0.95 ? tile('Waves', Math.max(1, Math.round(ft * 12)), 'inches', SEA[course.sea.rough].toLowerCase(), '') : tile('Waves', ft < 3 ? ft.toFixed(1) : Math.round(ft), 'feet', SEA[course.sea.rough].toLowerCase(), ''))
-  $('tiles').classList.toggle('guess', !known)
+  $('tiles').classList.toggle('guess', !known); renderFar()
   renderTide(list); $('tideWord').firstChild.textContent = `${there && w.height === null ? 'Wind by the hour' : 'Tide today'}${abroad() ? `, ${there?.name ?? 'Richmond'} time` : ''} `
   const row = (name, text) => el('div', {}, el('dt', { textContent: name }), el('dd', { textContent: text }))
   const knots = Math.abs(w.v).toFixed(1), next = w.peak
@@ -792,7 +801,7 @@ function setState(next) {
   state = next; free = null; since = performance.now(); resetPace()
   stage.dataset.state = next; label()
   $('menu').hidden = next !== 'menu'
-  $('paused').hidden = next !== 'paused'
+  $('paused').hidden = next !== 'paused'; { const help = next === 'paused' && course.port ? helpFor(boat, course, true) : null; $('landAgain').hidden = !help; if (help) $('landAgain').textContent = help.kind === 'tow' ? 'Take a tow to your berth' : 'Try the landing again' }
   $('done').hidden = next !== 'done'
   renderScene()
   if (next === 'race') looked = 0; else sound.sail(null)
@@ -807,7 +816,7 @@ async function stayAwake() {
   try { const lock = await navigator.wakeLock?.request('screen'); if (state === 'race' && !awake) awake = lock ?? null; else lock?.release() } catch { /* the battery is low, or the phone can't */ }
 }
 // In a harbor the pennants are for landing, for landing without a bump, and for the clock.
-const starsNow = () => course.port ? 1 + (boat.knocks || boat.aground ? 0 : 1) + (boat.t <= par ? 1 : 0) : S.stars(boat, par)
+const starsNow = () => course.port ? 1 + (boat.knocks || boat.aground || boat.tows ? 0 : 1) + (boat.t <= par ? 1 : 0) : S.stars(boat, par)
 function place0() { boat = S.newBoat(course); trail = []; record = []; input = { tiller: 0, sheet: course.start.stopped ? 0.12 : 0.62 }; chart.reset(); deck?.restart(); clock += 20 }
 // Behind the menu a steady helmsman sails today's course, or the realistic one.
 function demo() {
@@ -860,7 +869,7 @@ function flash(text) {
 const EVENTS = {
   tack: 'Tacked', 'called-tack': 'Helm’s a-lee! Clean tack', jibe: 'Jibe-ho! Under control', 'crash-jibe': 'Duck! Haul in before you jibe', mark: 'Mark rounded', aground: 'Aground! Five seconds lost', step: 'Good', again: 'Once more',
   scramble: 'Nobody was ready!', overboard: 'Man overboard!', rescued: 'Got them', 'picked-up': 'They’re safe', rail: 'Rail in the water', 'round-up': 'The rudder let go', knockdown: 'Knocked flat',
-  knock: 'Bump!', shove: 'The crew pushes you off',
+  knock: 'Bump!', shove: 'The crew pushes you off', lines: 'Line ashore!', docked: 'You’re docked', missed: 'Past it', furl: 'Jib rolled up',
   bump: 'You touched!', 'gave-way': 'Passed well clear', forced: 'They had to turn',
 }
 // In the first lesson there is only one thing to think about: where the mark is.
@@ -882,8 +891,11 @@ function renderTask() {
   if (step) put('taskText', step.say)
   $('taskBar').style.setProperty('--done', `${Math.round((boat.progress ?? 0) * 100)}%`)
 }
+const berthLeft = () => { const d = Math.hypot(course.berth.x - boat.x, course.berth.z - boat.z); return d < 3 ? 'At your berth' : `Berth ${metric() ? `${Math.round(d)} m` : `${Math.round(d / 0.3048 / 10) * 10 || 10} ft`}` }
+// On a longer way round the next mark can be out of sight, so it says how far there's left.
+const markLeft = () => { const i = Math.min(boat.next, course.marks.length - 1), m = course.marks[i], d = Math.hypot(m.x - boat.x, m.z - boat.z); return !course.far || course.far === 'short' ? `Mark ${i + 1} of ${course.marks.length}` : `${i + 1} of ${course.marks.length}, ${metric() ? `${Math.max(10, Math.round(d / 10) * 10)} m` : `${Math.max(50, Math.round(d / 0.3048 / 50) * 50)} ft`}` }
 function hud() {
-  put('leg', boat.risk?.rescue ? 'Overboard' : course.steps ? `Step ${Math.min(boat.stage + 1, course.steps.length)} of ${course.steps.length}` : `Mark ${Math.min(boat.next + 1, course.marks.length)} of ${course.marks.length}`)
+  put('leg', boat.risk?.rescue ? 'Overboard' : course.steps ? `Step ${Math.min(boat.stage + 1, course.steps.length)} of ${course.steps.length}` : course.berth && boat.next === course.marks.length - 1 ? berthLeft() : markLeft())
   renderTask()
   put('clock', clockText(boat.t))
   put('speed', `${Math.max(0, boat.v).toFixed(1)} kn`)
@@ -896,10 +908,14 @@ function hud() {
   // Nobody has been warned: the button says so while there's still time.
   const warn = !!boat.risk?.warn, on = $('call').dataset.on
   if (warn && !on) { $('call').dataset.on = 'warn'; $('callWhy').textContent = 'Nobody’s been warned' } else if (!warn && on === 'warn') resetCall()
-  if (course.port && !['irons', 'broach', 'warn'].includes(key)) { const say = pilot(boat, course); if (say) [key, line] = say }
+  // At the berth, stopping head to wind is what you came to do, so the harbor's own words win there.
+  const landing = course.berth && boat.next === course.marks.length - 1 && Math.hypot(course.berth.x - boat.x, course.berth.z - boat.z) < 45
+  if (landing !== atBerth) { atBerth = landing; showAgain() }
+  if (course.port && (landing || !['irons', 'broach', 'warn'].includes(key))) { const say = pilot(boat, course); if (say) [key, line] = say }
   if (boat.traffic?.tip && !['irons', 'broach', 'warn'].includes(key)) [key, line] = boat.traffic.tip
   if (boat.note && boat.t < scold) [key, line] = ['note', boat.note]
   const h = (boat.h * Math.PI) / 180
+  if ((course.port && helpFor(boat, course)?.kind) !== offered) showAgain()
   if (!course.harbor && [40, 75].some((d) => course.blocked(boat.x + d * Math.sin(h), boat.z + d * Math.cos(h)))) [key, line] = ['shore', 'Shallow water ahead. Turn away from the shore.']
   if (key !== coached && boat.t - coachAt > (key === 'irons' || key === 'shore' || key === 'warn' || key === 'broach' || key === 'away' || key === 'note' || key === 'giveway' || key === 'standon' || key === 'hint' || key === 'good' ? 0.8 : 1.6)) {
     coached = key; coachAt = boat.t
@@ -924,13 +940,25 @@ function callTack() {
   boat.calledUntil = boat.t + 9
 }
 // The second button: a reef, or a jib left cleated for heaving to.
+let atBerth = false
+const HELP = { again: ['Land again', 'From a little way back, for 20 seconds'], tow: ['Take a tow', 'To just before your berth, for a minute'] }
+/** Help on the way in: another try at the landing, or a tow. It's on the second button when things go wrong, and always under Pause. */
+let offered
+function showAgain() { const on = (offered = course.port && helpFor(boat, course)?.kind), list = stage.dataset.shows.split(' ').filter((s) => s !== 'again'); stage.dataset.shows = [...list, ...(on ? ['again'] : [])].join(' '); renderAct() }
+function landAgain() {
+  const help = course.port && helpFor(boat, course, true); if (!help) return
+  takeHelp(boat, course, help, S); boat.risk &&= S.risks(today)
+  trail = []; coached = ''; scold = 0; chart.reset(); deck?.restart(); showAgain(); flash(help.kind === 'tow' ? 'The harbor launch lets you go here' : 'Once more'); if (state === 'paused') setState('race')
+}
 function renderAct() {
+  if (shows('again')) { $('actWord').textContent = HELP[offered][0]; $('actWhy').textContent = HELP[offered][1]; $('act').setAttribute('aria-pressed', 'false'); return }
   const jib = shows('jib'), on = jib ? boat.jib === 'held' : boat.reef
   $('actWord').textContent = jib ? (on ? 'Jib held' : 'Leave the jib') : on ? 'Reefed' : 'Reef'
   $('actWhy').textContent = jib ? (on ? 'Tap to let it go' : 'Keep it cleated in the tack') : on ? 'Tap for full sail' : 'Make the mainsail smaller'
   $('act').setAttribute('aria-pressed', String(on))
 }
 function act() {
+  if (state === 'race' && shows('again')) return landAgain()
   if (state !== 'race' || !(shows('jib') || shows('reef'))) return
   if (shows('jib')) S.holdJib(boat)
   else if (boat.drive > 0.45) return flash('Let the sheet out first')
@@ -982,7 +1010,7 @@ function finish() {
   $('result').textContent = n === 3 ? 'Shipshape' : par && boat.t <= par ? 'Beat the clock' : 'You made it round'
   $('score').replaceChildren(...[1, 2, 3].map((i) => pennant(i <= n)))
   $('score').setAttribute('aria-label', `${n} of 3 pennants`)
-  if (course.port) $('result').textContent = n === 3 ? 'Shipshape, and alongside' : `Alongside in ${course.port.name}`
+  if (course.port) $('result').textContent = n === 3 ? 'Docked, and shipshape' : `You’re docked in ${course.port.name}`
   $('line').textContent = par ? `${clockText(boat.t)}, against ${clockText(par)} to beat.` : `${clockText(boat.t)}, in conditions that beat our own helmsman.`
   const bits = course.port ? [] : [allTwo ? `Both sails in trim ${trim}% of the time.` : `Sail in trim ${trim}% of the time.`], two = allTwo ? { two: true } : {}
   const slips = who ? A.slips(boat).map((id) => id.slice(7)).filter((k) => doneLessons().has(k)) : []; for (const k of slips) noteAgain('lesson:' + k, false)
@@ -992,8 +1020,10 @@ function finish() {
   if (boat.risk?.broaches) bits.push(`The boat turned into the wind by herself ${boat.risk.broaches === 1 ? 'once' : boat.risk.broaches + ' times'}. Ease or reef sooner.`)
   if (boat.traffic) bits.push(T.summary(boat.traffic))
   if (course.port) bits.push(boat.knocks ? `${boat.knocks === 1 ? 'One bump' : `${boat.knocks} bumps`}, and ten seconds for ${boat.knocks === 1 ? 'it' : 'each'}.` : 'Not a scratch.')
+  if (course.port && boat.tows) bits.push('The harbor launch gave you a tow. In that wind, most people start the engine.')
+  if (course.port && boat.tries) bits.push(`${boat.tries === 1 ? 'Once' : `${boat.tries} times`} you came round and landed again. That’s what good sailors do.`)
   if (boat.aground) bits.push(`Aground ${boat.aground === 1 ? 'once' : boat.aground + ' times'}.`)
-  if (n < 3 && course.port) bits.push(boat.knocks || boat.aground ? 'For another pennant, touch nothing but your own dock.' : 'For the third pennant, beat the clock.')
+  if (n < 3 && course.port) bits.push(boat.knocks || boat.aground || boat.tows ? 'For another pennant, sail all the way in and touch nothing but your own dock.' : 'For the third pennant, beat the clock.')
   else if (n < 3) bits.push(trim < 75 ? 'For the third pennant, keep the sail in trim 75% of the time and beat the clock.' : boat.t > par ? 'For more pennants, beat the clock.' : '')
   if (slips.length) bits.push(`${slips.map((k) => `“${lessonOf(k).title}”`).join(' and ').replace(/ and (?=.* and )/g, ', ')} ${slips.length === 1 ? 'comes' : 'come'} back tomorrow.`)
   $('detail').replaceChildren(...bits.filter(Boolean).map((b) => el('li', { textContent: b })))
@@ -1006,8 +1036,8 @@ function finish() {
   $('versus').textContent = !race ? '' : gap === 0 ? `Dead heat with ${race.name}.` : `${Math.abs(gap)} ${Math.abs(gap) === 1 ? 'second' : 'seconds'} ${gap < 0 ? 'ahead of' : 'behind'} ${race.name}.${course.wager ? ' ' + course.wager : ''}`
   if (course.real) {
     // The best one of the day stays, like the daily course.
-    const old = log.get(`${today}-real-${who}`), entry = { date: today, kind: 'real', who, ms, par, pennants: n, trim, kn: course.hour.kn, from: course.from, flow: Math.round(course.water.v * 10) / 10, ...two }
-    earn(!old || n > (old.pennants ?? 0) || (n === old.pennants && ms < old.ms) ? save(`${today}-real-${who}`, entry) : 0)
+    const old = log.get(`${today}-real-${who}`), entry = { date: today, kind: 'real', who, ms, par, pennants: n, trim, kn: course.hour.kn, from: course.from, flow: Math.round(course.water.v * 10) / 10, ...(course.port ? {} : { far: course.far ?? 'short', miles: Math.round(milesOf(course) * 10) / 10 }), ...two }
+    earn(better(entry, old, P.worth) ? save(`${today}-real-${who}`, entry) : 0)
     $('detail').replaceChildren(...bits.filter(Boolean).map((b) => el('li', { textContent: b }))); ask(); $('copy').textContent = 'Copy result'
     return
   }
@@ -1069,6 +1099,7 @@ $('next').onclick = () => {
 }
 $('quit').onclick = dock
 $('ashore').onclick = () => { dock(); if (app && !app.me && !walks && store.get('name', null) === null) askName() }
+$('landAgain').onclick = landAgain
 press('pause', () => { if (state === 'race') { setState('paused'); $('resume').focus({ preventScroll: true }) } })
 $('resume').onclick = () => { applyOptions(); setState('race') }
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'race') setState('paused'); else if (!document.hidden) { since = performance.now(); resetPace() } })
@@ -1166,7 +1197,7 @@ for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'])
 const playing = (e) => (state === 'race' && stage.contains(e.target)) || !!e.target.closest?.('.knot.tie')
 for (const type of ['touchstart', 'touchmove', 'touchend', 'selectstart', 'contextmenu', 'dragstart', 'gesturestart', 'dblclick'])
   document.addEventListener(type, (e) => { if (playing(e) && e.cancelable) e.preventDefault() }, { passive: false })
-const HEARD = { tack: 'swing', 'called-tack': 'swing', jibe: 'swing', 'crash-jibe': 'slam', mark: 'mark', aground: 'ground', step: 'step', again: 'wrong', scramble: 'slam', overboard: 'splash', rescued: 'done', 'picked-up': 'mark', rail: 'rail', 'round-up': 'letgo', knockdown: 'letgo', bump: 'slam', knock: 'slam', shove: 'step', 'gave-way': 'step', forced: 'wrong' }
+const HEARD = { tack: 'swing', 'called-tack': 'swing', jibe: 'swing', 'crash-jibe': 'slam', mark: 'mark', aground: 'ground', step: 'step', again: 'wrong', scramble: 'slam', overboard: 'splash', rescued: 'done', 'picked-up': 'mark', rail: 'rail', 'round-up': 'letgo', knockdown: 'letgo', bump: 'slam', knock: 'slam', shove: 'step', lines: 'step', docked: 'mark', missed: 'wrong', furl: 'reef', 'gave-way': 'step', forced: 'wrong' }
 const NOTED = ['scramble', 'overboard', 'rescued', 'picked-up', 'round-up', 'knockdown', 'bump', 'gave-way', 'forced']
 const buzz = (ms) => { try { if (small && !calm) navigator.vibrate?.(ms) } catch { /* not here */ } }
 // How often each key was used, so that its label can go once you know it.
@@ -1379,6 +1410,7 @@ function advance(dt) {
   for (const e of boat.events.splice(0)) if (!helm && EVENTS[e]) {
     flash(EVENTS[e]); if (HEARD[e]) sound.play(HEARD[e]); buzz(['aground', 'crash-jibe', 'overboard', 'round-up', 'knockdown', 'bump', 'knock'].includes(e) ? [40, 60, 40] : 18); if (!['mark', 'step', 'rail'].includes(e)) resetCall()
     if (NOTED.includes(e) || (e === 'knock' && course.berth)) { scold = boat.t + 6; coached = '' }
+    if (e === 'furl') { boat.note = 'The crew rolls up the jib and hangs out the fenders. She goes at a walk now.'; scold = boat.t + 5; coached = '' }
     if (e === 'again') { scold = boat.t + 5; coached = ''; trail = []; renderAct() }
   }
   if (boat.done) { if (helm) demo(); else finish() }
@@ -1557,6 +1589,18 @@ if (walks) {
     trial(robot, kn = 9, only = null) {
       const log = []; return (only === null ? Array.from({ length: 8 }, (_, i) => i * 45) : [only]).map((from) => { const c = makeHarbor({ ...hours()[0], kn, gust: kn, from }, today, there, haven); if (!c) return `${from}: no berth`; c.blocked = (x, z) => blocked(c.spot, x, z); const b = S.newBoat(c), helm = robot(c, S); while (!b.done && b.t < 900) { S.step(b, c, helm(b, 1 / 30), 1 / 30); b.events.length = 0; if (only !== null && b.t > log.length * 10) log.push([b.x, b.z, b.h, b.v * 10, b.a, b.next, b.knocks ?? 0].map(Math.round).join(' ')) } return (only === null ? '' : `${JSON.stringify([c.berth, c.marks, c.start])} ${log.slice(0, 40).join(' | ')} `) + `${from}: ${b.done ? 'in' : `mark ${b.next} of ${c.marks.length - 1}`} ${Math.round(b.t)}s par ${c.berth.par}, bumps ${b.knocks ?? 0}, aground ${b.aground ?? 0}, narrowest ${Math.round(c.berth.tight * 2)} m, dock ${Math.round(c.berth.a)}° off the wind, ${c.marks.length} marks` })
     },
+    /** The same, sailed by a clumsy person who follows the tips and takes help when it's offered. */
+    people(person, kn = 9) {
+      return Array.from({ length: 8 }, (_, i) => i * 45).map((from) => `${from}: ` + [1, 2].map((hand) => {
+        const c = makeHarbor({ ...hours()[0], kn, gust: kn, from }, today, there, haven); if (!c) return 'no berth'; c.blocked = (x, z) => blocked(c.spot, x, z); const b = S.newBoat(c), helm = person(c, S, pilot, hand * 100 + from)
+        while (!b.done && b.t < 1500) { S.step(b, c, helm(b, 1 / 30), 1 / 30); b.events.length = 0; const help = helpFor(b, c); if (help) takeHelp(b, c, help, S) }
+        return `${b.done ? 'docked' : `NOT in, mark ${b.next} of ${c.marks.length - 1}`} ${Math.round(b.t)}s of ${c.berth.par}, ${b.knocks ?? 0} bumps, ${b.tries ?? 0} again, ${b.tows ?? 0} tows`
+      }).join(' | '))
+    },
+    /** The button for help, as it stands there after a miss or outside in a hard wind. */
+    /** Realistic with another length. */
+    far(key) { setState('menu'); mode = 'real'; options.far = key; set('real'); return course.far },
+    help(kind) { setCourse(); stageCourse = course; place0(); boat.next = kind === 'again' ? course.marks.length - 1 : 0; boat.missed = kind === 'again'; boat.trouble = 2; if (kind === 'again') S.putBoat(boat, { x: course.berth.x + 30, z: course.berth.z }); setState('race'); hud(); return Object.values(SAY) },
     port: () => haven, pilot: () => Object.values(SAY), docked() { setCourse(); stageCourse = course; place0(); boat.t = 252; boat.tacks = 3; boat.knocks = 2; asked = 2; finish() },
     havens(list, say) { if (!$('havens').open) $('havens').showModal(); $('havenOff').hidden = false; $('havenOff').textContent = 'Open water near Santa Cruz de la Sierra del Mar'; $('havenSay').textContent = say ?? ''; $('havenList').replaceChildren(...list.map(havenRow)) },
     where(list) { openWhere(); if (list) $('whereList').replaceChildren(...list.map(placeRow)) }, home() { goHome(); set('real') },

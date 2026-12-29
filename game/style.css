@@ -129,7 +129,7 @@ grid-template-areas:"bar bar bar" "task task task" "mini open dial" "tip tip she
 #call[data-on=ready]{background:var(--good);border-color:var(--good);color:#07211a}#call[data-on=ready] small{color:#0d3a2c}
 #stage:not([data-first]) #acts button:not([data-on]) small{display:none}
 /* What a lesson doesn't use takes no room. */
-#stage:not([data-shows~=sheet]) #ropes,#stage:not([data-shows~=both]) :is(#which,#other),#stage:not([data-shows~=call]) #call,#stage:not([data-shows~=reef]):not([data-shows~=jib]) #act,#stage:not([data-shows~=call]):not([data-shows~=reef]):not([data-shows~=jib]) #acts{display:none}
+#stage:not([data-shows~=sheet]) #ropes,#stage:not([data-shows~=both]) :is(#which,#other),#stage:not([data-shows~=call]) #call,#stage:not([data-shows~=reef],[data-shows~=jib],[data-shows~=again]) #act,#stage:not([data-shows~=call],[data-shows~=reef],[data-shows~=jib],[data-shows~=again]) #acts{display:none}
 /* Lining up: every panel fills its place in the grid, so its edges are the bar's edges or the edge beside the mainsheet. */
 #stage[data-first] #tiller{grid-column:1/3}#stage[data-first] #acts{grid-area:call}
 #stage:not([data-shows~=sheet]) :is(#tiller,#tip){grid-column:1/-1}#stage:not([data-shows~=sheet])[data-first] #acts{grid-column:1/-1}
@@ -154,7 +154,7 @@ grid-template-areas:"bar bar bar bar" "mini task dial sheet" ". open open sheet"
 /* Sideways the tips and the buttons share a center, and without the mainsheet they get its room. */
 #tip{justify-self:center;max-width:440px}#stage:not([data-shows~=sheet]) :is(#tip,#acts){grid-column:2/-1}#stage:not([data-shows~=sheet]) #dial{grid-column:3/-1}
 #acts{grid-auto-flow:column;justify-content:center;justify-self:center}#acts button{min-width:130px}
-#stage:not([data-shows~=call]):not([data-shows~=reef]):not([data-shows~=jib]) #tip{grid-row-end:-1}
+#stage:not([data-shows~=call],[data-shows~=reef],[data-shows~=jib],[data-shows~=again]) #tip{grid-row-end:-1}
 #ropes{align-self:stretch;margin-top:var(--s2)}#tiller{margin-top:var(--s1);grid-template-rows:minmax(80px,1fr) auto;padding-block:var(--s1)}.swing{height:88px}
 }
 @media(max-height:320px) and (min-aspect-ratio:1/1){#stage{--dialsize:56px;--rope:136px}#stage #tiller .hint,#stage[data-first] #acts small{display:none}}
@@ -186,6 +186,7 @@ grid-template-areas:"bar bar bar bar" "mini task dial sheet" ". open open sheet"
 }
 .sheet:has(#ready:not([hidden])) h1{font-size:27px}
 #modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#modes legend{grid-column:1/-1}#modes span{text-align:center;line-height:1.15;padding-inline:2px}@media(max-width:400px),(max-height:560px) and (max-width:860px){#modes{gap:6px}#modes span{font-size:14.5px}}
+#lengths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#lengths legend{grid-column:1/-1}#lengths label span{text-align:center;line-height:1.15;padding-inline:2px}#lengths #farSay{display:inline;border:0;padding:0;min-height:0;font-weight:400;font-size:15px}
 #hand{display:flex;gap:10px;align-items:center;flex-wrap:wrap}#hand:not([hidden]){margin-top:10px}#hand label{font-weight:600}#askWind:not(:has(>:not([hidden]))){display:none}
 /* THE START SCREEN. A picture on top, one headline, one main button. The rest is under a tap. */
 .unseen{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

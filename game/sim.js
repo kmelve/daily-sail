@@ -222,6 +222,10 @@ export function step(b, course, { tiller = 0, sheet = 0.4, jib = null }, dt) {
   // Speed heads for what this angle and trim can give, with momentum.
   const best = interp(POLAR, b.a) * f
   let target = best > 0 ? best * b.drive * drag : best
+  // Near the berth the crew rolls up the jib and hangs out the fenders. With the mainsail alone she goes at a walk, also downwind, where letting the sheet out doesn't slow her.
+  if (course.berth && !b.furl && Math.hypot(course.berth.x - b.x, course.berth.z - b.z) < (b.next >= course.marks.length - 2 ? 95 : 60)) { b.furl = true; b.events.push('furl') }
+  b.furled = clamp((b.furled ?? 0) + (b.furl ? dt / 3 : -dt / 3), 0, 1)
+  if (b.furl && target > 0) target = Math.min(target * 0.6, 3)
   if (course.strong && tilt > 20) target *= Math.max(0.55, 1 - (tilt - 20) * 0.02)
   if (b.backed) target = b.hove ? 1.1 : Math.min(target, 2)
   if (b.risk) target *= b.risk.broach ? 0.25 : b.t < b.risk.scramble ? 0.55 : 1
@@ -238,6 +242,8 @@ export function step(b, course, { tiller = 0, sheet = 0.4, jib = null }, dt) {
   b.z += b.drift[1] * KN * PACE * dt
   for (const o of b.others) { o.x += (Math.sin(o.h * rad) * o.v + (o.floats ? b.drift[0] : 0)) * KN * PACE * dt; o.z += (Math.cos(o.h * rad) * o.v + (o.floats ? b.drift[1] : 0)) * KN * PACE * dt }
   if (b.tied) tie(b, dt); else if (course.yard) touch(b, course, dt)
+  // In a harbor you've passed a mark once you're further in than it is, however wide you went round it.
+  if (course.deep) for (let m; b.next < course.marks.length - 1 && (m = course.marks[b.next]) && Math.hypot(m.x - b.x, m.z - b.z) > (m.r ?? ROUND) && Math.hypot(m.x - b.x, m.z - b.z) < 70 && course.deep(b.x, b.z) > m.deep + 25;) { b.next++; b.events.push('mark') }
   // The bow and the stern count too, so no part of the boat lies on the land you see.
   const ends = 3.9 * Math.sin(b.h * rad), endz = 3.9 * Math.cos(b.h * rad)
   if (course.blocked && (course.blocked(b.x, b.z) || course.blocked(b.x + ends, b.z + endz) || course.blocked(b.x - ends, b.z - endz))) aground(b, course)
@@ -375,7 +381,7 @@ export function rescueTip(b) {
 
 // A lesson is a list of steps, one thing at a time. ok() has to stay true for `hold` seconds.
 // fail() gives a reason, and the step starts over from where it began.
-export const KEEP = ['x', 'z', 'h', 'v', 'side', 'boom', 'heel', 'turn', 'reef', 'reefing', 'jib', 'jibSide', 'jibAt', 'jibBoom', 'tied', 'along']
+export const KEEP = ['x', 'z', 'h', 'v', 'side', 'boom', 'heel', 'turn', 'reef', 'reefing', 'jib', 'jibSide', 'jibAt', 'jibBoom', 'tied', 'along', 'furl', 'furled']
 function walk(b, course, dt, input) {
   const step = course.steps[b.stage]
   if (b.memo?.at !== b.stage) begin(b, course)
@@ -431,7 +437,7 @@ function aground(b, course) {
   b.h = norm(b.h + 180)
   if (Math.abs(norm(b.wind.from - b.h)) < 60) b.h = norm(b.wind.from + (b.twa > 0 ? 90 : -90))
   Object.assign(b, { v: 1.5, turn: 0, t: b.t + 5, lastTurn: b.t + 5, side: norm(b.wind.from - b.h) >= 0 ? -1 : 1 })
-  b.aground = (b.aground ?? 0) + 1
+  b.aground = (b.aground ?? 0) + 1; b.trouble = (b.trouble ?? 0) + 1
   b.events.push('aground')
 }
 
@@ -475,8 +481,8 @@ export function autopilot() {
   }
 }
 
-export function sailBot(course, limit = 420) {
-  const boat = newBoat(course), helm = autopilot(), dt = 1 / 30
+export function sailBot(course, limit = 420, dt = 1 / 30) {
+  const boat = newBoat(course), helm = autopilot()
   boat.reef = !!course.reefed
   while (!boat.done && boat.t < limit) step(boat, course, helm(boat, course, dt), dt)
   return boat

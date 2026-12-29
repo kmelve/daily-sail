@@ -193,6 +193,15 @@ How a change goes live is in the README.
 - Only sources whose terms let an app show their boats are used (`sourceOf` in `agent/lib/boats.ts`), each with its credit under Pause and on the water. A new source stays out until somebody has read its terms.
 - The page always says which kind you're looking at, that not every boat is shown, and that it's never for navigation. No answer means made-up boats only, and it says so.
 
+## How far a Realistic sail goes
+
+- You choose: Short (3 marks), Medium (5) or Long (8). The phone remembers it, and Medium is where it starts. The screen says how many marks, how many nautical miles and about how many minutes.
+- The time decides the distance. Light wind gives shorter legs, so Long is around ten minutes on any day and nobody drifts for half an hour.
+- `routes.js` puts the marks out for today's wind, each leg on another point of sail, clear of land with room to tack. A robot sails it first, and that's also the time to beat. Where a longer one doesn't fit, the screen says so.
+- A mark can be out of sight. The leg then shows how far there's left, and the chart has an arrow at its edge.
+- A longer sail gives 5 or 10 points more. One Realistic sail a day stays in the log: the one worth most.
+- The other boats come along, or a long sail gets lonely.
+
 ## Docks and harbors
 
 - `dock.js` knows what a dock does to a boat, and nothing about where docks are. A wall is a line with a width, and its kind: pontoon, pier, quay, rock, or an entrance light.
@@ -202,6 +211,13 @@ How a change goes live is in the README.
 - Real harbors are in Realistic only, one tap from the start: “Sail into a harbor”. Their shores and docks come from OpenStreetMap, credited where you pick one. The phone sends a rounded place to get the list, and then the harbor's own place, never its own.
 - The way in and the berth are worked out on the phone, from what's on the map and today's wind. If no way in is wide enough to sail, the app says so and doesn't pretend.
 - What the map doesn't know, we say: no depths, no other boats, and docks that may have changed.
+- A landing has an ending. Within 12 m of the berth, slow and roughly along the dock, the crew throws a line and pulls the boat in, and the app says “You’re docked”. You never have to lie exactly right yourself.
+- Near the berth only the landing tips speak. A tip about being stuck into the wind is wrong there, since stopping into the wind is how you land.
+- The crew rolls up the jib near the berth, so the boat goes at a walk downwind too.
+- Whoever gets into trouble gets help, never a dead end: “Land again” from a little way back (20 seconds), or “Take a tow” when the wind won’t let you in (a minute, and one pennant less). Both are under Pause as well.
+- A berth is drawn as an orange edge on the dock and a dashed boat beside it, with its name on the clear side. No buoy and no ring, since those stand where the boat has to go.
+- Arrows drawn on the water move with the water, never with the clock or the zoom, so they can’t jump when you steer.
+- A robot that sails perfectly proves little. `bench/harbor-person.js` steers late and unevenly, and has to get in from every wind.
 
 ## The pelican
 

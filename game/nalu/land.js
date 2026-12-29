@@ -6,7 +6,7 @@ const { sin, cos, PI, hypot, floor, min } = Math
 const M = 5.425, px = (x, y) => [(x - 600) * M, (420 - y) * M]
 
 // spot: from geo.js. green: true from December to May, when the hills are not yet dry.
-export function landMesh(spot, green) {
+export function landMesh(spot, green, berth = null) {
   const mesh = boatMesh(), { surface, tube } = mesh, { turn } = spot
   const grass = green ? [0.36, 0.45, 0.24, 14] : [0.7, 0.6, 0.38, 14]
   const town = green ? [0.5, 0.5, 0.4, 14] : [0.64, 0.57, 0.42, 14], mud = [0.42, 0.42, 0.32, 14], rock = [0.46, 0.44, 0.4, 14]
@@ -59,6 +59,12 @@ export function landMesh(spot, green) {
     for (const e of [a, b]) mesh.quad(p(e, -1, low), p(e, 1, low), p(e, 1, high), p(e, -1, high), colour.map((c, i) => i < 3 ? c * 0.8 : c))
   }
   const along = (a, b, every, put) => { const d = hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(d / every)); for (let i = 0; i <= n; i++) put(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n, (b[0] - a[0]) / d, (b[1] - a[1]) / d) }
+  // Your berth: the edge of the dock painted orange, between two low posts. On the dock, so nothing stands where the boat goes.
+  if (berth) {
+    const top = berth.kind === 'pontoon' ? 0.5 : berth.kind === 'pier' ? 2.1 : 1.8, [ox, oz] = berth.out, orange = [0.92, 0.34, 0.06, 14]
+    const [a, b] = berth.edge.map(([x, z]) => [x - ox * 0.24, z - oz * 0.24]); slab(a, b, 0.26, top - 0.1, top + 0.07, orange)
+    for (const [x, z] of [a, b]) { tube([x, top, z], [x, top + 0.95, z], 0.13, orange, 10); mesh.globe([x, top + 1, z], [0.2, 0.2, 0.2], orange) }
+  }
   // The lights at an entrance: a post on the rocks, with its color on top.
   for (const w of spot.walls ?? []) if (w.kind === 'light') {
     const [x, z] = w.line[0], hue = w.color === 'red' ? [0.78, 0.12, 0.1, 14] : w.color === 'green' ? [0.08, 0.5, 0.26, 14] : [0.9, 0.9, 0.86, 14]
