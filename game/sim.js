@@ -7,6 +7,8 @@ import { seaFor, waveAt } from './sea.js'
 export const PACE = 1.7            // the world runs a little faster than real life
 const KN = 0.514444
 export const ZONE = 45             // half of the no-sail zone, degrees
+export const REEF = 0.25           // how much of the mainsail a reef takes away, from the foot up
+export const EASED = 0.55          // what's left of the heel with a reef in
 export const ROUND = 17            // how close counts as rounding a mark, metres
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 export const norm = (d) => ((((d + 180) % 360) + 360) % 360) - 180
@@ -133,7 +135,7 @@ export function newBoat(course) {
     t: 0, x, z, h, v: stopped ? 0 : 3, turn: 0, side: norm(0 - h) >= 0 ? -1 : 1, boom: 0,
     next: 0, done: false, events: [], calledUntil: -1, lastTurn: -9,
     trimmed: 0, sailed: 0, tacks: 0, called: 0, jibes: 0, crashes: 0,
-    reef: false, jib: 'free', stage: 0, others: [], drift: [0, 0], heel: 0,
+    reef: false, reefing: 0, jib: 'free', stage: 0, others: [], drift: [0, 0], heel: 0,
   }
   sense(boat, course, 0.4)
   boat.boom = boat.side * boat.swing
@@ -160,6 +162,8 @@ export function step(b, course, { tiller = 0, sheet = 0.4 }, dt) {
   if (b.done) return b
   b.t += dt
   sense(b, course, sheet)
+  // The sail takes a few seconds to come down or go up. That's for the eye: the boat feels it at once, so old laps keep their times.
+  b.reefing = clamp((b.reefing ?? 0) + (b.reef ? dt : -dt) / 2.4, 0, 1)
   // More wind helps less and less: the hull has a top speed. A reef gives some of it up.
   const f = Math.min(1.25, (b.wind.speed / 10) ** 0.55) * (b.reef ? (b.wind.speed < 13 ? 0.82 : 0.95) : 1)
 
@@ -235,7 +239,7 @@ export function step(b, course, { tiller = 0, sheet = 0.4 }, dt) {
 
   // Heel to leeward: most when close-hauled, none on a run.
   const power = b.pinch > 0.6 ? 0 : b.drive + 0.5 * Math.min(1, b.over)
-  const press = course.strong ? 0.9 * (b.wind.speed / 11) ** 2 * (b.reef ? 0.55 : 1) : b.wind.speed / 11
+  const press = course.strong ? 0.9 * (b.wind.speed / 11) ** 2 * (b.reef ? EASED : 1) : b.wind.speed / 11
   const heel = b.side * clamp(19 * power * Math.sin(Math.min(b.a * 1.25, 180) * rad) * press * (b.hove ? 0.2 : 1), 0, course.strong ? 42 : 27)
   b.heel = (b.heel ?? 0) + (heel - (b.heel ?? 0)) * Math.min(1, dt * 1.8)
 
@@ -255,7 +259,7 @@ export function step(b, course, { tiller = 0, sheet = 0.4 }, dt) {
 
 // A lesson is a list of steps, one thing at a time. ok() has to stay true for `hold` seconds.
 // fail() gives a reason, and the step starts over from where it began.
-const KEEP = ['x', 'z', 'h', 'v', 'side', 'boom', 'heel', 'turn', 'reef', 'jib', 'jibSide']
+export const KEEP = ['x', 'z', 'h', 'v', 'side', 'boom', 'heel', 'turn', 'reef', 'reefing', 'jib', 'jibSide', 'jibAt']
 function walk(b, course, dt, input) {
   const step = course.steps[b.stage]
   if (b.memo?.at !== b.stage) begin(b, course)
@@ -311,6 +315,14 @@ function aground(b) {
   b.aground = (b.aground ?? 0) + 1
   b.events.push('aground')
 }
+
+// Where the jib's foot points, degrees off the bow line. A jib whose sheet stays cleated keeps its place, whatever the boat does.
+export const jibAngle = (b) => b.jib === 'held' ? b.jibAt : b.boom * 0.8 + b.side * 9
+export function holdJib(b, on = b.jib !== 'held') {
+  if (on) { b.jibAt = b.side * clamp(Math.abs(jibAngle(b)), 14, 60); b.jibSide = b.side }
+  b.jib = on ? 'held' : 'free'
+}
+export const jibAback = (b) => b.jib === 'held' && b.side !== b.jibSide
 
 export const trimScore = (b) => b.sailed > 0 ? Math.round(100 * b.trimmed / b.sailed) : 0
 export const inIrons = (b) => b.a < 38 && b.v < 0.9

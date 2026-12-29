@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { step, newBoat, holdJib, KEEP } from "../game/sim.js";
+import { makeLesson, LESSONS } from "../game/lessons.js";
+import { spotFor } from "../game/geo.js";
+import { rigOf } from "../game/deck.js";
+import { sailsFor } from "../game/nalu/sails.js";
+import { createChart } from "../game/chart.js";
+
+/* Whatever you can do to the boat has to change the picture, from above and in 3D. This test sails the same water twice,
+   once with the control used and once without, then draws both boats at the same place, so only the boat itself can differ. */
+const settle = (b: any) => Object.assign({ ...b }, { x: 0, z: 0, h: 50, heel: 8, v: 4, trail: [] });
+const near = (list: number[]) => list.map((n) => Math.round(n * 100) / 100).join(" ");
+const in3d = (b: any) => near(sailsFor(rigOf(settle(b), 7) as any).verts);
+const lines: string[] = [];
+const pen = new Proxy({}, { get: (_, k) => k === "canvas" ? {} : (...a: unknown[]) => { lines.push(`${String(k)} ${a.map((v) => (typeof v === "number" ? v.toFixed(2) : "")).join(",")}`); return { addColorStop() {}, width: 10, data: [] }; }, set: (_, k, v) => (lines.push(`${String(k)}=${v}`), true) });
+const pal = new Proxy({ dark: false }, { get: (t: any, k) => t[k] ?? String(k) });
+Object.assign(globalThis, { devicePixelRatio: 1 });
+const above = (b: any, course: any) => {
+  lines.length = 0;
+  createChart({ getContext: () => pen, clientWidth: 400, clientHeight: 700 } as any).draw({ boat: settle(b), course: { ...course, spot: null, sea: null, marks: [], others: [] }, trail: [], ghost: null, clock: 7, pal, dt: 0.02, dial: false, still: true } as any);
+  return lines.join("\n");
+};
+const lesson = (key: string) => makeLesson(key, spotFor) as any;
+const sail = (key: string, use: (b: any, input: any, t: number) => void, seconds = 6) => {
+  const course = lesson(key), b: any = newBoat(course), input = { tiller: 0, sheet: 0.4 };
+  for (let i = 0; i < seconds * 60; i++) { const t = i / 60; use(b, input, t); step(b, course, input, 1 / 60); b.tiller = input.tiller; }
+  return { b, course };
+};
+const CONTROLS: Record<string, { lesson: string; use: (b: any, input: any, t: number) => void }> = {
+  sheet: { lesson: "trim", use: (_b, input) => { input.sheet = 0.9; } },
+  tiller: { lesson: "trim", use: (_b, input, t) => { input.tiller = t > 5.5 ? 0.8 : 0; } },
+  reef: { lesson: "reef", use: (b) => { b.reef = true; } },
+  // Left cleated, the jib stays where it was while the main goes out.
+  jib: { lesson: "hove", use: (b, input, t) => { if (!t) holdJib(b, true); if (t > 1) input.sheet = 0.9; } },
+};
+
+test("every control changes the boat you see", () => {
+  for (const [name, c] of Object.entries(CONTROLS)) {
+    const without = name === "jib" ? (b: any, input: any, t: number) => { if (t > 1) input.sheet = 0.9; } : () => {};
+    const a = sail(c.lesson, without), z = sail(c.lesson, c.use);
+    assert.notEqual(in3d(a.b), in3d(z.b), `${name}: nothing changes in 3D`);
+    assert.notEqual(above(a.b, a.course), above(z.b, z.course), `${name}: nothing changes on the chart`);
+  }
+  // A lesson can't offer a control that this test doesn't know. Calling the tack is a word to the crew, not a change to the boat.
+  for (const l of LESSONS as any[]) for (const s of l.shows) assert.ok(s === "call" || s in CONTROLS, `${l.key} offers “${s}”: add it to CONTROLS`);
+});
+
+test("a reef takes the sail down bit by bit", () => {
+  const course = lesson("reef"), b: any = newBoat(course), top = () => { const v = sailsFor(rigOf({ ...b, luff: 0, boom: 0 }, 0) as any).verts; let y = 0; for (let i = 0; i < 15 * 21 * 10; i += 10) y = Math.max(y, v[i + 1]); return y; };
+  const full = top(), count = sailsFor(rigOf(b, 0) as any).verts.length;
+  b.reef = true;
+  const heights = [];
+  for (let i = 0; i < 180; i++) { step(b, course, { tiller: 0, sheet: 0.4 }, 1 / 60); if (i % 30 === 29) heights.push(top()); }
+  assert.ok(heights[0] < full && heights[0] > full - 1, "it starts slowly"); assert.ok(heights[1] < heights[0] && heights[3] < heights[2]);
+  assert.ok(heights[5] < full - 1.9, "about a quarter of the sail is gone"); assert.equal(b.reefing, 1);
+  assert.equal(sailsFor(rigOf(b, 0) as any).verts.length, count, "the picture keeps its number of points");
+  assert.ok(KEEP.includes("reefing") && KEEP.includes("jibAt"), "a saved sail comes back with it");
+});

@@ -486,7 +486,7 @@ function demo() {
     course = sea
   }
   stageCourse = course
-  place0(); look(); helm = S.autopilot(); ghost = null; boat.reef = !!course.reefed
+  place0(); look(); helm = S.autopilot(); ghost = null; boat.reef = !!course.reefed; boat.reefing = +boat.reef
   course = keep
 }
 let stageCourse = null
@@ -505,7 +505,7 @@ function start() {
   // Race the best lap somebody else has sailed today, or your own.
   const rivals = (course.lesson || course.real ? [] : ['knut', 'olga', 'both']).filter((n) => Array.isArray(lap(n)?.track)).sort((a, b) => (a === who) - (b === who) || lap(a).ms - lap(b).ms)
   ghost = rivals[0] ? { name: rivals[0] === 'both' ? 'Last lap' : NAMES[rivals[0]], track: lap(rivals[0]).track } : null
-  applyOptions(); showInput(); resetCall(); renderAct(); renderTask()
+  applyOptions(); showInput(); resetCall(); renderAct(); renderTask(); reefSaid = 0
   coached = ''; coachAt = 0; scold = 0
   window.getSelection?.()?.removeAllRanges(); fingers.clear(); held = false; steerTo = 0
   setState('race')
@@ -582,16 +582,25 @@ function callTack() {
 // The second button: a reef, or a jib left cleated for heaving to.
 function renderAct() {
   const jib = shows('jib'), on = jib ? boat.jib === 'held' : boat.reef
-  $('actWord').textContent = jib ? (on ? 'Let the jib go' : 'Leave the jib') : on ? 'Shake out the reef' : 'Reef'
-  $('actWhy').textContent = jib ? (on ? 'Back to normal' : 'Keep it cleated in the tack') : on ? 'Full sail again' : 'Make the mainsail smaller'
+  $('actWord').textContent = jib ? (on ? 'Jib held' : 'Leave the jib') : on ? 'Reefed' : 'Reef'
+  $('actWhy').textContent = jib ? (on ? 'Tap to let it go' : 'Keep it cleated in the tack') : on ? 'Tap for full sail' : 'Make the mainsail smaller'
   $('act').setAttribute('aria-pressed', String(on))
 }
 function act() {
   if (state !== 'race' || !(shows('jib') || shows('reef'))) return
-  if (shows('jib')) { boat.jib = boat.jib === 'held' ? 'free' : 'held'; boat.jibSide = boat.side }
+  if (shows('jib')) S.holdJib(boat)
   else if (boat.drive > 0.45) return flash('Let the sheet out first')
-  else boat.reef = !boat.reef
+  else { boat.reef = !boat.reef; reefSaid = 0; sound.play(boat.reef ? 'reef' : 'hoist') }
   renderAct()
+}
+// Once the reefed sail is full again, say what it did. The numbers are this very moment's, with and without the reef.
+let reefSaid = 0
+function reefWord(dt) {
+  if (!boat.reef || !stageCourse.strong || reefSaid < 0) return
+  reefSaid = boat.reefing === 1 && boat.drive > 0.85 && boat.a < 110 && Math.abs(boat.heel) > 5 ? reefSaid + dt : 0
+  if (reefSaid < 2) return
+  const now = Math.round(Math.abs(boat.heel)), full = Math.round(Math.min(42, now / S.EASED))
+  reefSaid = -1; boat.note = `The reef works: ${now}° of heel instead of ${full}°.${full > 20 ? ' The tiller pulls less too.' : ''}`; scold = boat.t + 6; coached = ''
 }
 // In a race a touch never turns into a click, so buttons answer the finger itself.
 // Mouse, keyboard and screen readers still click.
@@ -959,7 +968,7 @@ function advance(dt) {
 let sheetWas = 0, hauled = 0
 function hear(dt) {
   if (state !== 'race') { sheetWas = input.sheet; hauled = 0; return sound.sail(null) }
-  sound.sail({ wind: S.apparent(boat.wind.speed, boat.twa, boat.v).speed, speed: boat.v, luff: boat.hove ? 0 : boat.luff, chop: stageCourse.sea ? stageCourse.sea.H / 0.6 : 0.2 }, dt)
+  sound.sail({ wind: S.apparent(boat.wind.speed, boat.twa, boat.v).speed, speed: boat.v, luff: boat.hove ? 0 : boat.luff, sail: 1 - S.REEF * 1.6 * (boat.reefing ?? 0), chop: stageCourse.sea ? stageCourse.sea.H / 0.6 : 0.2 }, dt)
   if (shows('sheet')) {
     hauled += sheetWas - input.sheet
     if (hauled > 0.045) { hauled = 0; sound.play('click') } else if (hauled < -0.12) { hauled = 0; sound.play('rope') }
@@ -1002,7 +1011,7 @@ function frame(now) {
   if ((!seen && state === 'menu') || (!race && (idle || document.querySelector('dialog[open]')))) return
   const dt = Math.min(0.25, ms / 1000)
   if (state !== 'paused' && state !== 'done' && !(calm && state === 'menu' && shown > 2)) advance(dt)
-  hear(dt)
+  hear(dt); if (race) reefWord(dt)
   shown++
   const tall = stage.clientHeight, wide = stage.clientWidth
   // Ease towards the free water the layout leaves, so a tip that comes or goes doesn't make the chart jump.

@@ -47,6 +47,10 @@ Every panel uses the one glass style: `--glass`, a 1 px `--edge` line and the sa
 - A lesson never runs on an empty view. `deck.blank()` looks at what was really drawn, and the game goes to the chart and says why.
 - Look at a before and an after at a phone's real size (`tools/3d-picture.mjs`) before a 3D change goes out.
 
+## Every control shows
+
+If a control changes the boat, the picture changes with it: in 3D (`rigOf` in `deck.js`, drawn by `sailsFor` in `nalu/sails.js`), on the chart (`boatShape` in `chart.js`), in the control's own words, and in the sound where the real thing makes one. A reef lowers the mainsail over a few seconds, with the cloth gathered on the boom. A jib that stays cleated keeps its angle while the main goes out. `test/drawn.test.ts` uses each control and fails when either picture stays the same, or when a lesson offers a control the test doesn't know.
+
 ## The check
 `game/layout-check.js` steps through every sailing state and every sheet, closed and with everything open, using the longest texts, and measures the real boxes. It fails when panels overlap, edges don't line up, something leaves the screen, text is cut off or a button is under 44 px. With `?check` on the address it also opens the lesson book and every small game, and reads the rope's colors back from the canvas.
 

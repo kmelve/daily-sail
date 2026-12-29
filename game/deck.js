@@ -1,6 +1,6 @@
 // The view from behind the boat, on nalu.js water. Loaded only when asked for,
 // and dropped again if the device can't keep up.
-import { clamp, norm, PACE } from './sim.js'
+import { clamp, norm, PACE, jibAngle, jibAback } from './sim.js'
 const rad = Math.PI / 180, KN = 0.514444
 
 // The sea in nalu's own terms. It takes the steepness of a band of waves, not their height, and
@@ -16,6 +16,11 @@ export function seaScene(sea, kn) {
     whitecaps: sea.caps, capSize: short / 4, capWay: [0, -L / sea.T],
   }
 }
+// What the sails and the tiller look like, from what the boat is doing. Whatever a control changes has to show here (test/drawn.test.ts).
+export const rigOf = (b, time) => ({
+  boom: b.boom, side: b.side, luff: b.luff, reef: b.reefing ?? 0, tiller: b.tiller ?? 0, time,
+  jib: jibAngle(b), backed: jibAback(b), collapsed: b.jib === 'held' ? 0 : clamp((b.a - 160) / 12, 0, 1),
+})
 // A clear afternoon on the Bay: brighter and warmer than the footage nalu's boat scene was matched to,
 // with the green-blue of the Bay's water and the small wake of a sailboat at five knots.
 const SKY = { exposure: -4.2, colour: 1, warmth: -0.1, lowCover: 0.55, haze: 0.1, sunAzimuth: -20, sunElevation: 48 }
@@ -120,7 +125,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {} }
       if (insetLeft) scene.camera.yaw -= Math.atan(270 * insetLeft / h / scene.focal)   // the menu stands on the left, so the boat goes right
       if (this.helm) fromHelm(b, aspect, dt)
       scene.heel = b.heel ?? 0
-      scene.rig = { boom: b.boom, side: b.side, luff: b.luff, backed: !!b.backed, collapsed: clamp((b.a - 160) / 12, 0, 1), time: clock }
+      scene.rig = rigOf(b, clock)
       scene.marks = course.marks.map((m, i) => ({ x: m.x, z: m.z, lit: i === b.next })).filter((m, i) => i >= b.next)
       scene.others = (b.others ?? []).map((o) => ({ ...o, side: norm(-o.h) >= 0 ? -1 : 1 }))
       const height = Math.max(2, Math.round(share * sharp())), width = Math.max(2, Math.round(height * aspect))
