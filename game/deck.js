@@ -2,6 +2,7 @@
 // and dropped again if the device can't keep up.
 import { clamp, norm, PACE, jibAngle, jibAback } from './sim.js'
 import { createLamps } from './lamps.js'
+import { berthOf } from './dock.js'
 const rad = Math.PI / 180, KN = 0.514444
 
 // The sea in nalu's own terms. It takes the steepness of a band of waves, not their height, and
@@ -19,7 +20,7 @@ export function seaScene(sea, kn) {
 }
 // What the sails and the tiller look like, from what the boat is doing. Whatever a control changes has to show here (test/drawn.test.ts).
 export const rigOf = (b, time) => ({
-  boom: b.boom, side: b.side, luff: b.luff, reef: b.reefing ?? 0, tiller: b.tiller ?? 0, time,
+  boom: b.boom, side: b.side, luff: b.luff, furled: b.furled ?? 0, reef: b.reefing ?? 0, tiller: b.tiller ?? 0, time,
   jibLuff: b.two ? b.jibLuff : b.luff, jib: jibAngle(b), backed: jibAback(b), collapsed: b.jib === 'held' ? 0 : clamp((b.a - 160) / 12, 0, 1),
 })
 // A clear afternoon on the Bay: brighter and warmer than the footage nalu's boat scene was matched to,
@@ -67,7 +68,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {} }
     Object.assign(scene.sim, { place: 'here', day, exposure: noon.exposure - 0.7 * clamp((9 - Math.abs(sky.height - 2)) / 9, 0, 1), hour: at.getUTCHours() + at.getUTCMinutes() / 60, north: sky.north + scene.simHeading, sunElevation: sky.height, sunAzimuth: sky.bearing + scene.simHeading })
   }
   const lamps = createLamps()
-  let shoreOf = null, seaOf = null, trail = [], yaw = null
+  let shoreOf = null, seaOf = null, trail = [], yaw = null, close = 0
   // How many lines to draw. Measured before the first sail, then watched while you sail.
   // full stands in for the canvas's own size while measuring, because the picture ashore is smaller.
   let full = null
@@ -121,10 +122,11 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {} }
 
   return {
     helm: false, whole: false,
-    restart() { trail = []; yaw = null },
+    restart() { trail = []; yaw = null; close = 0 },
     draw({ boat: b, course, clock, dt, insetTop = 0, insetBottom = 0, insetLeft = 0 }) {
       scene.aboard = this.helm
-      if (shoreOf !== course.spot) { shoreOf = course.spot; scene.land = shoreOf ? landMesh(shoreOf, course.green) : null }
+      const slot = berthOf(course), shore = slot ? course.marks : course.spot
+      if (shoreOf !== shore) { shoreOf = shore; scene.land = course.spot ? landMesh(course.spot, course.green, slot) : null }
       if (skyOf !== (course.sky ?? null)) light(course.sky ?? null)
       if (seaOf !== course) {
         seaOf = course
@@ -138,7 +140,10 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {} }
       const [wide, tall] = size(), aspect = wide / Math.max(1, tall)
       yaw = yaw === null ? b.h : norm(yaw + norm(b.h - yaw) * Math.min(1, dt * 1.6))
       const back = aspect < 1 ? 22 : 19, a = yaw * rad
-      scene.camera = { pos: [b.x - Math.sin(a) * back, b.z - Math.cos(a) * back], yaw: a, height: aspect < 1 ? 8.2 : 7, pitch: aspect < 1 ? -0.16 : -0.09 }
+      // Coming alongside you look down on the boat and the dock from higher up, so the gap between them is what you see.
+      const near = course.berth && b.next === course.marks.length - 1 ? clamp((48 - Math.hypot(course.berth.x - b.x, course.berth.z - b.z)) / 28, 0, 1) : 0
+      close += (near - close) * Math.min(1, dt * 1.1); const k = close * close * (3 - 2 * close), mix = (p, q) => p + (q - p) * k, behind = mix(back, 13), above = mix(aspect < 1 ? 8.2 : 7, 17)
+      scene.camera = { pos: [b.x - Math.sin(a) * behind, b.z - Math.cos(a) * behind], yaw: a, height: above, pitch: mix(aspect < 1 ? -0.16 : -0.09, -0.82) }
       scene.focal = focal * clamp(aspect * 0.95, 0.72, 0.92)
       // The boat goes in the middle of the water you can see, and shrinks to fit it.
       const h = Math.max(1, tall), free = clamp((h - insetTop - insetBottom) / h, 0.2, 1)
@@ -149,7 +154,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {} }
       if (this.helm) fromHelm(b, aspect, dt)
       scene.heel = b.heel ?? 0
       scene.rig = rigOf(b, clock)
-      scene.marks = course.marks.map((m, i) => ({ x: m.show?.[0] ?? m.x, z: m.show?.[1] ?? m.z, lit: i === b.next, off: m.show === false })).filter((m, i) => i >= b.next && !m.off)
+      scene.marks = course.marks.map((m, i) => ({ x: m.show?.[0] ?? m.x, z: m.show?.[1] ?? m.z, lit: i === b.next, off: m.show === false || Array.isArray(m.show) })).filter((m, i) => i >= b.next && !m.off)
       scene.others = (b.others ?? []).map((o) => ({ ...o, side: norm(-o.h) >= 0 ? -1 : 1 }))
       lamps(scene, b, course, fps === 30 && (falls > 0 || share < 0.45))
       const height = Math.max(2, Math.round(share * sharp())), width = Math.max(2, Math.round(height * aspect))
