@@ -80,7 +80,7 @@ function wayOut(g) {
       const f = way.map((k) => far[k]), step = CELL * 1.15, basin = Math.max(0, f.findIndex((v) => v >= 38)); let gate = -1
       // Narrow, or clearly narrower than the water on both sides of it, as between two breakwaters around a wide basin.
       const most = Math.min(way.length - 12, basin + Math.round(800 / step)), wide = [0]; for (let j = 1; j < way.length; j++) wide.push(Math.max(wide[j - 1], f[j]))
-      for (let j = basin, k; j < most; j++) { for (k = j; k < way.length && f[k] < f[j] * 1.35; k++); if ((f[j] < 58 || f[j] < 140 && wide[j] > f[j] * 1.35 && k < way.length) && (gate < 0 || f[j] < f[gate])) gate = j }
+      for (let j = basin, k; j < most; j++) { for (k = j; k < way.length && f[k] < f[j] * 1.35; k++); if ((f[j] < 58 || f[j] < 140 && wide[j] > f[j] * 1.15 && k < way.length) && (gate < 0 || f[j] < f[gate])) gate = j }
       let best = -1; const from = gate < 0 ? Math.round(260 / step) : gate + Math.round(150 / step), to = Math.min(way.length, from + Math.round(260 / step))
       for (let j = from; j < to; j++) { if (f[j] >= 75) { best = j; break } if (best < 0 || f[j] > f[best]) best = j }
       if (best < 0) best = f.indexOf(Math.max(...f))

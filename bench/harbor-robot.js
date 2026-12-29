@@ -9,8 +9,8 @@ export function robot(course, S) {
     const far = (x, z) => { const g = course.port.grid, k = g.cell(...course.spot.back(x, z)); return k < 0 ? 200 : g.far[k] }
     // The spot lies a little out from the dock, on the side the boat will be.
     const out = { x: berth.x - course.marks[last].show[0], z: berth.z - course.marks[last].show[1] }, long = Math.hypot(out.x, out.z) || 1; spot.x += out.x / long * 9; spot.z += out.z / long * 9
-    const d = Math.hypot(m.x - b.x, m.z - b.z); let goal, tiller
-    if (up && !b.beside && (back ? Math.hypot(spot.x - b.x, spot.z - b.z) > 9 : b.v < 0.1 || d > 45 || (b.x - berth.x) * Math.sin(berth.h * rad) + (b.z - berth.z) * Math.cos(berth.h * rad) > 7)) back = true; else if (up) back = false
+    const d = Math.hypot(m.x - b.x, m.z - b.z); let goal, tiller; const there = b.beside && d < 12
+    if (up && !there && (back ? Math.hypot(spot.x - b.x, spot.z - b.z) > 9 : b.v < 0.1 || d > 45 || (b.x - berth.x) * Math.sin(berth.h * rad) + (b.z - berth.z) * Math.cos(berth.h * rad) > 7)) back = true; else if (up) back = false
     const slow = up || b.next === last - 1, most = slow ? (d < 40 ? 3 : 4) : 4.6
     if (!up || back) {
       const o = auto(b, { ...course, marks: { [b.next]: back ? spot : m } }, dt); tiller = o.tiller; goal = b.v > (back ? 2.8 : most) ? 1 : o.sheet
@@ -23,9 +23,9 @@ export function robot(course, S) {
         tiller = clamp(-norm(side * 50 - b.h) / 14, -1, 1) * (b.v < 0 ? -1 : 1); goal = Math.abs(b.h) < 30 ? 0 : b.v > most ? 1 : S.sheetFor(S.idealBoom(b.a))
       } else side = 0
     } else {
-      const want = b.beside || d < 7 ? berth.h : Math.atan2(berth.x - b.x, berth.z - b.z) / rad
-      tiller = clamp(-norm(want - b.h) / 16, -1, 1) * (b.v < 0 ? -1 : 1); goal = b.beside || b.v > 1.5 || b.a < 40 ? 1 : S.sheetFor(S.idealBoom(b.a))
-      if (!b.beside && b.v < 0.9 && b.a < 40) tiller = clamp(tiller + 0.9 * Math.sin(b.t * 7), -1, 1)
+      const want = there || d < 7 ? berth.h : Math.atan2(berth.x - b.x, berth.z - b.z) / rad
+      tiller = clamp(-norm(want - b.h) / 16, -1, 1) * (b.v < 0 ? -1 : 1); goal = there || b.v > 1.5 || b.a < 40 ? 1 : S.sheetFor(S.idealBoom(b.a))
+      if (!there && b.v < 0.9 && b.a < 40) tiller = clamp(tiller + 0.9 * Math.sin(b.t * 7), -1, 1)
     }
     sheet += clamp(goal - sheet, -0.6 * dt, 0.6 * dt); return { tiller, sheet }
   }
