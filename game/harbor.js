@@ -73,8 +73,17 @@ function wayOut(g) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, d = Math.hypot(X(i), X(j)); if (far[k] >= TIGHT + 3 && d < 700) near.push([d, k]) }
   near.sort((a, b) => a[0] - b[0])
   for (let t = 0, i = 0; t < 6 && i < near.length; t++) {
-    let last = null
-    for (const need of [130, 95, 60]) { const r = reach(g, near[i][1], (k) => far[k] >= need); last = r; if (r.end >= 0) return { at: r.end, room: far[r.end] } }
+    // Out to the edge of the map. The entrance is the narrowest place after the basin, and you start a little beyond it.
+    const rim = (n - 1) / 2 - 8, last = reach(g, near[i][1], (k) => far[k] >= 20 && Math.max(Math.abs(k % n - (n - 1) / 2), Math.abs(Math.floor(k / n) - (n - 1) / 2)) >= rim)
+    if (last.end >= 0) {
+      const way = []; for (let k = last.end; k >= 0; k = last.back[k]) way.push(k); way.reverse()
+      const f = way.map((k) => far[k]), step = CELL * 1.15, basin = Math.max(0, f.findIndex((v) => v >= 38)); let gate = -1
+      for (let j = basin; j < way.length - 12; j++) if (f[j] < 58 && (gate < 0 || f[j] < f[gate])) gate = j
+      let best = -1; const from = gate < 0 ? Math.round(260 / step) : gate + Math.round(150 / step), to = Math.min(way.length, from + Math.round(260 / step))
+      for (let j = from; j < to; j++) { if (f[j] >= 75) { best = j; break } if (best < 0 || f[j] > f[best]) best = j }
+      if (best < 0) best = f.indexOf(Math.max(...f))
+      if (f[best] >= 24) return { at: way[best], room: f[best] }
+    }
     // Shut in. Try water that this one didn't reach.
     for (const [, k] of near) if (last.cost[k] < Infinity) tried.add(k)
     while (i < near.length && tried.has(near[i][1])) i++
@@ -120,7 +129,7 @@ function marksOf({ grid: g }, path) {
 export function makeHarbor(h, date, there, port) {
   const course = makeReal(h, date, there), berth = findBerth(port, h.from); if (!berth) return null
   const spot = worldSpot(port, h.from), t = spot.turn, flat = (p) => { const [x, z] = t(p); return { x, z } }, set = setOf(course.water, h.from), g = port.grid
-  spot.name = port.name; spot.port = port; spot.walls = [...port.walls.map((w) => ({ kind: w.kind, half: w.half, line: w.line.map(t) })), ...port.lights.map(([color, e, n]) => ({ kind: 'light', color, line: [t([e / 2, n / 2])] }))].filter((w) => w.kind === 'light' || w.line.length > 1)
+  spot.name = `in ${port.name}`; spot.port = port; spot.walls = [...port.walls.map((w) => ({ kind: w.kind, half: w.half, line: w.line.map(t) })), ...port.lights.map(([color, e, n]) => ({ kind: 'light', color, line: [t([e / 2, n / 2])] }))].filter((w) => w.kind === 'light' || w.line.length > 1)
   const way = marksOf(port, berth.path), marks = way.map(([e, n, f]) => ({ ...flat([e, n]), r: clamp(f - 2, 7, 17) })), narrow = way.reduce((b, p, i) => p[2] < (way[b]?.[2] ?? 40) ? i : b, -1)
   marks.at(-1).r = Math.min(marks.at(-1).r, 6.5)
   const end = flat([berth.x, berth.z]), first = marks[0], bearing = Math.atan2(first.x, first.z) / rad

@@ -682,7 +682,7 @@ $('whereNear').onclick = () => {
 
 /* Harbors, from OpenStreetMap. The phone keeps the last few, so they work without a signal, and works out the way in by itself. */
 const havenKey = (h) => `${h.lat},${h.lon}`, havens = () => { const l = store.get('havens', []); return Array.isArray(l) ? l.filter((h) => h && num(h.lat) && num(h.lon) && typeof h.name === 'string' && cleanHarbor(h.data)) : [] }
-const farTo = (h) => { const o = there ?? TRADEWINDS, m = Math.hypot((h.lat - o.lat) * 111195, (h.lon - o.lon) * 111195 * Math.cos(o.lat * Math.PI / 180)); return metric() ? (m < 950 ? `${Math.max(1, Math.round(m / 100))}00 meters away` : `${(m / 1000).toFixed(m < 9500 ? 1 : 0)} km away`) : m < 400 ? 'Right here' : `${(m / 1609).toFixed(m < 15000 ? 1 : 0)} miles away` }
+const farOf = (h) => { const o = there ?? TRADEWINDS; return Math.hypot((h.lat - o.lat) * 111195, (h.lon - o.lon) * 111195 * Math.cos(o.lat * Math.PI / 180)) }, farTo = (h) => { const m = farOf(h); return metric() ? (m < 950 ? `${Math.max(1, Math.round(m / 100))}00 meters away` : `${(m / 1000).toFixed(m < 9500 ? 1 : 0)} km away`) : m < 400 ? 'Right here' : `${(m / 1609).toFixed(m < 15000 ? 1 : 0)} miles away` }
 const havenRow = (h) => { const b = el('button', { type: 'button' }, el('strong', { textContent: h.name }), el('small', { textContent: farTo(h) })); b.onclick = () => pickHaven(h); return b }
 let havenList = { key: '', list: [] }
 async function openHavens() {
@@ -692,7 +692,7 @@ async function openHavens() {
   if (havenList.key === key) return show(havenList.list)
   show(kept); $('havenSay').textContent = 'Looking for harbors…'
   try {
-    const list = (await app.harbors(lat, lon)).filter((h) => num(h?.lat) && num(h?.lon) && typeof h.name === 'string').map((h) => ({ name: h.name.slice(0, 48), lat: h.lat, lon: h.lon })); havenList = { key, list }; if (mine !== seeking) return
+    const list = (await app.harbors(lat, lon)).filter((h) => num(h?.lat) && num(h?.lon) && typeof h.name === 'string').map((h) => ({ name: h.name.slice(0, 48), lat: h.lat, lon: h.lon })).sort((a, b) => farOf(a) - farOf(b)).slice(0, 12); havenList = { key, list }; if (mine !== seeking) return
     show(list); $('havenSay').textContent = list.length ? '' : 'The map has no harbor with a name near here. Try another place.'
   } catch (e) { if (mine === seeking) $('havenSay').textContent = kept.length ? 'The map didn’t answer, so these are the harbors on this phone.' : navigator.onLine === false || e?.code === 'offline' ? 'You need a signal the first time you sail into a harbor.' : 'The map didn’t answer. Try again in a minute.' }
 }

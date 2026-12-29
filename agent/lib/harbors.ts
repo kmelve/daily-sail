@@ -20,7 +20,7 @@ export function namesFrom(answer: any, at: { lat: number; lon: number }): Named[
   const kx = DEG * Math.cos(at.lat * rad), list: (Named & { far: number })[] = [];
   for (const e of Array.isArray(answer?.elements) ? answer.elements : []) {
     const t = e?.tags ?? {}, b = e?.bounds, lat = b ? (b.minlat + b.maxlat) / 2 : num(e?.center?.lat) ?? num(e?.lat), lon = b ? (b.minlon + b.maxlon) / 2 : num(e?.center?.lon) ?? num(e?.lon), name = String(t["name:en"] ?? t.name ?? "").trim().slice(0, 48);
-    if (!name || num(lat) === null || num(lon) === null || t.access === "private" && !t["name"]) continue;
+    if (!name || num(lat) === null || num(lon) === null || /^(basin|guest dock|dock|marina|harbou?r|puerto|port)( \w{1,2})?$/i.test(name)) continue;
     const wide = b ? Math.round(Math.hypot((b.maxlat - b.minlat) * DEG, (b.maxlon - b.minlon) * kx)) : 0, old = list.find((o) => o.name === name);
     const one = { name, lat: Math.round(lat! * 1000) / 1000, lon: Math.round(lon! * 1000) / 1000, wide, far: Math.hypot((lat! - at.lat) * DEG, (lon! - at.lon) * kx) };
     if (old) { if (one.wide > old.wide) Object.assign(old, one); } else list.push(one);

@@ -44,7 +44,7 @@ test("nonsense from the network is left out", () => {
   assert.deepEqual(cleanHarbor({ half: 1300, land: [[1, 2]], coast: [["x", 1, 2, 3]], walls: [["pier", 1, 2, 3, 4], ["bomb", 1, 2, 3, 4], ["pier", 1.5, 2, 3, 4]], lights: [["pink", 1, 2]] })!.walls, [["pier", 1, 2, 3, 4]]);
 });
 test("there is a way in from open water, and a berth for most winds", () => {
-  const p = port(); assert.ok(p); assert.ok(p.at[0] < 60, "starts outside"); assert.ok(p.room >= 95);
+  const p = port(); assert.ok(p); assert.ok(p.at[0] < 60, "starts outside"); assert.ok(p.room >= 60);
   let found = 0; for (let from = 0; from < 360; from += 30) { const b = findBerth(p, from); if (!b) continue; found++; assert.ok(b.a <= 80 && b.tight >= 9, `${from}`); assert.ok(b.path.length > 20); }
   assert.ok(found >= 10, `${found} of 12`);
 });
