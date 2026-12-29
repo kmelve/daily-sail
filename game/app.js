@@ -466,7 +466,7 @@ function renderFar() {
   $('lengths').hidden = !!course.port; if (course.port) return
   for (const r of $('lengths').querySelectorAll('input')) r.checked = r.value === lengthOf(options.far).key
   const miles = milesOf(course), least = Math.max(1, Math.round(par / 60))
-  $('farSay').textContent = `${course.marks.length} marks, ${miles.toFixed(1)} nautical ${miles.toFixed(1) === '1.0' ? 'mile' : 'miles'}${par ? `, about ${least} ${least === 1 ? 'minute' : 'minutes'}` : ''}.${course.short ? ' There’s no room for a longer one here in this wind.' : ''}`
+  $('farSay').textContent = `${course.marks.length} marks, ${miles.toFixed(1)} nautical ${miles.toFixed(1) === '1.0' ? 'mile' : 'miles'}${par ? `, ${least} min` : ''}.${course.short ? ' There’s no room for a longer one here in this wind.' : ''}`
 }
 for (const r of $('lengths').querySelectorAll('input')) r.onchange = () => { options.far = r.value; store.set('options', options); setCourse(); renderReal(); renderScene() }
 function renderReal() {
