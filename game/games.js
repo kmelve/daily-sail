@@ -4,6 +4,7 @@ import { KNOTS, build, drawKnot } from './knots.js'
 import { SETS, centerOf, drawBoat, glow, tapped } from './parts.js'
 import { MEETINGS, meet, givesWay, tackOf } from './rules.js'
 import { QUIZ } from './quiz.js'
+import { short } from './again.js'
 
 export const GAMES = [
   { key: 'tie', name: 'Tie a knot', line: 'Drag the end of the rope, then do it from memory.' },
@@ -13,6 +14,16 @@ export const GAMES = [
   { key: 'quiz', name: 'Quick quiz', line: 'Six questions from the whole course.' },
 ]
 export const TIES = ['eight', 'bowline', 'cleat', 'round', 'clove', 'square']
+/** A question by the name the log knows it by, such as "quiz:1ab2c", or null when there's no such question any more. */
+export function question(id) {
+  const [game, key, how] = id.split(':')
+  if (game === 'quiz') { const item = QUIZ.find((q) => short(q[0]) === key); return item ? { game, item } : null }
+  if (game === 'parts') { const set = SETS.find((s) => key in s.parts); return set ? { game, item: { set, key, name: how === 'name' } } : null }
+  if (game === 'rules') return [...MEETINGS, 'tacks', 'same'].includes(key) ? { game, item: { kind: key, n: 0 } } : null
+  if (game === 'spot') { const [what, knot] = key.split('-'); return key === 'pair' ? { game, item: { pair: true } } : ['see', 'need'].includes(what) && KNOTS[knot] ? { game, item: { [what]: knot } } : null }
+  return null
+}
+const nameOf = (game, item) => game === 'quiz' ? 'quiz:' + short(item[0]) : game === 'parts' ? `parts:${item.key}${item.name ? ':name' : ''}` : game === 'rules' ? 'rules:' + item.kind : 'spot:' + (item.pair ? 'pair' : item.see ? 'see-' + item.see : 'need-' + item.need)
 const dayNumber = (date) => Math.round(Date.parse(date + 'T00:00Z') / 864e5)
 export const gameOfDay = (date) => GAMES[dayNumber(date) % GAMES.length]
 export const knotOfDay = (date) => TIES[Math.floor(dayNumber(date) / GAMES.length) % TIES.length]
@@ -25,7 +36,7 @@ const button = (text, onclick, cls = '') => { const b = el('button', { type: 'bu
 // api: { today, who, played, rival, save, seeded, load, store }
 export function createGames(api) {
   const box = $('play'), title = $('playTitle'), count = $('playCount'), ask = $('playAsk'), art = $('playArt'), say = $('playSay'), keys = $('playKeys')
-  let game, order, at, right, missed, began, round = {}, stop = () => {}, waiting = false, quick = false, best = ''
+  let game, mix = null, order, at, right, missed, began, round = {}, stop = () => {}, waiting = false, quick = false, best = ''
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   const shuffle = (list, random) => list.map((v) => [random(), v]).sort((a, b) => a[0] - b[0]).map((v) => v[1])
   const skills = () => api.load('skills', {})
@@ -42,7 +53,7 @@ export function createGames(api) {
 
   function open(key, option, only) {
     stop(); stop = () => {}
-    game = key
+    game = key; mix = null
     if (!box.open) { box.showModal(); box.focus({ preventScroll: true }) }   // not on Close, or Enter would shut it
     title.textContent = GAMES.find((g) => g.key === key).name
     at = right = 0; missed = []; began = performance.now(); waiting = false
@@ -61,17 +72,24 @@ export function createGames(api) {
     if (only) order = [only]
     show()
   }
+  // What you missed on earlier days, from all the games at once. Seven at most, and the rest waits for the next round.
+  function again(ids) {
+    const list = ids.map(question).filter(Boolean).slice(0, 7); if (!list.length) return
+    open('quiz', null, list[0].item); mix = order = list; game = list[0].game
+    title.textContent = 'One more time'; show()
+  }
   function clear() { stop(); stop = () => {}; art.replaceChildren(); keys.replaceChildren(); say.textContent = ''; say.className = ''; ask.textContent = ''; best = '' }
   function show() {
     clear(); waiting = true
     count.textContent = `${at + 1} of ${order.length}`
-    ;({ parts, spot, rules, quiz })[game](order[at])
+    if (mix) game = mix[at].game
+    ;({ parts, spot, rules, quiz })[game](mix ? mix[at].item : order[at])
     box.scrollTop = 0
   }
   function answer(ok, item, text, label) {
     if (!waiting) return
     waiting = false; delete art.firstElementChild?.dataset.press
-    learn(item, ok)
+    learn(item, ok); api.note?.(nameOf(game, mix ? mix[at].item : order[at]), ok, !!mix)
     if (ok) right++; else missed.push(label)
     api.hear?.(ok ? 'right' : 'wrong')
     // In words too, for whoever can't see the colors or listens to the screen.
@@ -94,18 +112,19 @@ export function createGames(api) {
     keys.append(row)
   }
 
-  function finish(score, of, extra = '', again = null) {
+  function finish(score, of, extra = '', after = null) {
+    const was = mix; if (mix) { game = 'again'; mix = null }
     clear(); round[game] = (round[game] ?? 0) + 1
     const ms = Math.round(performance.now() - began), mate = api.rival(game)
     count.textContent = ''
     ask.textContent = score === of ? 'All of them' : `${score} of ${of}`
     const got = api.save(game, score, of, ms), lines = [got > 0 ? `+${got} points.` : '', extra]
-    if (missed.length) lines.push(`Worth another look: ${[...new Set(missed)].join(', ')}`.replace(/([^?”])$/, '$1.'))
+    if (missed.length) lines.push(`${api.who() ? 'These come back tomorrow' : 'Worth another look'}: ${[...new Set(missed)].join(', ')}`.replace(/([^?”])$/, '$1.'))
     if (mate) lines.push(game === 'tie' ? `${mate.name} has tied one today too.` : `${mate.name} got ${mate.score} of ${mate.of} today.`)
     lines.push(api.who() ? 'It’s in the log for today.' : 'Say whose phone this is at the top of the page, and it counts for the day.')
     art.append(el('div', { className: 'sum' }, ...lines.filter(Boolean).map((text) => el('p', { textContent: text }))))
-    const rest = el('div', { className: 'row' }, button('Another game', chooseGame), button('Done', () => box.close()))
-    const main = again ?? button('Play again', () => open(game), 'main')
+    const rest = el('div', { className: 'row' }, button('Another game', chooseGame), ...(was && !api.left?.().length ? [] : [button('Done', () => box.close())]))
+    const more = was ? api.left?.() ?? [] : [], main = after ?? (was ? more.length ? button(`${more.length} more`, () => again(more), 'main') : button('Done', () => box.close(), 'main') : button('Play again', () => open(game), 'main'))
     keys.append(main, rest); main.focus({ preventScroll: true })
   }
   function chooseGame() {
@@ -317,26 +336,26 @@ export function createGames(api) {
     }
     const label = (key, i) => key === 'parts' ? `${i.key}${i.name ? ' to name' : ''}` : key === 'spot' ? i.see ?? i.need ?? 'pair' : key === 'rules' ? i.kind + i.n : i[0]
     return {
-      open: (key) => open(key), tie: (key, memory) => { open('tie', key); tie(key, memory) },
-      games: () => Object.entries(items).flatMap(([key, list]) => list.map((item) => ({ key, item, name: label(key, item), go: () => open(key, null, item) }))),
+      open: (key) => open(key), again, tie: (key, memory) => { open('tie', key); tie(key, memory) },
+      games: () => Object.entries(items).flatMap(([key, list]) => list.map((item) => ({ key, item, id: nameOf(key, item), name: label(key, item), go: () => open(key, null, item) }))),
       // Presses a wrong answer, or the right one. False when there is nothing to answer.
       answer(item, wrong) {
         if (!waiting) return false
         const list = [...art.querySelectorAll('.pictures button'), ...keys.querySelectorAll('.choices button')]
         if (!list.length) { // a part to tap on the drawing: tap other parts until it says where, or tap the part itself
-          const { set, key } = order[at], svg = art.querySelector('svg'), r = svg.getBoundingClientRect(), k = Math.min(r.width / 400, r.height / 500)
+          const { set, key } = mix ? mix[at].item : order[at], svg = art.querySelector('svg'), r = svg.getBoundingClientRect(), k = Math.min(r.width / 400, r.height / 500)
           for (let turn = 0; turn < 2 && waiting; turn++) search: for (let y = 6; y < 500; y += 7) for (let x = 6; x < 400; x += 7) {
             const hit = tapped(set.parts, key, x, y); if (!hit || (hit === key) === wrong) continue
             svg.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: r.left + (r.width - 400 * k) / 2 + x * k, clientY: r.top + (r.height - 500 * k) / 2 + y * k })); break search
           }
           return !waiting
         }
-        const good = order[at], isRight = game === 'quiz' ? '0' : game === 'parts' ? good.key : game === 'spot' ? good.see ?? good.need ?? 'square' : null
+        const good = mix ? mix[at].item : order[at], isRight = game === 'quiz' ? '0' : game === 'parts' ? good.key : game === 'spot' ? good.see ?? good.need ?? 'square' : null
         if (isRight !== null) list.find((b) => (b.dataset.key === isRight) !== wrong).click()
         else list[wrong ? list.length - 1 : 0].click()   // who gives way: any answer shows the same two lines
         return !waiting
       },
     }
   }
-  return { open, tour }
+  return { open, again, tour }
 }
