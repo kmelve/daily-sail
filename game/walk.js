@@ -157,7 +157,8 @@ export async function walk({ only = '', n = Infinity } = {}) {
       for (const say of [undefined, 'Puerto Deportivo de Santa Cruz de la Palma has no way in that’s wide enough to sail, or no dock on the map. Try another one.']) { t.havens(['Marina Bay Yacht Harbor', 'Puerto Deportivo de Santa Cruz de la Palma', 'A'].map((name, i) => ({ name, lat: 37.9 + i / 20, lon: -122.3 })), say); await at('The list of harbors', $('havens')) }
       $('havens').close(); const tips = t.pilot()
       for (const view of ['chart', 'water']) { t.sail('real'); stage.dataset.view = view; for (const [i, tip] of tips.entries()) { $('coach').textContent = tip; await at(`On the way in, ${view}, ${i + 1}`, $('hud')) } }
-      t.docked(); await at('Alongside'); t.state('menu'); t.home()
+      for (const kind of ['again', 'tow']) { t.haven(); t.help(kind); for (const view of ['chart', 'water']) { stage.dataset.view = view; await at(`Help into the harbor, ${kind}, ${view}`, $('hud')); if (!visible($('act'))) bad.add(`Help into the harbor: no button for ${kind}`) } t.state('paused'); await at(`Paused in the harbor, ${kind}`, $('paused')); if ($('landAgain').hidden) bad.add('Paused in the harbor: no help') }
+      t.haven(); t.docked(); await at('Alongside'); t.state('menu'); t.home()
     }
     // Alone, two and a full crew, with the longest names there can be.
     const LONG = ['Bartholomew', 'Wilhelmina', 'Maximilian-Alexa', 'Bo', 'Aleksandra', 'Christopher-Lee', 'Ada', 'Guðmundsdóttir']

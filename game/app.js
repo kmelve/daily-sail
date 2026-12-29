@@ -1561,6 +1561,16 @@ if (walks) {
     trial(robot, kn = 9, only = null) {
       const log = []; return (only === null ? Array.from({ length: 8 }, (_, i) => i * 45) : [only]).map((from) => { const c = makeHarbor({ ...hours()[0], kn, gust: kn, from }, today, there, haven); if (!c) return `${from}: no berth`; c.blocked = (x, z) => blocked(c.spot, x, z); const b = S.newBoat(c), helm = robot(c, S); while (!b.done && b.t < 900) { S.step(b, c, helm(b, 1 / 30), 1 / 30); b.events.length = 0; if (only !== null && b.t > log.length * 10) log.push([b.x, b.z, b.h, b.v * 10, b.a, b.next, b.knocks ?? 0].map(Math.round).join(' ')) } return (only === null ? '' : `${JSON.stringify([c.berth, c.marks, c.start])} ${log.slice(0, 40).join(' | ')} `) + `${from}: ${b.done ? 'in' : `mark ${b.next} of ${c.marks.length - 1}`} ${Math.round(b.t)}s par ${c.berth.par}, bumps ${b.knocks ?? 0}, aground ${b.aground ?? 0}, narrowest ${Math.round(c.berth.tight * 2)} m, dock ${Math.round(c.berth.a)}° off the wind, ${c.marks.length} marks` })
     },
+    /** The same, sailed by a clumsy person who follows the tips and takes help when it's offered. */
+    people(person, kn = 9) {
+      return Array.from({ length: 8 }, (_, i) => i * 45).map((from) => `${from}: ` + [1, 2].map((hand) => {
+        const c = makeHarbor({ ...hours()[0], kn, gust: kn, from }, today, there, haven); if (!c) return 'no berth'; c.blocked = (x, z) => blocked(c.spot, x, z); const b = S.newBoat(c), helm = person(c, S, pilot, hand * 100 + from)
+        while (!b.done && b.t < 1500) { S.step(b, c, helm(b, 1 / 30), 1 / 30); b.events.length = 0; const help = helpFor(b, c); if (help) takeHelp(b, c, help, S) }
+        return `${b.done ? 'docked' : `NOT in, mark ${b.next} of ${c.marks.length - 1}`} ${Math.round(b.t)}s of ${c.berth.par}, ${b.knocks ?? 0} bumps, ${b.tries ?? 0} again, ${b.tows ?? 0} tows`
+      }).join(' | '))
+    },
+    /** The button for help, as it stands there after a miss or outside in a hard wind. */
+    help(kind) { setCourse(); stageCourse = course; place0(); boat.next = kind === 'again' ? course.marks.length - 1 : 0; boat.missed = kind === 'again'; boat.trouble = 2; if (kind === 'again') S.putBoat(boat, { x: course.berth.x + 30, z: course.berth.z }); setState('race'); hud(); return Object.values(SAY) },
     port: () => haven, pilot: () => Object.values(SAY), docked() { setCourse(); stageCourse = course; place0(); boat.t = 252; boat.tacks = 3; boat.knocks = 2; asked = 2; finish() },
     havens(list, say) { if (!$('havens').open) $('havens').showModal(); $('havenOff').hidden = false; $('havenOff').textContent = 'Open water near Santa Cruz de la Sierra del Mar'; $('havenSay').textContent = say ?? ''; $('havenList').replaceChildren(...list.map(havenRow)) },
     where(list) { openWhere(); if (list) $('whereList').replaceChildren(...list.map(placeRow)) }, home() { goHome(); set('real') },

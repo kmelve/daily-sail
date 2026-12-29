@@ -37,6 +37,7 @@ await Promise.all(cases.map(async ([size, steps = '']) => {
       else if (kind === 'trace') { const { robot } = await import('./harbor-robot.js'); say(W.tour.trial(robot, 9, +v)[0]) }   // trace:wind from
       else if (kind === 'map') { const p = W.tour.port(), g = p.grid, m = +v || 6, [sx, sy] = p.at; say(p.widths.join(' ')); for (let j = g.n - 1; j >= 0; j -= 2 * m) say([...Array(Math.floor(g.n / m))].map((_, i) => { const f = g.far[j * g.n + i * m]; return Math.hypot(g.X(i * m) - sx, g.X(j) - sy) < 6 * m ? '@' : f === 0 ? '#' : f < 9 ? '+' : f < 30 ? '.' : ' ' }).join('')) }   // map:cells to a letter
       else if (kind === 'robot') { const { robot } = await import('./harbor-robot.js'); for (const l of W.tour.trial(robot, +v || 9)) say('   ' + l) }
+      else if (kind === 'person') { const { person } = await import('./harbor-person.js'); for (const l of W.tour.people(person, +v || 9)) say('   ' + l) }   // eight winds, two clumsy hands each
       else if (kind === 'game') W.openGame(...v.split(','))
       else if (kind === 'done') { for (const id of ['menu', 'paused', 'done']) D.getElementById(id).hidden = id !== 'done'; D.getElementById('stage').dataset.state = 'done'; for (const [id, t] of [['result', 'You made it round'], ['line', '4:12, against 3:40 to beat.'], ['next', 'Next: trim on every point of sail']]) D.getElementById(id).textContent = t; for (const id of ['next', 'again']) D.getElementById(id).hidden = false }
       else if (kind === 'wait') await wait(+v)
