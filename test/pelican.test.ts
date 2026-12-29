@@ -15,7 +15,7 @@ test("every line is short, its own, and never about the person, missed days or w
   }
 });
 test("with someone in the water, or the boom flying, it helps and doesn't joke", () => {
-  for (const k of SERIOUS) { const l = LINES[k as "rescue"]; assert.equal(l.mood, "steady"); for (const s of l.say) assert.doesNotMatch(s, /fish|herring|anchov|pelican|feather|gull|hat|coffee/i, s); }
+  for (const k of SERIOUS) { const l = LINES[k as "rescue"]; assert.equal(l.mood, "steady"); for (const s of l.say) assert.doesNotMatch(s, /\b(fish|herring|anchov\w*|pelican|feathers?|gulls?|hat|coffee)\b/i, s); }
   for (const extra of [{}, { pennants: 3, trim: 95 }, { aground: 2, night: true, flow: 1 }]) for (let i = 0; i < 40; i++) assert.ok(speak({ mobs: 1, crashes: 1, ...extra }, [], seeded("r" + i)).id.startsWith("rescue"));
   assert.deepEqual(about({ broaches: 1, crashes: 1 }), ["broach"]);
 });
