@@ -597,7 +597,7 @@ function start() {
   if (!who) return
   const now = dayOf(new Date())
   if (now !== today) refreshDay(now)
-  setCourse(); stageCourse = course; repaint(); place0(); helm = null; stick = 0
+  applyOptions(); setCourse(); stageCourse = course; repaint(); place0(); helm = null; stick = 0
   if (shows('both')) input.jib = input.sheet
   allTwo = shows('both'); hold(course.key === 'both' ? 'jib' : 'main')
   // Race the best lap somebody else has sailed today, or your own.
@@ -1249,7 +1249,7 @@ if (walks) {
     wind(kn) { setState('menu'); mode = 'real'; useForecast(C.byHand(kn, 247.5, Date.now())) },
     get asks() { return [...LESSONS.map((l) => l.key), ...daily.map((d) => 'day' + d), 'real'].map((k) => { go(k); return [k, QUESTIONS[course.key].length] }) },
     sail(key) {
-      go(key === 'daily' ? 'day0' : key); setCourse(); stageCourse = course; place0(); if (shows('both')) input.jib = input.sheet; applyOptions(); resetCall(); renderAct(); renderTask(); setState('race'); hud()
+      go(key === 'daily' ? 'day0' : key); applyOptions(); setCourse(); stageCourse = course; place0(); if (shows('both')) input.jib = input.sheet; resetCall(); renderAct(); renderTask(); setState('race'); hud()
       const steps = course.steps ?? []
       return { steps: steps.map((s) => s.say), tips: [...new Set([...steps.flatMap((s) => [...said(s.tip), ...said(s.fail)]), ...(key === 'steer' || key === 'daily' ? said(S.coach) : [])])] }
     },
