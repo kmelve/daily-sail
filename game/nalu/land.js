@@ -2,6 +2,7 @@
 // course. Shapes and heights are rough: enough to steer by, not a survey.
 import { boatMesh } from './boat-mesh.js'
 import { HALF } from '../dock.js'
+import { ground } from './ground.js'
 const { sin, cos, PI, hypot, floor, min } = Math
 const M = 5.425, px = (x, y) => [(x - 600) * M, (420 - y) * M]
 
@@ -70,15 +71,31 @@ export function landMesh(spot, green, berth = null) {
     const [x, z] = w.line[0], hue = w.color === 'red' ? [0.78, 0.12, 0.1, 14] : w.color === 'green' ? [0.08, 0.5, 0.26, 14] : [0.9, 0.9, 0.86, 14]
     tube([x, 1, z], [x, 6.4, z], 0.34, hue, 10); mesh.globe([x, 6.8, z], [0.55, 0.5, 0.55], hue)
   }
+  // Breakwaters: one heap of rocks from end to end, round at the ends and at the corners.
+  for (const w of spot.walls ?? []) if (w.kind === 'rock') {
+    const l = w.line, half = (w.half ?? HALF.rock) * 1.2, round = hypot(l[0][0] - l.at(-1)[0], l[0][1] - l.at(-1)[1]) < 1 && l.length > 3, dots = []
+    for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], long = hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.round(long / 2.4)); for (let k = i > 1 ? 1 : 0; k <= m; k++) dots.push([a[0] + (b[0] - a[0]) * k / m, a[1] + (b[1] - a[1]) * k / m]) }
+    const n = dots.length - 1, seed = (l[0][0] * 0.37 + l[0][1] * 0.21) % 50; let run = 0; const along = dots.map((p, i) => run += i ? hypot(p[0] - dots[i - 1][0], p[1] - dots[i - 1][1]) : 0)
+    const lump = (a, b) => 0.5 * sin(a * 1.9 + 2 * sin(b * 2.3 + seed)) + 0.34 * sin(a * 3.7 - b * 3.1 + seed) + 0.2 * sin(a * 0.45 + seed)
+    surface(n, 8, (u, v) => {
+      const s = min(n - 1e-4, u * n), i = floor(s), k = s - i, at = [0, 1].map((c) => dots[i][c] + (dots[i + 1][c] - dots[i][c]) * k), far = along[i] + (along[i + 1] - along[i]) * k
+      const turnTo = (j) => { const a = dots[Math.max(0, j - 1)], b = dots[min(n, j + 1)], d = hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / d, (b[0] - a[0]) / d] }, p = turnTo(i), q = turnTo(i + 1), side = (v - 0.5) * 2, off = side * half
+      const tip = round ? 1 : min(1, Math.max(0, min(far, run - far)) / half), end = Math.sqrt(1 - (1 - tip) ** 2)
+      return [at[0] + off * end * (p[0] + (q[0] - p[0]) * k), -0.9 + end * (1 - side * side) * 2.9 + 0.55 * lump(far, off) * (1 - side ** 4) * end, at[1] + off * end * (p[1] + (q[1] - p[1]) * k)]
+    }, (u, v) => { const g = 0.82 + 0.3 * Math.abs(sin(u * n * 1.7 + 5 * v + seed)); return stone.map((c, i) => i < 3 ? c * g : c) })
+  }
+  // A wall that goes all the way round something is the edge of it, so the middle is filled in.
+  for (const w of spot.walls ?? []) {
+    const l = w.line; if (w.shore || w.kind === 'light' || w.kind === 'quay' || l.length < 4 || hypot(l[0][0] - l.at(-1)[0], l[0][1] - l.at(-1)[1]) > 1) continue
+    const p = l.slice(0, -1), mid = [0, 1].map((c) => p.reduce((a, q) => a + q[c], 0) / p.length), turns = p.map((a, i) => { const b = p[(i + 1) % p.length]; return Math.sign((a[0] - mid[0]) * (b[1] - mid[1]) - (a[1] - mid[1]) * (b[0] - mid[0])) })
+    if (turns.some((t) => t !== turns[0])) continue
+    const y = w.kind === 'rock' ? 1.7 : w.kind === 'pier' ? 2.08 : 0.48
+    p.forEach((a, i) => { const b = p[(i + 1) % p.length]; mesh.quad([mid[0], y, mid[1]], [mid[0], y, mid[1]], [b[0], y, b[1]], [a[0], y, a[1]], w.kind === 'rock' ? stone : plank) })
+  }
   let budget = 900   // a big marina has hundreds of docks: the nearest ones get their piles
   for (const w of spot.walls ?? []) for (let i = 1; i < w.line.length; i++) {
     const [a, b] = [w.line[i - 1], w.line[i]], half = w.half ?? HALF[w.kind], long = hypot(b[0] - a[0], b[1] - a[1]); if (long < 0.5) continue
-    if (w.kind === 'rock') {
-      const n = Math.max(1, min(60, Math.round(long / 5)))
-      surface(n, 4, (u, v) => { const k = u * n, side = (v - 0.5) * 2, lump = 0.35 * sin(k * 2.7 + 5 * v + i) + 0.25 * sin(k * 5.1 - 9 * v), off = side * half * 1.25
-        return [a[0] + (b[0] - a[0]) * u - off * (b[1] - a[1]) / long, (1 - side * side) * (2.3 + lump) - 0.7, a[1] + (b[1] - a[1]) * u + off * (b[0] - a[0]) / long] }, stone)
-      continue
-    }
+    if (w.kind === 'rock') continue
     const [low, high] = w.kind === 'pontoon' ? [-0.25, 0.5] : w.kind === 'pier' ? [1.7, 2.1] : [-1, 1.8]
     slab(a, b, half, low, high, w.kind === 'quay' ? stone : plank)
     if (w.kind === 'quay') continue
@@ -86,16 +103,10 @@ export function landMesh(spot, green, berth = null) {
     if (w.kind === 'pontoon') along(a, b, 6, (x, z, ux, uz) => { if (budget-- > 0) for (const s of [-1, 1]) tube([x - uz * s * (half - 0.2) - ux * 0.17, 0.6, z + ux * s * (half - 0.2) - uz * 0.17], [x - uz * s * (half - 0.2) + ux * 0.17, 0.6, z + ux * s * (half - 0.2) + uz * 0.17], 0.045, cleat) })
   }
 
-  // Somewhere else: the real shore, as low land. Nobody knows the hills, so there are none.
+  // Somewhere else: the real shore, as low land (ground.js).
   if (spot.world) {
-    const near = []
-    for (const l of spot.shores) {
-      let run = []
-      l.forEach((p, i) => { if ([l[i - 1] ?? p, p, l[i + 1] ?? p].some(([x, z]) => hypot(x, z) < 14000)) run.push(p); else { if (run.length > 1) near.push(run); run = [] } })
-      if (run.length > 1) near.push(run)
-    }
-    const fine = Math.max(2, min(10, floor(5000 / near.reduce((n, l) => n + l.length, 1))))
-    for (const l of near) bank(l, town, 1.5, fine)
+    const port = spot.port, half = (port?.half ?? 0) - 1, end = port && spot.berthAt ? spot.berthAt : [0, 0]
+    ground(mesh, { rings: spot.land, shores: spot.shores, at: end.map((v) => v / 2), reach: 700 + hypot(...end) / 2, low: town, high: grass, walled: port ? (x, z) => { const [e, n] = spot.back(x, z); return Math.max(Math.abs(e), Math.abs(n)) < half } : undefined })
     return mesh
   }
   bank(spot.shore, town)

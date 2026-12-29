@@ -150,10 +150,10 @@ function again({ grid: g }, berth, flat, deep, marks) {
 export function makeHarbor(h, date, there, port) {
   const course = makeReal(h, date, there), berth = findBerth(port, h.from); if (!berth) return null
   const spot = worldSpot(port, h.from), t = spot.turn, flat = (p) => { const [x, z] = t(p); return { x, z } }, set = setOf(course.water, h.from), g = port.grid
-  spot.name = `in ${port.name}`; spot.port = port; spot.walls = [...port.walls.map((w) => ({ kind: w.kind, half: w.half, line: w.line.map(t) })), ...port.lights.map(([color, e, n]) => ({ kind: 'light', color, line: [t([e / 2, n / 2])] }))].filter((w) => w.kind === 'light' || w.line.length > 1)
+  spot.name = `in ${port.name}`; spot.port = port; spot.walls = [...port.walls.map((w) => ({ kind: w.kind, half: w.half, shore: w.shore, line: w.line.map(t) })), ...port.lights.map(([color, e, n]) => ({ kind: 'light', color, line: [t([e / 2, n / 2])] }))].filter((w) => w.kind === 'light' || w.line.length > 1)
   const way = marksOf(port, berth.path), marks = way.map(([e, n, f]) => ({ ...flat([e, n]), r: clamp(f - 2, 7, 17) })), narrow = way.reduce((b, p, i) => p[2] < (way[b]?.[2] ?? 40) ? i : b, -1)
   marks.at(-1).r = Math.min(marks.at(-1).r, 6.5)
-  const end = flat([berth.x, berth.z]), first = marks[0], bearing = Math.atan2(first.x, first.z) / rad
+  const end = flat([berth.x, berth.z]); spot.berthAt = [end.x, end.z]; const first = marks[0], bearing = Math.atan2(first.x, first.z) / rad
   marks.push({ ...end, r: 9, show: t(berth.dock) })
   // How far in from open water a place is. The phone already knows it for every bit of water.
   const deep = (x, z) => { const [e, n] = spot.back(x, z), k = g.cell(e, n); return k < 0 ? -1 : port.from.cost[k] < Infinity ? port.from.cost[k] : -1 }

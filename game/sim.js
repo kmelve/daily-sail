@@ -178,6 +178,12 @@ function sense(b, course, sheet, jib = null) {
   Object.assign(b, { wind, twa, a, limit, ideal, swing, over, drive, pinch, luff: Math.max(slack, pinch) })
 }
 
+// With a line ashore the mainsail comes down and she stands up again. A lap can end before that's done, so the page goes on with it then.
+const moor = (b, dt) => { if (b.lines) b.lowered = clamp((b.lowered ?? 0) + dt / 3.5, 0, 1); else if (b.lowered) b.lowered = 0 }
+export function settle(b, dt) {
+  if (!b.lines && !b.tied?.fast) return
+  moor(b, dt); b.heel += (0 - b.heel) * Math.min(1, dt * 1.8); if (b.lines) b.boom += clamp(b.side * 14 - b.boom, -25 * dt, 25 * dt)
+}
 export function step(b, course, { tiller = 0, sheet = 0.4, jib = null }, dt) {
   if (b.done) return b
   b.t += dt
@@ -273,7 +279,8 @@ export function step(b, course, { tiller = 0, sheet = 0.4, jib = null }, dt) {
       b.lastTurn = b.t
     }
   }
-  const goal = b.side * b.swing, move = 150 * dt
+  moor(b, dt)
+  const goal = b.lowered ? b.side * 14 : b.side * b.swing, move = (b.lowered ? 25 : 150) * dt
   b.boom += clamp(goal - b.boom, -move, move)
   if (b.two) b.jibBoom = (b.jibBoom ?? b.boom) + clamp(b.side * b.jibSwing - (b.jibBoom ?? b.boom), -move, move)
   else b.jibBoom = null
@@ -281,7 +288,7 @@ export function step(b, course, { tiller = 0, sheet = 0.4, jib = null }, dt) {
   // Heel to leeward: most when close-hauled, none on a run.
   const power = b.pinch > 0.6 ? 0 : b.drive + 0.5 * Math.min(1, b.over)
   const press = course.strong ? 0.9 * (b.wind.speed / 11) ** 2 * (b.reef ? EASED : 1) : b.wind.speed / 11
-  const heel = b.side * clamp(19 * power * Math.sin(Math.min(b.a * 1.25, 180) * rad) * press * (b.hove ? 0.2 : 1), 0, course.strong ? 42 : 27)
+  const heel = b.lines || b.tied?.fast ? 0 : b.side * clamp(19 * power * Math.sin(Math.min(b.a * 1.25, 180) * rad) * press * (b.hove ? 0.2 : 1), 0, course.strong ? 42 : 27)
   const flat = b.risk?.broach?.flat && b.t - b.risk.broach.t < 1.8
   b.heel = (b.heel ?? 0) + ((flat ? b.side * 62 : heel) - (b.heel ?? 0)) * Math.min(1, dt * 1.8)
   if (b.risk) trouble(b, course, dt)
@@ -381,7 +388,7 @@ export function rescueTip(b) {
 
 // A lesson is a list of steps, one thing at a time. ok() has to stay true for `hold` seconds.
 // fail() gives a reason, and the step starts over from where it began.
-export const KEEP = ['x', 'z', 'h', 'v', 'side', 'boom', 'heel', 'turn', 'reef', 'reefing', 'jib', 'jibSide', 'jibAt', 'jibBoom', 'tied', 'along', 'furl', 'furled']
+export const KEEP = ['x', 'z', 'h', 'v', 'side', 'boom', 'heel', 'turn', 'reef', 'reefing', 'jib', 'jibSide', 'jibAt', 'jibBoom', 'tied', 'along', 'furl', 'furled', 'lowered']
 function walk(b, course, dt, input) {
   const step = course.steps[b.stage]
   if (b.memo?.at !== b.stage) begin(b, course)

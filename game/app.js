@@ -1445,6 +1445,7 @@ function frame(now) {
   if ((!seen && state === 'menu') || (!race && (idle || document.querySelector('dialog[open]')))) return
   const dt = Math.min(0.25, ms / 1000)
   if (state !== 'paused' && state !== 'done' && !(calm && state === 'menu' && shown > 2)) advance(dt)
+  if (state === 'done' && boat.done && (boat.lowered ?? 1) < 1) { S.settle(boat, calm ? 9 : dt); clock += dt }   // tied up, the sails come down and she stands up
   hear(dt); if (race) reefWord(dt)
   shown++
   const tall = stage.clientHeight, wide = stage.clientWidth

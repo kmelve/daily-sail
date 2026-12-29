@@ -5,10 +5,11 @@ import { REEF } from '../sim.js'
 
 const cloth = [0.955, 0.95, 0.92, 2]
 const metal = [0.82, 0.83, 0.84, 7], alloy = [0.8, 0.81, 0.82, 5], rope = [0.41, 0.397, 0.344, 8], teak = [0.42, 0.2, 0.08, 5], points = [0.62, 0.1, 0.07, 8]
+const fender = [0.1, 0.16, 0.3, 6], line = [0.86, 0.84, 0.76, 8]
 const { sin, cos, PI, exp, abs } = Math
 
 // rig: { boom, side, luff, collapsed, reef, jib, backed, tiller, time }. boom and jib in degrees, positive to starboard. reef from 0, full sail, to 1.
-export function sailsFor({ boom, side, luff, collapsed = 0, backed = false, reef = 0, furled = 0, jib: foresail = boom * 0.8 + side * 9, tiller = 0, jibLuff = luff, time }) {
+export function sailsFor({ boom, side, luff, collapsed = 0, backed = false, reef = 0, furled = 0, lowered = 0, moor = null, jib: foresail = boom * 0.8 + side * 9, tiller = 0, jibLuff = luff, time }) {
   const mesh = boatMesh(), { plus, lerp, surface, tube } = mesh
   const b = boom * PI / 180
   // Slack cloth ripples from the front edge back. A little slack shows only at the front.
@@ -19,7 +20,8 @@ export function sailsFor({ boom, side, luff, collapsed = 0, backed = false, reef
   const end = [length * sin(b), 2.5, 0.68 - length * cos(b)]
   // A reef lowers the sail along the mast. The cloth below the reef points gathers on the boom, so the rest starts higher up:
   // it's shorter, and its foot no longer reaches the end of the boom.
-  const taken = REEF * reef, drop = taken * (head[1] - tack[1])
+  // Lowered, all of it lies on the boom.
+  const taken = REEF * reef + (0.985 - REEF * reef) * lowered, gathered = Math.max(reef, lowered * 1.15), drop = taken * (head[1] - tack[1])
   const main = (u, v0) => {
     const v = taken + (1 - taken) * v0, p = lerp(lerp(tack, end, u), head, v)
     const belly = 0.36 * (1 - 0.75 * luff) * sin(PI * u ** 0.8) * (1 - v) ** 0.7 + 0.5 * u * sin(PI * v) * (1 - 0.5 * v)
@@ -31,15 +33,15 @@ export function sailsFor({ boom, side, luff, collapsed = 0, backed = false, reef
   }
   surface(14, 20, main, cloth)
   // The row of reef points: up on the sail when it's full, along the boom when it's reefed.
-  const row = (REEF - taken) / (1 - taken)
+  const row = Math.max(0, (REEF - taken) / (1 - taken))
   for (let i = 1; i < 6; i++) for (const s of [-1, 1]) {
     const p = main(i / 6.5, row), q = plus(p, [s * 0.03 * cos(b), 0, s * 0.03 * sin(b)])
-    tube(q, plus(q, [s * 0.05 * cos(b), -0.34 + 0.16 * reef, s * 0.05 * sin(b)]), 0.016, points)
+    tube(q, plus(q, [s * 0.05 * cos(b), -(0.34 - 0.16 * reef) * (1 - lowered), s * 0.05 * sin(b)]), 0.016, points)
   }
   // The gathered cloth, in folds. With full sail it's rolled away to nothing inside the boom.
   surface(36, 14, (u, v) => {
-    const a = 2 * PI * v, r = 0.02 + reef * (0.15 + 0.035 * sin(24 * u + 2 * a) + 0.02 * sin(15 * u - 3 * a)) * (1 - 0.35 * u)
-    return plus(lerp([0, 2.5, 0.6], end, 0.98 * u), [r * cos(a) * cos(b), reef * 0.1 + r * sin(a), r * cos(a) * sin(b)])
+    const a = 2 * PI * v, r = 0.02 + gathered * (0.15 + 0.035 * sin(24 * u + 2 * a) + 0.02 * sin(15 * u - 3 * a)) * (1 - 0.35 * u)
+    return plus(lerp([0, 2.5, 0.6], end, 0.98 * u), [r * cos(a) * cos(b), gathered * 0.1 + r * sin(a), r * cos(a) * sin(b)])
   }, cloth)
   tube([0, 2.41, 0.69], end, 0.07, alloy, 14)
   tube(end, [side * 0.12, 1.08, -3.35], 0.014, rope)
@@ -59,11 +61,22 @@ export function sailsFor({ boom, side, luff, collapsed = 0, backed = false, reef
   }
   // Rolled up, the cloth winds round the wire it hangs on.
   surface(12, 18, (u, v) => jib(u * (1 - 0.985 * furled), v), cloth)
-  if (furled) tube(jibTack, jibHead, 0.01 + 0.075 * furled, cloth, 10)
+  tube(jibTack, jibHead, 0.004 + 0.081 * furled, cloth, 10)
   // Its sheet runs to the side the sail hangs on. Left cleated in a tack, that's the windward side.
   tube(clew, [(foresail >= 0 ? 1 : -1) * 1.02, 0.95, -1.7], 0.015, rope)
   // The tiller turns with your hand.
   tube([0, 0.915, -3.07], [0.65 * sin(tiller * 0.6), 1.46, -3.07 + 0.36 + 0.29 * (cos(tiller * 0.6) - 1)], 0.055, teak)
+  // Fenders over the side, and the lines to the dock. Always the same number of points, so with nothing to show they lie inside the hull.
+  const at = moor?.side ?? 1, shown = moor?.out ?? 0, inHull = [0, 0.3, 0]
+  for (const [z, x] of [[2.1, 0.98], [0, 1.36], [-2.1, 1.2]]) {
+    const X = at * (x + 0.06), y = shown ? 0.98 - 0.42 * shown : 0.3, r = 0.13 * Math.min(1, shown * 2), up = shown ? [at * (x - 0.1), 1.06, z] : inHull
+    surface(10, 8, (u, v) => { const a = 2 * PI * u, w = r * Math.sqrt(sin(PI * Math.min(0.97, Math.max(0.03, v)))); return shown ? [X + w * cos(a), y - 0.32 + 0.64 * v, z + w * sin(a)] : inHull }, fender)
+    tube(up, shown ? [X, y + 0.3, z] : inHull, 0.012, rope)
+  }
+  for (const [k, from] of [[0, [at * 0.42, 1.12, 3.5]], [1, [at * 0.85, 1.05, -3.1]]]) {
+    const to = moor?.posts?.[k], p = (s) => to ? plus(lerp(from, to, s), [0, -0.5 * s * (1 - s), 0]) : inHull
+    for (let i = 0; i < 5; i++) tube(p(i / 5), p((i + 1) / 5), 0.022, line)
+  }
   return mesh
 }
 
@@ -86,6 +99,8 @@ export function liveMesh(gl, gpu) {
   const live = { vao, count: 0, type: gl.UNSIGNED_INT, offset: 0, update }
   function update({ verts, indices, radii }) {
     const data = new Float32Array(verts)
+    if (live.size && live.size !== data.length) throw Error('The sails changed their number of points')
+    live.size = data.length
     if (live.count) {
       gl.bindBuffer(gl.ARRAY_BUFFER, points)
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, data)
