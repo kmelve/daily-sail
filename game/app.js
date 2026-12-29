@@ -376,7 +376,7 @@ const games = createGames({
     const before = gameLog(key, who)
     return who && (!before || score / of > before.score / before.of) ? save(`${today}-game-${key}-${who}`, { date: today, kind: 'game', who, game: key, score, of, ms }) : 0
   },
-  won: () => wonSince(hadThen).list.map((b) => `New badge: ${b.name}. ${b.said}`),
+  won: () => wonSince(hadThen).map((b) => `New badge: ${b.name}. ${b.said}`),
   note: (id, ok) => { if (id.startsWith('quiz:') && !walks) store.set('asked', (ok ? Ask.seen : (s, q) => Ask.missed(Ask.seen(s, q), q))(askedYet(), id.slice(5))); noteAgain(id, ok) }, left: () => dueNow().filter((id) => question(id)),
   closed: () => { renderGames(); renderMenu() }, hear: (name) => sound.play(name),
 })
