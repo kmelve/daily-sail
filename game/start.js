@@ -77,7 +77,9 @@ export function tideDay({ now, hours, at, width, time }) {
     const word = `${next.kind === 'high' ? 'High' : 'Low'} ${(Math.round(next.v * 10) / 10 || 0).toFixed(1)} ft`, half = word.length * 3.1 + 2, clear = half + 9
     let at = Math.max(half, Math.min(width - half, x(next.t)))
     if (Math.abs(at - near) < clear) at = near + clear + half < width && x(next.t) >= near || near - clear < half ? near + clear : near - clear
-    if (next.t > from + HOUR / 2) out.push(make('text', { class: 'turn', x: at.toFixed(1), y: under(at, half, next.kind).toFixed(1) }, word))
+    // Never on the other side of now: a high that has been would read as one to come.
+    const passed = (at < near) !== (x(next.t) < near)
+    if (next.t > from + HOUR / 2 && !passed) out.push(make('text', { class: 'turn', x: at.toFixed(1), y: under(at, half, next.kind).toFixed(1) }, word))
     t = next.t + HOUR
   }
   const word = at ? time(pick.t) : 'Now', half = word.length * 4 + 9, mid = Math.max(half, Math.min(width - half, px)), h = height(at ? pick.t : now)
