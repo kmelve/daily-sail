@@ -230,7 +230,9 @@ export function step(b, course, { tiller = 0, sheet = 0.4, jib = null }, dt) {
   b.x += b.drift[0] * KN * PACE * dt
   b.z += b.drift[1] * KN * PACE * dt
   for (const o of b.others) { o.x += (Math.sin(o.h * rad) * o.v + (o.floats ? b.drift[0] : 0)) * KN * PACE * dt; o.z += (Math.cos(o.h * rad) * o.v + (o.floats ? b.drift[1] : 0)) * KN * PACE * dt }
-  if (course.blocked?.(b.x, b.z)) aground(b)
+  // The bow and the stern count too, so no part of the boat lies on the land you see.
+  const ends = 3.9 * Math.sin(b.h * rad), endz = 3.9 * Math.cos(b.h * rad)
+  if (course.blocked && (course.blocked(b.x, b.z) || course.blocked(b.x + ends, b.z + endz) || course.blocked(b.x - ends, b.z - endz))) aground(b, course)
   else if (b.t - (b.safe?.t ?? -9) > 2) { b.astern = b.safe; b.safe = { t: b.t, x: b.x, z: b.z } }
 
   // Which side the boom is on. A tack swaps it early, a jibe swings it all the way across.
@@ -410,9 +412,12 @@ export function overGround(b) {
 }
 
 // Touching the shore costs five seconds. You go back a little and point away again.
-function aground(b) {
-  const at = b.astern ?? b.safe
-  if (at) { b.x = at.x; b.z = at.z }
+function aground(b, course) {
+  const at = b.astern ?? b.safe ?? b, room = (x, z) => { for (let i = 0; i < 16; i++) for (const d of [3, 5, 7, 10]) if (course.blocked(x + d * Math.sin(i * Math.PI / 8), z + d * Math.cos(i * Math.PI / 8))) return false; return true }   // close enough together to find a harbor wall
+  let to = [at.x, at.z]
+  // Close to the shore the way you came may have no room to turn. Then the nearest water that has it.
+  look: if (!room(...to)) for (let d = 8; d < 3000; d *= 1.25) for (let i = 0; i < 24; i++) { const x = at.x + d * Math.sin(i * Math.PI / 12), z = at.z + d * Math.cos(i * Math.PI / 12); if (!course.blocked(x, z) && room(x, z)) { to = [x, z]; break look } }
+  b.x = to[0]; b.z = to[1]; b.safe = { t: b.t + 5, x: b.x, z: b.z }; b.astern = null
   b.h = norm(b.h + 180)
   if (Math.abs(norm(b.wind.from - b.h)) < 60) b.h = norm(b.wind.from + (b.twa > 0 ? 90 : -90))
   Object.assign(b, { v: 1.5, turn: 0, t: b.t + 5, lastTurn: b.t + 5, side: norm(b.wind.from - b.h) >= 0 ? -1 : 1 })

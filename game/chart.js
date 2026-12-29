@@ -117,7 +117,7 @@ export function createChart(canvas) {
       if (course.sea) waves(b, course.sea, cx, cy, pal, s.still)
       g.lineWidth = 1.5
       shape(spot.flats, pal.flats, null)
-      shape(spot.mainland, pal.chartland, pal.line); shape(spot.brooks, pal.chartland, pal.line)
+      shape(spot.mainland, pal.chartland, pal.line); shape(spot.brooks, pal.chartland, pal.line); for (const l of spot.far) shape(l, pal.chartland, pal.line)
       g.setLineDash([7, 5]); g.lineWidth = 3; shape(spot.wall, null, pal.soft, false); g.setLineDash([])
       g.lineWidth = 3; shape(spot.pier, null, pal.soft, false)
       }

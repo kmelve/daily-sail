@@ -15,6 +15,13 @@ export const FLATS = line([692, 624], [740, 668], [820, 668], [880, 702], [940, 
 export const WALL = line([905, 646], [800, 640], [690, 622], [560, 605], [430, 588])
 export const PIER = line([286, 82], [210, 140], [128, 196], [150, 250])
 export const CHANNEL = line([-140, 160], [0, 292], [140, 420], [290, 532], [560, 566], [850, 602], [900, 584], [905, 520], [880, 322], [760, 224], [676, 172])
+// What the 3D view shows farther off (land.js), so nobody sails through it: Angel Island, Tiburon and the East Bay hills.
+const strip = (line, wide) => { const side = (s) => line.map(([e, n], i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]); return [e + s * wide * (b[1] - a[1]) / d, n - s * wide * (b[0] - a[0]) / d] }); return [...side(1), ...side(-1).reverse()] }
+export const FAR = [
+  Array.from({ length: 24 }, (_, i) => { const t = i * Math.PI / 12, a = Math.PI / 3, p = 1100 * Math.cos(t), q = 900 * Math.sin(t); return [-4500 + p * Math.sin(a) + q * Math.cos(a), -5600 + p * Math.cos(a) - q * Math.sin(a)] }),
+  strip([[-7700, -1500], [-7000, -3300], [-6300, -5200], [-5600, -6100]], 880),
+  strip([[4000, 9000], [6500, 4000], [8300, -1500], [9800, -7000], [11500, -13000]], 1960),
+]
 export const CHANNEL_PX = [[140, 420], [290, 532]]
 export const NAMES = [
   ['Point Richmond', 585, 330, 'land'], ['Ferry Point', 470, 452, 'land'], ['Brickyard Cove', 612, 440, 'land'], ['Point Potrero', 800, 540, 'land'],
@@ -40,7 +47,7 @@ export function spotFor(key, windFrom) {
   const all = (list) => list.map(turn)
   return {
     name, windFrom, at: [e0, n0], turn, back,
-    mainland: all(MAINLAND), shore: all(SHORE), brooks: all(BROOKS), flats: all(FLATS), wall: all(WALL), pier: all(PIER), channel: all(CHANNEL),
+    mainland: all(MAINLAND), far: FAR.map(all), shore: all(SHORE), brooks: all(BROOKS), flats: all(FLATS), wall: all(WALL), pier: all(PIER), channel: all(CHANNEL),
     names: NAMES.map((n) => ({ ...n, at: turn(n.at) })),
   }
 }
@@ -60,7 +67,9 @@ function nearLine(p, x, z) {
   }
   return best
 }
-export const blocked = (s, x, z) => s.world ? inRings(s.near, x, z) : inside(s.mainland, x, z) || inside(s.brooks, x, z) || inside(s.flats, x, z) || nearLine(s.wall, x, z) < 8 || nearLine(s.pier, x, z) < 14
+// Somewhere else the land close to the start is cut out, because it's asked for sixty times a second. Past its edge all of it counts.
+const EDGE = 3900
+export const blocked = (s, x, z) => s.world ? inRings(Math.max(Math.abs(x), Math.abs(z)) < EDGE ? s.near : s.land, x, z) : s.far.some((p) => inside(p, x, z)) || inside(s.mainland, x, z) || inside(s.brooks, x, z) || inside(s.flats, x, z) || nearLine(s.wall, x, z) < 8 || nearLine(s.pier, x, z) < 14
 export const clearance = (s, x, z) => blocked(s, x, z) ? 0 : s.world ? Math.min(4000, ...s.nearShores.map((l) => nearLine(l, x, z))) : Math.min(nearLine(s.shore, x, z), nearLine(s.wall, x, z), nearLine(s.pier, x, z))
 
 const POINTS = ['north', 'north-northeast', 'northeast', 'east-northeast', 'east', 'east-southeast', 'southeast', 'south-southeast', 'south', 'south-southwest', 'southwest', 'west-southwest', 'west', 'west-northwest', 'northwest', 'north-northwest']
