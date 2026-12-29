@@ -475,7 +475,7 @@ async function getWind(quiet = false) {
 }
 /* How long a Realistic sail is. */
 function renderFar() {
-  $('toHarbor').hidden = !app?.harbors; 
+  $('toHarbor').hidden = !app?.harbors
   for (const r of $('lengths').querySelectorAll('input')) r.checked = r.value === (haven ? 'harbor' : lengthOf(options.far).key)
   if (course.port) { $('farSay').replaceChildren('Into ', el('button', { type: 'button', id: 'havenGo', className: 'link', textContent: haven.name, onclick: openHavens }), `, ${Math.max(1, Math.round(par / 60))} min.`); return }
   if (haven) { $('farSay').replaceChildren('No berth in ', el('button', { type: 'button', id: 'havenGo', className: 'link', textContent: haven.name, onclick: openHavens }), ' works in this wind, so you sail outside.'); return }
@@ -576,7 +576,7 @@ const lapId = (name) => `${today}-lap-${name}`
 const lap = (name) => log.get(lapId(name))
 // Nobody has sailed here yet: one lesson and one button. The rest shows after the first sail, or when you ask for it.
 let newHere = !walks
-const isNew = () => newHere && who === 'me' && !entries().length && !store.get('seen', false)
+const isNew = () => newHere === 'test' || newHere && who === 'me' && !entries().length && !store.get('seen', false)
 $('showAll').onclick = () => { store.set('seen', true); newHere = false; renderMenu(); scrollTo(0, 0); $('start').focus({ preventScroll: true }) }
 $('more').addEventListener('toggle', () => { if ($('more').open && modeNow() === 'real') renderReal() })   // the curve needs its width
 function renderMenu() {
@@ -1577,7 +1577,7 @@ if (walks) {
     /** Who's in the crew, by id, and the question that comes once: what to call you. */
     crew(names) { setNames(names); renderPicks(); renderIdeas(); renderLog(); renderMenu() }, named: askName, step: showStep,
     /** Somebody who opens the app for the first time. */
-    fresh(on = true) { newHere = on; setState('menu'); lessonKey = null; set('learn') },
+    fresh() { newHere = 'test'; setState('menu'); lessonKey = null; set('learn') },
     who(name) { who = name; setState('menu'); setCourse(); renderMenu() },
     show(what) { setState('menu'); set(what) }, state: setState, now: () => state, keys: openKeys,
     /** A moment of looking round: how far the view is turned, and whether a finger holds it. */
