@@ -17,7 +17,7 @@ class Refused extends Error { constructor(code) { super(code); this.code = code 
 async function call(path, body) {
   // One bar of signal can leave a request hanging for minutes. After 15 seconds it counts as no signal, and the next try is a fresh one.
   // Never for a code: it works once, so its answer is worth waiting for.
-  const signal = /join|code/.test(path) ? undefined : AbortSignal.timeout?.(15000)
+  const signal = /join|code/.test(path) ? undefined : AbortSignal.timeout?.(/harbors/.test(path) ? 32000 : 15000)
   const r = await fetch(path, body === undefined ? { cache: 'no-store', signal } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal }).catch(() => { throw new Refused('offline') })
   const answer = await r.json().catch(() => ({}))
   if (r.status === 401 && path !== '/api/join') { setMe(null); throw new Refused('join') }

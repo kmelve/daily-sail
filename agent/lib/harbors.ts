@@ -101,13 +101,17 @@ export function harborFrom(answer: any, at: { lat: number; lon: number }, half =
 }
 
 const known = new Map<string, { at: number; asked: Promise<any> }>(); let minute = 0, asks = 0;
+const pause = 2500;
 async function ask<T>(key: string, words: string, make: (answer: any) => T, app: string, get: Fetch, now: number): Promise<T | null> {
   const had = known.get(key); if (had && now - had.at < DAY && had.at <= now) return had.asked;
   const m = Math.floor(now / MINUTE); if (m !== minute) { minute = m; asks = 0; } if (asks++ >= ASKS) return null;
   const asked = (async () => {
-    const r = await get("https://overpass.private.coffee/api/interpreter", { method: "POST", headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded", "user-agent": `daily-sail/1.0 (${app})` }, body: new URLSearchParams({ data: words }), signal: AbortSignal.timeout(28_000), redirect: "error" });
-    if (!r.ok) throw new Error(`overpass.private.coffee answered ${r.status}`);
-    const a = await r.json(); if (a?.remark && !a?.elements?.length) throw new Error("overpass.private.coffee gave up"); return make(a);
+    // A small question gets a place in the queue sooner than a big one. Busy is common there, so it's asked once more after a moment.
+    for (let again = false; ; again = true) {
+      const r = await get("https://overpass.private.coffee/api/interpreter", { method: "POST", headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded", "user-agent": `daily-sail/1.0 (${app})` }, body: new URLSearchParams({ data: words }), signal: AbortSignal.timeout(14_000), redirect: "error" });
+      if (!r.ok) { const said = (await r.text().catch(() => "")).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").slice(-240); if (!again && (r.status === 504 || r.status === 429)) { await new Promise((go) => setTimeout(go, pause)); continue; } throw new Error(`overpass.private.coffee answered ${r.status}: ${said}`); }
+      const a = await r.json(); if (a?.remark && !a?.elements?.length) throw new Error("overpass.private.coffee gave up"); return make(a);
+    }
   })();
   known.set(key, { at: now, asked }); while (known.size > KEPT) known.delete(known.keys().next().value!);
   try { return await asked; } catch (e) { if (known.get(key)?.asked === asked) known.delete(key); throw e; }
@@ -115,10 +119,10 @@ async function ask<T>(key: string, words: string, make: (answer: any) => T, app:
 const boxOf = (at: { lat: number; lon: number }, metres: number) => { const a = metres / DEG, o = metres / DEG / Math.cos(at.lat * rad); return [at.lat - a, at.lon - o, at.lat + a, at.lon + o].map((v) => v.toFixed(4)).join(","); };
 /** Harbors near a rounded place, the nearest first. Null when this minute's questions are used up. */
 export async function harborsNear(at: { lat: number; lon: number }, app: string, { get = fetch, now = Date.now() }: { get?: Fetch; now?: number } = {}) {
-  return ask(`near ${at.lat},${at.lon}`, `[out:json][timeout:20];nwr["leisure"="marina"]["name"](${boxOf(at, 13_000)});out tags bb center 80;`, (a) => namesFrom(a, at), app, get, now);
+  return ask(`near ${at.lat},${at.lon}`, `[out:json][timeout:10][maxsize:16777216];nwr["leisure"="marina"]["name"](${boxOf(at, 13_000)});out tags bb center 80;`, (a) => namesFrom(a, at), app, get, now);
 }
 /** One harbor up close: its shore, breakwaters, piers, pontoons and entrance lights. */
 export async function harborAt(at: { lat: number; lon: number }, app: string, { get = fetch, now = Date.now() }: { get?: Fetch; now?: number } = {}) {
-  const b = boxOf(at, HALF), words = `[out:json][timeout:25][maxsize:33554432];(way["natural"="coastline"](${b});way["man_made"~"^(pier|breakwater|groyne|quay|pontoon)$"](${b});way["floating"="yes"](${b});relation["man_made"~"^(pier|breakwater|quay)$"](${b});node["seamark:type"~"^(light_minor|light_major|beacon_lateral)$"](${b}););out tags geom;`;
+  const b = boxOf(at, HALF), words = `[out:json][timeout:12][maxsize:33554432];(way["natural"="coastline"](${b});way["man_made"~"^(pier|breakwater|groyne|quay|pontoon)$"](${b});way["floating"="yes"](${b});relation["man_made"~"^(pier|breakwater|quay)$"](${b});node["seamark:type"~"^(light_minor|light_major|beacon_lateral)$"](${b}););out tags geom;`;
   return ask(`at ${at.lat},${at.lon}`, words, (a) => harborFrom(a, at), app, get, now);
 }
