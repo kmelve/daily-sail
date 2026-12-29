@@ -26,5 +26,5 @@ test("every question has one right answer, wrong ones that differ, and a reason"
 
 test("a robot can finish every lesson", () => {
   const r = spawnSync(process.execPath, [join(import.meta.dirname, "../tools/lessons.mjs")], { encoding: "utf8" });
-  assert.equal(r.status, 0, r.stdout + r.stderr); const lines = r.stdout.trim().split("\n"); assert.equal(lines.length, 18); for (const l of lines) assert.match(l, /^ok/);
+  assert.equal(r.status, 0, r.stdout + r.stderr); const lines = r.stdout.trim().split("\n"); assert.equal(lines.length, LESSONS.length); for (const l of lines) assert.match(l, /^ok/);
 });
