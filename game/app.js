@@ -998,7 +998,7 @@ function frame(now) {
   const ms = last ? now - last : 16
   last = now
   // Nothing moves where nobody looks: scrolled away, behind a small game, or ashore once nobody has touched it for a while.
-  const race = state === 'race', idle = !race && now - since > 25000
+  const race = state === 'race', idle = !race && now - since > 25000 && (state !== 'menu' || calm || boat.luff < 0.1)   // never in the middle of a tack
   if ((!seen && state === 'menu') || (!race && (idle || document.querySelector('dialog[open]')))) return
   const dt = Math.min(0.25, ms / 1000)
   if (state !== 'paused' && state !== 'done' && !(calm && state === 'menu' && shown > 2)) advance(dt)
