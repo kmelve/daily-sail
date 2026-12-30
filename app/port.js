@@ -286,15 +286,16 @@ $('crewHere').onclick = () => { stay = true; if (invite) look(invite); renderCre
 // The code sits after the #, so opening a link tells the server nothing, and it leaves the address at once. The app that an iPhone made
 // from an invite opens with it every time, so one that was used, or was no good, is passed over.
 const joining = /^#join=([\w-]{8,40})$/.exec(location.hash ?? '')?.[1]
+let soon = !!me && !!welcome
 if (joining) {
   history.replaceState(null, '', location.pathname + location.search)
   if (read('joined', null) !== joining) {
-    if (me) { write('joined', joining); $('crewBack').textContent = 'You’re in a crew already. To join another one, sign out of this phone first. What you’ve logged stays with the crew you’re in now.'; $('crewBack').hidden = false; openCrew() }
-    else { const again = invite === joining; invite = joining; write('invite', joining); if (!again) openCrew() }
+    if (me) { write('joined', joining); $('crewBack').textContent = 'You’re in a crew already. To join another one, sign out of this phone first. What you’ve logged stays with the crew you’re in now.'; $('crewBack').hidden = false; soon = true }
+    else { soon = invite !== joining; invite = joining; write('invite', joining) }
   }
 }
 if (!me && invite && safari()) $('manifest').href = '/api/app.webmanifest?join=' + invite
-if (me && welcome) openCrew()
+if (soon) addEventListener('DOMContentLoaded', openCrew)   // once the game has taught the screens to open and close (screens.js)
 renderCrew()
 
 // An app on the Home Screen may ask the phone not to clear what it keeps when space runs low. Nothing pops up.

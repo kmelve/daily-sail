@@ -45,7 +45,7 @@ html = swap(html, '<dialog id="book"', `<dialog id="crewBox" data-frame="page" t
     </div>
     <div class="rest">
       <section><h3>Join a crew</h3>
-        <p>You share one log: the same daily course, everyone’s laps and points, and one goal for the week. Somebody in the crew sends you a link, or shows you a square to scan with your camera. Did you get letters instead? Type them here.</p>
+        <p>You share one log: the same daily course, everyone’s laps and points, and one goal for the week. Got a link, or a square to scan? Open it on this phone. Got letters? Type them here.</p>
         <form id="crew"><label for="crewCode">Invite or code</label><div class="row"><input id="crewCode" autocomplete="off" autocapitalize="characters" enterkeyhint="go" spellcheck="false" required maxlength="80"><button id="crewGo" class="main">Next</button></div><p id="crewSay" role="alert"></p></form>
       </section>
       <section id="crewStart" hidden><h3>Start a crew</h3><p>Nobody has invited you yet? Start your own, and invite people when you like.</p><button id="crewMake" type="button">Start a crew</button><p id="startSay" role="alert"></p></section>
@@ -56,7 +56,7 @@ html = swap(html, '<dialog id="book"', `<dialog id="crewBox" data-frame="page" t
     <p id="askWhy" role="status"></p>
     <div id="askNamed"><label for="askName">Your first name</label><input id="askName" autocomplete="given-name" autocapitalize="words" enterkeyhint="go" spellcheck="false" maxlength="16"></div>
     <p id="askSay" role="alert"></p>
-    <div class="row"><button id="askGo" class="main"></button><button id="askNot" type="button" class="link">Not now</button></div>
+    <div class="row"><button id="askGo" class="main"></button><button id="askNot" type="button" class="link">Other ways in</button></div>
   </form>
   <div id="crewIn" hidden>
     <p id="inWho"></p>
@@ -107,7 +107,7 @@ writeFileSync(join(out, 'app.css'), `/* Only in the app: the crew, the reminder 
 #crewOpen{display:none;position:absolute;z-index:4;inset:calc(10px + var(--st)) calc(12px + var(--sr)) auto auto;align-items:center;gap:8px;min-height:44px;max-width:min(60%,260px);padding:4px 14px 4px 6px;border:0;border-radius:22px;background:var(--panel);color:var(--ink);font-weight:600;box-shadow:0 1px 6px #0003}
 #stage[data-state=menu] #crewOpen{display:inline-flex}#crewOpen i{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--navy);color:#fff;font-style:normal}#crewOpen span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #crewBox :is(section,form,#install,#crewIs,#crewIn,#inKey,#askNamed,#inviteNew,#phoneNew,#claudeNew){display:grid;gap:10px;justify-items:start;align-content:start}#crewBox :is(form,#askNamed){width:100%}#crewBox :is(#install,#crewAsk,#crewIn,section,form){max-width:480px}#crewBox [hidden]{display:none}
-#crewOut .rest{gap:22px}#crewIs{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:26px clamp(20px,4vw,56px)}#crewData{grid-column:1/-1;width:100%}#crewData p{max-width:60ch}#crewData[open]>*+*{margin-top:12px}
+#crewOut,#crewOut .rest{gap:26px var(--gap)}#crewIs{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:26px clamp(20px,4vw,56px)}#crewData{grid-column:1/-1;width:100%}#crewData p{max-width:60ch}#crewData[open]>*+*{margin-top:12px}
 #install ol{margin:0;padding-inline-start:1.3em;display:grid;gap:8px}#install p:first-child,#askWhy,#inWho{font-size:18px}
 #crewBox label{font-weight:600}#crewBox h3{margin:0}#crewBox input,#nameIs{width:100%;box-sizing:border-box;font:600 18px/1.2 inherit;font-family:inherit;padding:12px;border-radius:8px;border:1.5px solid var(--landsoft);background:var(--panel);color:var(--ink)}
 #crewBox #crewCode{font-family:ui-monospace,Menlo,monospace;letter-spacing:.05em;text-transform:uppercase}#crewBox form:not(#crewAsk) .row{flex-wrap:nowrap;width:100%}#crewBox form .row input{flex:1;min-width:0}
