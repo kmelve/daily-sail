@@ -22,7 +22,7 @@ Live at https://daily-sail.knutmelvaer.workers.dev, on [Cloudflare Workers](http
 1. Make a branch and open a pull request. Cloudflare builds a preview at `https://<branch>-daily-sail.knutmelvaer.workers.dev`, which opens for anyone, with no key and no sign-in.
 2. Wait for the three checks. `phones` runs the real server and lets three Chromes start a crew, join by a link and come back with a passkey. `tests` runs the tests, the types and the whole build. `walk` opens every panel, answers every question at 11 screen sizes and again with larger letters, and fails when something is cut off or covered. It can't draw the 3D view, and it isn't an iPhone.
 3. Look at the changed screens on `/bench` of that preview, for example `/bench?s=402x874,375x667&check=1&ls.who="knut"`.
-4. After a change to the live race, let two phones race on the preview itself: `/two?go=1&b=https://<the preview's other address>`. `bench/two.js` says how to add a lost signal, a pause or a closed app. Cloudflare's comment on the pull request has the other address.
+4. After a change to the live race, let two phones race on the preview itself: `/two?go=1&b=https://<another address of the preview>`. `bench/two.js` says how to add a lost signal, a pause or a closed app. Cloudflare gives every push an address of its own, and its comment on the pull request has the newest.
 5. Merge to `main`. That goes live, and phones pick up the new version the next time their menu shows.
 
 If something breaks, open the Worker in Cloudflare, go to Deployments and roll back to the last good version, then fix it in a new pull request. The next merge goes live again. A rollback changes the code and never the logs.
