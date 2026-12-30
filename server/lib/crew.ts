@@ -67,15 +67,16 @@ export async function newInvite(s: Store, me: Me) {
   });
   return { code: dashed(code), days: INVITE_DAYS };
 }
-export interface Code { crew: string; who: string | null }
+/** Somebody's own code has `who`. An invite has none yet, and `by` says who made it. */
+export interface Code { crew: string; who: string | null; by?: string }
 const looks = (code: unknown): code is string => typeof code === "string" && code.length <= 60 && plain(code).length >= 8;
 /** What a code is for, without using it up. */
 export async function readCode(s: Store, code: unknown): Promise<Code | null> {
   if (!looks(code)) return null;
-  const hash = hashCode(code), d = await s.read("sign-ins", { spent: {}, codes: {} } as { spent: Record<string, unknown>; codes: Record<string, { crew?: string; who: string | null; exp: number }> });
+  const hash = hashCode(code), d = await s.read("sign-ins", { spent: {}, codes: {} } as { spent: Record<string, unknown>; codes: Record<string, { crew?: string; who: string | null; exp: number; by?: string }> });
   const first = settings().firsts.find((f) => same(hash, f.hash)); if (d.spent["code:" + hash] && !(first && isPreview())) return null;
   if (first) return { crew: FIRST, who: first.id };
-  const c = d.codes[hash]; return c && c.exp > Date.now() / 1000 ? { crew: c.crew ?? FIRST, who: c.who } : null;
+  const c = d.codes[hash]; return c && c.exp > Date.now() / 1000 ? { crew: c.crew ?? FIRST, who: c.who, by: c.by } : null;
 }
 /** Whose code this is, once. The same code never works again. */
 export async function useCode(s: Store, code: unknown): Promise<Code | null> {

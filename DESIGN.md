@@ -182,6 +182,15 @@ How a change goes live is in the README.
 - “Not for navigation” and where the wind comes from are always in sight.
 - Signing in has a screen of its own.
 
+## You and your crew
+- One button on the first screen, over the water at the top right: “Join a crew”, “You’re invited”, or your name. Nothing else on the page leads there.
+- A profile is a first name. It stays on the phone until you join a crew. No email, no password.
+- An invite is a link or a square to scan. It says whose it is before anyone joins, and a code for another phone asks “Is this you?” first. Looking uses nothing up.
+- The name and the join button stand on one screen. Right after, once, the app offers to save your place with a passkey.
+- On an iPhone in Safari, the Home Screen comes first and the invite goes along (`app/manifest.mjs`). The letters are shown too, in case it doesn’t.
+- One job, one button: invite someone, add a phone of yours, connect Claude. A code for one is never explained as a code for another.
+- The square is made on the phone (`app/qr.js`), dark on white, also at night.
+
 ## Sound
 
 - `game/sound.js` makes every sound from noise and tones, so there are no files, no licences and nothing to load.

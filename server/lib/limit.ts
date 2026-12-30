@@ -5,7 +5,7 @@ const WINDOW = 10 * 60_000, MOST = 5000;
 
 /** Calls in ten minutes. The app itself stays far below these, also with two phones behind one address. */
 export const LIMITS = {
-  join: 10,       // typing a code: a guess has one chance in hundreds of billions, and gets ten
+  join: 20,       // looking at a code and then using it: a guess has one chance in hundreds of billions, and gets twenty
   code: 20,       // making one, an invite, a new name, a copy of your log
   crew: 6,        // making a crew: three a day get through (crews.ts)
   claude: 60,     // Claude signing in: its page, its registration and its tokens

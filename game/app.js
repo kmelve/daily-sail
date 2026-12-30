@@ -655,7 +655,7 @@ const link = (textContent, href) => el('a', { textContent, href, target: '_blank
 setInterval(() => { if (document.hidden) return; windNow(); if (state === 'menu' && stageCourse?.sky && !hourAt) { stageCourse.sky = skyOf(stageCourse); repaint() } }, 5 * 6e4)
 function sailAs(n) { who = n; store.set('who', n); lessonKey = null; setCourse(); demo(); renderMenu(); renderPicks(); renderLog(); $('who-' + n)?.focus({ preventScroll: true }) }
 // Someone joined, left or changed their name.
-addEventListener('crew', () => { setNames(app?.names); renderPicks(); renderIdeas(); renderLog() })
+addEventListener('crew', () => { setNames(app?.names); renderPicks(); renderIdeas(); renderLog(); renderCalls() })
 
 /* Somewhere else. The phone works out the shore and the water itself, and asks the server only for the weather. */
 const metric = () => !!there && there.country !== 'US'

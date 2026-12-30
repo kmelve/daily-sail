@@ -3,12 +3,13 @@ import { createHash } from 'node:crypto'
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { manifest } from '../app/manifest.mjs'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), src = join(root, 'app'), out = join(root, 'web')
 const site = join(root, 'game'), icons = join(root, 'icon')
 rmSync(out, { recursive: true, force: true }); mkdirSync(out)
 cpSync(site, out, { recursive: true })
 cpSync(join(src, 'fonts'), join(out, 'fonts'), { recursive: true })
-for (const f of ['bring.js', 'port.js', 'remind.js']) cpSync(join(src, f), join(out, f))
+for (const f of ['bring.js', 'port.js', 'qr.js', 'remind.js']) cpSync(join(src, f), join(out, f))
 cpSync(join(icons, 'icon-512.png'), join(out, 'icon-512.png'))
 cpSync(join(root, 'shore'), join(out, 'shore'), { recursive: true })   // the world's shoreline: a phone fetches the piece it needs
 
@@ -17,7 +18,7 @@ let html = readFileSync(join(out, 'index.html'), 'utf8')
 html = html.replace(/<meta name="claude:search"[^>]*>\n/, '').replace(/<link rel="stylesheet" href="https:\/\/fonts[^>]*>\n/, '')
 html = swap(html, '<link rel="stylesheet" href="style.css">', `<meta name="description" content="A daily sailing game, alone or with a crew.">
 <meta name="robots" content="noindex, nofollow">
-<link rel="manifest" href="manifest.webmanifest">
+<link id="manifest" rel="manifest" href="manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Daily sail">
@@ -26,44 +27,60 @@ html = swap(html, '<link rel="stylesheet" href="style.css">', `<meta name="descr
 <link rel="stylesheet" href="app.css">`)
 html = swap(html, '    <div class="row share"><claude-share></claude-share></div>\n', '')
 html = swap(html, 'Realistic uses AccuWeather’s hourly wind for Richmond, or wind you enter yourself.', 'Realistic uses the National Weather Service’s hourly wind for Richmond, or wind you enter yourself.')
-// Signing in has a screen of its own, opened from a line on the page, or from the first screen.
+// You and your crew: one button on the first screen opens one screen, and that shows one thing at a time. An invite says whose it is
+// before you join, a crew you're new in offers to save your place, and everything else waits for when you come back.
 html = swap(html, '<dialog id="book"', `<dialog id="crewBox" data-frame="page" tabindex="-1" aria-labelledby="crewTitle">
   <header><strong id="crewTitle"></strong><button id="crewClose" type="button"></button></header>
   <p id="crewBack" hidden></p>
   <div id="install" hidden>
-    <p>Tap Share, then <strong>Add to Home Screen</strong>, and open Daily sail from there. If you don’t see Share, it’s under the three dots beside the address. The app fills the screen and sails with no signal.</p>
-    <p>Enter your invite there, not here, because it works once.</p>
+    <p id="installWhy"></p>
+    <ol><li>Tap <strong>Share</strong>. If you don’t see it, it’s under the three dots beside the address.</li><li>Tap <strong>Add to Home Screen</strong>.</li><li>Open Daily sail from there.</li></ol>
     <p id="installCode" hidden></p>
-    <button id="crewHere" type="button" class="link">I want to use it in this browser</button>
+    <button id="crewHere" type="button" class="link">Use this browser instead</button>
   </div>
   <div id="crewOut" class="two" hidden>
-    <p class="lead">A crew shares one log: the same daily course, everyone’s laps and points, and one goal for the week. Everything also works alone, with a log on this phone.</p>
-    <div class="rest"><form id="crew">
-      <label for="crewCode">Invite or code</label>
-      <input id="crewCode" autocomplete="off" autocapitalize="characters" spellcheck="false" required maxlength="40">
-      <div id="crewNamed" hidden><label for="crewName">What should the crew call you? One word.</label><input id="crewName" autocomplete="given-name" autocapitalize="words" spellcheck="false" maxlength="16"></div>
-      <p id="crewSay" role="alert"></p>
-      <div class="row"><button id="crewGo" class="main">Join</button><button id="crewKey" type="button" hidden>Use my passkey</button></div>
-    </form>
-    <div id="crewStart" hidden><p>Nobody has invited you yet? Start a crew of your own, and invite people when you like.</p><button id="crewMake" type="button">Start a crew</button></div></div>
+    <div class="lead">
+      <form id="crewMe"><label for="crewMyName">Your first name</label><div class="row"><input id="crewMyName" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" spellcheck="false" maxlength="16"><button>Save</button></div><p id="crewMeSay" role="status"></p></form>
+      <p>That’s all there is to a profile: no email and no password. Your name and your log stay on this phone until you join a crew.</p>
+    </div>
+    <div class="rest">
+      <section><h3>Join a crew</h3>
+        <p>You share one log: the same daily course, everyone’s laps and points, and one goal for the week. Got a link, or a square to scan? Open it on this phone. Got letters? Type them here.</p>
+        <form id="crew"><label for="crewCode">Invite or code</label><div class="row"><input id="crewCode" autocomplete="off" autocapitalize="characters" enterkeyhint="go" spellcheck="false" required maxlength="80"><button id="crewGo" class="main">Next</button></div><p id="crewSay" role="alert"></p></form>
+      </section>
+      <section id="crewStart" hidden><h3>Start a crew</h3><p>Nobody has invited you yet? Start your own, and invite people when you like.</p><button id="crewMake" type="button">Start a crew</button><p id="startSay" role="alert"></p></section>
+      <section id="crewAgain"><h3>Sailed here before?</h3><p>Your passkey brings back your name, your crew and your log.</p><button id="crewKey" type="button">Use my passkey</button><p id="keyNo" role="alert"></p></section>
+    </div>
+  </div>
+  <form id="crewAsk" hidden>
+    <p id="askWhy" role="status"></p>
+    <div id="askNamed"><label for="askName">Your first name</label><input id="askName" autocomplete="given-name" autocapitalize="words" enterkeyhint="go" spellcheck="false" maxlength="16"></div>
+    <p id="askSay" role="alert"></p>
+    <div class="row"><button id="askGo" class="main"></button><button id="askNot" type="button" class="link">Other ways in</button></div>
+  </form>
+  <div id="crewIn" hidden>
+    <p id="inWho"></p>
+    <div id="inKey"><p>One more thing, so you never lose your place: save it with your face, your finger or your screen lock. Then you get back in on any phone of yours.</p><p id="inSay" role="alert"></p></div>
+    <div class="row"><button id="inSave" type="button" class="main">Save my place</button><button id="inGo" type="button">Start sailing</button></div>
   </div>
   <div id="crewIs" hidden>
-    <p id="crewWho"></p>
-    <section><h3>Invite someone</h3><p>An invite lets one person into your crew. They see everyone’s first name, points and laps here.</p><button id="crewInvite" type="button">Make an invite</button><div id="inviteNew" role="status"></div></section>
-    <section><h3>Get back in on a new phone</h3><p id="keySay"></p><button id="keyAdd" type="button">Save a passkey</button></section>
-    <section><h3>Another phone, or Claude</h3><p>A code signs in another phone as you, or lets Claude read your crew’s stats and scores. Claude can’t change them.</p><button id="crewMore" type="button">Make a code</button><div id="crewNew" role="status"></div></section>
+    <section><h3>Your crew</h3><ul id="crewAll"></ul><p>An invite lets one person in. They see everyone’s first name, points and laps here.</p><button id="crewInvite" type="button" class="main">Invite someone</button><div id="inviteNew" role="status"></div></section>
+    <section><h3>Your profile</h3>
+      <form id="crewRename"><label for="crewNewName">Your first name</label><div class="row"><input id="crewNewName" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" spellcheck="false" maxlength="16" required><button>Change</button></div><p id="nameNew" role="status"></p></form>
+      <p id="keySay"></p><button id="keyAdd" type="button">Save a passkey</button></section>
+    <section><h3>Another phone of yours</h3><p>It shows a square. Scan it with the other phone’s camera, and that phone sails as you too.</p><button id="crewPhone" type="button">Add a phone</button><div id="phoneNew" role="status"></div></section>
+    <section><h3>Claude</h3><p>Claude can read your crew’s stats and scores, and can’t change them.</p><button id="crewClaude" type="button">Connect Claude</button><div id="claudeNew" role="status"></div></section>
     <details id="crewData"><summary>Your data</summary>
       <p>Kept on the server: the crew’s first names, what each of you logged, the public half of your passkeys, and the address your phone gets reminders at, if they’re on. Only your crew can see the names and the log. No email, no password, no location and nothing about how you use the app.</p>
       <p id="crewIdle">A crew that nobody opens for a year is deleted, after a warning here and two more months.</p>
-      <form id="crewRename"><label for="crewNewName">Your name in the crew</label><div class="row"><input id="crewNewName" autocomplete="given-name" autocapitalize="words" spellcheck="false" maxlength="16" required><button>Change</button></div></form>
       <div class="row"><button id="crewCopy" type="button">Save a copy of my log</button><button id="crewLeave" type="button">Sign out of this phone</button><button id="crewForget" type="button">Delete me and my log</button></div>
       <p id="dataSay" role="status"></p>
     </details>
   </div>
 </dialog>
 <dialog id="book"`)
-html = swap(html, '  <section id="rest">\n', `  <section id="rest">
-    <button id="crewOpen" type="button"></button>
+html = swap(html, '  <div id="menu" class="sheet">\n', `  <button id="crewOpen" type="button"><i aria-hidden="true"></i><span></span></button>
+  <div id="menu" class="sheet">
 `)
 // The daily reminder needs the app's server, so the page in Claude doesn't have it.
 html = swap(html, '<p id="soundWhy" class="small"></p></section>\n', `<p id="soundWhy" class="small"></p></section>
@@ -73,7 +90,6 @@ html = swap(html, '<p id="soundWhy" class="small"></p></section>\n', `<p id="sou
       <p id="remindSay" role="status"></p>
   </section>
 `)
-html = swap(html, 'class="link">All lessons</button></div>', 'class="link">All lessons</button><button id="crewFirst" type="button" class="link">I have an invite</button></div>')
 const made = new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 html = swap(html, '<footer>\n', `<footer>
   <p id="version">Version from ${made}. <button id="upNow" type="button" class="link">Check for a newer one</button> <span id="upSay" role="status"></span></p>
@@ -87,19 +103,25 @@ writeFileSync(join(out, 'fonts/fonts.css'), [
   face('Barlow Semi Condensed', 600, 'normal', 'barlow-semi-condensed-latin-600-normal'), face('Barlow Semi Condensed', 700, 'normal', 'barlow-semi-condensed-latin-700-normal'),
 ].join('\n') + '\n')
 writeFileSync(join(out, 'app.css'), `/* Only in the app: the crew, the reminder and the version. */
-#crewBox section,#crew,#crewNamed,#crewStart,#install,#crewIs,#crewRename{display:grid;gap:10px;justify-items:start;align-content:start}#install,#crew,#crewStart,#crewRename{max-width:460px}#crewIs{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px clamp(20px,4vw,56px)}#crewIs>:is(#crewWho,#crewData){grid-column:1/-1;width:100%}#crewIs p{max-width:60ch}#crewBox form,#crewNamed{width:100%}#crewStart{margin-top:18px}#crewData[open]>*+*{margin-top:12px}#crewBox [hidden]{display:none}
-#crewBox label{font-weight:600}#crewBox h3{margin:10px 0 0}#crewBox input,#nameIs{width:100%;box-sizing:border-box;font:600 18px/1.2 inherit;font-family:inherit;padding:12px;border-radius:8px;border:1.5px solid var(--landsoft);background:var(--panel);color:var(--ink)}
-#crewBox #crewCode{font-family:ui-monospace,Menlo,monospace;letter-spacing:.05em;text-transform:uppercase}#crewRename .row{flex-wrap:nowrap;width:100%}#crewRename input{flex:1;min-width:0}
-#crewSay:empty,#dataSay:empty,#crewNew:empty,#inviteNew:empty{display:none}#crewSay{font-weight:600;color:var(--wind)}#dataSay,#crewBack{font-weight:600}
-#crewNew,#inviteNew{display:grid;gap:8px;max-width:460px;justify-items:start;overflow-wrap:anywhere}#crewNew strong,#inviteNew strong,#installCode strong{font:600 22px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.05em}
+/* The way in: a name tag over the water, on the first screen only. */
+#crewOpen{display:none;position:absolute;z-index:4;inset:calc(10px + var(--st)) calc(12px + var(--sr)) auto auto;align-items:center;gap:8px;min-height:44px;max-width:calc(100% - 24px);padding:4px 14px 4px 6px;border:0;border-radius:22px;background:var(--panel);color:var(--ink);font-weight:600;box-shadow:0 1px 6px #0003}
+#stage[data-state=menu] #crewOpen{display:inline-flex}#stage[data-state=menu] #tools{margin-inline:0 auto}   /* the 3D button makes room for it, and so do the words on the map on a phone */
+@media(max-width:719px) and (max-aspect-ratio:1/1){#stage[data-state=menu][data-scene=map] #legend[data-at=top]{top:calc(66px + var(--st))}}
+@media(max-height:560px) and (min-aspect-ratio:1/1){#stage[data-state=menu][data-scene=map] #legend[data-at=top]{top:62px;right:calc(12px + var(--sr))}}
+#crewBox p{overflow-wrap:anywhere}
+#crewOpen i{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--navy);color:#fff;font-style:normal}#crewOpen span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#crewBox :is(section,form,#install,#crewIs,#crewIn,#inKey,#askNamed,#inviteNew,#phoneNew,#claudeNew){display:grid;gap:10px;justify-items:start;align-content:start}#crewBox :is(form,#askNamed){width:100%}#crewBox :is(#install,#crewAsk,#crewIn,section,form){max-width:480px}#crewBox [hidden]{display:none}
+#crewOut,#crewOut .rest{gap:26px var(--gap)}#crewBox #crewIs{grid-template-columns:minmax(0,1fr);gap:26px var(--gap)}@media(min-width:720px){#crewBox #crewIs{grid-template:auto auto 1fr auto/repeat(2,minmax(0,1fr))}#crewIs>section:first-child{grid-row:1/4}}#crewData{grid-column:1/-1;width:100%}#crewData p{max-width:60ch}#crewData[open]>*+*{margin-top:12px}
+#install ol{margin:0;padding-inline-start:1.3em;display:grid;gap:8px}#install p:first-child,#askWhy,#inWho{font-size:18px}
+#crewBox label{font-weight:600}#crewBox h3{margin:0}#crewBox input,#nameIs{width:100%;box-sizing:border-box;font:inherit;font-size:18px;font-weight:600;line-height:1.2;padding:12px;border-radius:8px;border:1.5px solid var(--landsoft);background:var(--panel);color:var(--ink)}
+#crewBox #crewCode{font-family:ui-monospace,Menlo,monospace;letter-spacing:.05em;text-transform:uppercase}#crewBox form:not(#crewAsk) .row{flex-wrap:nowrap;width:100%}#crewBox form .row input{flex:1;min-width:0}
+#crewBox :is(p,div):empty{display:none}#crewBox p:is([role=alert],[role=status]):not(#askWhy),#crewBack{font-weight:600}#crewBox [role=alert]{color:var(--wind)}
+#crewAll{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}#crewAll li{padding:6px 12px;border-radius:18px;background:color-mix(in srgb,var(--soft) 18%,transparent);font-weight:600;overflow-wrap:anywhere}
+#crewBox strong.code{font:600 22px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.05em}.scan{width:min(240px,100%);height:auto;border-radius:10px;background:#fff;fill:#0b2436}
 #version button{font:inherit;color:inherit;min-height:44px;padding:0;border:0;margin:0}#upSay:not(:empty){display:block;margin-bottom:8px}
-body:not([data-new]) #crewFirst{display:none}
 #remindSet{align-items:center}#remindSet[hidden]{display:none}#remindSay:empty{display:none}#remindSay{font-weight:600}
 `)
-writeFileSync(join(out, 'manifest.webmanifest'), JSON.stringify({
-  id: '/', name: 'Daily sail', short_name: 'Daily sail', description: 'A daily sailing game, alone or with a crew.', start_url: '/', scope: '/', display: 'standalone', orientation: 'any', background_color: '#0f3a58', theme_color: '#0f3a58',
-  icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }],
-}, null, 2))
+writeFileSync(join(out, 'manifest.webmanifest'), JSON.stringify(manifest(), null, 2))
 writeFileSync(join(out, 'robots.txt'), 'User-agent: *\nDisallow: /\n')
 
 const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p] })

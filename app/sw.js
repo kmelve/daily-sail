@@ -2,15 +2,21 @@
 const VERSION = '__VERSION__', FILES = __FILES__, LIST = '/files.json', SHORES = 'shores'
 const markOf = async (r) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await r.arrayBuffer()))].slice(0, 6).map((b) => b.toString(16).padStart(2, '0')).join('')
 self.addEventListener('install', (e) => {
-  // An update takes what hasn't changed from the version already on the phone, and downloads only the rest.
+  // An update takes what hasn't changed from the version already on the phone, and downloads only the rest. Right after a new version
+  // went up, the server can still send an old file for a moment. So each one has to be the one this version was built with: it asks
+  // again a few times, and otherwise the version you have stays, and the app tries again later.
   e.waitUntil((async () => {
     const cache = await caches.open(VERSION), had = {}, now = {}
     for (const k of await caches.keys()) if (k !== VERSION && k !== SHORES) { const c = await caches.open(k), list = await (await c.match(LIST))?.json().catch(() => ({})) ?? {}; for (const f in list) had[f + list[f]] = c }
     await Promise.all(Object.entries(FILES).map(async ([f, mark]) => {
       const kept = await had[f + mark]?.match(f)
       if (kept) { now[f] = mark; return cache.put(f, kept) }
-      const got = await fetch(new Request(f, { cache: 'reload' })); if (!got.ok) throw new Error(f)
-      now[f] = await markOf(got.clone()); await cache.put(f, got)   // of what really came, in case the server just changed
+      for (const pause of [0, 2, 5, 10]) {
+        if (pause) await new Promise((r) => setTimeout(r, pause * 1000))
+        const got = await fetch(new Request(f, { cache: 'reload' }))
+        if (got.ok && await markOf(got.clone()) === mark) { now[f] = mark; return cache.put(f, got) }
+      }
+      throw new Error('Not the right one yet: ' + f)
     }))
     await cache.put(LIST, new Response(JSON.stringify(now)))
   })())
