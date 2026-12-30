@@ -208,13 +208,14 @@ export function createChart(canvas) {
       g.globalAlpha = 1
     })
 
+    const at = (o) => o.live ? clearOf(X(o.x), Y(o.z), cx, cy, b.h, sized(1.6), clock) : [X(o.x), Y(o.z)]
     // The light of the hour lies over the water, and under everything you have to read.
     if (lit(course.sky)) {
-      for (const o of b.others ?? []) lamps(X(o.x), Y(o.z), o.h, o.kind, o.kind === 'ship' ? 90 * scale : o.kind === 'ferry' ? 46 : 38)
+      for (const o of b.others ?? []) lamps(...at(o), o.h, o.kind, o.kind === 'ship' ? 90 * scale : o.kind === 'ferry' ? 46 : 38)
       lamps(cx, cy, b.h, 'sloop', 46)
       const m = marks[b.next]; if (m && b.t % 2.5 < 1.1) glow(X(m.x), Y(m.z) - 6, 26, '255,179,92')
     }
-    for (const o of b.others ?? []) other(o, X(o.x), Y(o.z), pal, clock)
+    for (const o of b.others ?? []) other(o, ...at(o), pal, clock)
 
     if (ghost) {
       g.globalAlpha = 0.55
@@ -229,6 +230,16 @@ export function createChart(canvas) {
     if (spot && dial) north(w - 34, insetTop + 26, -spot.windFrom, pal)
   }
 
+  // Boats on the chart are drawn many times their size, so the one you race would lie hidden under yours just when you're close.
+  // Then it's drawn beside you, on the side where it is. How far ahead or behind it is stays true.
+  let aside = 0, asideAt = 0, onSide = 0
+  function clearOf(x, y, cx, cy, h, size, clock) {
+    const sin = Math.sin(h * rad), cos = Math.cos(h * rad), dx = x - cx, dy = y - cy, over = dx * cos + dy * sin, along = dx * sin - dy * cos, need = 27 * size
+    if (!onSide || Math.abs(over) > 5 * size) onSide = over < 0 ? -1 : 1
+    aside += (onSide - aside) * (asideAt && clock > asideAt ? Math.min(1, (clock - asideAt) * 2.5) : asideAt ? 0 : 1); asideAt = clock
+    const near = clamp(2 - Math.abs(along) / (32 * size), 0, 1), push = over * onSide < need ? (aside * need - over) * near : 0
+    return [x + push * cos, y + push * sin]
+  }
   // Which way the nearest named shore lies when it is off the edge.
   function landmark(spot, b, cx, cy, scale, top, bottom, pal) {
     const far = (n) => Math.hypot(n.at[0] - b.x, n.at[1] - b.z)

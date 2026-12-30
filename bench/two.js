@@ -1,12 +1,14 @@
 // Two phones that race each other on a preview, side by side. They're two different browsers as far as the app can tell: each has an
 // address of its own, so a sign-in, a store and a line of its own. ?b= is the second address of the same preview.
+//   &size=844x390  the phones' size, and view:20:1 in the plan taps the button that changes to the 3D view and back
 //   &l= is a third address, for the two live lines only (see bench-robot.js)
 //   /two?b=https://…&go=1        go=1 starts the race by itself, and then does what plan says
 //   plan=cut:20:10,gone:45:12    at 20 s Bo has no signal for 10 s, at 45 s Bo's app is closed for 12 s, pause:70:6 taps Pause for 6 s
 const q = new URLSearchParams(location.search), out = document.getElementById('out'), box = document.getElementById('w'), from = Date.now()
 const at = { ada: location.origin, bo: q.get('b') ?? location.origin }, frames = {}, last = {}, trail = { ada: [], bo: [] }, off = { fresh: [], cut: [] }
+const size = q.get('size')?.split('x'); if (size) box.style.flexWrap = 'wrap'
 const say = (t) => { out.textContent += `\n${((Date.now() - from) / 1000).toFixed(1)} ${t}`; out.scrollTop = 1e9 }
-const put = (who) => { frames[who]?.remove(); const f = document.createElement('iframe'); f.inert = true; f.src = `${at[who]}/?check=robot&as=${who}${q.get('l') ? '&line=' + q.get('l') : ''}&skill=${q.get(who) ?? (who === 'bo' ? 0.97 : 1)}${last[who]?.crew ? '' : `#join=PREVIEW-${who.toUpperCase()}`}`; f.style.order = who === 'ada' ? 0 : 1; box.append(f); frames[who] = f }
+const put = (who) => { frames[who]?.remove(); const f = document.createElement('iframe'); f.inert = true; if (size) Object.assign(f.style, { width: size[0] + 'px', height: size[1] + 'px' }); f.src = `${at[who]}/?check=robot&as=${who}${q.get('l') ? '&line=' + q.get('l') : ''}&skill=${q.get(who) ?? (who === 'bo' ? 0.97 : 1)}${last[who]?.crew ? '' : `#join=PREVIEW-${who.toUpperCase()}`}`; f.style.order = who === 'ada' ? 0 : 1; box.append(f); frames[who] = f }
 const tell = (who, what, id) => frames[who]?.contentWindow?.postMessage({ do: what, id }, '*')
 const seen = {}, once = (who, key, v) => { if (v && seen[who + key] !== v) { seen[who + key] = v; say(`${who} ${key}: ${v}`) } }
 addEventListener('message', (e) => {
@@ -22,7 +24,7 @@ addEventListener('message', (e) => {
 })
 const num = (a) => a.length ? `${a.length} looks, half within ${[...a].sort((x, y) => x - y)[a.length >> 1].toFixed(1)} m, 95% within ${[...a].sort((x, y) => x - y)[Math.floor(a.length * 0.95)].toFixed(1)} m` : 'none'
 const wait = async (ok, most = 60) => { for (let i = 0; i < most * 10; i++) { if (ok()) return true; await new Promise((r) => setTimeout(r, 100)) } say('WAITED TOO LONG'); return false }
-const acts = { cut: (w) => { tell(w, 'cut'); return () => tell(w, 'back') }, gone: (w) => { frames[w].remove(); return () => { put(w) } }, pause: (w) => { tell(w, 'press', 'pause'); return () => tell(w, 'press', 'resume') }, quit: (w) => { tell(w, 'press', 'pause'); return () => tell(w, 'press', 'quit') } }
+const acts = { cut: (w) => { tell(w, 'cut'); return () => tell(w, 'back') }, gone: (w) => { frames[w].remove(); return () => { put(w) } }, pause: (w) => { tell(w, 'press', 'pause'); return () => tell(w, 'press', 'resume') }, view: (w) => { tell(w, 'press', 'view'); return () => {} }, quit: (w) => { tell(w, 'press', 'pause'); return () => tell(w, 'press', 'quit') } }
 async function race() {
   await wait(() => last.ada?.crew && last.bo?.crew && last.ada.state === 'menu' && last.bo.state === 'menu'); tell('ada', 'race'); tell('bo', 'race')
   if (!(await wait(() => last.ada.here === 2 && last.bo.here === 2))) return
