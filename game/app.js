@@ -1532,7 +1532,8 @@ if (walks) {
     lessons: LESSONS.map((l) => l.key), knots: TIES,
     /** Who's in the crew, by id, and the question that comes once: what to call you. */
     /** A crew of any size, with the longest names there can be. */
-    full(n = 8) { const ids = ['ana', 'bo', 'cy', 'di', 'ed', 'flo', 'gus', 'hal'], LONG = ['Bartholomew', 'Wilhelmina', 'Maximilian-Alexa', 'Bo', 'Aleksandra', 'Christopher-Lee', 'Ada', 'Guðmundsdóttir']; this.crew(Object.fromEntries(ids.slice(0, n).map((id, i) => [id, LONG[i]]))); this.who('ana'); this.points(ids.slice(0, Math.max(2, n))) },
+    names: ['Bartholomew', 'Wilhelmina', 'Maximilian-Alexa', 'Bo', 'Aleksandra', 'Christopher-Lee', 'Ada', 'Guðmundsdóttir'],
+    full(n = 8) { const ids = ['ana', 'bo', 'cy', 'di', 'ed', 'flo', 'gus', 'hal']; this.crew(Object.fromEntries(ids.slice(0, n).map((id, i) => [id, this.names[i]]))); this.who('ana'); this.points(ids.slice(0, Math.max(2, n))) },
     crew(names) { setNames(names); renderPicks(); renderIdeas(); renderLog(); renderMenu() }, named: askName, step: showStep,
     /** Somebody who opens the app for the first time. */
     fresh() { newHere = 'test'; setState('menu'); lessonKey = 'steer'; set('learn') },
