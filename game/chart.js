@@ -215,7 +215,7 @@ export function createChart(canvas) {
       lamps(cx, cy, b.h, 'sloop', 46)
       const m = marks[b.next]; if (m && b.t % 2.5 < 1.1) glow(X(m.x), Y(m.z) - 6, 26, '255,179,92')
     }
-    for (const o of b.others ?? []) { const [x, y] = at(o); other(o, x, y, pal, clock, y < cy - 12 && Math.hypot(x - cx, y - cy) < 110 * small) }
+    for (const o of b.others ?? []) { const [x, y] = at(o); other(o, x, y, pal, clock, x - cx, y - cy) }
 
     if (ghost) {
       g.globalAlpha = 0.55
@@ -323,7 +323,7 @@ export function createChart(canvas) {
     g.fillStyle = fill; g.fill(); g.strokeStyle = ink; g.lineWidth = 1.6; g.stroke()
     g.restore()
   }
-  function other(o, x, y, pal, clock, above) {
+  function other(o, x, y, pal, clock, dx, dy) {
     if (o.kind === 'person') {
       const bob = 2 * Math.sin(clock * 3)
       g.beginPath(); g.arc(x, y + bob, 7, 0, TAU); g.fillStyle = pal.mark; g.fill(); g.strokeStyle = pal.ink; g.lineWidth = 2; g.stroke()
@@ -348,7 +348,12 @@ export function createChart(canvas) {
     const twa = ((((-o.h) % 360) + 540) % 360) - 180, side = twa >= 0 ? -1 : 1, boom = side * Math.max(9, Math.min(80, (Math.abs(twa) - 38) * 0.8))
     g.save(); g.translate(x, y); g.rotate(o.h * rad); g.scale(1.35 * small, 1.35 * small); g.translate(0, -8); g.rotate(-boom * rad)
     g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(side * 6, 14, 0, 30); g.strokeStyle = pal.dark ? '#0b1a26' : pal.ink; g.lineWidth = 5.4; g.stroke(); g.strokeStyle = pal.sail; g.lineWidth = 3; g.stroke(); g.restore()
-    if (o.live) { const ty = y + (above ? -46 : 52) * small; g.textAlign = 'center'; g.font = '600 14px Barlow, sans-serif'; g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = pal.water; g.strokeText(o.name, x, ty); g.fillStyle = pal.ink; g.fillText(o.name, x, ty); g.globalAlpha = 1 }
+    if (o.live) {
+      // Its name: under it, and when it's close beside you, on the side away from your boat.
+      g.textAlign = 'center'; g.font = '600 14px Barlow, sans-serif'; g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = pal.water
+      const d = Math.hypot(dx, dy) || 1, by = clamp(3.2 - d / (40 * small), 0, 1), half = (g.measureText(o.name).width ?? 30) / 2, tx = x + by * dx / d * (26 * small + half), ty = y + 52 * small + by * (dy / d * 44 * small - 52 * small)
+      g.strokeText(o.name, tx, ty); g.fillStyle = pal.ink; g.fillText(o.name, tx, ty); g.globalAlpha = 1
+    }
   }
   function boatShape(x, y, b, pal, clock, size) {
     hull(x, y, b.h, size, pal.hull, pal.ink)
