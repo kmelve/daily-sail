@@ -39,9 +39,11 @@ async function race() {
 // ?try=1: only whether a live line opens from here at all, and what the browser says when it doesn't.
 if (q.get('try')) {
   addEventListener('securitypolicyviolation', (e) => say(`refused by the page's own rules: ${e.violatedDirective} ${e.blockedURI}`))
-  const t = Date.now(), ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/api/race')
-  ws.onopen = () => say(`open after ${Date.now() - t} ms`); ws.onerror = () => say('error'); ws.onclose = (e) => say(`closed, ${e.code} ${e.reason}, after ${Date.now() - t} ms`); ws.onmessage = (e) => say(`heard ${String(e.data).slice(0, 200)}`)
-  setTimeout(() => say(`after 9 s: state ${ws.readyState}`), 9000)
+  for (const kind of ['door', 'plain', 'hib', 'real']) {
+    const t = Date.now(), ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/api/race?kind=' + kind)
+    ws.onopen = () => say(`${kind}: open after ${Date.now() - t} ms`); ws.onclose = (e) => say(`${kind}: closed, ${e.code} ${e.reason}, after ${Date.now() - t} ms`); ws.onmessage = (e) => say(`${kind}: heard ${String(e.data).slice(0, 200)}`)
+  }
+  setTimeout(async () => { say(JSON.stringify(await (await fetch('/api/race?kind=seen')).json(), null, 1)); say('after 9 s') }, 9000)
   fetch('/api/race', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).then(async (r) => say(`by request: ${r.status} ${(await r.text()).slice(0, 200)}`))
 } else for (const who of ['ada', 'bo']) put(who)
 for (const w of ['ada', 'bo']) for (const [name, run] of [[`${w}: Live race`, () => tell(w, 'race')], [`${w}: main button`, () => tell(w, 'press', last[w]?.state === 'done' ? 'again' : 'start')], [`${w}: no signal`, () => tell(w, 'cut')], [`${w}: signal`, () => tell(w, 'back')]]) { const b = document.createElement('button'); b.textContent = name; b.onclick = run; document.getElementById('keys').append(b, ' ') }
