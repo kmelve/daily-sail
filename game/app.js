@@ -1489,7 +1489,7 @@ function renderStart() {
   if (!me) { say = 'You race someone in your crew, each on your own phone, and you see each other’s boat. You’re not in a crew yet.'; go = 'Join a crew' }
   else if (elsewhere) { say = 'You’re at the start on another phone of yours.'; go = 'Race on this phone' }
   else if (alone) { say = 'You race someone in your crew, each on your own phone. It’s only you in the crew so far.'; go = 'Invite someone' }
-  else if (!lined && !crowd) { say = navigator.onLine === false ? 'You need a signal to start a live race.' : 'Looking who’s here…'; off = true }
+  else if (!lined && !crowd) { say = navigator.onLine === false ? 'You need a signal to start a live race.' : wire?.tries > 2 ? 'The start can’t be reached right now. Daily sail keeps trying.' : 'Looking who’s here…'; off = true }
   else if (back) { say = `Your race with ${called(back.who.find((w) => w !== me))} is still on, and the clock is at ${clockText((now3() - back.start) / 1000)}. Your boat is where you left her.`; go = 'Sail on'; too = 'Leave that race' }
   else if (busy) { say = `${list(busy)} are racing now. You can start when they’re back.`; go = mine ? 'Wait, I’m not ready' : go }
   else if (!mates.length) { say = mine ? 'You’re ready. It starts when someone else is ready too.' : 'Nobody else is here yet. Someone in your crew joins you by opening Daily sail and tapping “Live race”.'; go = mine ? 'Wait, I’m not ready' : go; too = 'Ask them to come' }

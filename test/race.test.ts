@@ -64,4 +64,5 @@ test("a lost line comes back by itself, a dead one is given up, and a second pho
   const h = hand(); h.made[0].onopen(); h.made[0].onclose({ code: 1006 }); assert.deepEqual(h.heard, [true, false]); h.pass(1000); assert.equal(h.made.length, 2);
   h.pass(9000); assert.ok(h.made.length > 2 && h.made[1].closed, "one that never opens is dropped"); const s = h.made.at(-1); s.onopen(); h.pass(6000); assert.ok(s.sent.includes("ping")); s.say("pong"); const n = h.made.length; h.pass(8000); assert.equal(h.made.length, n); h.pass(9000); assert.ok(h.made.length > n, "silence means it's dead");
   const t = h.made.at(-1); t.onopen(); h.w.fresh(); assert.ok(t.closed); const u = h.made.at(-1); u.onopen(); u.onclose({ code: 4001 }); assert.equal(h.heard.at(-1), "elsewhere"); const m = h.made.length; h.pass(30_000); h.w.fresh(); assert.equal(h.made.length, m);
+  const far = hand(); for (let i = 0; i < 3; i++) { far.made.at(-1).onclose({ code: 1006 }); far.pass(3000); } assert.ok(far.w.tries > 2 && far.heard.includes(false), "after a few tries the start screen is told that it can't be reached");
 });

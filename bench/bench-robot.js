@@ -1,6 +1,10 @@
 // The robot helmsman for two racers side by side (two.html). It also does what a person can't on command: lose the signal.
 let cut = false
+// ?line=: another address of the same preview for the live line. The cloud browser that runs this test can't open a line to an address
+// it has already loaded a page from, whoever's address that is (seen on an echo server's own page too, Dec 30, 2026).
+const via = new URLSearchParams(location.search).get('line')
 class Line extends WebSocket {
+  constructor(url) { super(via ? via.replace(/^http/, 'ws') + new URL(url).pathname : url) }
   send(d) { if (!cut) super.send(d) }
   set onmessage(f) { super.onmessage = f && ((e) => { if (!cut) f(e) }) } get onmessage() { return super.onmessage }
   set onopen(f) { super.onopen = f && ((e) => { if (!cut) f(e) }) } get onopen() { return super.onopen }

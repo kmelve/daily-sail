@@ -1,4 +1,4 @@
-import { appOrigin, openCrews, originOf } from "./lib/config";
+import { appOrigin, isPreview, openCrews, originOf } from "./lib/config";
 import { around } from "./lib/boats";
 import { harborAt, harborOf, harborsNear } from "./lib/harbors";
 import { away, find, placeOf } from "./lib/places";
@@ -20,6 +20,8 @@ const GET = (path: string, run: Route["run"]): Route => ({ method: "GET", path, 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => Response.json(body, { status, headers: { "cache-control": "no-store", ...headers } });
 /** Only our own page may write: the cookie is SameSite=Strict, and the Origin has to match too. */
 const ours = (request: Request) => request.headers.get("origin") === originOf(request);
+/** A preview also takes a race's line from its own other addresses, for the two-phone test (bench/two.html). The app never does. */
+const beside = (r: Request) => { const rest = (u: string) => URL.canParse(u) ? new URL(u).host.split(".").slice(1).join(".") : ""; return isPreview() && rest(r.url).split(".").length > 2 && rest(r.headers.get("origin") ?? "") === rest(r.url); };
 async function body(request: Request, most: number) {
   if (Number(request.headers.get("content-length") ?? 0) > most * 4) return null;
   const text = await request.text();
@@ -108,7 +110,7 @@ export const routes: Route[] = [
   // The live race: a line that stays open between a phone and the crew's room (lib/race.ts), and the same by single calls for a phone that can't get one.
   GET("/api/race", guard("race", async (r) => {
     if (r.headers.get("upgrade") !== "websocket") return json({ error: "bad_request" }, 426);
-    if (!ours(r)) return json({ error: "forbidden" }, 403);
+    if (!ours(r) && !beside(r)) return json({ error: "forbidden" }, 403);
     if (!raceOn()) return json({ error: "closed" }, 403);
     const me = await who(r); if (!me) return json({ error: "join" }, 401);
     const { 0: phone, 1: line } = new WebSocketPair(); await theRoom().enter(line as unknown as Line, me);

@@ -8,8 +8,8 @@ export function createWire({ url, post, on, Socket = globalThis.WebSocket, now =
   function drop(again = true) {
     const old = line; line = null; const was = open; open = false
     if (old) { old.onopen = old.onmessage = old.onclose = old.onerror = null; try { old.close() } catch { /* closed already */ } }
-    if (was) on.line?.(false)
     if (again && !over) { clearTimeout(timer); timer = later(join, Math.min(8000, 400 * 1.7 ** tries++)) }
+    if (was || (tries > 2 && !over)) on.line?.(false)
   }
   function join() {
     if (over || line) return
@@ -39,7 +39,7 @@ export function createWire({ url, post, on, Socket = globalThis.WebSocket, now =
   join()
   return {
     tell, post,
-    get open() { return open },
+    get open() { return open }, get tries() { return tries },
     /** What the server's clock says now, in ms. */
     clock: () => now() + off, get off() { return off },
     /** After a call or a locked screen the old line may look fine and be dead. */
