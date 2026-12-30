@@ -29,6 +29,7 @@ import { GOOD } from './places.js'
 import { QUIZ } from './quiz.js'
 import * as Ask from './ask.js'
 import { createGaze } from './gaze.js'
+import * as L from './live.js'
 
 const $ = (id) => document.getElementById(id)
 const el = (tag, props = {}, ...kids) => {
@@ -68,7 +69,8 @@ const nextLesson = (after) => {
   const done = doneLessons(), from = after ? LESSONS.findIndex((l) => l.key === after) + 1 : 0
   return ([...LESSONS.slice(from), ...LESSONS].find((l) => !done.has(l.key)) ?? LESSONS[from % LESSONS.length]).key
 }
-const modeNow = () => mode ?? 'learn'
+const canRace = () => !!app?.race && app.canRace
+const modeNow = () => mode === 'race' && !canRace() ? 'daily' : mode ?? 'learn'
 const shows = (what) => stage.dataset.shows.split(' ').includes(what)
 /* Realistic can be somewhere else than Richmond: { name, lat, lon, world, f, zone, metric }. The daily course and the lessons stay home. */
 let there = null
@@ -575,8 +577,8 @@ function renderMenu() {
   const fresh = isNew(); $('hello').hidden = !fresh; if (fresh) document.body.dataset.new = ''; else delete document.body.dataset.new
   $('ready').hidden = false
   const what = modeNow(), done = doneLessons()
-  $('mode-' + what).checked = true
-  $('kicker').textContent = course.lesson ? `Lesson ${course.lesson} of ${LESSONS.length}${dueLessons().includes(course.key) ? ', worth sailing again' : ''}` : what === 'real' ? '' : 'Today’s course'
+  $('toRace').hidden = !canRace(); $('mode-' + what).checked = true; if (!casting) $('start').disabled = false
+  $('kicker').textContent = course.lesson ? `Lesson ${course.lesson} of ${LESSONS.length}${dueLessons().includes(course.key) ? ', worth sailing again' : ''}` : what === 'real' ? '' : what === 'race' ? 'Today’s course, at the same moment' : 'Today’s course'
   if (what !== 'real') $('title').textContent = course.title
   $('idea').textContent = course.lesson ? `${course.idea} ${course.how}` : what === 'real' ? '' : course.goal
   $('water').hidden = $('moreWind').hidden = $('when').hidden = what !== 'real'
@@ -599,9 +601,9 @@ function renderMenu() {
   const best = people().filter((n) => lap(n)?.ms).map((n) => `${nameOf(n)} ${clockText(lap(n).ms / 1000)}${lap(n).two ? ' with both sails' : ''}`)
   $('target').textContent = `You sail ${course.spot.name}. Wind ${course.wind.speed} knots from the ${compassWord(course.from)}${course.shifty ? ', shifty' : ''}. ${C.seaWord(course.sea)}`
     + (par ? ` Beat ${clockText(par)}.` : '') + (who === 'both' ? ' One of you steers, the other trims.' : '') + (what === 'daily' && best.length ? ` Today: ${best.join(', ')}.` : '')
-  drawMap(); renderScene()
+  drawMap(); renderScene(); renderStart()
 }
-function show(what) { calmCast(); mode = what; store.set('mode', what); call = null; setCourse(); demo(); renderMenu() }
+function show(what) { calmCast(); mode = what; store.set('mode', what); call = null; setCourse(); demo(); tend(); renderMenu() }
 // Realistic gets its own wind when it opens, and a newer one by itself once it is half an hour old, which is as often as our server asks. In Claude each look is a question to your connector, so there the button does it.
 const windNow = () => {
   lookAround()
@@ -609,7 +611,7 @@ const windNow = () => {
   const known = C.fresh(heard(), Date.now())
   if (!known || (app && heard().source !== 'hand' && Date.now() - heard().at > 30 * 6e4)) getWind(known)
 }
-for (const m of ['learn', 'daily', 'real']) $('mode-' + m).onchange = () => { show(m); windNow() }
+for (const m of ['learn', 'daily', 'real', 'race']) $('mode-' + m).onchange = () => { show(m); windNow() }
 addEventListener('online', windNow); addEventListener('ashore', windNow)
 
 /* Other boats in Realistic. Made-up ones always, and real ones for right now where some send a signal. */
@@ -655,7 +657,8 @@ const link = (textContent, href) => el('a', { textContent, href, target: '_blank
 setInterval(() => { if (document.hidden) return; windNow(); if (state === 'menu' && stageCourse?.sky && !hourAt) { stageCourse.sky = skyOf(stageCourse); repaint() } }, 5 * 6e4)
 function sailAs(n) { who = n; store.set('who', n); lessonKey = null; setCourse(); demo(); renderMenu(); renderPicks(); renderLog(); $('who-' + n)?.focus({ preventScroll: true }) }
 // Someone joined, left or changed their name.
-addEventListener('crew', () => { setNames(app?.names); renderPicks(); renderIdeas(); renderLog(); renderCalls() })
+addEventListener('crew', () => { setNames(app?.names); renderPicks(); renderIdeas(); renderLog(); renderCalls(); tend(); if (state === 'menu') renderStart() })
+addEventListener('waiting', () => { if (state === 'menu') renderMenu() })
 
 /* Somewhere else. The phone works out the shore and the water itself, and asks the server only for the weather. */
 const metric = () => !!there && there.country !== 'US'
@@ -803,9 +806,10 @@ function setState(next) {
   state = next; free = null; since = performance.now(); resetPace()
   stage.dataset.state = next; label()
   $('menu').hidden = next !== 'menu'
-  $('paused').hidden = next !== 'paused'; { const help = next === 'paused' && course.port ? helpFor(boat, course, true) : null; $('landAgain').hidden = !help; if (help) $('landAgain').textContent = HELP[help.kind][0] }
+  $('paused').hidden = next !== 'paused'; $('pausedSay').hidden = !live; $('quit').textContent = live ? 'Leave the race' : 'Back to the dock'; if (next === 'paused' && live) { keepLive(); sayWhere(true) }
+  { const help = next === 'paused' && course.port ? helpFor(boat, course, true) : null; $('landAgain').hidden = !help; if (help) $('landAgain').textContent = HELP[help.kind][0] }
   $('done').hidden = next !== 'done'
-  renderScene()
+  renderScene(); tend()
   if (next === 'race') looked = 0; else sound.sail(null)
   if (next === 'menu') { note(''); dispatchEvent(new Event('ashore')); if (!deck && !deckLoading && wants3d() && shown) loadWater() }
   document.documentElement.style.overflow = next === 'race' || next === 'paused' ? 'hidden' : ''
@@ -833,7 +837,10 @@ function demo() {
   place0(); look(); helm = S.autopilot(); ghost = null; boat.reef = !!course.reefed; boat.reefing = +boat.reef
   course = keep
 }
-function dock() { setState('menu'); if (course.lesson) lessonKey = doneLessons().has(course.key) ? nextLesson(course.key) : course.key; setCourse(); demo(); renderMenu(); $('note').textContent = '' }
+function dock() {
+  endLive(); const now = dayOf(new Date()); if (now !== today) refreshDay(now)
+  setState('menu'); if (course.lesson) lessonKey = doneLessons().has(course.key) ? nextLesson(course.key) : course.key; setCourse(); demo(); renderMenu(); $('note').textContent = ''
+}
 
 // The best lap somebody else has sailed today.
 function rival() {
@@ -842,21 +849,21 @@ function rival() {
 }
 function start() {
   if (!who) return
-  const now = dayOf(new Date())
+  const now = live?.date ?? dayOf(new Date())
   if (now !== today) refreshDay(now)
-  applyOptions(); setCourse(); stageCourse = course; repaint(); place0(); helm = null; stick = 0
+  applyOptions(); setCourse(); if (live) { live.course = course; live.from = L.startAt(course, -live.side); course.start = L.startAt(course, live.side) } stageCourse = course; repaint(); place0(); helm = null; stick = 0
   if (shows('both')) input.jib = input.sheet
   allTwo = shows('both'); hold(course.key === 'both' ? 'jib' : 'main')
   // Race the best lap somebody else has sailed today, or your own.
-  const rivals = (course.lesson || course.real ? [] : people()).filter((n) => Array.isArray(lap(n)?.track)).sort((a, b) => (a === who) - (b === who) || lap(a).ms - lap(b).ms)
+  const rivals = (live || course.lesson || course.real ? [] : people()).filter((n) => Array.isArray(lap(n)?.track)).sort((a, b) => (a === who) - (b === who) || lap(a).ms - lap(b).ms)
   ghost = rivals[0] ? { name: rivals[0] === 'both' ? 'Last lap' : nameOf(rivals[0]), track: lap(rivals[0]).track } : null
   applyOptions(); showInput(); resetCall(); renderAct(); renderTask(); reefSaid = 0
   coached = ''; coachAt = 0; scold = 0
   window.getSelection?.()?.removeAllRanges(); fingers.clear(); held = false; steerTo = 0
-  if (!course.steps && options.risk !== false) boat.risk = S.risks(today)
-  putBoats()
+  if (!course.steps && (live ? live.risk : options.risk !== false)) boat.risk = S.risks(today)
+  putBoats(); if (live) putLive()
   setState('race')
-  flash(course.start.stopped ? 'In irons' : course.lesson ? course.title : 'Cast off')
+  if (!live) flash(course.start.stopped ? 'In irons' : course.lesson ? course.title : 'Cast off')
 }
 function refreshDay(date) { today = date; setCourse(); renderLog(); renderPicks() }
 
@@ -888,8 +895,8 @@ let coached = '', coachAt = 0, scold = 0
 const RESCUE = { say: 'Man overboard! Shout, throw something that floats, and come back to stop beside them, under 1 knot.' }
 // A lesson says one thing at a time, with a bar for the ones you have to hold.
 function renderTask() {
-  const step = boat.risk?.rescue ? RESCUE : course.steps?.[boat.stage]
-  $('task').hidden = !step
+  const step = boat.risk?.rescue ? RESCUE : live ? { say: live.line } : course.steps?.[boat.stage]
+  $('task').hidden = !step; $('taskText').ariaLive = live ? 'off' : 'polite'
   if (step) stage.dataset.task = ''; else delete stage.dataset.task
   if (step) put('taskText', step.say)
   $('taskBar').style.setProperty('--done', `${Math.round((boat.progress ?? 0) * 100)}%`)
@@ -900,7 +907,7 @@ const markLeft = () => { const i = Math.min(boat.next, course.marks.length - 1),
 function hud() {
   put('leg', boat.risk?.rescue ? 'Overboard' : course.steps ? `Step ${Math.min(boat.stage + 1, course.steps.length)} of ${course.steps.length}` : course.berth && boat.next === course.marks.length - 1 ? berthLeft() : markLeft())
   renderTask()
-  put('clock', clockText(boat.t))
+  put('clock', live && live.t < 0 ? `−0:${pad(Math.ceil(-live.t))}` : clockText(boat.t))
   put('speed', `${Math.max(0, boat.v).toFixed(1)} kn`)
   put('how2', course.strong ? `heel ${Math.round(Math.abs(boat.heel))}°` : S.pointOfSail(boat.a).toLowerCase())
   let [key, line] = S.coach(boat, course)
@@ -1032,7 +1039,7 @@ function finish() {
     const w = course.water, set = Math.abs(w.v).toFixed(1)
     bits.push(`Wind ${C.windWord(course.hour)}, current ${w.known === false ? 'unknown' : w.slack ? 'slack' : `${set} knots`}, waves about ${heightWord(course.sea.H, metric())}.${course.hour.kn > 13 && !boat.reef ? ' A reef would have made this easier.' : ''}`)
   }
-  const race = course.real ? null : rival(), gap = race ? Math.round((ms - race.ms) / 1000) : 0
+  const race = course.real || live ? null : rival(), gap = race ? Math.round((ms - race.ms) / 1000) : 0
   $('versus').hidden = !race
   $('versus').textContent = !race ? '' : gap === 0 ? `Dead heat with ${race.name}.` : `${Math.abs(gap)} ${Math.abs(gap) === 1 ? 'second' : 'seconds'} ${gap < 0 ? 'ahead of' : 'behind'} ${race.name}.`
   if (course.real) {
@@ -1042,9 +1049,10 @@ function finish() {
     $('detail').replaceChildren(...bits.filter(Boolean).map((b) => el('li', { textContent: b }))); ask(); $('copy').textContent = 'Copy result'
     return
   }
+  if (live) finishLive(ms)
   const before = lap(who)
   earn(!before || ms < before.ms ? save(lapId(who), { date: today, kind: 'lap', who, ms, par, pennants: n, trim, tacks: boat.tacks, called: boat.called, ...two, track: record }) : 0)
-  ask()
+  ask(); $('again').textContent = live ? 'Race again' : 'Sail it again'; if (live) renderLive()
   $('copy').textContent = 'Copy result'
 }
 // One thing at a time: what you did, or the quick question, or how it went. The buttons below stay where they are.
@@ -1084,7 +1092,8 @@ $('copy').onclick = () => {
   const text = `Daily sail, ${course.title.toLowerCase()}: ${clockText(boat.t)} in ${course.wind.speed} knots, sail in trim ${S.trimScore(boat)}%. Your turn.`
   navigator.clipboard.writeText(text).then(() => { $('copy').textContent = 'Copied' }, () => { $('copy').textContent = 'Couldn’t copy' })
 }
-$('start').onclick = $('again').onclick = () => { sound.ready(); cast() }
+$('start').onclick = () => { sound.ready(); if (modeNow() === 'race') atStart(); else cast() }
+$('again').onclick = () => { sound.ready(); if (!live) return cast(); dock(); ready(true) }
 $('next').onclick = () => {
   if (doneLessons().size >= LESSONS.length) { setState('menu'); return show('real') }
   pickLesson(nextLesson(course.key))
@@ -1094,7 +1103,7 @@ $('ashore').onclick = () => { dock(); if (app && !app.me && !walks && store.get(
 $('landAgain').onclick = landAgain
 press('pause', () => { if (state === 'race') { setState('paused'); $('resume').focus({ preventScroll: true }) } })
 $('resume').onclick = () => { applyOptions(); setState('race') }
-document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'race') setState('paused'); else if (!document.hidden) { since = performance.now(); resetPace() } })
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'race') setState('paused'); else if (!document.hidden) { since = performance.now(); resetPace(); wire?.fresh() } tend() })
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { since = performance.now() }, true)
 
 /* Controls: two pointers at once, or the keyboard */
@@ -1106,7 +1115,7 @@ function applyOptions() {
   // The daily course and Realistic only. Lessons stay gentle.
   options.brack = $('opt-brack').checked
   options.risk = $('opt-risk').checked; store.set('options', options)
-  if (boat && state !== 'menu' && !course.steps) { if (!options.risk) { boat.others = boat.others.filter((o) => o !== S.swimmer(boat)); boat.risk = null } else boat.risk ??= S.risks(today) }
+  if (boat && state !== 'menu' && !course.steps && !live) { if (!options.risk) { boat.others = boat.others.filter((o) => o !== S.swimmer(boat)); boat.risk = null } else boat.risk ??= S.risks(today) }
   // Turned on or off in the middle of a sail: the jib goes on from where it was.
   if (input && state !== 'menu') { input.jib = shows('both') ? input.jib ?? input.sheet : null; if (!shows('both')) hold('main') }
   $('helmName').textContent = options.wheel ? 'Wheel' : 'Tiller'
@@ -1253,8 +1262,12 @@ function openKeys() {
 $('allKeys').onclick = openKeys
 $('keysClose').onclick = () => $('keys').close()
 $('opt-letters').onchange = () => { options.letters = $('opt-letters').checked; store.set('options', options); label() }
+// On a preview a robot can take the helm, so two of them can race each other there (bench/two.html). The app itself has no such file.
+let robot = null
+if (asks?.includes('robot')) import('/bench-robot.js').then((m) => { robot = m.robot(S, () => ({ boat, live, state, room })) }, () => {})
 let stick = 0
 function readInput(dt) {
+  if (robot) return void Object.assign(input, robot(boat, stageCourse, dt))
   const k = (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0)
   const want = held ? steerTo : k
   stick += S.clamp(want - stick, -4.5 * dt, 4.5 * dt)
@@ -1323,7 +1336,7 @@ async function loadWater() {
     while (!scene || document.hidden) await new Promise((r) => setTimeout(r, 200))
     await made.tune(() => scene, [innerWidth, innerHeight])
     deck = made; deckLoading = false; look()
-    if (wants3d() && state !== 'race' && state !== 'paused') showWater()
+    if (wants3d() && (live?.t < 0 || (state !== 'race' && state !== 'paused'))) showWater()
     showSeat(); cast(true)
   } catch (e) {
     console.error(e); deckLoading = false
@@ -1377,6 +1390,134 @@ function switchSeat() {
 press('look', switchSeat)
 showSeat()
 
+/* The live race: two people from one crew, today's course, one start. The first screen is the start, so whoever has it open is there.
+   Each phone sails its own boat by the race's clock, and what the other one says only moves the boat you see (live.js, app/wire.js). */
+let wire = null, room = null, live = null, lined = false, elsewhere = false, wanted = false, owed = null, crowd = null   // crowd: the walk's own room
+const myId = () => crowd ? crowd.me : app?.me, called = (id) => room?.names?.[id] ?? nameOf(id)
+const myRace = () => room?.race?.who.includes(myId()) ? room.race : null
+const alive = (r) => !!r && !(myId() in r.end) && !r.out.includes(myId()) && now3() < r.start + 25 * 6e4, now3 = () => wire?.clock() ?? Date.now()
+/** The line is open while you're at the start or in a race, and at no other time. */
+function tend() {
+  const want = !walks && canRace() && !!app.me && (!!live || (modeNow() === 'race' && state === 'menu' && !document.hidden))
+  if (want === wanted) return
+  wanted = want; elsewhere = false; if (!want) willing = false
+  if (!want) { wire?.close(); wire = room = null; lined = false; return }
+  const kept = store.get('race', null)
+  app.race(ON, kept?.off).then((w) => { if (wanted) { wire?.close(); wire = w } else w.close() }, () => { wanted = false })
+}
+const ON = {
+  line(on) { lined = on; if (on && live) sayWhere(true); else if (on && willing) ready(true); if (state === 'menu') renderStart() },
+  elsewhere() { elsewhere = true; lined = false; if (state === 'menu') renderStart() },
+  at(m) { if (live && m.id === live.id && m.who === live.other) live.rival.hear(m.p) },
+  room(m) { heardRoom(m) },
+}
+function heardRoom(m) {
+  room = m; const r = room.race
+  if (owed) { if (r?.id !== owed.id || (owed.ms ? myId() in r.end : r.out.includes(myId()))) owed = null; else pay() }
+  if (live && r?.id === live.id) { live.end = r.end; live.out = r.out } else if (live) live.gone = true
+  if (live?.done) return renderLive()
+  if (state !== 'menu' || modeNow() !== 'race') return
+  const mine = myRace(); if (!live && !owed && alive(mine) && mine.start - now3() > -4000) return sailLive(mine)
+  renderStart()
+}
+/** What the room has to know from you: your time, or that you left. It's said until the room has it, by the line or without one. */
+let paying = 0
+function pay() {
+  clearTimeout(paying); if (!owed) return
+  if (!wire?.tell(owed.ms ? { t: 'end', ...owed } : { t: 'quit', ...owed }) && owed.ms) wire?.post(owed).then(heardRoom, () => {})
+  paying = setTimeout(pay, 5000)
+}
+function sailLive(r) {
+  const kept = store.get('race', null), other = r.who.find((w) => w !== myId()), i = r.who.indexOf(myId())
+  live = { id: r.id, start: r.start, date: r.date, risk: r.risk, other, name: called(other), side: i ? 1 : -1, end: r.end, out: r.out, at: 0, t: -1, times: [], line: '', kept: kept?.id === r.id ? kept : null, sent: 0, saved: 0, lined: -9 }
+  willing = false; calmCast(); start()
+}
+function putLive() {
+  live.rival = L.createRival(live.from); live.boat = { kind: 'sloop', live: true, name: live.name, ...live.rival.at(-1, 0) }
+  if (live.kept) { const { boat: b, at, times, record: rec } = live.kept; Object.assign(boat, b); live.at = at; live.times = times; record = rec }
+  boat.others = [...boat.others.filter((o) => !o.live), live.boat]; live.line = `${live.name} starts beside you`
+}
+const keepLive = () => { if (live && !live.done && boat) store.set('race', { id: live.id, at: live.at, times: live.times, record, off: wire?.off ?? 0, boat: { ...boat, events: [], others: boat.others.filter((o) => !o.live) } }) }
+addEventListener('pagehide', keepLive)
+/** Tells the other phone where you are, a few times a second, and at once when that matters. */
+function sayWhere(now = false) {
+  const at = performance.now(); if (!live || live.done || (!now && at - live.sent < 250)) return
+  live.sent = at; wire?.tell({ t: 'at', id: live.id, p: L.pack(boat, live.t, state !== 'race' || document.hidden, live.times) })
+}
+/** The race's clock, and how long to sail for this picture. It runs on while you're away, and your boat waits where she was. */
+function liveTime(dt) {
+  live.t = (now3() - live.start) / 1000; sayWhere()
+  if (live.t < 0) {
+    const n = Math.ceil(-live.t); clock += dt; readInput(dt)
+    if (n !== live.said && n <= 10) { live.said = n; flash(String(n)); if (n <= 5) sound.play('count') }
+    return 0
+  }
+  if (live.said !== 0) { live.said = 0; if (live.t < 2) { flash('Go!'); sound.play('mark') } }
+  const gone = live.t - live.at
+  if (gone > 1.5) { boat.t += gone; live.at = live.t; Object.assign(boat, { v: 0, turn: 0, lastTurn: boat.t }); if (gone > 3) { boat.note = `The clock ran on for ${clockText(gone)} while you were away.`; scold = boat.t + 6; coached = '' } return 0 }
+  const go = Math.max(0, Math.floor(gone / L.STEP)) * L.STEP; live.at += go
+  if (live.t - live.saved > 2) { live.saved = live.t; keepLive() }
+  return go
+}
+function atLiveMark(last) {
+  live.times.push(boat.t); sayWhere(true); const i = live.times.length - 1
+  if (!last) note(L.atMark(i, live.times[i], live.rival.times[i], live.name), 5)
+}
+function drawLive(dt) {
+  live.t = (now3() - live.start) / 1000; if (state === 'paused') sayWhere(); const r = live.rival.at(live.t, dt); Object.assign(live.boat, r)
+  if (live.t < 0 || live.done || Math.abs(live.t - live.lined) < 0.7) return
+  live.lined = live.t; live.line = L.line(live.course, boat, { ...live.boat }, { name: live.name, done: live.end[live.other], out: live.out.includes(live.other), online: walks || lined })
+}
+function finishLive(ms) { live.done = ms; owed = { id: live.id, ms }; store.set('race', null); live.end = { ...live.end, [myId()]: ms }; pay() }
+function renderLive() {
+  const theirs = live.end[live.other], said = L.result({ mine: live.end[myId()] ?? live.done, theirs, name: live.name, out: live.out.includes(live.other), gone: live.gone, next: live.rival.heard ? live.rival.next : undefined, marks: live.course.marks.length })
+  if (theirs !== undefined) { $('result').textContent = said; $('line').textContent = `${L.clockOf(live.done)}, and ${live.name} ${L.clockOf(theirs)}.` }
+  $('versus').hidden = theirs !== undefined; $('versus').textContent = said
+}
+/** Back at the dock. Who leaves before the finish says so, and the other one isn't left waiting. */
+function endLive() { if (!live) return; if (!live.done) { owed = { id: live.id }; pay(); store.set('race', null) } live = null }
+
+/* The start: who's there, and the one button. */
+const list = (a) => a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : a[0] ?? ''
+function renderStart() {
+  const others = canRace() && !crowd ? (app.waiting ?? []).map(nameOf) : [], on = modeNow() === 'race'
+  $('calling').hidden = on || !others.length; $('calling').textContent = `${list(others)} ${others.length > 1 ? 'are' : 'is'} at the start of a live race. Join in`
+  $('live').hidden = !on; if (!on || state !== 'menu') return
+  const me = myId(), here = room?.here ?? [], mates = here.filter((h) => h.who !== me), mine = here.find((h) => h.who === me)?.ready, set = mates.filter((h) => h.ready), r = room?.race, back = !owed && alive(myRace()) ? myRace() : null
+  const alone = !!me && Object.keys(room?.names ?? app?.names ?? {}).length < 2, busy = r && !r.who.includes(me) && r.who.every((w) => !(w in r.end) && !r.out.includes(w) && here.some((h) => h.who === w)) ? r.who.map(called) : null
+  let say, go = 'I’m ready', too = '', off = false
+  if (!me) { say = 'You race someone in your crew, each on your own phone, and you see each other’s boat. You’re not in a crew yet.'; go = 'Join a crew' }
+  else if (elsewhere) { say = 'You’re at the start on another phone of yours.'; go = 'Race on this phone' }
+  else if (alone) { say = 'You race someone in your crew, each on your own phone. It’s only you in the crew so far.'; go = 'Invite someone' }
+  else if (!lined && !crowd) { say = navigator.onLine === false ? 'You need a signal to start a live race.' : 'Looking who’s here…'; off = true }
+  else if (back) { say = `Your race with ${called(back.who.find((w) => w !== me))} is still on, and the clock is at ${clockText((now3() - back.start) / 1000)}. Your boat is where you left her.`; go = 'Sail on'; too = 'Leave that race' }
+  else if (busy) { say = `${list(busy)} are racing now. You can start when they’re back.`; go = mine ? 'Wait, I’m not ready' : go }
+  else if (!mates.length) { say = mine ? 'You’re ready. It starts when someone else is ready too.' : 'Nobody else is here yet. Someone in your crew joins you by opening Daily sail and tapping “Live race”.'; go = mine ? 'Wait, I’m not ready' : go; too = 'Ask them to come' }
+  else if (mine) { say = `Waiting for ${list(mates.map((h) => called(h.who)))}. It counts down from ten when they’re ready.`; go = 'Wait, I’m not ready' }
+  else say = set.length ? `${list(set.map((h) => called(h.who)))} ${set.length > 1 ? 'are' : 'is'} ready. Tap “I’m ready”, and it counts down from ten.` : `${list(mates.map((h) => called(h.who)))} ${mates.length > 1 ? 'are' : 'is'} here. Tap “I’m ready” when you are. Then it counts down from ten.`
+  $('liveWho').hidden = !me || alone || elsewhere || off || !!back
+  $('liveWho').replaceChildren(...[...here].sort((a, b) => (b.who === me) - (a.who === me)).map((h) => el('li', { className: h.ready ? 'on' : '' }, el('b', { textContent: h.who === me ? 'You' : called(h.who) }), h.ready ? ' ready' : ' at the start')))
+  if ($('liveSay').textContent !== say) $('liveSay').textContent = say
+  $('liveToo').hidden = !too; if ($('liveToo').dataset.is !== too) { $('liveToo').dataset.is = too; $('liveToo').textContent = too }
+  $('needs').hidden = true; if (!casting) { $('start').textContent = go; $('start').disabled = off }
+}
+/** Says you're ready, or not any more, and again after a lost signal. The room starts the two who are. */
+let willing = false
+function ready(on) { willing = on; wire?.tell({ t: 'ready', on, date: dayOf(new Date()), risk: options.risk !== false }) }
+function atStart() {
+  if (!app?.me || Object.keys(room?.names ?? app.names).length < 2) return $('crewOpen').click()
+  if (elsewhere) { wanted = false; return tend() }
+  const back = !owed && alive(myRace()) ? myRace() : null; if (back) return sailLive(back)
+  ready(!room?.here.find((h) => h.who === app.me)?.ready)
+}
+$('liveToo').onclick = () => {
+  const r = !owed && alive(myRace()) ? myRace() : null
+  if (r) { owed = { id: r.id }; store.set('race', null); pay(); return renderStart() }
+  const text = 'I’m at the start of a live race in Daily sail. Open the app, tap “Live race”, and sail against me.', done = () => { $('liveToo').textContent = 'Copied. Paste it in a message' }
+  if (navigator.share) navigator.share({ text }).catch(() => {}); else navigator.clipboard.writeText(text).then(done, () => {})
+}
+$('calling').onclick = () => { show('race'); scrollTo(0, 0); $('start').focus({ preventScroll: true }) }
+
 /* One loop for everything */
 function ghostNow() {
   if (!ghost) return null
@@ -1385,9 +1526,9 @@ function ghostNow() {
   return { x: (t[n] + (t[n + 3] - t[n]) * k) / 10, z: (t[n + 1] + (t[n + 4] - t[n + 1]) * k) / 10, h: t[n + 2] + S.norm(t[n + 5] - t[n + 2]) * k, name: ghost.name }
 }
 function advance(dt) {
-  const course = stageCourse
-  for (let left = dt; left > 1e-4 && !boat.done; left -= 1 / 30) {
-    const s = Math.min(left, 1 / 30)
+  const course = stageCourse, race = live && !helm, most = race ? L.STEP : 1 / 30; if (race) dt = liveTime(dt)
+  for (let left = dt; left > 1e-4 && !boat.done; left -= most) {
+    const s = Math.min(left, most)
     if (helm) input = helm(boat, course, s); else readInput(s)
     boat.tiller = input.tiller
     if (boat.traffic) T.think(boat, course, s)
@@ -1399,7 +1540,9 @@ function advance(dt) {
   const p = trail.at(-1)
   if (!p || Math.hypot(p.x - boat.x, p.z - boat.z) > 1.5) trail.push({ x: boat.x, z: boat.z })
   if (trail.length > 260) trail.shift()
-  for (const e of boat.events.splice(0)) if (!helm && EVENTS[e]) {
+  for (const e of boat.events.splice(0)) if (!helm && (EVENTS[e] || e === 'finish')) {
+    if (live && (e === 'mark' || e === 'finish')) atLiveMark(e === 'finish')
+    if (!EVENTS[e]) continue
     flash(EVENTS[e]); if (HEARD[e]) sound.play(HEARD[e]); buzz(['aground', 'crash-jibe', 'overboard', 'round-up', 'knockdown', 'bump', 'knock'].includes(e) ? [40, 60, 40] : 18); if (!['mark', 'step', 'rail'].includes(e)) resetCall()
     if (NOTED.includes(e) || (e === 'knock' && course.berth)) { scold = boat.t + 6; coached = '' }
     if (e === 'furl') { boat.note = 'The crew rolls up the jib and hangs out the fenders. She goes at a walk now.'; scold = boat.t + 5; coached = '' }
@@ -1455,7 +1598,7 @@ function frame(now) {
   const dt = Math.min(0.25, ms / 1000)
   if (state !== 'paused' && state !== 'done' && !(calm && state === 'menu' && shown > 2)) advance(dt)
   if (state === 'done' && boat.done && (boat.lowered ?? 1) < 1) { S.settle(boat, calm ? 9 : dt); clock += dt }   // tied up, the sails come down and she stands up
-  hear(dt); if (race) reefWord(dt); turnHead(dt)
+  hear(dt); if (race) reefWord(dt); turnHead(dt); if (live) drawLive(dt)
   shown++
   const tall = stage.clientHeight, wide = stage.clientWidth
   // Ease towards the free water the layout leaves, so a tip that comes or goes doesn't make the chart jump.
@@ -1518,7 +1661,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && st
 if (wants3d()) loadWater()
 // ?check on the address: measure this window now, open every view, and write what was found on the page. ?check=open only lets the bench open a game.
 if (asks !== null) window.openGame = (...what) => games.open(...what)
-if (asks !== null && !/open|water|walk/.test(asks)) setTimeout(async () => {
+if (asks !== null && !/open|water|walk|robot/.test(asks)) setTimeout(async () => {
   const found = layoutCheck(), views = await viewCheck([['lesson book', openBook], ...TIES.map((k) => ['tie ' + k, () => games.open('tie', k)]), ...GAMES.filter((g) => g.key !== 'tie').map((g) => [g.key, () => games.open(g.key)])])
   const report = { ...found, ropes: views.ropes, failures: [...found.failures, ...views.failures], stats: deck?.stats() ?? null }
   document.body.append(el('pre', { id: 'report', textContent: JSON.stringify(report, null, 1), style: 'white-space:pre-wrap;padding:16px' }))
@@ -1547,6 +1690,25 @@ if (walks) {
     hours(kn) { setState('menu'); mode = 'real'; const now = Date.now(); useForecast({ source: 'NWS', at: now, alerts: [], hours: Array.from({ length: 12 }, (_, i) => ({ t: Math.floor(now / 36e5) * 36e5 + i * 36e5, kn: kn + i, gust: kn + 5 + i, from: 200 + i * 9, dark: i > 4, words: 'Mostly cloudy', miles: 9 })) }) },
     wind(kn) { setState('menu'); mode = 'real'; useForecast(C.byHand(kn, 247.5, Date.now())) },
     get asks() { return [...LESSONS.map((l) => l.key), ...daily.map((d) => 'day' + d), 'real'].map((k) => { go(k); return [k, QUESTIONS[course.key].length] }) },
+    /** The start of a live race, as it is when different people are there. */
+    race(kind, names) {
+      const [a, b, c] = Object.keys(names), at = (who, on) => ({ who, ready: on }), now = Date.now(), going = (who, end = {}) => ({ id: 'x', n: 1, date: today, risk: true, start: now - 95e3, who, end, out: [] })
+      live = null; crowd = { me: kind === 'nobody' ? null : a }; setNames(names); elsewhere = kind === 'elsewhere'
+      room = { names: kind === 'only you' ? { [a]: names[a] } : names, race: kind === 'busy' ? going([b, c]) : kind === 'back' ? going([a, b]) : null, here: { alone: [at(a)], waiting: [at(a, true)], here: [at(a), at(b), at(c)], set: [at(a), at(b, true)], mine: [at(a, true), at(b)], busy: [at(a), at(b), at(c)] }[kind] ?? [at(a)] }
+      mode = 'race'; setState('menu'); setCourse(); demo(); renderMenu()
+    },
+    /** On the water in a live race, and everything the line there can say. */
+    against(name) {
+      crowd = { me: 'ana' }; room = { names: { ana: 'Ana', bo: name }, here: [], race: null }; mode = 'race'; setState('menu')
+      sailLive({ id: 'x', date: today, risk: true, start: Date.now() - 1000, who: ['ana', 'bo'], end: {}, out: [] }); live.boat.x += 12; hud()
+      const o = { x: 0, z: 0, next: 0 }, me = { x: 0, z: 0, next: 0 }, far = { ...o, z: -400 }, on = { name, online: true }
+      return [[me, o, on], [me, far, on], [far, o, on], [me, o, { ...on, done: 754321 }], [me, o, { ...on, out: true }], [me, o, { name }], [me, { ...o, waits: true }, on], [me, { ...o, faint: true }, on]].map((x) => L.line(live.course, ...x)).concat(`${name} starts beside you`)
+    },
+    says(text) { live.line = text; live.lined = 1e9; renderTask(); note(L.atMark(2, 754, 700, live.name), 0) },
+    /** The end of one: waiting, won, and without a result. */
+    home(kind, name) { this.against(name); boat.t = 252; boat.tacks = 3; asked = 0; if (kind === 'theirs') live.end = { bo: 249e3 }; if (kind === 'left') live.out = ['bo']; if (kind === 'gone') live.gone = true; finish(); clearTimeout(paying); owed = null },
+    noRace() { live = null; room = null; crowd = null; elsewhere = false; mode = 'learn'; setState('menu'); setCourse(); demo(); renderMenu() },
+    call(ids) { const real = app.waiting; Object.defineProperty(app, 'waiting', { configurable: true, get: () => ids ?? real }); renderMenu() },
     sail(key) {
       go(key === 'daily' ? 'day0' : key); applyOptions(); setCourse(); stageCourse = course; place0(); if (shows('both')) input.jib = input.sheet; resetCall(); renderAct(); renderTask(); setState('race'); hud()
       const steps = course.steps ?? []

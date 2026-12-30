@@ -11,7 +11,7 @@ const hash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
 export function palette(el, night = false) {
   // Light water or dark water? The background is the one color the browser has already worked out.
   const [red = 255, green = 255, blue = 255] = (getComputedStyle(el).backgroundColor ?? '').match(/[\d.]+/g)?.map(Number) ?? []
-  return { dark: night || red * 0.3 + green * 0.59 + blue * 0.11 < 110, ...colorsOf(el, ['water', 'shoal', 'deep', 'flats', 'chartland', 'line', 'ink', 'soft', 'wind', 'mark', 'good', 'sail', 'hull', 'ghost', 'flow']) }
+  return { dark: night || red * 0.3 + green * 0.59 + blue * 0.11 < 110, ...colorsOf(el, ['water', 'shoal', 'deep', 'flats', 'chartland', 'line', 'ink', 'soft', 'wind', 'mark', 'good', 'sail', 'hull', 'ghost', 'flow', 'boatblue']) }
 }
 
 export function createChart(canvas) {
@@ -331,11 +331,13 @@ export function createChart(canvas) {
       return
     }
     if (o.kind === 'motor') return void hull(x, y, o.h, 1.35 * small, pal.ghost, pal.ink)   // sails down, engine on
-    // Another sloop, its boom on the side away from the wind.
-    hull(x, y, o.h, 1.35 * small, pal.ghost, pal.ink)
+    // Another sloop, its boom on the side away from the wind. The one you race has a color and a name, and pales when there's no news of it.
+    if (o.live) g.globalAlpha = o.faint ? 0.4 : 1
+    hull(x, y, o.h, 1.35 * small, o.live ? pal.boatblue : pal.ghost, pal.ink)
     const twa = ((((-o.h) % 360) + 540) % 360) - 180, side = twa >= 0 ? -1 : 1, boom = side * Math.max(9, Math.min(80, (Math.abs(twa) - 38) * 0.8))
     g.save(); g.translate(x, y); g.rotate(o.h * rad); g.scale(1.35 * small, 1.35 * small); g.translate(0, -8); g.rotate(-boom * rad)
     g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(side * 6, 14, 0, 30); g.strokeStyle = pal.dark ? '#0b1a26' : pal.ink; g.lineWidth = 5.4; g.stroke(); g.strokeStyle = pal.sail; g.lineWidth = 3; g.stroke(); g.restore()
+    if (o.live) { g.textAlign = 'center'; g.font = '600 14px Barlow, sans-serif'; g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = pal.water; g.strokeText(o.name, x, y + 52 * small); g.fillStyle = pal.ink; g.fillText(o.name, x, y + 52 * small); g.globalAlpha = 1 }
   }
   function boatShape(x, y, b, pal, clock, size) {
     hull(x, y, b.h, size, pal.hull, pal.ink)

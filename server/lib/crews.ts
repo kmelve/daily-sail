@@ -82,7 +82,7 @@ export async function touch(s: Store, id: string, now = Date.now()) {
 }
 export const told = (s: Store, id: string) => change(s, id, (c) => { delete c.back; });
 async function erase(s: Store, id: string) {
-  await s.remove(logFile(id)); await s.remove(crewFile(id));
+  await s.remove(logFile(id)); await s.remove(`crews/${id}/race`); await s.remove(crewFile(id));
   await s.change(INDEX, index(), (d) => { delete d.seen[id]; delete d.ending[id]; });
 }
 /** Once a day: a crew nobody has opened for a year gets a last day, two months ahead. When that comes, both of its files go. Never the first crew. */

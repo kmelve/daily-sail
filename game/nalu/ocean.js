@@ -369,6 +369,7 @@ void main(){
         vessel.sails = liveMesh(gl, gpu)
         vessel.buoy = [true, false].map((lit) => uploadBoat(gl, gpu, markBuoy(lit)))
         vessel.sloop = [-1, 1].map((side) => uploadBoat(gl, gpu, otherSails(side)))
+        vessel.racer = [-1, 1].map((side) => uploadBoat(gl, gpu, otherSails(side, true)))
         vessel.glow = program('glow', 'sparkAt')
         vessel.sparks = map(3, SPARKS, gl.RGBA32F, false, false, false)
         vessel.person = uploadBoat(gl, gpu, swimmer())
@@ -774,7 +775,7 @@ void main(){
       for (const m of p.marks ?? []) draw(vessel.sailing, scene, still(m.x, m.z), vessel.buoy[m.lit ? 0 : 1])
       for (const o of p.others ?? []) {
         const there = { yacht: [o.x, o.z, o.h * Math.PI / 180, 0], hullPose: vessel.flat, boatEnabled: false }
-        if (o.kind === 'sloop') { draw(vessel.sailing, scene, there, hull); draw(vessel.sailing, scene, there, vessel.sloop[o.side > 0 ? 1 : 0]) }
+        if (o.kind === 'sloop') { draw(vessel.sailing, scene, there, hull); draw(vessel.sailing, scene, there, (o.live ? vessel.racer : vessel.sloop)[o.side > 0 ? 1 : 0]) }
         else if (o.kind === 'motor') draw(vessel.sailing, scene, there, hull)
         else draw(vessel.sailing, scene, there, vessel[o.kind] ?? vessel.person)
       }

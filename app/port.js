@@ -4,6 +4,7 @@ const key = (k) => 'daily-sail-' + k
 const read = (k, or) => { try { return JSON.parse(localStorage.getItem(key(k))) ?? or } catch { return or } }
 const write = (k, v) => { try { localStorage.setItem(key(k), JSON.stringify(v)) } catch { /* private window */ } }
 
+let waiting = [], canRace = true
 let me = read('crew', null), names = read('names', {}), rev = read('rev', 0), pulling = null
 const docs = new Map(read('shared', [])), watchers = new Map()
 // A lap's track is only raced the same day, so the phone keeps the last few and the server keeps them all.
@@ -42,7 +43,7 @@ function pull() {
   return pulling ??= (async () => {
     const got = await call('/api/log?since=' + rev)
     for (const { id, entry } of got.changes) if (entry) docs.set(id, entry); else docs.delete(id)
-    rev = got.rev; keep(); if (got.names) setNames(got.names); if (got.back) backAgain(got.back); tell(false)
+    rev = got.rev; keep(); if (got.names) setNames(got.names); if (String(got.start ?? '') !== String(waiting) || canRace !== (got.start !== null)) { waiting = got.start ?? []; canRace = got.start !== null; dispatchEvent(new Event('waiting')) } if (got.back) backAgain(got.back); tell(false)
   })().finally(() => { pulling = null })
 }
 // Entries that are saved together travel together, up to 20 in a request. After a week with no signal that is one trip, not thirty.
@@ -96,6 +97,9 @@ window.dailySail = {
   place: (lat, lon) => call('/api/place', { lat, lon }), find: async (name) => (await call('/api/find', { name })).places,
   boats: (lat, lon) => call('/api/boats', { lat, lon }),
   harbors: async (lat, lon) => (await call('/api/harbors', { lat, lon })).harbors, harbor: (lat, lon) => call('/api/harbors', { lat, lon, close: true }),
+  // The live race: who in your crew is at the start, and the line to them (wire.js).
+  get waiting() { return waiting }, get canRace() { return canRace },
+  race: async (on, off) => (await import('./wire.js')).createWire({ url: location.origin.replace(/^http/, 'ws') + '/api/race', post: (body) => call('/api/race', body), on, off }),
   get saving() {
     return { device: read('rev', 0) ? 'This phone was signed out. New entries stay on it until you’re back in, with your passkey or a square from a phone that’s signed in as you.' : 'Your log stays on this phone. Join a crew to share it.', no: `This phone is signed in as ${names[me] ?? 'you'}, so what you log as someone else stays on this phone.` }
   },
@@ -273,7 +277,7 @@ function backAgain(day) {   // nobody had opened it for a year
   $('crewBack').textContent = `Nobody had sailed with this crew for a year, so its log was going to be deleted on ${new Date(day + 'T12:00:00').toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })}. You’re back, so it stays.`; $('crewBack').hidden = false
   if (!$('crewBox').open) $('crewBox').showModal(); call('/api/log', { told: true }).catch(() => {})
 }
-const lookUp = async () => { const card = await call('/api/me'); open = !!card.open; keys = card.passkeys ?? 0; if (me && !card.who) setMe(null); else if (!me && card.who) arrive(card)   // the browser cleared its storage, and the sign-in is still good
+const lookUp = async () => { const card = await call('/api/me'); open = !!card.open; if (canRace !== (card.race !== false)) { canRace = !canRace; dispatchEvent(new Event('waiting')) } keys = card.passkeys ?? 0; if (me && !card.who) setMe(null); else if (!me && card.who) arrive(card)   // the browser cleared its storage, and the sign-in is still good
   else if (card.names) setNames(card.names); renderCrew() }
 function openCrew() {
   if (!me) { $('crewMyName').value = read('name', '') || ''; if (invite && !asked && !safari()) look(invite) }

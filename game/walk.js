@@ -220,6 +220,15 @@ export async function walk({ only = '', n = Infinity } = {}) {
       for (const kind of ['again', 'tow']) { t.haven(); t.help(kind); for (const view of ['chart', 'water']) { stage.dataset.view = view; await at(`Help into the harbor, ${kind}, ${view}`, $('hud')); if (!visible($('act'))) bad.add(`Help into the harbor: no button for ${kind}`) } t.state('paused'); await at(`Paused in the harbor, ${kind}`, $('paused')); if ($('landAgain').hidden) bad.add('Paused in the harbor: no help') }
       t.haven(); t.docked(); await at('Alongside'); await edge('Alongside', $('done')); $('toHow').click(); await at('Alongside, how it went', stage); t.state('menu'); t.home()
     }
+    // A live race: everyone who can be at the start, all there is to read on the water, and every way it can end.
+    if (window.dailySail?.race) {
+      const [x, y, z] = t.names, names = { ana: x, bo: y, cy: z }
+      for (const kind of ['nobody', 'only you', 'alone', 'waiting', 'here', 'set', 'mine', 'busy', 'back', 'elsewhere']) { t.race(kind, names); await at(`Live race, ${kind}`); await edge(`Live race, ${kind}`, $('menu')); if (!visible($('start')) || $('start').disabled) bad.add(`Live race, ${kind}: nothing to press`) }
+      for (const text of t.against(z)) for (const view of ['chart', 'water']) { stage.dataset.view = view; t.says(text); await at(`Live race, ${view}, “${text.slice(0, 24)}”`, $('hud')) }
+      t.state('paused'); await at('Live race, paused', stage); if (!visible($('pausedSay'))) bad.add('Live race, paused: doesn’t say the clock runs on')
+      for (const kind of ['waiting', 'theirs', 'left', 'gone']) { t.home(kind, z); await at(`Live race, the end, ${kind}`, stage); await edge(`Live race, the end, ${kind}`, $('done')) }
+      t.noRace(); t.call(['bo']); await at('Someone is at the start', stage); await edge('Someone is at the start', $('menu')); if (!visible($('calling'))) bad.add('Someone is at the start: nothing says so'); t.call(); t.crew({})
+    }
     // Alone, two and a full crew, with the longest names there can be.
     for (const n of [1, 2, 8]) {
       t.full(n); await at(`A crew of ${n}`)

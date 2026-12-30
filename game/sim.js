@@ -6,7 +6,7 @@ import { seaFor, waveAt } from './sea.js'
 import { touch, blown, tie } from './dock.js'
 
 export const PACE = 1.7            // the world runs a little faster than real life
-const KN = 0.514444
+export const KN = 0.514444
 export const ZONE = 45             // half of the no-sail zone, degrees
 export const REEF = 0.25           // how much of the mainsail a reef takes away, from the foot up
 export const EASED = 0.55          // what's left of the heel with a reef in
@@ -240,7 +240,7 @@ export function step(b, course, { tiller = 0, sheet = 0.4, jib = null }, dt) {
   if (course.harbor) { const w = blown(b); b.drift = [b.drift[0] + w[0], b.drift[1] + w[1]] }
   b.x += b.drift[0] * KN * PACE * dt
   b.z += b.drift[1] * KN * PACE * dt
-  for (const o of b.others) { o.x += (Math.sin(o.h * rad) * o.v + (o.floats ? b.drift[0] : 0)) * KN * PACE * dt; o.z += (Math.cos(o.h * rad) * o.v + (o.floats ? b.drift[1] : 0)) * KN * PACE * dt }
+  for (const o of b.others) if (!o.live) { o.x += (Math.sin(o.h * rad) * o.v + (o.floats ? b.drift[0] : 0)) * KN * PACE * dt; o.z += (Math.cos(o.h * rad) * o.v + (o.floats ? b.drift[1] : 0)) * KN * PACE * dt }
   if (b.tied) tie(b, dt); else if (course.yard) touch(b, course, dt)
   // In a harbor you've passed a mark once you're further in than it is, however wide you went round it.
   if (course.deep) for (let m; b.next < course.marks.length - 1 && (m = course.marks[b.next]) && Math.hypot(m.x - b.x, m.z - b.z) > (m.r ?? ROUND) && Math.hypot(m.x - b.x, m.z - b.z) < 70 && course.deep(b.x, b.z) > m.deep + 25;) { b.next++; b.events.push('mark') }
