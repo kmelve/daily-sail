@@ -161,8 +161,8 @@ The first lessons have one sheet, and the jib follows the mainsail. “Trim two 
 
 Only a real browser gives a true answer. A layout is called checked only after this ran in one, and after someone looked at every screen that changed. The check can't see ugly.
 
-Every preview has `/bench.html`, which shows the app in frames of any size:
-- `/bench.html?ls.who="knut"&check=1&scale=.22&s=320x548,375x553,390x664,402x874,430x932,667x330,740x360,852x340,768x1024,1024x700,1280x720,1680x950`
+Every preview has `/bench`, which shows the app in frames of any size:
+- `/bench?ls.who="knut"&check=1&scale=.22&s=320x548,375x553,390x664,402x874,430x932,667x330,740x360,852x340,768x1024,1024x700,1280x720,1680x950`
 - `&st=62` adds an iPhone's clock area, `&theme=dark` the dark colors, and steps open any screen: see the top of `bench/bench.js`.
 
 3D needs a real phone or computer. The cloud browser can't draw it. `&water=1` puts a flat stand-in on the same canvas, so loading, showing and falling back can still be tested. Do that for every change near `loadWater()`: once the canvas stayed hidden, and a lesson ran on an empty view.
@@ -205,7 +205,7 @@ How a change goes live is in the README.
 - What you hear is the rule and what to do about it, for the boat that matters most. Everyone has to avoid a collision, also the one with right of way.
 - Real boats show for right now only. The phone asks our own server, for a place rounded like the weather. The server asks Open Waters at most once in two minutes for one area, keeps the answer in memory and writes nothing down.
 - A real boat is a kind, a place to the nearest 50 meters, a way and a speed. Never a name, a number, a time or a track. Navy, police, rescue and boats that say nothing about themselves stay out.
-- Only sources whose terms let an app show their boats are used (`sourceOf` in `agent/lib/boats.ts`), each with its credit under Pause and on the water. A new source stays out until somebody has read its terms.
+- Only sources whose terms let an app show their boats are used (`sourceOf` in `server/lib/boats.ts`), each with its credit under Pause and on the water. A new source stays out until somebody has read its terms.
 - The page always says which kind you're looking at, that not every boat is shown, and that it's never for navigation. No answer means made-up boats only, and it says so.
 
 ## How far a Realistic sail goes

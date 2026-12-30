@@ -5,8 +5,8 @@ import * as R from "../game/ranks.js";
 import * as P from "../game/points.js";
 import { LETTERS } from "../game/flags.js";
 import { LESSONS } from "../game/lessons.js";
-import { refuse } from "../agent/lib/log";
-import { stats } from "../agent/lib/stats";
+import { refuse } from "../server/lib/log";
+import { stats } from "../server/lib/stats";
 
 const T = "2027-01-06"; // a Wednesday
 const lap = (date: string, who: string, more = {}) => ({ date, who, kind: "lap", ms: 90_000, pennants: 1, tacks: 2, called: 0, trim: 50, ...more });

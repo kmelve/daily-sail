@@ -7,16 +7,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import vm from "node:vm";
-import { hashCode } from "../agent/lib/config";
-import { write } from "../agent/lib/log";
-import { newPushKey, push, seal, subscription } from "../agent/lib/push";
+import { hashCode } from "../server/lib/config";
+import { write } from "../server/lib/log";
+import { newPushKey, push, seal, subscription } from "../server/lib/push";
 const is = (who: string) => ({ crew: "first", who });
-import { clockIn, follow, message, pushKey, remind, test as tryOut, turnOff, turnOn } from "../agent/lib/reminders";
-import { folderFiles, storeOn } from "../agent/lib/store";
+import { clockIn, follow, message, pushKey, remind, test as tryOut, turnOff, turnOn } from "../server/lib/reminders";
+import { fresh } from "./kept";
 
 Object.assign(process.env, { APP_SECRET: "x".repeat(40), CREW_CODE_KNUT: hashCode("KNUT-CODE-1111"), CREW_CODE_OLGA: hashCode("OLGA-CODE-2222") });
 const O = "https://sail.example", b = (s: string) => Buffer.from(s, "base64url"), LA = "America/Los_Angeles";
-const fresh = () => storeOn(folderFiles(mkdtempSync(join(tmpdir(), "sail-"))));
 const at = (iso: string) => Date.parse(iso);
 
 /** A phone with a real key pair, which can open what it gets. */

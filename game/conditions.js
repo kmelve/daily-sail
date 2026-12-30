@@ -60,7 +60,7 @@ export function waterThere(f, t) {
 // The current as the boat meets it: across the wind, and up into it. Knots.
 export const setOf = (w, from) => { const a = (w.to - from) * Math.PI / 180, v = Math.abs(w.v); return [Math.sin(a) * v, Math.cos(a) * v] }
 
-// Is the sun down off Richmond? The server works out the same (agent/lib/wind.ts).
+// Is the sun down off Richmond? The server works out the same (server/lib/wind.ts).
 export const isDark = (t, lat = 37.907, lon = -122.363) => sunAt(t, lat, lon).height < SET
 
 const WIND = /wind|gale|small craft|storm|thunder|hurricane|tornado|marine/i

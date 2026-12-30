@@ -106,7 +106,7 @@ const $ = (id) => document.getElementById(id), line = (tag, text) => { const e =
 const button = (text, run) => { const b = line('button', text); b.type = 'button'; b.onclick = run; return b }
 const oneWord = (v) => { const n = String(v ?? '').normalize('NFC').trim(); return /^[\p{L}][\p{L}\p{M}'’-]{0,15}$/u.test(n) ? n : null }, NOT_A_NAME = 'One word, up to 16 letters.'
 const FAILED = () => navigator.onLine === false ? 'You need a connection for this.' : 'That didn’t go through. Try again in a minute.'
-let stay = false, open = false, keys = 0, naming = null, invited = false
+let stay = read('brought', false), open = false, keys = 0, naming = null, invited = false
 function renderCrew() {
   if (!$('crew')) return
   const safari = navigator.standalone === false && !stay   // Safari and the Home Screen app don't share a sign-in

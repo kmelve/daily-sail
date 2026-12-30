@@ -1,7 +1,7 @@
 // Who is asking. There are no accounts, emails or passwords. A phone that's in a crew carries a signed cookie that says which
 // crew and who. A phone gets in with a code that works once: an invite for somebody new, or a code for a person's next phone.
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { firsts, hashCode, isPreview, plain, settings, useSecret } from "./config";
+import { firsts, hashCode, isPreview, plain, settings, useFirsts, useSecret } from "./config";
 import { crewOf, FIRST, isWho, type Me } from "./crews";
 import { signIns, type Store } from "./store";
 
@@ -40,10 +40,9 @@ export async function personOf(s: Store, c: Claims | null): Promise<Me | null> {
   return now && same(now, c.mark) ? me : null;
 }
 let loaded: Promise<void> | null = null;
-/** Gets the signing secret before anything is signed or opened. Two servers that start together agree on one. */
+/** Gets the signing secret and the first codes before anything is signed or opened. The server makes the secret on its first run. */
 export function ready(s: Store) {
-  if (process.env.APP_SECRET) return Promise.resolve();
-  loaded ??= s.change("secret", { value: "" }, (d) => (d.value ||= randomBytes(32).toString("base64url"))).then(useSecret);
+  loaded ??= s.change("secret", { value: "" }, (d) => (d.value ||= randomBytes(32).toString("base64url"))).then(async (value) => { useSecret(value); useFirsts(await s.read("firsts", {})); });
   loaded.catch(() => { loaded = null; });
   return loaded;
 }

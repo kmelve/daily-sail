@@ -28,7 +28,7 @@ test("one frame: every dialog uses it, and none has a size or a layout of its ow
   for (const [, pick, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) if (pick.split(",").some((s) => own.test(s.trim()))) assert.doesNotMatch(body, /(^|;)(display|width|height|max-width|grid|padding|margin|position|inset|overflow)/, pick.trim());
 });
 test("nothing here is written for one crew: no names, no school, no trips, no class", () => {
-  const game = new URL("../game/", import.meta.url), files = [...readdirSync(game).filter((f) => /\.(js|html)$/.test(f) && f !== "walk.js").map((f) => new URL(f, game)), ...["app/port.js", "app/remind.js", "scripts/build-web.mjs", "agent/tools/sailing_stats.ts", "agent/tools/sailing_log.ts", "agent/tools/sailing_wind.ts", "agent/channels/mcp.ts"].map((f) => new URL("../" + f, import.meta.url))];
+  const game = new URL("../game/", import.meta.url), files = [...readdirSync(game).filter((f) => /\.(js|html)$/.test(f) && f !== "walk.js").map((f) => new URL(f, game)), ...["app/port.js", "app/remind.js", "scripts/build-web.mjs", "server/tools/sailing_stats.ts", "server/tools/sailing_log.ts", "server/tools/sailing_wind.ts", "server/mcp.ts"].map((f) => new URL("../" + f, import.meta.url))];
   for (const f of files) {
     const text = readFileSync(f, "utf8").replace(/https?:\/\/[^"\s]+/g, "");
     for (const no of [/\b(Knut|Olga|Jara)\b/i, /Tradewinds/i, /(your|the|our) class\b/i, /Bilbao|Oslo|Berkeley Marina|Lake Merritt/, /for two and|both of you|you two/i, /date night|dog walk/i]) {

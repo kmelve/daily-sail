@@ -1,31 +1,21 @@
-// The whole build, here and on Vercel: the game's files, and the server that eve makes, as one plain site in .vercel/output.
+// The whole build, here and on Cloudflare: the game's files in dist/, and for a branch that isn't main a locked preview.
 import { spawnSync } from 'node:child_process'
-import { cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { HEADERS } from './headers.mjs'
-const at = (p) => fileURLToPath(new URL('../' + p, import.meta.url)), run = (args, env = {}) => { const r = spawnSync(process.execPath, args, { cwd: at(''), stdio: 'inherit', env: { ...process.env, ...env } }); if (r.status) process.exit(r.status ?? 1) }
-const preview = process.env.VERCEL_ENV === 'preview', out = at('.vercel/output')
-rmSync(out, { recursive: true, force: true })
-run([at('scripts/build-web.mjs')])
-run([at('node_modules/eve/bin/eve.js'), 'build'], { VERCEL: '1' })
-
-// eve's chat and workflow addresses go, so no model can ever be started from outside.
-for (const d of ['eve', 'index.func', '.well-known/workflow']) { if (!existsSync(`${out}/functions/${d}`)) throw new Error('Not there: ' + d); rmSync(`${out}/functions/${d}`, { recursive: true }) }
-const made = JSON.parse(readFileSync(out + '/config.json')), ours = /^\/(api\/|oauth\/|mcp$|\.well-known\/oauth-)/
-const paths = made.routes.filter((r) => r.src && ours.test(r.dest ?? ''))
-if (paths.length !== 23) throw new Error('Expected 23 addresses on the server, found ' + paths.length)
-// The timer for the daily reminder. Its function takes calls from Vercel's scheduler and nobody else, and has no address here.
-const timers = Object.values(made.schedules ?? {}), private_ = JSON.parse(readFileSync(`${out}/functions/${timers[0]?.function}.func/.vc-config.json`))
-if (timers.length !== 1 || private_.experimentalTriggers?.length !== 1 || private_.experimentalTriggers[0].type !== 'schedule/v1beta') throw new Error('The timer is not private')
-const headers = { ...HEADERS }
-// A preview also holds the test bench, which shows the app in frames of any size.
-if (preview) headers['content-security-policy'] = headers['content-security-policy'].replace("frame-ancestors 'none'", "frame-ancestors 'self'")
-rmSync(out + '/static', { recursive: true, force: true }); cpSync(at('web'), out + '/static', { recursive: true })
-if (preview) for (const f of readdirSync(at('bench'))) cpSync(at('bench/' + f), `${out}/static/${f}`)
-for (const f of ['nitro.json', 'diagnostics']) rmSync(`${out}/${f}`, { recursive: true, force: true })
-writeFileSync(out + '/config.json', JSON.stringify({ version: 3, schedules: made.schedules, routes: [
-  { src: '^/(?:sw\\.js|manifest\\.webmanifest)?$', headers: { 'cache-control': 'no-cache' }, continue: true },
-  { src: '^/(?!(?:api|oauth|mcp|\\.well-known)(?:/|$)).*$', headers, continue: true },
-  { src: '^/__server(?:/.*)?$', status: 404 }, { handle: 'filesystem' }, ...paths,
-] }))
-console.log('Built', preview ? 'a preview, with the test bench' : 'the app', 'with', paths.length, 'server addresses')
+const at = (p) => fileURLToPath(new URL('../' + p, import.meta.url)), branch = process.env.WORKERS_CI_BRANCH, preview = branch ? branch !== 'main' : process.env.PREVIEW === 'yes'
+if (spawnSync(process.execPath, [at('scripts/build-web.mjs')], { cwd: at(''), stdio: 'inherit' }).status) process.exit(1)
+const out = at('dist'), headers = { ...HEADERS }
+for (const d of ['dist', '.wrangler/deploy']) rmSync(at(d), { recursive: true, force: true })
+cpSync(at('web'), out, { recursive: true })
+if (preview) {
+  // The test bench shows the app in frames of any size, so a preview may be framed by itself.
+  cpSync(at('bench'), out, { recursive: true }); headers['content-security-policy'] = headers['content-security-policy'].replace("frame-ancestors 'none'", "frame-ancestors 'self'")
+  // Every address goes past the lock first (server/lib/preview.ts). Its key is the commit's own number, so no secret is needed.
+  const key = process.env.WORKERS_CI_COMMIT_SHA ?? spawnSync('git', ['rev-parse', 'HEAD'], { cwd: at(''), encoding: 'utf8' }).stdout.trim(); if (!/^[0-9a-f]{40}$/.test(key)) throw new Error('No commit to make the preview’s key from')
+  const config = JSON.parse(readFileSync(at('wrangler.jsonc'), 'utf8').replace(/^\s*\/\/.*$/gm, ''))
+  delete config.$schema; config.main = '../../server/worker.ts'; config.assets = { ...config.assets, directory: '../../dist', run_worker_first: true }; config.previews.vars.PREVIEW_KEY = key
+  mkdirSync(at('.wrangler/deploy'), { recursive: true }); writeFileSync(at('.wrangler/deploy/wrangler.json'), JSON.stringify(config, null, 2)); writeFileSync(at('.wrangler/deploy/config.json'), '{ "configPath": "wrangler.json" }')
+}
+writeFileSync(out + '/_headers', '/*\n' + Object.entries(headers).map(([k, v]) => `  ${k}: ${v}\n`).join(''))
+console.log('Built', preview ? 'a locked preview, with the test bench' : 'the app')

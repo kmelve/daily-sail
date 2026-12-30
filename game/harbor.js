@@ -1,4 +1,4 @@
-// A real harbor to sail into: its shore, breakwaters and docks from OpenStreetMap (agent/lib/harbors.ts), a way in from open
+// A real harbor to sail into: its shore, breakwaters and docks from OpenStreetMap (server/lib/harbors.ts), a way in from open
 // water, and a berth where today's wind lets you land. All worked out on the phone. Never for navigation: there are no depths.
 import { landRound, shoresOf, inside, boxed, worldSpot, fetchTo, SPAN } from './world.js'
 import { yard, gapTo, HALF, short, REACH, WALK } from './dock.js'

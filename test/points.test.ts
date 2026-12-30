@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import * as P from "../game/points.js";
-import { refuse } from "../agent/lib/log";
-import { stats } from "../agent/lib/stats";
+import { refuse } from "../server/lib/log";
+import { stats } from "../server/lib/stats";
 import { IDEAS } from "../game/ideas.js";
 import { GAMES } from "../game/games.js";
 
@@ -46,6 +46,6 @@ test("Claude sees the same numbers as the phones", () => {
   const list: any[] = [lap(T, "knut", 2), { date: T, who: "knut", kind: "goal", points: 50 }], s: any = stats(list, T, { knut: "Knut", olga: "Olga" }).people.Knut, t = P.tally(list, "knut", T);
   assert.deepEqual(s.points, { today: t.today, goalToday: 50, goalReached: false, thisWeek: t.week, allTime: t.all }); assert.equal(s.dailyGoal, "Full sail");
   assert.equal(stats([list[1]], T, { knut: "Knut", olga: "Olga" }).daysLogged, 0); assert.equal((stats([list[1]], T, { knut: "Knut", olga: "Olga" }).people as any).Knut.loggedToday, false);
-  assert.match(readFileSync(new URL("../agent/tools/sailing_stats.ts", import.meta.url), "utf8"), /points today/);
+  assert.match(readFileSync(new URL("../server/tools/sailing_stats.ts", import.meta.url), "utf8"), /points today/);
   assert.ok(GAMES.length);
 });

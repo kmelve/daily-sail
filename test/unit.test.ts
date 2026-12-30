@@ -1,35 +1,33 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { before, test } from "node:test";
-import { hashCode } from "../agent/lib/config";
-import { mark, newCode, open, personOf, phoneCookie, phonePerson, sign, useCode } from "../agent/lib/crew";
-import { folderFiles, spendOnce, storeOn, type Store } from "../agent/lib/store";
-import { entries, refuse, since, write } from "../agent/lib/log";
-import { allowedRedirect, authorize, reader, register, token } from "../agent/lib/oauth";
-import { stats, streak } from "../agent/lib/stats";
-import { fromNws, isDark, span, wind } from "../agent/lib/wind";
+import { hashCode } from "../server/lib/config";
+import { mark, newCode, open, personOf, phoneCookie, phonePerson, sign, useCode } from "../server/lib/crew";
+import { spendOnce, type Store } from "../server/lib/store";
+import { fresh } from "./kept";
+import { entries, refuse, since, write } from "../server/lib/log";
+import { allowedRedirect, authorize, reader, register, token } from "../server/lib/oauth";
+import { stats, streak } from "../server/lib/stats";
+import { fromNws, isDark, span, wind } from "../server/lib/wind";
 
 const O = "https://sail.example", BACK = "https://claude.ai/api/mcp/auth_callback";
 let db: Store;
 before(async () => {
   Object.assign(process.env, { APP_SECRET: "x".repeat(40), CREW_CODE_KNUT: hashCode("KNUT-CODE-1111"), CREW_CODE_OLGA: hashCode("OLGA-CODE-2222") });
-  db = storeOn(folderFiles(mkdtempSync(join(tmpdir(), "sail-"))));
+  db = fresh();
 });
 const is = (who: string) => ({ crew: "first", who }), who = async (c: Promise<{ who: string | null } | null>) => (await c)?.who ?? null;
 const E = (date: string, who: string, kind: string, more = {}) => ({ id: `${date}-${kind}-${who}`, entry: { date, who, kind, ...more } as never });
 
 test("codes, tokens and cookies", async () => {
-  const s = storeOn(folderFiles(mkdtempSync(join(tmpdir(), "sail-"))));
+  const s = fresh();
   assert.equal(await useCode(s, "nope"), null); assert.equal(await useCode(s, "WRONGCODE99"), null); assert.equal(await useCode(s, {}), null);
   assert.deepEqual(await Promise.all([1, 2, 3].map(() => useCode(s, "knut code 1111"))).then((r) => r.filter(Boolean)), [is("knut")], "a first code works once"); assert.equal(await useCode(s, "KNUTCODE1111"), null);
   const n = await newCode(s, is("olga")); assert.match(n.code, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/); assert.ok(!JSON.stringify(await s.read("sign-ins", {})).includes(n.code.replace("-", "")), "only its hash is kept");
   assert.deepEqual(await useCode(s, n.code.toLowerCase()), is("olga")); assert.equal(await useCode(s, n.code), null);
   const late = await newCode(s, is("olga")), clock = Date.now; Date.now = () => clock() + 11 * 60_000; assert.equal(await useCode(s, late.code), null, "ten minutes"); Date.now = clock;
   assert.equal(await useCode(s, "PREVIEW-KNUT"), null, "a preview's code opens nothing real");
-  process.env.VERCEL_ENV = "preview"; assert.equal(await who(useCode(s, "PREVIEW-KNUT")), "knut"); assert.equal(await who(useCode(s, "PREVIEW-KNUT")), "knut"); assert.equal(await useCode(s, "OLGA-CODE-2222"), null); delete process.env.VERCEL_ENV;
+  process.env.PREVIEW = "yes"; assert.equal(await who(useCode(s, "PREVIEW-ADA")), "ada"); assert.equal(await who(useCode(s, "PREVIEW-ADA")), "ada"); assert.equal(await useCode(s, "OLGA-CODE-2222"), null); delete process.env.PREVIEW;
   const t = sign("phone", { sub: "olga", mark: await mark(s, is("olga")) }, 60);
   assert.deepEqual(await personOf(s, open("phone", t)), is("olga"), "a phone from before there were crews stays signed in"); assert.equal(open("access", t), null, "one kind never passes for another");
   assert.equal(open("phone", t.slice(0, -2) + "aa"), null); assert.equal(open("phone", t, Date.now() + 61_000), null);
@@ -97,6 +95,6 @@ test("wind: units, spans, daylight, one source at a time", async () => {
   assert.equal((await wind(db, "claude", { get: down, now: now + 2 * 3_600_000 })).source, "NWS", "an earlier forecast is better than none");
   await assert.rejects(wind(db, "claude", { get: down, now: now + 9 * 3_600_000 }));
   const before = calls; for (let i = 1; i < 6; i++) await assert.rejects(wind(db, "open", { get: down, now: now + 9 * 3_600_000 + i * 5000, pause: 1 })); assert.equal(calls, before, "a service that fails is asked once a minute at most");
-  const s = storeOn(folderFiles(mkdtempSync(join(tmpdir(), "sail-")))), from = asked.length;
+  const s = fresh(), from = asked.length;
   const many = await Promise.all(Array.from({ length: 12 }, () => wind(s, "open", { get, now, pause: 20 }))); assert.ok(many.every((f) => f.source === "NWS")); assert.equal(asked.length - from, 3, "twelve phones at once are one question");
 });

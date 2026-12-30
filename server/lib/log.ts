@@ -1,5 +1,5 @@
 // A crew's log: the same entries the game has always kept, each with the number of the change that last touched it.
-import { FIRST, Full, isWho, logFile, settle, type Me } from "./crews";
+import { Full, isWho, logFile, type Me } from "./crews";
 import type { Store } from "./store";
 
 export interface Entry { date: string; who: string; kind: string; [key: string]: unknown }
@@ -33,7 +33,6 @@ function trim(d: Log) {
 }
 
 export async function write(s: Store, changes: Change[], me: Me) {
-  if (me.crew === FIRST) await settle(s);
   const refused: { id: string; why: string }[] = [], good: Change[] = [];
   for (const c of changes) { const why = refuse(c, me.who); if (why) refused.push({ id: String(c?.id).slice(0, 100), why }); else good.push(c); }
   try {
@@ -48,7 +47,7 @@ export async function write(s: Store, changes: Change[], me: Me) {
   } catch (e) { if (!(e instanceof Full)) throw e; return { saved: [], refused: [...refused, ...good.map((c) => ({ id: c.id, why: "full" }))] }; }
   return { saved: good.map((c) => c.id), refused };
 }
-async function read(s: Store, crew: string) { if (crew === FIRST) await settle(s); return s.read(logFile(crew), EMPTY); }
+const read = (s: Store, crew: string) => s.read(logFile(crew), EMPTY);
 export async function since(s: Store, crew: string, rev: number) {
   const d = await read(s, crew);
   return { rev: d.rev, changes: Object.entries(d.rows).filter(([, r]) => r.rev > rev).sort((a, b) => a[1].rev - b[1].rev).map(([id, r]) => ({ id, entry: r.entry })) };

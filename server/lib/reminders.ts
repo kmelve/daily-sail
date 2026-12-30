@@ -1,5 +1,5 @@
-// One reminder a day, at the hour each phone picked, in that phone's own time zone. Vercel's timer calls `remind` every
-// 15 minutes (schedules/reminders.ts), because some time zones are a half or a quarter of an hour off the others.
+// One reminder a day, at the hour each phone picked, in that phone's own time zone. Cloudflare's timer calls `remind` every
+// 15 minutes (timer.ts), because some time zones are a half or a quarter of an hour off the others.
 // The phones and the signing key have a file of their own in the private store. Nothing Claude can read opens it.
 import { createHash } from "node:crypto";
 import { makeCourse } from "../../game/sim.js";

@@ -1,7 +1,7 @@
 // Real harbors: what the server makes of a map, and the way in the phone finds. The map here is drawn by hand.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { harborAt, harborFrom, harborOf, landFrom, namesFrom } from "../agent/lib/harbors";
+import { harborAt, harborFrom, harborOf, landFrom, namesFrom } from "../server/lib/harbors";
 import { afloat, cleanHarbor, findBerth, helpFor, makeHarbor, openHarbor, pilot, SAY, takeHelp } from "../game/harbor.js";
 import { berthOf, gapTo, HULL, REACH } from "../game/dock.js";
 import { blocked } from "../game/geo.js";

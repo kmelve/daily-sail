@@ -1,4 +1,4 @@
 {
   "compilerOptions": { "allowJs": true, "target": "ES2023", "module": "esnext", "moduleResolution": "bundler", "types": ["node"], "strict": true, "skipLibCheck": true, "noEmit": true },
-  "include": ["agent/**/*.ts", "test/**/*.ts"]
+  "include": ["server/**/*.ts", "test/**/*.ts"]
 }

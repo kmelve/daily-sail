@@ -1,4 +1,4 @@
-// The daily reminder on this phone: the switch, the hour and the test. The server sends it (agent/lib/reminders.ts),
+// The daily reminder on this phone: the switch, the hour and the test. The server sends it (server/lib/reminders.ts),
 // and the service worker shows it (sw.js), so it also comes when the app is closed.
 const $ = (id) => document.getElementById(id), WHERE = 'daily-sail-remind', WEEK = 7 * 864e5
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }

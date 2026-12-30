@@ -1,0 +1,40 @@
+// Settings come from environment variables on the server. None of them ever reaches the page.
+import { createHash } from "node:crypto";
+
+/** Codes are typed on a phone, so case, spaces and dashes don't matter. */
+export const plain = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, "");
+export const hashCode = (code: string) => createHash("sha256").update(plain(code)).digest("hex");
+
+/** What sign-ins are signed with. The server makes it on its first run and keeps it in its private store (crew.ts), so no person ever sees it. */
+let made = "";
+export const useSecret = (s: string) => { made = s; };
+
+/** A preview has a database and first codes of its own. They are made up and open nothing else. */
+export const isPreview = (env: NodeJS.ProcessEnv = process.env) => env.PREVIEW === "yes";
+
+/** The people the app was made for. They share the first crew. Each has a first code, and only its SHA-256 is known here:
+ *  from a setting such as CREW_CODE_ANA, or else from the file that came along in the move to Cloudflare (crew.ts). */
+export interface First { id: string; name: string; hash: string }
+let kept: Record<string, string> = {};
+export const useFirsts = (codes: Record<string, string>) => { kept = codes; };
+export function firsts(env: NodeJS.ProcessEnv = process.env): First[] {
+  const set = Object.fromEntries(Object.keys(env).filter((k) => /^CREW_CODE_[A-Z]{2,12}$/.test(k) && env[k]).map((k) => [k.slice(10), env[k]!.toLowerCase()]));
+  const all = isPreview(env) ? Object.fromEntries(["ADA", "BO"].map((n) => [n, hashCode("PREVIEW-" + n)])) : { ...kept, ...set };
+  return Object.keys(all).sort().map((n) => {
+    if (!/^[0-9a-f]{64}$/.test(all[n])) throw new Error(`CREW_CODE_${n} must be the SHA-256 of that person's code.`);
+    return { id: n.toLowerCase(), name: n[0] + n.slice(1).toLowerCase(), hash: all[n] };
+  });
+}
+export function settings(env: NodeJS.ProcessEnv = process.env) {
+  const secret = env.APP_SECRET ?? made;
+  if (secret.length < 32) throw new Error("No signing secret yet.");
+  return { secret, firsts: firsts(env) };
+}
+/** Whether anyone can make a crew. Switched off, only the first crew and the people it invites have a shared log. */
+export const openCrews = (env: NodeJS.ProcessEnv = process.env) => env.NEW_CREWS ? env.NEW_CREWS === "open" : isPreview(env);
+
+/** The app's own public address, the one setting APP_ORIGIN in wrangler.jsonc. It is fixed, so a forged Host header can't change it. A preview has none, and goes by the address it was called at. */
+const fixed = (env: NodeJS.ProcessEnv) => env.APP_ORIGIN && !isPreview(env) ? env.APP_ORIGIN.replace(/\/$/, "") : null;
+export const originOf = (request: Request, env: NodeJS.ProcessEnv = process.env) => fixed(env) ?? new URL(request.url).origin;
+/** The same, for work that no request started. */
+export const appOrigin = (env: NodeJS.ProcessEnv = process.env) => fixed(env) ?? "https://localhost";
