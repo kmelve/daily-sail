@@ -36,6 +36,13 @@ async function race() {
   await wait(() => last.ada.state !== 'race' && last.bo.state !== 'race', 400); await new Promise((r) => setTimeout(r, 2500))
   say(`HOME. ada: ${last.ada.result} ${last.ada.line} ${last.ada.versus ?? ''}\nbo: ${last.bo.result} ${last.bo.line} ${last.bo.versus ?? ''}`); say(`The other boat, as seen and as it was: ${num(off.fresh)}. While there was no news: ${num(off.cut)}`); say('done')
 }
-for (const who of ['ada', 'bo']) put(who)
+// ?try=1: only whether a live line opens from here at all, and what the browser says when it doesn't.
+if (q.get('try')) {
+  addEventListener('securitypolicyviolation', (e) => say(`refused by the page's own rules: ${e.violatedDirective} ${e.blockedURI}`))
+  const t = Date.now(), ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/api/race')
+  ws.onopen = () => say(`open after ${Date.now() - t} ms`); ws.onerror = () => say('error'); ws.onclose = (e) => say(`closed, ${e.code} ${e.reason}, after ${Date.now() - t} ms`); ws.onmessage = (e) => say(`heard ${String(e.data).slice(0, 200)}`)
+  setTimeout(() => say(`after 9 s: state ${ws.readyState}`), 9000)
+  fetch('/api/race', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).then(async (r) => say(`by request: ${r.status} ${(await r.text()).slice(0, 200)}`))
+} else for (const who of ['ada', 'bo']) put(who)
 for (const w of ['ada', 'bo']) for (const [name, run] of [[`${w}: Live race`, () => tell(w, 'race')], [`${w}: main button`, () => tell(w, 'press', last[w]?.state === 'done' ? 'again' : 'start')], [`${w}: no signal`, () => tell(w, 'cut')], [`${w}: signal`, () => tell(w, 'back')]]) { const b = document.createElement('button'); b.textContent = name; b.onclick = run; document.getElementById('keys').append(b, ' ') }
 if (q.get('go')) race()
