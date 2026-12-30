@@ -5,7 +5,7 @@ import * as S from "../game/sim.js";
 import * as T from "../game/traffic.js";
 import * as C from "../game/conditions.js";
 import { blocked } from "../game/geo.js";
-import { ASKS, around, fromOpenWaters } from "../agent/lib/boats";
+import { ASKS, around, fromOpenWaters } from "../server/lib/boats";
 
 const me = { kind: "sloop", x: 0, z: 0, h: 45, v: 5 }, boat = (more: object) => ({ kind: "sloop", x: 60, z: 60, h: -45, v: 5, ...more });
 test("who gives way follows the rules of the road", () => {

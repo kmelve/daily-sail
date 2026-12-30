@@ -1,5 +1,5 @@
 // Other boats in Realistic. Made-up ones keep the rules of the road, so you can practice meeting them anywhere, also offline.
-// Real ones come from the ship positions the server knows (agent/lib/boats.ts). They only go straight on, so you keep clear of them.
+// Real ones come from the ship positions the server knows (server/lib/boats.ts). They only go straight on, so you keep clear of them.
 // No page code in here. World: x and z in metres, the wind from the top, headings from the wind.
 import { clamp, norm, seeded, windSpeed } from './sim.js'
 import { givesWay } from './rules.js'

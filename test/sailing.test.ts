@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { test } from "node:test";
-import { isDark } from "../agent/lib/wind";
+import { isDark } from "../server/lib/wind";
 const game = (f: string) => import(join(import.meta.dirname, "../game", f));
 
 test("the water keeps Richmond's clock, wherever the phone is", async () => {

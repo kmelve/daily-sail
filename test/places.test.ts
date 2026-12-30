@@ -8,8 +8,8 @@ import { stretch } from "../game/routes.js";
 import * as G from "../game/geo.js";
 import * as C from "../game/conditions.js";
 import * as S from "../game/sim.js";
-import { away, find, fromOpenMeteo, NEW_PLACES, placeOf } from "../agent/lib/places";
-import { storeOn } from "../agent/lib/store";
+import { away, find, fromOpenMeteo, NEW_PLACES, placeOf } from "../server/lib/places";
+import { storeOn } from "../server/lib/store";
 
 const piece = (lat: number, lon: number) => { const f = new URL(`../shore/${W.pieceOf(lat, lon)}.bin`, import.meta.url); return existsSync(f) ? readFileSync(f) : null; };
 const at = (name: string, lat: number, lon: number): any => W.worldAt({ name, lat, lon }, piece(lat, lon));

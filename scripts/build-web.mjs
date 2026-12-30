@@ -8,7 +8,7 @@ const site = join(root, 'game'), icons = join(root, 'icon')
 rmSync(out, { recursive: true, force: true }); mkdirSync(out)
 cpSync(site, out, { recursive: true })
 cpSync(join(src, 'fonts'), join(out, 'fonts'), { recursive: true })
-for (const f of ['port.js', 'remind.js']) cpSync(join(src, f), join(out, f))
+for (const f of ['bring.js', 'port.js', 'remind.js']) cpSync(join(src, f), join(out, f))
 cpSync(join(icons, 'icon-512.png'), join(out, 'icon-512.png'))
 cpSync(join(root, 'shore'), join(out, 'shore'), { recursive: true })   // the world's shoreline: a phone fetches the piece it needs
 
@@ -78,7 +78,7 @@ const made = new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles
 html = swap(html, '<footer>\n', `<footer>
   <p id="version">Version from ${made}. <button id="upNow" type="button" class="link">Check for a newer one</button> <span id="upSay" role="status"></span></p>
 `)
-html = swap(html, '<script type="module" src="app.js"></script>', '<script type="module" src="port.js"></script>\n<script type="module" src="app.js"></script>\n<script type="module" src="remind.js"></script>')
+html = swap(html, '<script type="module" src="app.js"></script>', '<script type="module" src="bring.js"></script>\n<script type="module" src="port.js"></script>\n<script type="module" src="app.js"></script>\n<script type="module" src="remind.js"></script>')
 writeFileSync(join(out, 'index.html'), html)
 
 const face = (family, weight, style, file) => `@font-face{font-family:"${family}";font-weight:${weight};font-style:${style};font-display:swap;src:url(${file}.woff2) format("woff2")}`

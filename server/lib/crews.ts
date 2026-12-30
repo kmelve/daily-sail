@@ -1,13 +1,13 @@
 // A crew is a few people with one log. Each crew has two files of its own: who is in it, and its log. There are no accounts:
 // you're in a crew because somebody in it invited you, or because you made it. Nothing about a crew can be read from outside it.
 import { createHmac, randomBytes } from "node:crypto";
-import { settings } from "./config";
+import { firsts, settings } from "./config";
 import type { Store } from "./store";
 
 export interface Passkey { id: string; key: string; alg: number; n: number; day: string }
 /** `ep` changes when a person's sign-ins should stop working. Someone from the settings has none, because their first code does that. */
 export interface Member { name: string; since: string; ep?: string; keys?: Passkey[] }
-export interface Crew { made: string; used: string; members: Record<string, Member>; back?: string; moved?: { rev: number; entries: number; day: string; at: number } }
+export interface Crew { made: string; used: string; members: Record<string, Member>; back?: string }
 /** Somebody in a crew. */
 export interface Me { crew: string; who: string }
 
@@ -27,41 +27,17 @@ export function nameOf(v: unknown) {
 }
 
 interface Log { rev: number; rows: Record<string, { rev: number; entry: unknown }> }
-const EMPTY: Log = { rev: 0, rows: {} }, same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-const settled = new WeakMap<Store, Promise<void>>(), watched = new WeakMap<Store, number>();
-/** The log from before there were crews becomes the first crew's. It's copied and compared entry by entry, and the old file stays as it was. */
-export function settle(s: Store, now = Date.now()) {
-  let going = settled.get(s); if (going) return going;
-  going = move(s, now); settled.set(s, going); going.catch(() => settled.delete(s)); return going;
-}
-async function move(s: Store, now: number) {
-  if ((await s.read(crewFile(FIRST), none())).moved) return;
-  const old = await s.read("log", EMPTY), ids = Object.keys(old.rows);
-  if (ids.length) await s.change(logFile(FIRST), EMPTY, (d) => { if (!d.rev) { d.rev = old.rev; d.rows = structuredClone(old.rows); } });
-  const copy = await s.read(logFile(FIRST), EMPTY);
-  for (const id of ids) { const a = old.rows[id], b = copy.rows[id]; if (!b || (b.rev === a.rev ? !same(a.entry, b.entry) : b.rev < a.rev)) throw new Error("The copy of the log isn’t the same yet."); }
-  if (copy.rev < old.rev) throw new Error("The copy of the log isn’t whole yet.");
-  await s.change(crewFile(FIRST), none(), (d) => {
-    if (d.moved) return;
-    d.made = d.used = dayOf(now); d.moved = { rev: old.rev, entries: ids.length, day: dayOf(now), at: now };
-    for (const f of settings().firsts) d.members[f.id] ??= { name: f.name, since: dayOf(now) };
-  });
-  console.log("The first crew’s log was copied and compared:", ids.length, "entries");
-}
-/** For two days, whatever an older version of the server still wrote to the old file comes along too. */
-async function late(s: Store, now: number) {
-  if (now - (watched.get(s) ?? 0) < 60_000) return; watched.set(s, now);
-  const { moved } = await s.read(crewFile(FIRST), none()); if (!moved || now - moved.at > 2 * 864e5) return;
-  const old = await s.read("log", EMPTY); if (old.rev <= moved.rev) return;
-  const news = Object.entries(old.rows).filter(([, r]) => r.rev > moved.rev).sort((a, b) => a[1].rev - b[1].rev);
-  await s.change(logFile(FIRST), EMPTY, (d) => { for (const [id, r] of news) if (!(id in d.rows) || (d.rows[id].rev <= moved.rev && !same(d.rows[id].entry, r.entry))) d.rows[id] = { rev: ++d.rev, entry: r.entry }; });
-  await s.change(crewFile(FIRST), none(), (d) => { if (d.moved) d.moved.rev = Math.max(d.moved.rev, old.rev); });
+const EMPTY: Log = { rev: 0, rows: {} };
+/** The first crew is there from the start, with the people from the settings in it (config.ts). */
+export async function settle(s: Store, now = Date.now()) {
+  if ((await s.read(crewFile(FIRST), none())).made || !firsts().length) return;
+  await s.change(crewFile(FIRST), none(), (c) => { if (c.made) return; c.made = c.used = dayOf(now); for (const f of firsts()) c.members[f.id] ??= { name: f.name, since: dayOf(now) }; });
 }
 
 /** The crew with this id, or null. */
 export async function crewOf(s: Store, id: unknown, now = Date.now()): Promise<Crew | null> {
   if (!isCrew(id)) return null;
-  if (id === FIRST) { await settle(s, now); await late(s, now); }
+  if (id === FIRST) await settle(s, now);
   const c = await s.read(crewFile(id), none()); return Object.keys(c.members).length ? c : null;
 }
 export const namesIn = (c: Crew) => Object.fromEntries(Object.entries(c.members).map(([id, m]) => [id, m.name]));
@@ -126,7 +102,6 @@ export async function leaveForGood(s: Store, me: Me) {
   const left = await change(s, me.crew, (c) => { delete c.members[me.who]; return Object.keys(c.members).length; });
   const clear = (d: Log) => { for (const [id, r] of Object.entries(d.rows)) if (r.entry && (!left || id.endsWith("-" + me.who))) d.rows[id] = { rev: ++d.rev, entry: null }; };
   if (left || me.crew === FIRST) await s.change(logFile(me.crew), EMPTY, clear); else await erase(s, me.crew);
-  if (me.crew === FIRST) await s.change("log", EMPTY, clear);   // the old copy too: gone means gone
   return left;
 }
 export const rename = (s: Store, me: Me, name: string) => change(s, me.crew, (c) => { const m = c.members[me.who]; if (m) m.name = name; return !!m; });

@@ -1,6 +1,6 @@
 // Sends one message to one phone, the way every browser understands it: sealed so that only that phone can read it
 // (RFC 8291), and signed so that the phone's push service knows it comes from this app (RFC 8292). Node has all it takes.
-import { createCipheriv, createECDH, createPrivateKey, generateKeyPairSync, hkdfSync, randomBytes, sign, type JsonWebKey } from "node:crypto";
+import { createCipheriv, createECDH, generateKeyPairSync, hkdfSync, randomBytes, sign, type JsonWebKey } from "node:crypto";
 
 export interface Subscription { endpoint: string; p256dh: string; auth: string }
 /** The app's own pair. The private half never leaves the private store and the server. */
@@ -18,11 +18,11 @@ export function seal(text: string, to: Pick<Subscription, "p256dh" | "auth">, sa
   const ours = pair.getPublicKey(), secret = derive(bytes(to.auth), pair.computeSecret(theirs), Buffer.concat([Buffer.from("WebPush: info\0"), theirs, ours]), 32);
   const c = createCipheriv("aes-128-gcm", derive(salt, secret, "Content-Encoding: aes128gcm\0", 16), derive(salt, secret, "Content-Encoding: nonce\0", 12));
   const size = Buffer.alloc(4); size.writeUInt32BE(4096);
-  return Buffer.concat([salt, size, Buffer.of(ours.length), ours, c.update(text), c.update(Buffer.of(2)), c.final(), c.getAuthTag()]);
+  return Buffer.concat([salt, size, Buffer.of(ours.length), ours, c.update(text, "utf8"), c.update(Buffer.of(2)), c.final(), c.getAuthTag()]);
 }
 export function pass(key: PushKey, endpoint: string, origin: string, now = Date.now()) {
   const text = `${b64(JSON.stringify({ typ: "JWT", alg: "ES256" }))}.${b64(JSON.stringify({ aud: new URL(endpoint).origin, exp: Math.floor(now / 1000) + 12 * 3600, sub: origin }))}`;
-  return `vapid t=${text}.${b64(sign("sha256", Buffer.from(text), { key: createPrivateKey({ key: key.jwk, format: "jwk" }), dsaEncoding: "ieee-p1363" }))}, k=${key.pub}`;
+  return `vapid t=${text}.${b64(sign("sha256", Buffer.from(text), { key: key.jwk, format: "jwk", dsaEncoding: "ieee-p1363" }))}, k=${key.pub}`;
 }
 
 /** The push services of Apple, Google, Mozilla and Microsoft. The server calls no other address, whatever a phone sends in. */

@@ -1,6 +1,6 @@
 // Points, the goal for the day and the streak. All of it is counted from the log, never kept beside it: old laps get theirs, both
 // phones agree, and one thing you did can't count twice, because it's one entry however often it's saved. No page code in here.
-// The server counts with the same file (agent/lib/stats.ts).
+// The server counts with the same file (server/lib/stats.ts).
 const n = (v) => typeof v === 'number' && Number.isFinite(v) ? v : 0
 export const GOALS = [
   { key: 'light', name: 'Light air', points: 15, min: 2 }, { key: 'steady', name: 'Steady breeze', points: 30, min: 5 }, { key: 'full', name: 'Full sail', points: 50, min: 10 },

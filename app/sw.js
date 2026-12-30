@@ -23,7 +23,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url)
   // The log, the wind and Claude's sign-in always go to the server.
-  if (e.request.method !== 'GET' || u.origin !== location.origin || /^\/(api|oauth|mcp|eve|\.well-known)(\/|$)/.test(u.pathname)) return
+  if (e.request.method !== 'GET' || u.origin !== location.origin || /^\/(api|oauth|mcp|\.well-known)(\/|$)/.test(u.pathname)) return
   e.respondWith((async () => {
     if (u.pathname.startsWith('/shore/')) return shore(u.pathname)
     const cache = await caches.open(VERSION), path = u.pathname === '/index.html' ? '/' : u.pathname

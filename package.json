@@ -1,20 +1,29 @@
 {
   "name": "daily-sail",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "imports": { "#*": "./agent/*" },
-  "engines": { "node": "24.x" },
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "web": "node scripts/build-web.mjs",
     "pretest": "node scripts/build-web.mjs",
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test test/unit.test.ts test/store.test.ts test/offline.test.ts test/port.test.ts test/remind.test.ts test/limit.test.ts test/sailing.test.ts test/sound.test.ts test/drawn.test.ts test/arrows.test.ts test/parts.test.ts test/gaze.test.ts test/screens.test.ts test/keys.test.ts test/mistakes.test.ts test/night.test.ts test/places.test.ts test/ashore.test.ts test/points.test.ts test/again.test.ts test/ranks.test.ts test/pelican.test.ts test/ask.test.ts test/boats.test.ts test/dock.test.ts test/harbor.test.ts test/harbor3d.test.ts test/routes.test.ts test/crews.test.ts test/people.test.ts",
+    "test": "node --import tsx --test test/unit.test.ts test/store.test.ts test/offline.test.ts test/port.test.ts test/remind.test.ts test/limit.test.ts test/sailing.test.ts test/sound.test.ts test/drawn.test.ts test/arrows.test.ts test/parts.test.ts test/gaze.test.ts test/screens.test.ts test/keys.test.ts test/mistakes.test.ts test/night.test.ts test/places.test.ts test/ashore.test.ts test/points.test.ts test/again.test.ts test/ranks.test.ts test/pelican.test.ts test/ask.test.ts test/boats.test.ts test/dock.test.ts test/harbor.test.ts test/harbor3d.test.ts test/routes.test.ts test/crews.test.ts test/people.test.ts test/carry.test.ts test/lock.test.ts test/bring.test.ts",
     "test:live": "node --import tsx --test test/live.test.ts",
     "walk": "node tools/walk.mjs",
-    "local": "node scripts/local.mjs"
+    "local": "npm run build && wrangler dev --port 3000 --var APP_ORIGIN:http://localhost:3000"
   },
-  "dependencies": { "eve": "1.30.0", "@vercel/blob": "^3.0.1", "zod": "^4.6.7" },
-  "devDependencies": { "@modelcontextprotocol/sdk": "^1.32.2", "@types/node": "^24.0.0", "tsx": "^4.23.15", "typescript": "^7.0.2" }
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.177.0"
+  }
 }

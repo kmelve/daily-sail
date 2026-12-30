@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 // @ts-ignore plain JavaScript from the game
 import { everyone, nameOf, oneWord, setNames, todayLine } from "../game/people.js";
-import { nameOf as serverWord } from "../agent/lib/crews";
+import { nameOf as serverWord } from "../server/lib/crews";
 
 const e = (...who: string[]) => who.map((w) => ({ who: w }));
 
@@ -27,6 +27,6 @@ test("the phone and the server agree on what a name is", () => {
 });
 
 test("nobody's name is in the code", () => {
-  const files = ["agent/lib", "agent/channels", "agent/tools", "agent/schedules", "game", "app"].flatMap((d) => readdirSync(join(import.meta.dirname, "..", d)).filter((f) => /\.(ts|js|html|css)$/.test(f)).map((f) => join(d, f)));
+  const files = ["server", "server/lib", "server/tools", "game", "app"].flatMap((d) => readdirSync(join(import.meta.dirname, "..", d)).filter((f) => /\.(ts|js|html|css)$/.test(f)).map((f) => join(d, f)));
   for (const f of files) assert.doesNotMatch(readFileSync(join(import.meta.dirname, "..", f), "utf8"), /\b(knut|olga)\b/i, f);
 });

@@ -9,7 +9,7 @@ export function everyone(entries, who) {
   const list = known().length ? known() : [...new Set(entries.map((e) => e?.who))]
   return [...new Set([...list, who])].filter((w) => w && w !== 'both' && w !== 'me').sort()
 }
-/** One word, up to 16 letters. The server checks the same (agent/lib/crews.ts). */
+/** One word, up to 16 letters. The server checks the same (server/lib/crews.ts). */
 export const oneWord = (v) => { const n = String(v ?? '').normalize('NFC').trim(); return /^[\p{L}][\p{L}\p{M}'’-]{0,15}$/u.test(n) ? n : null }
 const list = (a) => a.length < 3 ? a.join(' and ') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`
 /** The line under the days: who has sailed today, and whose turn it is. done: the ids that have. */

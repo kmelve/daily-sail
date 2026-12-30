@@ -1,6 +1,6 @@
 // How often one address, or one signed-in person, may call the server. The count lives in the server's own memory:
-// no storage, no log and no cost, and an address is forgotten ten minutes later. Vercel can run more than one server at a time,
-// each with a count of its own, so this stops a loop or a script, not a flood from everywhere. Vercel's own firewall stands in front for that.
+// no storage, no log and no cost, and an address is forgotten ten minutes later. There is one server, so there is one count.
+// This stops a loop or a script. Against a flood from everywhere there is Cloudflare's own protection, in front of the app.
 const WINDOW = 10 * 60_000, MOST = 5000;
 
 /** Calls in ten minutes. The app itself stays far below these, also with two phones behind one address. */
@@ -9,13 +9,14 @@ export const LIMITS = {
   code: 20,       // making one, an invite, a new name, a copy of your log
   crew: 6,        // making a crew: three a day get through (crews.ts)
   claude: 60,     // Claude signing in: its page, its registration and its tokens
+  mcp: 300,       // Claude reading: it calls from a few addresses that many people share
   save: 240, read: 400, remind: 60, wind: 60, look: 200, place: 60,
 } as const;
 export type Limit = keyof typeof LIMITS;
 
-/** Vercel says who calls, and nobody can write that header from outside. A home or a phone gets a whole block of IPv6 addresses, so those count as one. */
+/** Cloudflare says who calls, and nobody can write that header from outside. A home or a phone gets a whole block of IPv6 addresses, so those count as one. */
 export function caller(request: Request) {
-  const ip = (request.headers.get("x-vercel-forwarded-for") ?? request.headers.get("x-real-ip") ?? "").split(",")[0].trim().toLowerCase();
+  const ip = (request.headers.get("cf-connecting-ip") ?? "").trim().toLowerCase();
   if (!ip.includes(":") || ip.startsWith("::ffff:")) return ip || "here";
   const [head, tail = ""] = ip.split("::"), left = head.split(":").filter(Boolean), right = tail.split(":").filter(Boolean);
   const full = ip.includes("::") ? [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right] : left;

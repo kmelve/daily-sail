@@ -1,10 +1,10 @@
 node_modules
 web/
-.eve/
-.vercel/
+dist/
+.wrangler/
+.dev.vars*
 .env*
 *.tgz
 seed.json
 *.png.tmp
 /shots/
-.output/

@@ -1,21 +1,20 @@
 // Three phones in a real Chrome, against the real server: one starts a crew and saves a passkey, one comes in by an
 // invite link, and a new one gets back in with only the passkey. Chrome's own stand-in for Face ID says yes.
-// GitHub runs it on every pull request.     npm run web && npx eve build && node tools/phones.mjs
+// GitHub runs it on every pull request.     npm run build && node tools/phones.mjs
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-const PORT = 3717, EVE = 3718, TALK = 9334, O = `http://localhost:${PORT}`, at = (p) => fileURLToPath(new URL('../' + p, import.meta.url)), wait = (ms) => new Promise((r) => setTimeout(r, ms)), dir = () => mkdtempSync(join(tmpdir(), 'phones-'))
-const env = { ...process.env, PORT: String(EVE), EVE_PORT: String(EVE), APP_ORIGIN: O, NEW_CREWS: 'open', LOCAL_STORE: dir() }
-const up = [spawn(at('node_modules/.bin/eve'), ['start', '--port', String(EVE)], { cwd: at(''), env, stdio: 'ignore' }), spawn(process.execPath, [at('scripts/local.mjs')], { env: { ...env, PORT: String(PORT) }, stdio: 'ignore' }),
-  spawn(process.env.CHROME ?? 'google-chrome', ['--headless=new', `--remote-debugging-port=${TALK}`, `--user-data-dir=${dir()}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' })]
+import { serve } from '../scripts/serve.mjs'
+const PORT = 3717, TALK = 9334, O = `http://localhost:${PORT}`, wait = (ms) => new Promise((r) => setTimeout(r, ms)), dir = () => mkdtempSync(join(tmpdir(), 'phones-'))
+const app = serve(PORT, { NEW_CREWS: 'open' })
+const up = [spawn(process.env.CHROME ?? 'google-chrome', ['--headless=new', `--remote-debugging-port=${TALK}`, `--user-data-dir=${dir()}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' })]
 const until = async (what, look, n = 80) => { for (let i = 0; i < n; i++) { const got = await look().catch(() => null); if (got) return got; await wait(250) } throw new Error('Never happened: ' + what) }
 let bad = null
 try {
   const { webSocketDebuggerUrl } = await until('Chrome starts', () => fetch(`http://127.0.0.1:${TALK}/json/version`).then((r) => r.json()))
-  await until('the server starts', () => fetch(O + '/api/me').then((r) => r.ok))
+  await until('the server starts', () => fetch(O + '/api/me').then((r) => r.ok), 160)
   const ws = new WebSocket(webSocketDebuggerUrl), waiting = new Map(); let n = 0
   await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no })
   const ask = (method, params = {}, sessionId) => new Promise((ok, no) => { waiting.set(++n, [ok, no]); ws.send(JSON.stringify({ id: n, method, params, ...(sessionId ? { sessionId } : {}) })) })
@@ -46,6 +45,6 @@ try {
   await later.says('the app opens again', `document.readyState === 'complete'`); await later.tap('crewOpen'); await later.says('it knows of the passkey', `/^You have a passkey/.test(document.getElementById('keySay').textContent)`)
   await later.tap('crewForget'); await later.says('gone', `window.dailySail && !window.dailySail.me`); const none = await phone('With a dead passkey'); await none.tell('WebAuthn.addCredential', { authenticatorId: none.authenticatorId, credential: { ...credentials[0], signCount: 9 } })
   await none.tap('crewFirst'); await wait(800); await none.tap('crewKey'); await none.says('the passkey opens nothing now', `/doesn’t open a crew/.test(document.getElementById('crewSay').textContent)`); assert.equal(await none.me(), ''); console.log('Ada left for good, and the passkey opens nothing')
-} catch (e) { bad = e } finally { for (const p of up) p.kill() }
-if (bad) { console.error(bad); process.exit(1) }
+} catch (e) { bad = e } finally { for (const p of up) p.kill(); app.stop() }
+if (bad) { console.error(bad, app.said().slice(-2000)); process.exit(1) }
 console.log('Three phones, one crew: all of it works.'); process.exit(0)

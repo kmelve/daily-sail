@@ -1,26 +1,18 @@
-// Runs the built app: the page's server in front, eve behind it, and a real MCP client.
+// The built app in Cloudflare's own engine, and a real MCP client.
 import assert from "node:assert/strict";
-import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { UnauthorizedError } from "@modelcontextprotocol/sdk/client/auth.js";
-import { hashCode } from "../agent/lib/config";
+import { serve } from "../scripts/serve.mjs";
+import { hashCode } from "../server/lib/config";
 
-const P = 3417, E = 3418, O = `http://localhost:${P}`, up: ChildProcess[] = [];
-let out = "", olga = "";
+const { at: O, said, stop } = serve(3417, { CREW_CODE_KNUT: hashCode("KNUTCODE1111"), CREW_CODE_OLGA: hashCode("OLGACODE2222"), NEW_CREWS: "open" }); let olga = "";
 before(async () => {
-  const env = { ...process.env, PORT: String(E), EVE_PORT: String(E), APP_ORIGIN: O, CREW_CODE_KNUT: hashCode("KNUTCODE1111"), CREW_CODE_OLGA: hashCode("OLGACODE2222"),
-    LOCAL_STORE: mkdtempSync(join(tmpdir(), "sail-")), NODE_NO_WARNINGS: "1", NEW_CREWS: "open" };
-  up.push(spawn("node_modules/.bin/eve", ["start", "--port", String(E)], { env, stdio: "pipe" }), spawn("node", ["scripts/local.mjs"], { env: { ...env, PORT: String(P) }, stdio: "pipe" }));
-  for (const p of up) { p.stdout!.on("data", (d) => (out += d)); p.stderr!.on("data", (d) => (out += d)); }
-  for (let i = 0; i < 80; i++) { if (await fetch(O + "/api/me").then((r) => r.ok, () => false)) return; await new Promise((r) => setTimeout(r, 250)); }
-  throw new Error("The app didn’t start:\n" + out.slice(-3000));
+  for (let i = 0; i < 160; i++) { if (await fetch(O + "/api/me").then((r) => r.ok, () => false)) return; await new Promise((r) => setTimeout(r, 250)); }
+  throw new Error("The app didn’t start:\n" + said().slice(-3000));
 });
-after(() => { for (const p of up) p.kill(); });
+after(stop);
 const join_ = async (code: string) => { const r = await fetch(O + "/api/join", { method: "POST", headers: { origin: O, "content-type": "application/json" }, body: JSON.stringify({ code }) }); return { status: r.status, cookie: (r.headers.get("set-cookie") ?? "").split(";")[0] }; };
 const send = (cookie: string, changes: unknown[], origin = O) => fetch(O + "/api/log", { method: "POST", headers: { origin, cookie, "content-type": "application/json" }, body: JSON.stringify({ changes }) });
 
@@ -38,7 +30,7 @@ test("the page comes with its rules, and private files don't", async () => {
   const r = await fetch(O + "/"); assert.match(r.headers.get("content-security-policy") ?? "", /default-src 'self'/); const html = await r.text(); assert.ok(!/fonts\.googleapis|claude-share/.test(html));
   for (const [, u] of html.matchAll(/(?:src|href)="([^"#:]+)"/g)) assert.equal((await fetch(`${O}/${u.replace(/^\//, "")}`)).status, 200, u);
   const sw = await (await fetch(O + "/sw.js")).text(); for (const f of Object.entries(JSON.parse(/FILES = ({[^}]*})/.exec(sw)![1]) as Record<string, string>).map(([f]) => f)) assert.equal((await fetch(O + f)).status, 200, f);
-  for (const f of ["/../package.json", "/%2e%2e/package.json", "/.env", "/eve/v1/session"]) assert.notEqual((await fetch(O + f)).status, 200, f);
+  for (const f of ["/../package.json", "/%2e%2e/package.json", "/.env", "/_headers", "/wrangler.jsonc", "/server/worker.ts", "/api/nothing"]) assert.notEqual((await fetch(O + f)).status, 200, f);
 });
 
 test("Claude connects to /mcp with a crew code and can only read", async () => {
@@ -74,4 +66,14 @@ test("a crew of strangers sails beside the first one, and neither sees the other
   assert.deepEqual((await read(bo.cookie)).changes.map((c: any) => c.id), [lap(ada).id]); assert.ok(!JSON.stringify(await read(olga)).includes(ada), "the first crew sees nothing of it");
   const copy = await (await fetch(O + "/api/export", { headers: { cookie: bo.cookie } })).text(); assert.ok(!/knut/i.test(copy)); assert.equal((await fetch(O + "/api/export")).status, 401);
   assert.equal((await post("/api/forget", {}, bo.cookie)).status, 400); assert.equal((await post("/api/forget", { sure: true }, bo.cookie)).status, 200); assert.equal((await fetch(O + "/api/log", { headers: { cookie: bo.cookie } })).status, 401); assert.deepEqual(Object.values((await read(made.cookie)).names), ["Ada"]);
+});
+
+test("a rush of calls, the timer, and an address that asks too often", async () => {
+  const k = olga, all = await Promise.all(Array.from({ length: 30 }, () => fetch(O + "/api/me"))); assert.ok(all.every((r) => r.status === 200), "thirty at once");
+  await Promise.all(Array.from({ length: 24 }, (_, i) => send(k, [{ id: `2026-12-30-lap${i}-olga`, entry: { date: "2026-12-30", who: "olga", kind: "lap", ms: 9e4 + i } }])));
+  const seen = await (await fetch(O + "/api/log?since=0", { headers: { cookie: k } })).json() as { changes: { id: string }[] }; assert.equal(seen.changes.filter((c) => c.id.startsWith("2026-12-30")).length, 24, "none lost");
+  const { key } = await (await fetch(O + "/api/remind", { headers: { cookie: k } })).json() as { key: string }; assert.equal(Buffer.from(key, "base64url").length, 65);
+  assert.equal(await (await fetch(O + "/__scheduled?cron=*/15+*+*+*+*")).text(), "Ran scheduled event");
+  assert.equal((await fetch(O + "/api/carry", { method: "POST", headers: { authorization: "Bearer a.b.c" }, body: "{}" })).status, 403);
+  let last = 0; for (let i = 0; i < 12 && last !== 429; i++) last = (await join_("WRONGCODE" + i)).status; assert.equal(last, 429); assert.doesNotMatch(said(), /ERROR|Uncaught/);
 });

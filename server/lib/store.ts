@@ -1,13 +1,8 @@
-// Everything the app remembers lives in small files in a private Vercel Blob store: two for each crew (crews.ts), the used
-// sign-in tokens, the reminders and the latest forecast. A file is read straight from the store, changed, and written back only
-// if nobody changed it in between. If somebody did, it is read again and the change is made on top of theirs.
-// On your own computer LOCAL_STORE is a folder that stands in for the store.
-import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+// Everything the app remembers lives in small files: two for each crew (crews.ts), the used sign-in tokens, the reminders and
+// the latest forecast. A file is read, changed, and written back only if nobody changed it in between. If somebody did, it is
+// read again and the change is made on top of theirs. On Cloudflare the files are in the server's own database (object.ts).
+import { randomUUID } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
-import { isPreview } from "./config";
-import { BlobError, BlobPreconditionFailedError, del, get, put } from "@vercel/blob";
 
 /** Where the files are. `put` answers false when the file isn't the version named by `etag` any more; no etag means "make a new one". */
 export interface Files {
@@ -49,42 +44,10 @@ export function storeOn(files: Files): Store {
   };
 }
 
-/** The real one. `useCache: false` gives the latest version, where an ordinary read can be up to a minute old. */
-export const blobFiles: Files = {
-  async get(name, known) {
-    const r = await get(name, { access: "private", useCache: false, ...(known ? { ifNoneMatch: known } : {}) });
-    if (!r) return null;
-    if (r.statusCode === 304) return { etag: known!, body: null };
-    return { etag: r.blob.etag, body: Buffer.from(await new Response(r.stream).arrayBuffer()) };
-  },
-  async put(name, body, etag) {
-    try {
-      await put(name, body, { access: "private", contentType: "application/gzip", addRandomSuffix: false, ...(etag ? { allowOverwrite: true, ifMatch: etag } : {}) });
-      return true;
-    } catch (e) {
-      if (e instanceof BlobPreconditionFailedError) return false;
-      // Someone else made the file first. Then there is one to read now.
-      if (!etag && e instanceof BlobError && (await blobFiles.get(name))) return false;
-      throw e;
-    }
-  },
-  remove: (name) => del(name),
-};
-export function folderFiles(dir: string): Files {
-  mkdirSync(dir, { recursive: true });
-  const look = (name: string) => { try { const body = readFileSync(join(dir, name)); return { etag: createHash("md5").update(body).digest("hex"), body }; } catch { return null; } };
-  return {
-    async get(name, known) { const f = look(name); return f && f.etag === known ? { etag: known, body: null } : f; },
-    async put(name, body, etag) { if ((look(name)?.etag ?? null) !== etag) return false; const t = join(dir, "." + randomUUID()); writeFileSync(t, body); mkdirSync(dirname(join(dir, name)), { recursive: true }); renameSync(t, join(dir, name)); return true; },
-    async remove(name) { rmSync(join(dir, name), { force: true }); },
-  };
-}
-
-/** A preview runs next to the real app on the same store, so everything it reads and writes has a name of its own. */
-export const apart = (files: Files): Files => ({ get: (name, known) => files.get(`preview/${name}`, known), put: (name, body, etag) => files.put(`preview/${name}`, body, etag), remove: (name) => files.remove(`preview/${name}`) });
-
 let ours: Store | null = null;
-export const store = () => (ours ??= storeOn(process.env.LOCAL_STORE && !process.env.VERCEL ? folderFiles(process.env.LOCAL_STORE) : isPreview() ? apart(blobFiles) : blobFiles));
+/** The store of this server. worker.ts sets it when the server starts. */
+export const useStore = (s: Store) => { ours = s; };
+export const store = () => { if (!ours) throw new Error("No store yet."); return ours; };
 
 interface SignIns { spent: Record<string, { exp: number; by: string }>; codes: Record<string, { crew?: string; who: string | null; exp: number; by?: string }> }
 /** Changes the sign-in file, and clears what ran out. */

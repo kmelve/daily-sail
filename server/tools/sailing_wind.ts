@@ -1,14 +1,17 @@
-import { defineTool } from "eve/tools";
 import { z } from "zod";
+import { away, find } from "../lib/places";
+import { store } from "../lib/store";
+import { tool } from "../lib/tool";
+import { wind } from "../lib/wind";
 
 const HOME = "Richmond, California, USA";
-export default defineTool({
+export default tool({
+  name: "sailing_wind",
   title: "Wind for sailing",
   description: "The next 12 hours of wind for a town by the sea, in knots, with gusts and direction. Without a place it's Richmond, California, where the game's lessons and daily course are, with any weather alerts. For practice, not for navigation.",
-  annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
-  inputSchema: z.object({ place: z.string().min(2).max(60).optional().describe("A town by the sea, such as Cowes or Bergen") }),
-  async execute({ place }) {
-    const [{ store }, { wind }, { away, find }] = await Promise.all([import("../lib/store"), import("../lib/wind"), import("../lib/places")]);
+  world: true,
+  input: z.object({ place: z.string().min(2).max(60).optional().describe("A town by the sea, such as Cowes or Bergen") }),
+  async run({ place }) {
     const told = (zone: string, hours: { t: number; kn: number; gust: number; from: number; miles: number | null; dark: boolean }[]) => hours.map((h) => ({ time: new Date(h.t).toLocaleString("en-US", { timeZone: zone, weekday: "short", hour: "numeric" }), knots: h.kn, gusts: h.gust, fromDegrees: h.from, visibilityMiles: h.miles, dark: h.dark }));
     // Never AccuWeather here: its terms don't allow its data to inform an AI.
     if (place) {
