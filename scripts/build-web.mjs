@@ -104,8 +104,9 @@ writeFileSync(join(out, 'fonts/fonts.css'), [
 ].join('\n') + '\n')
 writeFileSync(join(out, 'app.css'), `/* Only in the app: the crew, the reminder and the version. */
 /* The way in: a name tag over the water, on the first screen only. */
-#crewOpen{display:none;position:absolute;z-index:4;inset:calc(10px + var(--st)) calc(12px + var(--sr)) auto auto;align-items:center;gap:8px;min-height:44px;max-width:min(60%,260px);padding:4px 14px 4px 6px;border:0;border-radius:22px;background:var(--panel);color:var(--ink);font-weight:600;box-shadow:0 1px 6px #0003}
-#stage[data-state=menu] #crewOpen{display:inline-flex}#stage[data-state=menu] #tools{margin-inline:0 auto}   /* the 3D button makes room for it, and so do the words on the map on a phone on its side */
+#crewOpen{display:none;position:absolute;z-index:4;inset:calc(10px + var(--st)) calc(12px + var(--sr)) auto auto;align-items:center;gap:8px;min-height:44px;max-width:calc(100% - 24px);padding:4px 14px 4px 6px;border:0;border-radius:22px;background:var(--panel);color:var(--ink);font-weight:600;box-shadow:0 1px 6px #0003}
+#stage[data-state=menu] #crewOpen{display:inline-flex}#stage[data-state=menu] #tools{margin-inline:0 auto}   /* the 3D button makes room for it, and so do the words on the map on a phone */
+@media(max-width:719px) and (max-aspect-ratio:1/1){#stage[data-state=menu][data-scene=map] #legend[data-at=top]{top:calc(66px + var(--st))}}
 @media(max-height:560px) and (min-aspect-ratio:1/1){#stage[data-state=menu][data-scene=map] #legend[data-at=top]{top:62px;right:calc(12px + var(--sr))}}
 #crewBox p{overflow-wrap:anywhere}
 #crewOpen i{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--navy);color:#fff;font-style:normal}#crewOpen span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
