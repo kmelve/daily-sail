@@ -54,7 +54,7 @@ export async function around(at: { lat: number; lon: number }, app: string, { ge
   const side = 0.14, wide = Math.min(1, side / Math.cos(at.lat * rad)), box = [at.lat - side, Math.max(-180, at.lon - wide), at.lat + side, Math.min(180, at.lon + wide)].map((v) => v.toFixed(2)).join(",");
   const asked = (async () => {
     // They ask every app to say what it is. The app's own address, and nothing about who's asking.
-    const r = await get(`https://ais.openwaters.io/v1/vessels?bbox=${box}&max_age=30m&kind=vessel`, { headers: { accept: "application/json", "user-agent": `daily-sail/1.0 (${app})` }, signal: AbortSignal.timeout(7000), redirect: "error" });
+    const r = await get(`https://ais.openwaters.io/v1/vessels?bbox=${box}&max_age=30m&kind=vessel`, { headers: { accept: "application/json", "user-agent": `daily-sail/1.0 (${app})` }, signal: AbortSignal.timeout(7000), redirect: "manual" });
     if (!r.ok) throw new Error(`ais.openwaters.io answered ${r.status}`);
     return fromOpenWaters(await r.json(), at, now);
   })();

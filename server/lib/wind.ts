@@ -59,8 +59,9 @@ export function fromAccuWeather(list: any, now: number): Forecast | null {
   return hours.length ? { source: "AccuWeather", at: now, hours, alerts: [] } : null;
 }
 
+// "manual" and not "error", which Cloudflare refuses: a redirect then comes back as it is, isn't ok, and is never followed.
 async function json(get: Fetch, url: string, headers: Record<string, string>) {
-  const r = await get(url, { headers, signal: AbortSignal.timeout(8000), redirect: "error" });
+  const r = await get(url, { headers, signal: AbortSignal.timeout(8000), redirect: "manual" });
   if (!r.ok) throw new Error(`${new URL(url).host} answered ${r.status}`);
   return r.json();
 }

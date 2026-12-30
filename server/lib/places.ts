@@ -37,7 +37,7 @@ export function fromOpenMeteo(wind: any, sea: any, at: { lat: number; lon: numbe
 }
 
 async function json(get: Fetch, url: string): Promise<any> {
-  const r = await get(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8000), redirect: "error" });
+  const r = await get(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8000), redirect: "manual" });
   if (!r.ok) throw new Error(`${new URL(url).host} answered ${r.status}`);
   return r.json();
 }

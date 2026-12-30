@@ -60,7 +60,7 @@ Cloudflare's own timer starts `server/timer.ts` every 15 minutes. No address lea
 pnpm install
 pnpm test && pnpm typecheck
 pnpm local                  # the whole app on http://localhost:3000, with a database of its own
-pnpm build && pnpm test:live   # the real server in Cloudflare's engine, and a real MCP client
+pnpm build && pnpm test:live   # the real server in Cloudflare's engine, a real MCP client, and every outside service as a stand-in
 pnpm web && pnpm walk    # every screen in Chrome, a few minutes
 ```
 

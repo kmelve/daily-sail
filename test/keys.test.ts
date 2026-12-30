@@ -34,7 +34,7 @@ test("nothing on the page has a letter of its own", () => {
   for (const [, k] of html.matchAll(/data-press="([^"]+)"/g)) assert.match(k, /^(Enter( Escape)?|Escape)$/);
 });
 
-test("pnpm test runs every test file but the live one", async () => {
-  const { readdirSync, readFileSync } = await import("node:fs"), run = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).scripts.test as string;
-  for (const f of readdirSync(new URL("./", import.meta.url))) if (f.endsWith(".test.ts") && f !== "live.test.ts") assert.ok(run.includes("test/" + f), `${f} never runs`);
+test("every test file runs, in pnpm test or pnpm test:live", async () => {
+  const { readdirSync, readFileSync } = await import("node:fs"), s = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).scripts, run = `${s.test} ${s["test:live"]}`;
+  for (const f of readdirSync(new URL("./", import.meta.url))) if (f.endsWith(".test.ts")) assert.ok(run.includes("test/" + f), `${f} never runs`);
 });

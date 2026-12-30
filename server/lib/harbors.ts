@@ -114,7 +114,7 @@ async function ask<T>(key: string, at: { lat: number; lon: number }, words: stri
     for (const url of servers(at)) {
       const host = new URL(url).host;
       try {
-        const r = await get(url, { method: "POST", headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded", "user-agent": `daily-sail/1.0 (${app})` }, body: new URLSearchParams({ data: words }), signal: AbortSignal.timeout(14_000), redirect: "error" });
+        const r = await get(url, { method: "POST", headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded", "user-agent": `daily-sail/1.0 (${app})` }, body: new URLSearchParams({ data: words }), signal: AbortSignal.timeout(14_000), redirect: "manual" });
         if (!r.ok) { why.push(`${host} answered ${r.status}`); continue; }
         const a = await r.json(); if (a?.remark && !a?.elements?.length) why.push(`${host} gave up`); else return make(a);
       } catch (e) { why.push(`${host}: ${(e as Error).name}`); }
