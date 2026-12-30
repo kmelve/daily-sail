@@ -1,6 +1,6 @@
 // Three phones in a real Chrome, against the real server: one starts a crew and saves a passkey, one comes in by an
 // invite link, and a new one gets back in with only the passkey. Chrome's own stand-in for Face ID says yes.
-// GitHub runs it on every pull request.     npm run build && node tools/phones.mjs
+// GitHub runs it on every pull request.     pnpm build && node tools/phones.mjs
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { mkdtempSync } from 'node:fs'

@@ -1,5 +1,5 @@
 // Runs the whole app on this computer in Cloudflare's own engine, with a database that is thrown away afterwards. For the
-// tests that need the real server (test/live.test.ts, tools/phones.mjs). To play on it yourself: npm run local.
+// tests that need the real server (test/live.test.ts, tools/phones.mjs). To play on it yourself: pnpm local.
 import { spawn } from 'node:child_process'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'

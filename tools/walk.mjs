@@ -1,6 +1,6 @@
 // Walks through the whole app in a real Chrome, at every size on the list, and fails when a word or a button is cut
 // off, covered or can't be pressed. GitHub runs it on every pull request. What it looks for: game/walk.js.
-//   npm run web && node tools/walk.mjs              CHROME=/path/to/chrome if it isn't called google-chrome
+//   pnpm web && node tools/walk.mjs              CHROME=/path/to/chrome if it isn't called google-chrome
 import { spawn } from 'node:child_process'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

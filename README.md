@@ -57,14 +57,14 @@ Cloudflare's own timer starts `server/timer.ts` every 15 minutes. No address lea
 ## On your own computer
 
 ```sh
-npm ci
-npm test && npm run typecheck
-npm run local                  # the whole app on http://localhost:3000, with a database of its own
-npm run build && npm run test:live   # the real server in Cloudflare's engine, and a real MCP client
-npm run web && npm run walk    # every screen in Chrome, a few minutes
+pnpm install
+pnpm test && pnpm typecheck
+pnpm local                  # the whole app on http://localhost:3000, with a database of its own
+pnpm build && pnpm test:live   # the real server in Cloudflare's engine, and a real MCP client
+pnpm web && pnpm walk    # every screen in Chrome, a few minutes
 ```
 
-You need Node 24.
+You need Node 24 and [pnpm](https://pnpm.io). Its version is in `package.json`, and pnpm fetches that one by itself.
 
 ## Settings
 
