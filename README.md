@@ -76,7 +76,7 @@ You need Node 24 and [pnpm](https://pnpm.io). Its version is in `package.json`, 
 
 ## The move from Vercel
 
-Until December 30, 2026 the app ran at daily-sail.vercel.app. `server/lib/carry.ts` takes the crews' logs over from there, once, and `app/bring.js` brings along what a phone kept by itself. Both go when everyone has moved.
+Until December 30, 2026 the app ran at daily-sail.vercel.app. The crews' logs came over that day, and that address now shows a page that points here. `app/bring.js` takes in what a phone kept by itself, from the link on that page. It can go when everyone has moved. The code for the page and the copy is in pull request 45.
 
 ## Licenses
 
