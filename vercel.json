@@ -1,6 +1,6 @@
 {
   "framework": null,
-  "installCommand": "npm install --no-save --no-package-lock @vercel/blob@3.0.1",
+  "installCommand": "corepack enable && pnpm add -D --ignore-scripts @vercel/blob@3.0.1",
   "buildCommand": "node moved/build.mjs",
   "outputDirectory": "moved/out",
   "cleanUrls": false,
