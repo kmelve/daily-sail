@@ -4,6 +4,7 @@ import { harborAt, harborOf, harborsNear } from "./lib/harbors";
 import { away, find, placeOf } from "./lib/places";
 import { countedAs, dropCodes, newCode, newInvite, noCookie, phoneCookie, phonePerson, readCode, ready, useCode } from "./lib/crew";
 import { addMember, crewOf, Full, leaveForGood, makeCrew, MEMBERS, nameOf, namesIn, rename, told, touch, type Me } from "./lib/crews";
+import { manifest } from "../app/manifest.mjs";
 import { caller, limiter, type Limit } from "./lib/limit";
 import { entries, since, write } from "./lib/log";
 import { authorize, metadata, register, token } from "./lib/oauth";
@@ -47,11 +48,16 @@ const signedIn = async (r: Request, me: Me) => json(await card(me), 200, { "set-
 
 export const routes: Route[] = [
   GET("/api/me", guard("look", async (r) => json(await card(await who(r))))),
-  // A code for your own next phone, or an invite. An invite asks for a name first, and isn't used up by asking.
+  // A code for your own next phone, or an invite. An invite asks for a name first, and isn't used up by asking. With `look` it only
+  // says what it's for, so nobody signs in as someone, or into a crew, without seeing whose it is.
   POST("/api/join", guard("join", async (r) => {
     if (!ours(r)) return json({ error: "forbidden" }, 403);
     const b = await body(r, 500), is = await readCode(store(), b?.code), wrong = async () => { await new Promise((done) => setTimeout(done, 400)); return json({ error: "wrong_code" }, 401); };
     if (!is) return wrong();
+    if (b.look === true) {
+      const names = namesIn((await crewOf(store(), is.crew)) ?? { made: "", used: "", members: {} });
+      return is.who ? (names[is.who] ? json({ is: "code", name: names[is.who] }) : wrong()) : json({ is: "invite", from: names[is.by ?? ""] ?? null, crew: Object.values(names), full: Object.keys(names).length >= MEMBERS });
+    }
     const name = is.who ? null : nameOf(b?.name); if (!is.who && !name) return json({ error: "name" }, 409);
     if (!is.who && Object.keys((await crewOf(store(), is.crew))?.members ?? {}).length >= MEMBERS) return json({ error: "full" }, 409);
     const used = await useCode(store(), b.code); if (!used) return wrong();
@@ -66,6 +72,11 @@ export const routes: Route[] = [
     if (await who(r)) return json({ error: "already" }, 409);
     const name = nameOf((await body(r, 200))?.name); if (!name) return json({ error: "name" }, 409);
     const me = await makeCrew(store(), name, caller(r)); return me ? signedIn(r, me) : json({ error: "too_many" }, 429, { "retry-after": "86400" });
+  })),
+  // An iPhone keeps Safari and the Home Screen app apart. This makes the app open with the invite already in it.
+  GET("/api/app.webmanifest", guard("look", async (r) => {
+    const code = new URL(r.url).searchParams.get("join") ?? "";
+    return json(manifest(/^[\w-]{8,40}$/.test(code) ? code : null), 200, { "content-type": "application/manifest+json" });
   })),
   POST("/api/invite", mine("code", async (r, me) => json(await newInvite(store(), me)))),
   POST("/api/code", mine("code", async (r, me) => json({ ...(await newCode(store(), me)), connector: `${originOf(r)}/mcp` }))),

@@ -56,7 +56,7 @@ button{font:600 17px/1 system-ui;min-height:48px;border:0;border-radius:10px;bac
 const askPage = (a: Ask, bad = false) => page("Connect Claude to Daily sail", `<h1>Let Claude read your sailing log?</h1>
 <p>${esc(a.client.name)} at <strong>${esc(new URL(a.redirect).host)}</strong> will be able to read your crew’s scores, lessons and streak. It can’t change them.</p>
 <form method="post" action="/oauth/authorize" style="display:grid;gap:12px">${[...a.raw].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join("")}
-<p>On a phone where you’re signed in, open Daily sail, scroll down to <strong>Your crew</strong> and make a code for Claude.</p>
+<p>On a phone where you’re signed in, open Daily sail, tap your name on the first screen, and then <strong>Connect Claude</strong>.</p>
 <label for="code">Code</label><input id="code" name="crew_code" autocomplete="off" autocapitalize="characters" spellcheck="false" required maxlength="40">
 ${bad ? `<p class="bad" role="alert">That code isn’t right, or it ran out. Make a new one and try again.</p>` : ""}<button>Connect</button></form>`, bad ? 401 : 200, new URL(a.redirect).origin);
 

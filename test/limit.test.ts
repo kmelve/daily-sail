@@ -12,7 +12,7 @@ test("ten tries at a code, and the next ones wait their turn", () => {
 });
 test("many addresses can't fill the memory, and the ones just seen still count", () => {
   const allow = limiter(), t = 1_000_000; for (let i = 0; i < 50_000; i++) allow("join", "a" + i, t + i);
-  for (let i = 0; i < 9; i++) assert.equal(allow("join", "a49999", t + 50_000), 0); assert.ok(allow("join", "a49999", t + 50_000) > 0);
+  for (let i = 1; i < LIMITS.join; i++) assert.equal(allow("join", "a49999", t + 50_000), 0); assert.ok(allow("join", "a49999", t + 50_000) > 0);
 });
 test("who calls: Cloudflare's own word for it, and a whole block of IPv6 at once", () => {
   assert.equal(from({ "x-forwarded-for": "6.6.6.6", "cf-connecting-ip": "1.2.3.4" }), "1.2.3.4"); assert.equal(from({ "x-forwarded-for": "6.6.6.6" }), "here");

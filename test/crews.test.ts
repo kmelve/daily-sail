@@ -17,7 +17,7 @@ const crew = async (s: Store, n = 1, from = "1.1.1." + Math.random()) => { const
 
 test("an invite works once, runs out, and is for one crew", async () => {
   const s = fresh(), [ana] = await crew(s), i = await newInvite(s, ana); assert.match(i.code, /^([A-Z2-9]{4}-){2}[A-Z2-9]{4}$/);
-  assert.deepEqual(await readCode(s, i.code), { crew: ana.crew, who: null }); assert.deepEqual(await readCode(s, i.code.toLowerCase()), { crew: ana.crew, who: null }, "looking doesn't use it up");
+  assert.deepEqual(await readCode(s, i.code), { crew: ana.crew, who: null, by: ana.who }); assert.deepEqual(await readCode(s, i.code.toLowerCase()), { crew: ana.crew, who: null, by: ana.who }, "looking doesn't use it up");
   const got = await Promise.all(Array.from({ length: 12 }, () => useCode(s, i.code))); assert.equal(got.filter(Boolean).length, 1, "twelve at once, one gets in"); assert.equal(await readCode(s, i.code), null); assert.equal(await useCode(s, i.code), null);
   const late = await newInvite(s, ana), clock = Date.now; Date.now = () => clock() + 3 * DAY + 1000; assert.equal(await readCode(s, late.code), null); assert.equal(await useCode(s, late.code), null); Date.now = clock;
   const many = []; for (let k = 0; k < 7; k++) many.push((await newInvite(s, ana)).code); assert.equal((await Promise.all(many.map((c) => readCode(s, c)))).filter(Boolean).length, 5, "five open at a time");

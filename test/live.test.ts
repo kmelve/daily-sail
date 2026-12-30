@@ -59,7 +59,10 @@ test("a crew of strangers sails beside the first one, and neither sees the other
   const post = async (path: string, body: unknown, cookie = "") => { const r = await fetch(O + path, { method: "POST", headers: { origin: O, "content-type": "application/json", ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) }); return { status: r.status, cookie: (r.headers.get("set-cookie") ?? "").split(";")[0], is: await r.json() as any }; };
   const read = async (cookie: string) => (await fetch(O + "/api/log?since=0", { headers: { cookie } })).json() as Promise<any>;
   const made = await post("/api/crew", { name: "Ada" }); assert.equal(made.status, 200); const ada = made.is.who; assert.deepEqual(made.is.names, { [ada]: "Ada" }); assert.deepEqual((await read(made.cookie)).changes, []);
-  const { code } = (await post("/api/invite", {}, made.cookie)).is; assert.deepEqual([(await post("/api/join", { code })).status, (await post("/api/join", { code })).is.error], [409, "name"]);
+  const { code } = (await post("/api/invite", {}, made.cookie)).is; assert.deepEqual((await post("/api/join", { code, look: true })).is, { is: "invite", from: "Ada", crew: ["Ada"], full: false }, "looking uses nothing up");
+  const own = (await post("/api/code", {}, made.cookie)).is.code; assert.deepEqual((await post("/api/join", { code: own, look: true })).is, { is: "code", name: "Ada" }); assert.equal((await post("/api/join", { code: "ABCD-EFGH-JKLM", look: true })).status, 401);
+  assert.equal((await (await fetch(O + "/api/app.webmanifest?join=" + code)).json() as any).start_url, "/#join=" + code); assert.equal((await (await fetch(O + "/api/app.webmanifest?join=%22%3E//evil.example")).json() as any).start_url, "/");
+  assert.deepEqual([(await post("/api/join", { code })).status, (await post("/api/join", { code })).is.error], [409, "name"]);
   const bo = await post("/api/join", { code, name: "Bo" }); assert.equal(bo.status, 200); assert.deepEqual(Object.values(bo.is.names).sort(), ["Ada", "Bo"]); assert.equal((await post("/api/join", { code, name: "Cy" })).status, 401, "once");
   const lap = (who: string) => ({ id: `2026-12-29-lap-${who}`, entry: { date: "2026-12-29", who, kind: "lap", ms: 91_000 } });
   assert.deepEqual((await post("/api/log", { changes: [lap(ada), lap("olga"), lap(bo.is.who)] }, made.cookie)).is.refused.map((r: any) => r.id), [lap("olga").id, lap(bo.is.who).id]);
@@ -74,5 +77,5 @@ test("a rush of calls, the timer, and an address that asks too often", async () 
   const seen = await (await fetch(O + "/api/log?since=0", { headers: { cookie: k } })).json() as { changes: { id: string }[] }; assert.equal(seen.changes.filter((c) => c.id.startsWith("2026-12-30")).length, 24, "none lost");
   const { key } = await (await fetch(O + "/api/remind", { headers: { cookie: k } })).json() as { key: string }; assert.equal(Buffer.from(key, "base64url").length, 65);
   assert.equal(await (await fetch(O + "/__scheduled?cron=*/15+*+*+*+*")).text(), "Ran scheduled event");
-  let last = 0; for (let i = 0; i < 12 && last !== 429; i++) last = (await join_("WRONGCODE" + i)).status; assert.equal(last, 429); assert.doesNotMatch(said(), /ERROR|Uncaught/);
+  let last = 0; for (let i = 0; i < 24 && last !== 429; i++) last = (await join_("WRONGCODE" + i)).status; assert.equal(last, 429); assert.doesNotMatch(said(), /ERROR|Uncaught/);
 });

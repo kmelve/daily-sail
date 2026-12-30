@@ -32,9 +32,9 @@ A preview is open, so it holds nothing real. It has a database of its own, no ti
 
 Nobody needs a sign-in to sail: the log stays on the phone. A crew is for sharing one. `server/lib/crews.ts` keeps each crew in files of its own, `crews/<id>/crew` with the names and `crews/<id>/log`, and `server/lib/passkey.ts` checks passkeys without a library.
 
-- **In:** an invite is for somebody new (12 letters, once, three days). A code is for another phone of yours, or for Claude (8 letters, once, ten minutes). A passkey brings you back when your phone is gone. No emails, no passwords.
+- **In:** an invite is for somebody new (12 letters, once, three days). A code is for another phone of yours, or for Claude (8 letters, once, ten minutes). A passkey brings you back when your phone is gone. No emails, no passwords. Both codes travel as `/#join=CODE`, in a link or a square to scan, and `/api/join` with `look` says whose it is without using it up.
 - **Limits:** eight people a crew, a log of 3.5 MB (old tracks go first), three new crews a day from one address, 100 a day and 2,000 in all. A crew nobody opens for a year gets a warning in the app, and is deleted 60 days later.
-- **Your own data:** everyone can rename themselves, save a copy, and delete themselves with all they logged, under Your crew.
+- **Your own data:** everyone can rename themselves, save a copy, and delete themselves with all they logged. Tap the name on the first screen.
 - **Strangers:** starting a new crew is off. The setting `NEW_CREWS=open` turns it on. It's off on previews too.
 - **The first crew** is the one from before there were crews. Its people have first codes, and it never runs out.
 

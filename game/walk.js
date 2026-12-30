@@ -228,16 +228,22 @@ export async function walk({ only = '', n = Infinity } = {}) {
     t.crew({}); t.who('me')
     const box = $('crewBox')
     if (box) {
-      const all = [...box.querySelectorAll('[id]')], were = all.map((e) => [e, e.hidden, e.firstElementChild || e.matches('input') ? null : e.textContent])
-      const show = async (where, panel, set, open = []) => { for (const b of ['install', 'crewOut', 'crewIs']) $(b).hidden = b !== panel; for (const id of open) $(id).hidden = false; for (const [id, words] of Object.entries(set)) $(id).textContent = words; saw.panels++; await at(where, box); await edge(where, box) }
-      $('crewOpen').click(); await at('Your crew', box)
-      await show('Put it on the Home Screen, with an invite', 'install', { installCode: 'Your invite is ABCD-EFGH-JKLM' }, ['installCode'])
-      for (const e of box.querySelectorAll('#crewSay')) for (const say of ['That one isn’t right, or it was used already. Ask for a new invite. For a phone of your own, make a code on one that’s signed in.', 'No passkey was used. If you have none on this phone, enter an invite or a code.']) await show('Join a crew', 'crewOut', { [e.id]: say }, ['crewNamed', 'crewKey', 'crewStart'])
-      $('crewData').open = true
-      $('inviteNew').innerHTML = '<strong>ABCD-EFGH-JKLM</strong><p>https://daily-sail.knutmelvaer.workers.dev/#join=ABCD-EFGH-JKLM</p><button class="main">Copy the link</button><p>It lets one person in, once, within 3 days. Send it only to them.</p>'
-      $('crewNew').innerHTML = '<strong>ABCD-EFGH</strong><p>It works once, within 10 minutes, and signs in as Maximilian-Alexa. Keep it to yourself.</p><p>In Claude, add a custom connector with https://daily-sail.knutmelvaer.workers.dev/mcp and enter it when asked.</p>'
-      await show('In a crew', 'crewIs', { crewWho: `This phone sails as ${t.names[2]}. Also in the crew: ${t.names.join(', ')}.`, keySay: 'A passkey is kept by your phone and opens with your face, finger or screen lock. With it you get back in, also when this phone is gone.', dataSay: 'That didn’t go through. Try again in a minute.', crewBack: 'Nobody had sailed with this crew for a year, so its log was going to be deleted on September 28, 2028. You’re back, so it stays.' }, ['crewBack', 'keyAdd'])
-      $('crewData').open = false; $('inviteNew').textContent = $('crewNew').textContent = ''
+      const all = [...box.querySelectorAll('[id]')], were = all.map((e) => [e, e.hidden, e.firstElementChild || e.matches('input') ? null : e.textContent]), long = t.names[2]
+      const show = async (where, panel, set, open = []) => { for (const b of ['install', 'crewOut', 'crewAsk', 'crewIn', 'crewIs']) $(b).hidden = b !== panel; for (const id of open) $(id).hidden = false; for (const [id, words] of Object.entries(set)) $(id).textContent = words; saw.panels++; await at(where, box); await edge(where, box) }
+      const tag = $('crewOpen').lastElementChild, said = tag.textContent; for (const words of ['Join a crew', 'You’re invited', long]) { tag.textContent = words; await at('The first screen, with the crew button') } tag.textContent = said
+      $('crewOpen').click(); await at('You and your crew', box)
+      await show('Put it on the Home Screen, with an invite', 'install', { crewTitle: 'Your invite goes in the app', installWhy: 'Put Daily sail on your Home Screen and open it there. Your invite comes along.', installCode: 'If the app asks for your invite, it’s ABCD-EFGH-JKLM' }, ['installCode'])
+      await show('Ways in', 'crewOut', { crewTitle: 'You and your crew', crewMeSay: 'First your name. One word, up to 16 letters.', crewSay: 'That one isn’t right, it’s too old, or it was used already. Ask for a new one.', keyNo: 'No passkey was used. If you have none on this phone, use an invite, or “Add a phone” on one that’s signed in.', startSay: 'Too many crews were started today. Try again tomorrow.' }, ['crewAgain', 'crewStart'])
+      await show('An invite', 'crewAsk', { crewTitle: `${long} invited you`, askWhy: `Sail with ${t.names.join(', ')}? You share one log, with the same daily course and one goal for the week. They see your first name, your laps and your points.`, askSay: 'One word, up to 16 letters.', askGo: 'Join the crew' }, ['askNamed', 'askGo'])
+      await show('A code for your own phone', 'crewAsk', { crewTitle: `Is this you, ${long}?`, askWhy: `This phone will sail as ${long}, with the same crew and the same log.`, askGo: 'Yes, sign in' })
+      await show('Just joined', 'crewIn', { crewTitle: `You’re in, ${long}`, inWho: `You sail with ${t.names.join(', ')}. What you sailed on this phone before is in the log too.`, inSay: 'Nothing was saved. Tap the button to try again.' }, ['inKey', 'inSave'])
+      $('crewData').open = true; $('crewAll').replaceChildren(...t.names.map((n) => Object.assign(document.createElement('li'), { textContent: n })))
+      const scan = '<svg class="scan" viewBox="0 0 45 45"><path d="M4 4h37v37h-37z"/></svg>'
+      $('inviteNew').innerHTML = `<p>Next to each other? Let them scan this with their camera. Otherwise, send the link.</p>${scan}<button class="main">Copy the link</button><p>https://daily-sail.knutmelvaer.workers.dev/#join=ABCD-EFGH-JKLM</p><p>It lets one person in, once, within 3 days. The letters, if they need them:</p><strong class="code">ABCD-EFGH-JKLM</strong>`
+      $('phoneNew').innerHTML = `${scan}<p>It works once, within 10 minutes, and signs in as ${long}. Keep it to yourself. Without a camera, open Daily sail there and type:</p><strong class="code">ABCD-EFGH</strong>`
+      $('claudeNew').innerHTML = '<p>In Claude’s settings, add a custom connector with this address: https://daily-sail.knutmelvaer.workers.dev/mcp</p><p>Then connect it, and enter this code. It works once, within 10 minutes.</p><strong class="code">ABCD-EFGH</strong>'
+      await show('In a crew', 'crewIs', { crewTitle: 'You and your crew', nameNew: 'One word, up to 16 letters.', keySay: 'You have a passkey, so you can get back in on any phone of yours. Open Daily sail there and tap “Use my passkey”.', dataSay: 'That didn’t go through. Try again in a minute.', crewBack: 'Nobody had sailed with this crew for a year, so its log was going to be deleted on September 28, 2028. You’re back, so it stays.' }, ['crewBack', 'keyAdd'])
+      $('crewData').open = false; for (const id of ['inviteNew', 'phoneNew', 'claudeNew', 'crewAll']) $(id).replaceChildren()
       for (const [e, hidden, words] of were) { e.hidden = hidden; if (words !== null) e.textContent = words }
       box.close()
     }

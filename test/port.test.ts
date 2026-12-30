@@ -5,18 +5,18 @@ import { join } from "node:path";
 import { test } from "node:test";
 import vm from "node:vm";
 
-function phone(kept: Record<string, unknown> = {}, hash = "") {
-  let address = "";
-  const ls = new Map(Object.entries(kept).map(([k, v]) => ["daily-sail-" + k, JSON.stringify(v)])), sent: any[][] = [], server = { answer: (path: string, body: any): any => ({ rev: 1, changes: [], refused: [] }), signals: [] as unknown[] };
-  const part = (): any => new Proxy(Object.assign(function () {}, { replaceChildren() {}, showModal() {}, close() {}, focus() {} }) as any, { get: (t, k) => (k in t ? t[k] : k === "dataset" ? { state: "menu" } : ""), set: (t, k, v) => ((t[k] = v), true) }), parts = new Map<string, any>();
+function phone(kept: Record<string, unknown> = {}, hash = "", nav: Record<string, unknown> = {}, answer = (path: string, body: any): any => ({ rev: 1, changes: [], refused: [] })) {
+  let address = ""; const shown: number[] = [];
+  const ls = new Map(Object.entries(kept).map(([k, v]) => ["daily-sail-" + k, JSON.stringify(v)])), sent: any[][] = [], server = { answer, signals: [] as unknown[] };
+  const part = (): any => new Proxy(Object.assign(function () {}, { replaceChildren() {}, showModal() { shown.push(1); }, close() {}, focus() {} }) as any, { get: (t, k) => (k in t ? t[k] : k === "dataset" ? { state: "menu" } : ""), set: (t, k, v) => ((t[k] = v), true) }), parts = new Map<string, any>();
   const window: any = {}, on: Record<string, (() => void)[]> = {};
   vm.runInNewContext(readFileSync(join(import.meta.dirname, "../app/port.js"), "utf8"), {
-    window, navigator: { onLine: true }, location: { reload() {}, hash, pathname: "/", search: "", origin: "https://sail.test", hostname: "sail.test" }, history: { replaceState: (_: any, __: string, u: string) => void (address = u) }, Event, dispatchEvent: (ev: Event) => void (on[ev.type] ?? []).forEach((f) => f()), console, TextEncoder, setInterval() {}, AbortSignal, addEventListener: (k: string, f: () => void) => (on[k] ??= []).push(f),
+    window, navigator: { onLine: true, ...nav }, location: { reload() {}, hash, pathname: "/", search: "", origin: "https://sail.test", hostname: "sail.test" }, history: { replaceState: (_: any, __: string, u: string) => void (address = u) }, Event, dispatchEvent: (ev: Event) => void (on[ev.type] ?? []).forEach((f) => f()), console, TextEncoder, setInterval() {}, AbortSignal, addEventListener: (k: string, f: () => void) => (on[k] ??= []).push(f),
     localStorage: { getItem: (k: string) => ls.get(k) ?? null, setItem: (k: string, v: string) => void ls.set(k, v) },
     document: { hidden: false, addEventListener() {}, createElement: part, getElementById: (id: string) => parts.get(id) ?? parts.set(id, part()).get(id) },
     fetch: async (path: string, o: any = {}) => { const body = o.body && JSON.parse(o.body); if (body?.changes) sent.push(body.changes); server.signals.push([path, !!o.signal]); const r = server.answer(path, body); return { ok: !r.error, status: r.status ?? (r.error ? 400 : 200), json: async () => r }; },
   });
-  return { on, get address() { return address; }, sail: window.dailySail, el: (id: string) => parts.get(id) ?? parts.set(id, part()).get(id), ls: (k: string) => JSON.parse(ls.get("daily-sail-" + k) ?? "null"), sent, server };
+  return { on, shown, get address() { return address; }, sail: window.dailySail, el: (id: string) => parts.get(id) ?? parts.set(id, part()).get(id), ls: (k: string) => JSON.parse(ls.get("daily-sail-" + k) ?? "null"), sent, server };
 }
 const lap = (date: string, who = "knut") => ({ date, who, kind: "lap", ms: 90_000, track: Array.from({ length: 900 }, (_, i) => i) });
 
@@ -44,17 +44,28 @@ test("the phone keeps old laps without their tracks, and a hanging request ends"
 
 test("what was sailed before anyone signed in goes along, and never over your own", async () => {
   const p = phone({ log: [["2026-12-28-lap-me", lap("2026-12-28", "me")], ["2026-12-29-lap-me", lap("2026-12-29", "me")], ["2026-12-29-lap-olga", { ...lap("2026-12-29", "olga"), ms: 1 }], ["2026-12-27-x-knut", { date: "2026-12-27", who: "knut", kind: "x" }]] });
-  p.server.answer = () => ({ who: "olga", names: { knut: "Knut", olga: "Olga" } }); p.el("crewCode")!.value = "x"; p.el("crewNamed").hidden = true; await p.el("crew")!.onsubmit({ preventDefault() {} });
+  p.server.answer = (_, b) => b.look ? { is: "code", name: "Olga" } : ({ who: "olga", names: { knut: "Knut", olga: "Olga" } }); p.el("crewCode")!.value = "https://sail.test/#join=ABCD-EFGH"; await p.el("crew")!.onsubmit({ preventDefault() {} }); assert.equal(p.sail.me, null, "it asks first"); assert.equal(p.el("crewTitle").textContent, "Is this you, Olga?"); await p.el("crewAsk").onsubmit({ preventDefault() {} });
   const queue = new Map<string, any>(p.ls("queue")); assert.deepEqual([...queue.keys()].sort(), ["2026-12-28-lap-olga", "2026-12-29-lap-olga"]);
   assert.equal(queue.get("2026-12-28-lap-olga").who, "olga"); assert.equal(queue.get("2026-12-29-lap-olga").ms, 1); assert.equal(p.sail.me, "olga"); assert.deepEqual({ ...p.sail.names }, { knut: "Knut", olga: "Olga" });
 });
 
-test("an invite in the link is filled in, asks for a name, and leaves the address at once", async () => {
-  const p = phone({ log: [["2026-12-29-lap-me", lap("2026-12-29", "me")]] }, "#join=ABCD-EFGH-JKLM"); assert.equal(p.address, "/"); assert.equal(p.el("crewCode")!.value, "ABCD-EFGH-JKLM");
-  const asked: any[] = []; p.server.answer = (path, b) => { if (path !== "/api/join") return {}; asked.push(b); return b.name ? { who: "s1234567", names: { s1234567: "Ada" } } : { error: "name", status: 409 }; };
-  p.el("crewNamed").hidden = true; const go = () => p.el("crew").onsubmit({ preventDefault() {} }); await go(); assert.equal(p.el("crewNamed").hidden, false); assert.equal(p.sail.me, null);
-  p.el("crewName").value = "two words"; await go(); assert.equal(asked.length, 1, "the phone says so itself"); p.el("crewName").value = "Ada"; await go();
-  assert.deepEqual(asked.map((b) => ({ ...b })), [{ code: "ABCD-EFGH-JKLM" }, { code: "ABCD-EFGH-JKLM", name: "Ada" }]); assert.equal(p.sail.me, "s1234567"); assert.equal(p.ls("queue")[0][0], "2026-12-29-lap-s1234567");
+test("a link says whose invite it is, asks for a name, and leaves the address at once", async () => {
+  const asked: any[] = [], answer = (path: string, b: any) => { if (path !== "/api/join") return {}; asked.push({ ...b }); return b.look ? { is: "invite", from: "Bo", crew: ["Bo", "Cy", "Di"], full: false } : { who: "s1234567", names: { s1234567: "Ada", s2: "Bo" }, passkeys: 0 }; };
+  const p = phone({ log: [["2026-12-29-lap-me", lap("2026-12-29", "me")]] }, "#join=ABCD-EFGH-JKLM", {}, answer); assert.equal(p.address, "/"); await new Promise((r) => setTimeout(r, 5));
+  assert.equal(p.el("crewTitle").textContent, "Bo invited you"); assert.match(p.el("askWhy").textContent, /^Sail with Bo, Cy and Di\?/); assert.equal(p.el("crewAsk").hidden, false); assert.equal(p.sail.me, null);
+  const go = () => p.el("crewAsk").onsubmit({ preventDefault() {} }); p.el("askName").value = "two words"; await go(); assert.equal(asked.length, 1, "the phone says so itself"); p.el("askName").value = "Ada"; await go();
+  assert.deepEqual(asked, [{ code: "ABCD-EFGH-JKLM", look: true }, { code: "ABCD-EFGH-JKLM", name: "Ada" }]); assert.equal(p.sail.me, "s1234567"); assert.equal(p.ls("queue")[0][0], "2026-12-29-lap-s1234567"); assert.equal(p.ls("name"), "Ada");
+  // The next time it opens, it says welcome, once. The invite that an iPhone keeps in the app's address is passed over.
+  const later = phone({ crew: "s1234567", names: { s1234567: "Ada", s2: "Bo" }, welcome: p.ls("welcome"), joined: p.ls("joined"), invite: p.ls("invite") }, "#join=ABCD-EFGH-JKLM");
+  assert.equal(later.el("crewIn").hidden, false); assert.equal(later.el("crewTitle").textContent, "You’re in, Ada"); assert.notEqual(later.el("crewBack").hidden, false); later.el("crewBox").onclose(); assert.equal(later.ls("welcome"), null); assert.equal(later.el("crewIs").hidden, false);
+});
+
+test("on an iPhone the invite goes along to the Home Screen, and one that was used is passed over", async () => {
+  const iphone = { standalone: false, maxTouchPoints: 5 }, p = phone({}, "#join=ABCD-EFGH-JKLM", iphone); await new Promise((r) => setTimeout(r, 5));
+  assert.equal(p.el("install").hidden, false); assert.equal(p.el("manifest").href, "/api/app.webmanifest?join=ABCD-EFGH-JKLM"); assert.ok(!p.server.signals.some((s: any) => s[0] === "/api/join"), "it isn't used up in Safari");
+  const gone = () => ({ error: "wrong_code", status: 401 }), app = phone({}, "#join=ABCD-EFGH-JKLM", { standalone: true, maxTouchPoints: 5 }, (path: string) => path === "/api/join" ? gone() : {}); await new Promise((r) => setTimeout(r, 5));
+  assert.match(app.el("crewSay").textContent, /used already/); assert.equal(app.ls("invite"), null); assert.equal(app.ls("joined"), "ABCD-EFGH-JKLM");
+  const next = phone({ joined: "ABCD-EFGH-JKLM" }, "#join=ABCD-EFGH-JKLM", { standalone: true }); assert.equal(next.address, "/"); assert.equal(next.shown.length, 0, "nothing pops up every day");
 });
 
 test("new names and new people reach the game, and a phone from before keeps working", async () => {
