@@ -43,7 +43,7 @@ test("the words say how far, at a mark how long, and at the end who was faster",
   const c: any = S.makeCourse("2026-12-30"), o = { x: 0, z: 0, next: 0 };
   assert.equal(L.gap(c, o, o, "Bo"), "Side by side with Bo"); assert.match(L.gap(c, o, { ...o, next: 1 }, "Bo"), /^Bo is \d+ boat lengths ahead$/); assert.match(L.gap(c, { ...o, next: 2 }, o, "Bo"), /^You’re \d+ boat lengths ahead of Bo$/);
   assert.equal(L.atMark(0, 40, undefined, "Bo"), "First at mark 1."); assert.equal(L.atMark(1, 40, 44, "Bo"), "Mark 2: 4 seconds ahead of Bo."); assert.equal(L.atMark(1, 41, 40, "Bo"), "Mark 2: 1 second behind Bo.");
-  const end = { mine: 120_000, name: "Bo", marks: 3 }; assert.equal(L.result({ ...end, theirs: 124_000 } as any), "You won by 4 seconds."); assert.equal(L.result({ ...end, theirs: 118_900 } as any), "Bo won by 1 second."); assert.equal(L.result({ ...end, theirs: 120_300 } as any), "Dead heat with Bo.");
+  const end = { mine: 120_000, name: "Bo", marks: 3 }; assert.equal(L.result({ ...end, theirs: 124_000 } as any), "You won by 4 seconds."); assert.equal(L.result({ ...end, theirs: 119_100 } as any), "Bo won by 1 second."); assert.equal(L.result({ ...end, mine: 140_900, theirs: 138_000 } as any), "Bo won by 2 seconds.", "2:20 and 2:18"); assert.equal(L.result({ ...end, theirs: 120_060 } as any), "Dead heat with Bo."); assert.equal(L.result({ ...end, theirs: 120_800 } as any), "You won by less than a second.");
   assert.match(L.result({ ...end, next: 1 } as any), /on the way to mark 2 of 3/); assert.match(L.result({ ...end, out: true } as any), /left the race/); assert.match(L.result({ ...end, gone: true } as any), /no result/);
 });
 

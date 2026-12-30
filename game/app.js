@@ -1461,10 +1461,15 @@ function liveTime(dt) {
 }
 function atLiveMark(last) {
   live.times.push(boat.t); sayWhere(true); const i = live.times.length - 1
-  if (!last) note(L.atMark(i, live.times[i], live.rival.times[i], live.name), 5)
+  if (!last) { live.round = { i, by: live.t + 1.5 }; sayRound() }
+}
+/** Who was first at a mark is said once their news is in, so that two close boats don't both hear that they were. */
+function sayRound() {
+  const r = live.round; if (!r || (live.rival.times[r.i] === undefined && lined && live.t < r.by)) return
+  live.round = null; note(L.atMark(r.i, live.times[r.i], live.rival.times[r.i], live.name), 5)
 }
 function drawLive(dt) {
-  live.t = (now3() - live.start) / 1000; if (state === 'paused') sayWhere(); const r = live.rival.at(live.t, dt); Object.assign(live.boat, r)
+  live.t = (now3() - live.start) / 1000; if (state === 'paused') sayWhere(); const r = live.rival.at(live.t, dt); Object.assign(live.boat, r); sayRound()
   if (live.t < 0 || live.done || Math.abs(live.t - live.lined) < 0.7) return
   live.lined = live.t; live.line = L.line(live.course, boat, { ...live.boat }, { name: live.name, done: live.end[live.other], out: live.out.includes(live.other), online: walks || lined })
 }

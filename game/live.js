@@ -67,7 +67,11 @@ export function line(course, me, other, { name, done, out, online }) {
 }
 /** How it went. Only times, and never a word about the sailor. */
 export function result({ mine, theirs, name, out, next, marks, gone }) {
-  if (theirs !== undefined) { const d = Math.abs(mine - theirs) / 1000; return d < 0.5 ? `Dead heat with ${name}.` : `${mine < theirs ? 'You' : name} won by ${seconds(d)}.` }
+  if (theirs !== undefined) {
+    // Counted from the two times as they stand there, so that the sum adds up.
+    if (Math.abs(mine - theirs) < 100) return `Dead heat with ${name}.`
+    const d = Math.abs(Math.floor(mine / 1000) - Math.floor(theirs / 1000)); return `${mine < theirs ? 'You' : name} won by ${d ? seconds(d) : 'less than a second'}.`
+  }
   if (out) return `${name} left the race, so this was a lap of your own.`
   if (gone) return `There’s no result from ${name}. Your lap counts all the same.`
   return `${name} is still out there${next === undefined ? '' : `, on the way to mark ${Math.min(next + 1, marks)} of ${marks}`}. The result comes here by itself.`
