@@ -3,7 +3,7 @@ import { around } from "./lib/boats";
 import { harborAt, harborOf, harborsNear } from "./lib/harbors";
 import { away, find, placeOf } from "./lib/places";
 import { countedAs, dropCodes, newCode, newInvite, noCookie, phoneCookie, phonePerson, readCode, ready, useCode } from "./lib/crew";
-import { addMember, crewOf, Full, leaveForGood, makeCrew, MEMBERS, nameOf, namesIn, rename, told, touch, type Me } from "./lib/crews";
+import { addMember, crewOf, FIRST, Full, leaveForGood, makeCrew, MEMBERS, nameOf, namesIn, rename, told, touch, type Me } from "./lib/crews";
 import { manifest } from "../app/manifest.mjs";
 import { caller, limiter, type Limit } from "./lib/limit";
 import { entries, since, write } from "./lib/log";
@@ -20,7 +20,8 @@ const GET = (path: string, run: Route["run"]): Route => ({ method: "GET", path, 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => Response.json(body, { status, headers: { "cache-control": "no-store", ...headers } });
 /** Only our own page may write: the cookie is SameSite=Strict, and the Origin has to match too. */
 const ours = (request: Request) => request.headers.get("origin") === originOf(request);
-/** A preview also takes a race's line from its own other addresses, for the two-phone test (bench/two.html). The app never does. */
+/** A preview also takes a race's line from its own other addresses, for the two-phone test (bench/two.html), and there ?as= says which of
+ *  its two made-up people it is. The app never does either. */
 const beside = (r: Request) => { const rest = (u: string) => URL.canParse(u) ? new URL(u).host.split(".").slice(1).join(".") : ""; return isPreview() && rest(r.url).split(".").length > 2 && rest(r.headers.get("origin") ?? "") === rest(r.url); };
 async function body(request: Request, most: number) {
   if (Number(request.headers.get("content-length") ?? 0) > most * 4) return null;
@@ -112,7 +113,7 @@ export const routes: Route[] = [
     if (r.headers.get("upgrade") !== "websocket") return json({ error: "bad_request" }, 426);
     if (!ours(r) && !beside(r)) return json({ error: "forbidden" }, 403);
     if (!raceOn()) return json({ error: "closed" }, 403);
-    const me = await who(r); if (!me) return json({ error: "join" }, 401);
+    const as = new URL(r.url).searchParams.get("as"), me = await who(r) ?? (beside(r) && (as === "ada" || as === "bo") ? { crew: FIRST, who: as } : null); if (!me) return json({ error: "join" }, 401);
     const { 0: phone, 1: line } = new WebSocketPair(); await theRoom().enter(line as unknown as Line, me);
     return new Response(null, { status: 101, webSocket: phone } as ResponseInit);
   })),

@@ -51,3 +51,7 @@ test("today's wind, a place anywhere, its name, boats and harbors all come throu
   const boats = await post("/api/boats", at), b = await boats.json(); assert.equal(boats.status, 200, JSON.stringify(b));
   const near = await post("/api/harbors", at), h = await near.json(); assert.equal(h.harbors?.[0]?.name, "Test Harbor", JSON.stringify(h));
 });
+test("the preview's own way into a race is closed in the app", async () => {
+  const at = "https://one-daily-sail.someone.workers.dev", r = await app.dispatchFetch(at + "/api/race?as=ada", { headers: { upgrade: "websocket", origin: "https://two-daily-sail.someone.workers.dev" } }); assert.equal(r.status, 403); await r.text();
+  const s = await app.dispatchFetch(O + "/api/race?as=ada", { headers: { upgrade: "websocket", origin: O } }); assert.equal(s.status, 401); await s.text();
+});

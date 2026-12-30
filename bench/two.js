@@ -1,18 +1,18 @@
 // Two phones that race each other on a preview, side by side. They're two different browsers as far as the app can tell: each has an
 // address of its own, so a sign-in, a store and a line of its own. ?b= is the second address of the same preview.
-//   &la= and &lb= are addresses for the two live lines, each signed in once before (see bench-robot.js)
+//   &l= is a third address, for the two live lines only (see bench-robot.js)
 //   /two?b=https://…&go=1        go=1 starts the race by itself, and then does what plan says
 //   plan=cut:20:10,gone:45:12    at 20 s Bo has no signal for 10 s, at 45 s Bo's app is closed for 12 s, pause:70:6 taps Pause for 6 s
 const q = new URLSearchParams(location.search), out = document.getElementById('out'), box = document.getElementById('w'), from = Date.now()
 const at = { ada: location.origin, bo: q.get('b') ?? location.origin }, frames = {}, last = {}, trail = { ada: [], bo: [] }, off = { fresh: [], cut: [] }
 const say = (t) => { out.textContent += `\n${((Date.now() - from) / 1000).toFixed(1)} ${t}`; out.scrollTop = 1e9 }
-const put = (who) => { frames[who]?.remove(); const f = document.createElement('iframe'); f.src = `${at[who]}/?check=robot&as=${who}${q.get('l' + who[0]) ? '&line=' + q.get('l' + who[0]) : ''}&skill=${q.get(who) ?? (who === 'bo' ? 0.97 : 1)}${last[who]?.crew ? '' : `#join=PREVIEW-${who.toUpperCase()}`}`; f.style.order = who === 'ada' ? 0 : 1; box.append(f); frames[who] = f }
+const put = (who) => { frames[who]?.remove(); const f = document.createElement('iframe'); f.src = `${at[who]}/?check=robot&as=${who}${q.get('l') ? '&line=' + q.get('l') : ''}&skill=${q.get(who) ?? (who === 'bo' ? 0.97 : 1)}${last[who]?.crew ? '' : `#join=PREVIEW-${who.toUpperCase()}`}`; f.style.order = who === 'ada' ? 0 : 1; box.append(f); frames[who] = f }
 const tell = (who, what, id) => frames[who]?.contentWindow?.postMessage({ do: what, id }, '*')
 const seen = {}, once = (who, key, v) => { if (v && seen[who + key] !== v) { seen[who + key] = v; say(`${who} ${key}: ${v}`) } }
 addEventListener('message', (e) => {
   const m = e.data, who = m?.robot; if (!who || !(who in frames) || e.source !== frames[who].contentWindow) return
   last[who] = m; const other = who === 'ada' ? 'bo' : 'ada'
-  for (const k of ['state', 'crew', 'start', 'say', 'note', 'result', 'versus']) once(who, k, m[k])
+  for (const k of ['state', 'crew', 'start', 'say', 'note', 'result', 'versus', 'wire']) once(who, k, m[k])
   if (m.line) once(who, 'line', m.line.replace(/\d+ boat/, 'N boat')); if (m.flash) once(who, 'word', m.flash)
   if (m.t > 0 && m.state === 'race') {
     trail[who].push([m.at, m.x, m.z]); if (trail[who].length > 60) trail[who].shift()
