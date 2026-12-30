@@ -221,9 +221,8 @@ export async function walk({ only = '', n = Infinity } = {}) {
       t.haven(); t.docked(); await at('Alongside'); await edge('Alongside', $('done')); $('toHow').click(); await at('Alongside, how it went', stage); t.state('menu'); t.home()
     }
     // Alone, two and a full crew, with the longest names there can be.
-    const LONG = ['Bartholomew', 'Wilhelmina', 'Maximilian-Alexa', 'Bo', 'Aleksandra', 'Christopher-Lee', 'Ada', 'Guðmundsdóttir']
     for (const n of [1, 2, 8]) {
-      t.crew(Object.fromEntries(['ana', 'bo', 'cy', 'di', 'ed', 'flo', 'gus', 'hal'].slice(0, n).map((id, i) => [id, LONG[i]]))); t.who('ana'); t.points(['ana', 'bo', 'cy', 'di', 'ed', 'flo', 'gus', 'hal'].slice(0, Math.max(2, n))); await at(`A crew of ${n}`)
+      t.full(n); await at(`A crew of ${n}`)
       $('tally').click(); await at(`A crew of ${n}, points`, $('points')); await edge(`A crew of ${n}, points`, $('points')); $('points').close()
     }
     t.crew({}); t.who('me')
