@@ -4,7 +4,6 @@ import { harborAt, harborOf, harborsNear } from "./lib/harbors";
 import { away, find, placeOf } from "./lib/places";
 import { countedAs, dropCodes, newCode, newInvite, noCookie, phoneCookie, phonePerson, readCode, ready, useCode } from "./lib/crew";
 import { addMember, crewOf, Full, leaveForGood, makeCrew, MEMBERS, nameOf, namesIn, rename, told, touch, type Me } from "./lib/crews";
-import { carry, fromOld } from "./lib/carry";
 import { caller, limiter, type Limit } from "./lib/limit";
 import { entries, since, write } from "./lib/log";
 import { authorize, metadata, register, token } from "./lib/oauth";
@@ -138,11 +137,6 @@ export const routes: Route[] = [
     if (!ours(r)) return json({ error: "forbidden" }, 403);
     const b = await body(r, 200), one = b?.close === true ? harborOf(b) : null, near = one ? null : placeOf(b); if (!one && !near) return json({ error: "bad_request" }, 400);
     const a = one ? await harborAt(one, appOrigin()) : await harborsNear(near!, appOrigin()); return a ? json(one ? a : { harbors: a }) : json({ error: "busy" }, 429, { "retry-after": "60" });
-  })),
-  // The logs from the old address, once (lib/carry.ts).
-  POST("/api/carry", guard("crew", async (r) => {
-    if (isPreview() || !(await fromOld(/^Bearer (.+)$/.exec(r.headers.get("authorization") ?? "")?.[1] ?? ""))) return json({ error: "forbidden" }, 403);
-    return json(await carry(store(), await body(r, 20_000_000)));
   })),
   GET("/.well-known/oauth-authorization-server", async (r) => metadata(originOf(r))),
   POST("/oauth/register", guard("claude", (r) => register(r))),

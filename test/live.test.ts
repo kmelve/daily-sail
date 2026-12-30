@@ -74,6 +74,5 @@ test("a rush of calls, the timer, and an address that asks too often", async () 
   const seen = await (await fetch(O + "/api/log?since=0", { headers: { cookie: k } })).json() as { changes: { id: string }[] }; assert.equal(seen.changes.filter((c) => c.id.startsWith("2026-12-30")).length, 24, "none lost");
   const { key } = await (await fetch(O + "/api/remind", { headers: { cookie: k } })).json() as { key: string }; assert.equal(Buffer.from(key, "base64url").length, 65);
   assert.equal(await (await fetch(O + "/__scheduled?cron=*/15+*+*+*+*")).text(), "Ran scheduled event");
-  assert.equal((await fetch(O + "/api/carry", { method: "POST", headers: { authorization: "Bearer a.b.c" }, body: "{}" })).status, 403);
   let last = 0; for (let i = 0; i < 12 && last !== 429; i++) last = (await join_("WRONGCODE" + i)).status; assert.equal(last, 429); assert.doesNotMatch(said(), /ERROR|Uncaught/);
 });
