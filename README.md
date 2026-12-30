@@ -19,14 +19,14 @@ Live at https://daily-sail.knutmelvaer.workers.dev, on [Cloudflare Workers](http
 
 ## How a change goes live
 
-1. Make a branch and open a pull request. Cloudflare builds a preview and puts its address on the pull request. It's locked: add `?key=` and the whole number of the newest commit, which only somebody who can read this repository knows. A cookie remembers it until the next commit.
+1. Make a branch and open a pull request. Cloudflare builds a preview at `https://<branch>-daily-sail.knutmelvaer.workers.dev`, which opens for anyone, with no key and no sign-in.
 2. Wait for the three checks. `phones` runs the real server and lets three Chromes start a crew, join by a link and come back with a passkey. `tests` runs the tests, the types and the whole build. `walk` opens every panel, answers every question at 11 screen sizes and again with larger letters, and fails when something is cut off or covered. It can't draw the 3D view, and it isn't an iPhone.
 3. Look at the changed screens on `/bench` of that preview, for example `/bench?s=402x874,375x667&check=1&ls.who="knut"`.
 4. Merge to `main`. That goes live, and phones pick up the new version the next time their menu shows.
 
 If something breaks, open the Worker in Cloudflare, go to Deployments and roll back to the last good version, then fix it in a new pull request. The next merge goes live again. A rollback changes the code and never the logs.
 
-A preview has a database of its own and no timer, so it never touches the real log or a real phone. Its first codes are `PREVIEW-ADA` and `PREVIEW-BO`. They work on every preview, more than once, and nowhere else.
+A preview is open, so it holds nothing real. It has a database of its own, no timer and no secrets, and it never touches the real log or a real phone. Its first codes are `PREVIEW-ADA` and `PREVIEW-BO`. They work on every preview, more than once, and nowhere else.
 
 ## Crews
 
@@ -35,7 +35,7 @@ Nobody needs a sign-in to sail: the log stays on the phone. A crew is for sharin
 - **In:** an invite is for somebody new (12 letters, once, three days). A code is for another phone of yours, or for Claude (8 letters, once, ten minutes). A passkey brings you back when your phone is gone. No emails, no passwords.
 - **Limits:** eight people a crew, a log of 3.5 MB (old tracks go first), three new crews a day from one address, 100 a day and 2,000 in all. A crew nobody opens for a year gets a warning in the app, and is deleted 60 days later.
 - **Your own data:** everyone can rename themselves, save a copy, and delete themselves with all they logged, under Your crew.
-- **Strangers:** starting a new crew is off. The setting `NEW_CREWS=open` turns it on. Previews have it on.
+- **Strangers:** starting a new crew is off. The setting `NEW_CREWS=open` turns it on. It's off on previews too.
 - **The first crew** is the one from before there were crews. Its people have first codes, and it never runs out.
 
 ## Where it's kept

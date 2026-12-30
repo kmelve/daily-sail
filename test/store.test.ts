@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 process.env.APP_SECRET ??= "x".repeat(40);
 import { beforeEach, test } from "node:test";
-import { hashCode, settings } from "../server/lib/config";
+import { hashCode, openCrews, originOf, settings } from "../server/lib/config";
 import { entries, since, write, type Change } from "../server/lib/log";
 import { spendOnce, storeOn, type Files } from "../server/lib/store";
 import { filesOn } from "./kept";
@@ -45,4 +45,9 @@ test("a database that is down says so and loses nothing", async () => {
 
 test("a preview has made-up first codes, whatever the settings say", () => {
   const all = settings({ PREVIEW: "yes", APP_SECRET: "x".repeat(40), CREW_CODE_KNUT: "0".repeat(64) } as never).firsts; assert.deepEqual(all.map((f) => [f.id, f.hash]), [["ada", hashCode("PREVIEW-ADA")], ["bo", hashCode("PREVIEW-BO")]]);
+});
+
+test("a preview is open to anyone, so nobody can start a crew there, and it goes by its own address", () => {
+  const env = { PREVIEW: "yes", APP_ORIGIN: "https://sail.example" } as never, P = "https://x-daily-sail.example.workers.dev";
+  assert.equal(openCrews(env), false); assert.equal(originOf(new Request(P + "/api/me"), env), P);
 });
