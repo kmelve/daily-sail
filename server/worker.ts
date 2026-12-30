@@ -2,7 +2,6 @@
 // sign-ins, the wind and Claude's tools, goes to one object, "App". It has a small database that only it can open, and
 // there is one of it in the world, so two phones never write at the same moment and calls are counted in one place.
 import { DurableObject } from "cloudflare:workers";
-import { opened } from "./lib/preview";
 import { objectFiles } from "./lib/object";
 import { storeOn, useStore } from "./lib/store";
 import { mcp } from "./mcp";
@@ -23,10 +22,7 @@ const app = (env: Env) => env.APP.getByName("app", { locationHint: "wnam" });
 const SERVER = /^\/(api|oauth|mcp|\.well-known)(\/|$)/;
 
 export default {
-  async fetch(r: Request, env: Env) {
-    const no = await opened(r); if (no) return no;                         // a preview is locked, the app itself isn't
-    return SERVER.test(new URL(r.url).pathname) ? app(env).fetch(r) : env.ASSETS.fetch(r);
-  },
+  async fetch(r: Request, env: Env) { return SERVER.test(new URL(r.url).pathname) ? app(env).fetch(r) : env.ASSETS.fetch(r); },
   /** Every 15 minutes, by Cloudflare's own timer. No address leads here, and a preview has no timer. */
   async scheduled(_: unknown, env: Env) { await app(env).tick(); },
 };

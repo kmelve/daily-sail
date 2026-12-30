@@ -16,6 +16,6 @@
   "triggers": { "crons": ["*/15 * * * *"] },
   // Errors are kept for a few days. What was asked, and from which address, is not.
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
-  // A preview has a database of its own, no timer, and a lock on every address. scripts/build.mjs adds its key.
+  // A preview is open to anyone who has its address. It has a database of its own, no timer and no secrets.
   "previews": { "vars": { "PREVIEW": "yes" }, "durable_objects": { "bindings": [{ "name": "APP", "class_name": "App" }] } }
 }
