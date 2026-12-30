@@ -224,7 +224,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     if (window.dailySail?.race) {
       const [x, y, z] = t.names, names = { ana: x, bo: y, cy: z }
       for (const kind of ['nobody', 'only you', 'alone', 'waiting', 'here', 'set', 'mine', 'busy', 'back', 'elsewhere']) { t.race(kind, names); await at(`Live race, ${kind}`); await edge(`Live race, ${kind}`, $('menu')); if (!visible($('start')) || $('start').disabled) bad.add(`Live race, ${kind}: nothing to press`) }
-      for (const text of t.against(z)) for (const view of ['chart', 'water']) { stage.dataset.view = view; t.says(text); await at(`Live race, ${view}, “${text.slice(0, 24)}”`, $('hud')) }
+      for (const text of t.against(z)) for (const view of ['chart', 'water']) { stage.dataset.view = view; t.word(text); await at(`Live race, ${view}, “${text.slice(0, 24)}”`, $('hud')) }
       t.state('paused'); await at('Live race, paused', stage); if (!visible($('pausedSay'))) bad.add('Live race, paused: doesn’t say the clock runs on')
       for (const kind of ['waiting', 'theirs', 'left', 'gone']) { t.home(kind, z); await at(`Live race, the end, ${kind}`, stage); await edge(`Live race, the end, ${kind}`, $('done')) }
       t.noRace(); t.call(['bo']); await at('Someone is at the start', stage); await edge('Someone is at the start', $('menu')); if (!visible($('calling'))) bad.add('Someone is at the start: nothing says so'); t.call(); t.crew({})

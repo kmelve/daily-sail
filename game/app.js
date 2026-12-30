@@ -1704,7 +1704,7 @@ if (walks) {
       const o = { x: 0, z: 0, next: 0 }, me = { x: 0, z: 0, next: 0 }, far = { ...o, z: -400 }, on = { name, online: true }
       return [[me, o, on], [me, far, on], [far, o, on], [me, o, { ...on, done: 754321 }], [me, o, { ...on, out: true }], [me, o, { name }], [me, { ...o, waits: true }, on], [me, { ...o, faint: true }, on]].map((x) => L.line(live.course, ...x)).concat(`${name} starts beside you`)
     },
-    says(text) { live.line = text; live.lined = 1e9; renderTask(); note(L.atMark(2, 754, 700, live.name), 0) },
+    word(text) { live.line = text; live.lined = 1e9; renderTask(); note(L.atMark(2, 754, 700, live.name), 0) },
     /** The end of one: waiting, won, and without a result. */
     home(kind, name) { this.against(name); boat.t = 252; boat.tacks = 3; asked = 0; if (kind === 'theirs') live.end = { bo: 249e3 }; if (kind === 'left') live.out = ['bo']; if (kind === 'gone') live.gone = true; finish(); clearTimeout(paying); owed = null },
     noRace() { live = null; room = null; crowd = null; elsewhere = false; mode = 'learn'; setState('menu'); setCourse(); demo(); renderMenu() },
