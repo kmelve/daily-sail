@@ -11,7 +11,7 @@ Live at https://daily-sail.knutmelvaer.workers.dev, on [Cloudflare Workers](http
 - `server/`: the server: the log, the wind, sign-in, the reminder and Claude's tools. `worker.ts` is the door, and `routes.ts` has every address.
 - `wrangler.jsonc`: how it runs on Cloudflare. `APP_ORIGIN` there is the one place that holds the app's address.
 - `scripts/build.mjs`: the whole build. Cloudflare runs it, and so can you.
-- `bench/`: a page that shows the app in frames of any size and runs the layout check. Only previews have it.
+- `bench/`: a page that shows the app in frames of any size and runs the layout check, and `/two`, which lets two phones race each other. Only previews have it.
 - `test/`: the tests. They cover the log, two phones saving at once, sign-in, opening with no signal, the daily reminder, and the sound.
 - `tools/`: a walk through every screen in Chrome, a robot that sails every lesson, two simulated phones, the sound as numbers, and pictures of the 3D view.
 - `.github/`: the checks that run on every pull request.
@@ -22,7 +22,8 @@ Live at https://daily-sail.knutmelvaer.workers.dev, on [Cloudflare Workers](http
 1. Make a branch and open a pull request. Cloudflare builds a preview at `https://<branch>-daily-sail.knutmelvaer.workers.dev`, which opens for anyone, with no key and no sign-in.
 2. Wait for the three checks. `phones` runs the real server and lets three Chromes start a crew, join by a link and come back with a passkey. `tests` runs the tests, the types and the whole build. `walk` opens every panel, answers every question at 11 screen sizes and again with larger letters, and fails when something is cut off or covered. It can't draw the 3D view, and it isn't an iPhone.
 3. Look at the changed screens on `/bench` of that preview, for example `/bench?s=402x874,375x667&check=1&ls.who="knut"`.
-4. Merge to `main`. That goes live, and phones pick up the new version the next time their menu shows.
+4. After a change to the live race, let two phones race on the preview itself: `/two?go=1&b=https://<the preview's other address>`. `bench/two.js` says how to add a lost signal, a pause or a closed app. Cloudflare's comment on the pull request has the other address.
+5. Merge to `main`. That goes live, and phones pick up the new version the next time their menu shows.
 
 If something breaks, open the Worker in Cloudflare, go to Deployments and roll back to the last good version, then fix it in a new pull request. The next merge goes live again. A rollback changes the code and never the logs.
 
@@ -37,6 +38,13 @@ Nobody needs a sign-in to sail: the log stays on the phone. A crew is for sharin
 - **Your own data:** everyone can rename themselves, save a copy, and delete themselves with all they logged. Tap the name on the first screen.
 - **Strangers:** starting a new crew is off. The setting `NEW_CREWS=open` turns it on. It's off on previews too.
 - **The first crew** is the one from before there were crews. Its people have first codes, and it never runs out.
+
+## The live race
+
+`server/lib/race.ts` is one room for each crew, in the same server and behind the same sign-in. Phones talk to it over a line that stays open (a WebSocket) at `/api/race`. The room says who's at the start, gives both the same start, passes on where each boat is four times a second, and keeps the two times until the next race. It sails nothing: each phone sails its own boat.
+
+- An idle line costs nothing: the server sleeps while it's open. A phone that sends too much is closed, and there's a cap for each day.
+- `RACE=off` switches it off. The fourth choice then leaves the first screen.
 
 ## Where it's kept
 
@@ -72,6 +80,7 @@ You need Node 24 and [pnpm](https://pnpm.io). Its version is in `package.json`, 
 
 - `CREW_CODE_<NAME>`: the SHA-256 of a new first code for somebody in the first crew. `scripts/new-codes.mjs` makes one. It signs that person out everywhere.
 - `NEW_CREWS`: `open` lets anyone start a crew.
+- `RACE`: `off` switches the live race off.
 - `ACCUWEATHER_API_KEY`: without it the wind comes from the US National Weather Service.
 
 ## The move from Vercel
