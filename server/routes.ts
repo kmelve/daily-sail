@@ -1,4 +1,4 @@
-import { appOrigin, isPreview, openCrews, originOf } from "./lib/config";
+import { appOrigin, openCrews, originOf } from "./lib/config";
 import { around } from "./lib/boats";
 import { harborAt, harborOf, harborsNear } from "./lib/harbors";
 import { away, find, placeOf } from "./lib/places";

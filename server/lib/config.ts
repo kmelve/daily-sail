@@ -9,7 +9,7 @@ export const hashCode = (code: string) => createHash("sha256").update(plain(code
 let made = "";
 export const useSecret = (s: string) => { made = s; };
 
-/** A preview has a database and first codes of its own. They are made up and open nothing else. */
+/** A preview is open to anyone, so it has nothing real: a database of its own, and first codes that are made up and open nothing else. */
 export const isPreview = (env: NodeJS.ProcessEnv = process.env) => env.PREVIEW === "yes";
 
 /** The people the app was made for. They share the first crew. Each has a first code, and only its SHA-256 is known here:
@@ -30,8 +30,8 @@ export function settings(env: NodeJS.ProcessEnv = process.env) {
   if (secret.length < 32) throw new Error("No signing secret yet.");
   return { secret, firsts: firsts(env) };
 }
-/** Whether anyone can make a crew. Switched off, only the first crew and the people it invites have a shared log. */
-export const openCrews = (env: NodeJS.ProcessEnv = process.env) => env.NEW_CREWS ? env.NEW_CREWS === "open" : isPreview(env);
+/** Whether anyone can make a crew. Switched off, only the first crew and the people it invites have a shared log. A preview is no exception. */
+export const openCrews = (env: NodeJS.ProcessEnv = process.env) => env.NEW_CREWS === "open";
 
 /** The app's own public address, the one setting APP_ORIGIN in wrangler.jsonc. It is fixed, so a forged Host header can't change it. A preview has none, and goes by the address it was called at. */
 const fixed = (env: NodeJS.ProcessEnv) => env.APP_ORIGIN && !isPreview(env) ? env.APP_ORIGIN.replace(/\/$/, "") : null;
