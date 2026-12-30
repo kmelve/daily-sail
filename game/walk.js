@@ -200,7 +200,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     t.state('menu')
   }
   if (wants('page')) {
-    t.fresh(); await at('The very first time', stage); await edge('The very first time', $('menu')); if (visible($('modes')) || !visible($('start')) || !visible($('showAll'))) bad.add('The very first time: more or less than one lesson and one button'); $('showAll').click(); if (!visible($('modes'))) bad.add('Show me everything: shows nothing')
+    t.fresh(); await at('The very first time', stage); await edge('The very first time', $('menu')); for (const id of ['hello', 'modes', 'start', 'openBook', 'gameList', 'pick', 'days', 'setGo']) if (!visible($(id))) bad.add(`The very first time: ${id} is hidden`)
     await openAll('Page', document.querySelector('main'))
     // One settings screen, from the page and from Pause. A switch works at once.
     const set = $('settings'); $('setGo').click(); await at('Settings', set); await edge('Settings', set)
@@ -221,9 +221,8 @@ export async function walk({ only = '', n = Infinity } = {}) {
       t.haven(); t.docked(); await at('Alongside'); await edge('Alongside', $('done')); $('toHow').click(); await at('Alongside, how it went', stage); t.state('menu'); t.home()
     }
     // Alone, two and a full crew, with the longest names there can be.
-    const LONG = ['Bartholomew', 'Wilhelmina', 'Maximilian-Alexa', 'Bo', 'Aleksandra', 'Christopher-Lee', 'Ada', 'Guðmundsdóttir']
     for (const n of [1, 2, 8]) {
-      t.crew(Object.fromEntries(['ana', 'bo', 'cy', 'di', 'ed', 'flo', 'gus', 'hal'].slice(0, n).map((id, i) => [id, LONG[i]]))); t.who('ana'); t.points(['ana', 'bo', 'cy', 'di', 'ed', 'flo', 'gus', 'hal'].slice(0, Math.max(2, n))); await at(`A crew of ${n}`)
+      t.full(n); await at(`A crew of ${n}`)
       $('tally').click(); await at(`A crew of ${n}, points`, $('points')); await edge(`A crew of ${n}, points`, $('points')); $('points').close()
     }
     t.crew({}); t.who('me')
@@ -237,7 +236,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
       $('crewData').open = true
       $('inviteNew').innerHTML = '<strong>ABCD-EFGH-JKLM</strong><p>https://daily-sail.knutmelvaer.workers.dev/#join=ABCD-EFGH-JKLM</p><button class="main">Copy the link</button><p>It lets one person in, once, within 3 days. Send it only to them.</p>'
       $('crewNew').innerHTML = '<strong>ABCD-EFGH</strong><p>It works once, within 10 minutes, and signs in as Maximilian-Alexa. Keep it to yourself.</p><p>In Claude, add a custom connector with https://daily-sail.knutmelvaer.workers.dev/mcp and enter it when asked.</p>'
-      await show('In a crew', 'crewIs', { crewWho: `This phone sails as ${LONG[2]}. Also in the crew: ${LONG.join(', ')}.`, keySay: 'A passkey is kept by your phone and opens with your face, finger or screen lock. With it you get back in, also when this phone is gone.', dataSay: 'That didn’t go through. Try again in a minute.', crewBack: 'Nobody had sailed with this crew for a year, so its log was going to be deleted on September 28, 2028. You’re back, so it stays.' }, ['crewBack', 'keyAdd'])
+      await show('In a crew', 'crewIs', { crewWho: `This phone sails as ${t.names[2]}. Also in the crew: ${t.names.join(', ')}.`, keySay: 'A passkey is kept by your phone and opens with your face, finger or screen lock. With it you get back in, also when this phone is gone.', dataSay: 'That didn’t go through. Try again in a minute.', crewBack: 'Nobody had sailed with this crew for a year, so its log was going to be deleted on September 28, 2028. You’re back, so it stays.' }, ['crewBack', 'keyAdd'])
       $('crewData').open = false; $('inviteNew').textContent = $('crewNew').textContent = ''
       for (const [e, hidden, words] of were) { e.hidden = hidden; if (words !== null) e.textContent = words }
       box.close()
