@@ -39,8 +39,8 @@ async function race() {
 // ?try=1: only whether a live line opens from here at all, and what the browser says when it doesn't.
 if (q.get('try')) {
   addEventListener('securitypolicyviolation', (e) => say(`refused by the page's own rules: ${e.violatedDirective} ${e.blockedURI}`))
-  for (const kind of ['door', 'plain', 'hib', 'real']) {
-    const t = Date.now(), ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/api/race?kind=' + kind)
+  for (const [kind, from] of [['door', location.origin], ['door ', at.bo], ['plain ', at.bo], ['hib ', at.bo]]) {
+    const t = Date.now(), ws = new WebSocket(from.replace(/^http/, 'ws') + '/api/race?kind=' + kind.trim())
     ws.onopen = () => say(`${kind}: open after ${Date.now() - t} ms`); ws.onclose = (e) => say(`${kind}: closed, ${e.code} ${e.reason}, after ${Date.now() - t} ms`); ws.onmessage = (e) => say(`${kind}: heard ${String(e.data).slice(0, 200)}`)
   }
   setTimeout(async () => { say(JSON.stringify(await (await fetch('/api/race?kind=seen')).json(), null, 1)); say('after 9 s') }, 9000)

@@ -8,9 +8,11 @@ if (spawnSync(process.execPath, [at('scripts/build-web.mjs')], { cwd: at(''), st
 const out = at('dist'), headers = { ...HEADERS }
 for (const d of ['dist', '.wrangler/deploy']) rmSync(at(d), { recursive: true, force: true })   // older builds left a settings file there
 cpSync(at('web'), out, { recursive: true })
+const live = /"APP_ORIGIN": "https:\/\/([^"]+)"/.exec(readFileSync(at('wrangler.jsonc'), 'utf8'))[1], own = live.slice(live.indexOf('.') + 1)
+// The race's live line, named in full: older Safaris don't count it as 'self'.
+headers['content-security-policy'] = headers['content-security-policy'].replace("connect-src 'self'", `connect-src 'self' wss://${preview ? '*.' + own : live}`)
 if (preview) {
   // The test bench shows the app in frames of any size, so a preview may be framed by itself, and by its own other addresses (bench/two.html).
-  const own = /"APP_ORIGIN": "https:\/\/[^.]+\.([^"]+)"/.exec(readFileSync(at('wrangler.jsonc'), 'utf8'))[1]
   cpSync(at('bench'), out, { recursive: true }); headers['content-security-policy'] = headers['content-security-policy'].replace("frame-ancestors 'none'", `frame-ancestors 'self' https://*.${own}`).replace("default-src 'self'", `default-src 'self'; frame-src 'self' https://*.${own}`)
 }
 writeFileSync(out + '/_headers', '/*\n' + Object.entries(headers).map(([k, v]) => `  ${k}: ${v}\n`).join(''))
