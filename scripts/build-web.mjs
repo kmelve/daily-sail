@@ -24,7 +24,7 @@ html = swap(html, '<link rel="stylesheet" href="style.css">', `<meta name="descr
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="app.css">`)
-html = swap(html, '      <div class="row share"><claude-share></claude-share></div>\n', '')
+html = swap(html, '    <div class="row share"><claude-share></claude-share></div>\n', '')
 html = swap(html, 'Realistic uses AccuWeather’s hourly wind for Richmond, or wind you enter yourself.', 'Realistic uses the National Weather Service’s hourly wind for Richmond, or wind you enter yourself.')
 // Signing in has a screen of its own, opened from a line on the page, or from the first screen.
 html = swap(html, '<dialog id="book"', `<dialog id="crewBox" data-frame="page" tabindex="-1" aria-labelledby="crewTitle">
@@ -73,7 +73,7 @@ html = swap(html, '<p id="soundWhy" class="small"></p></section>\n', `<p id="sou
       <p id="remindSay" role="status"></p>
   </section>
 `)
-html = swap(html, 'Show me everything</button></div>', 'Show me everything</button><button id="crewFirst" type="button" class="link">I have an invite</button></div>')
+html = swap(html, 'class="link">All lessons</button></div>', 'class="link">All lessons</button><button id="crewFirst" type="button" class="link">I have an invite</button></div>')
 const made = new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 html = swap(html, '<footer>\n', `<footer>
   <p id="version">Version from ${made}. <button id="upNow" type="button" class="link">Check for a newer one</button> <span id="upSay" role="status"></span></p>

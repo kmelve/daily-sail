@@ -382,17 +382,15 @@ const games = createGames({
 })
 function renderGames() {
   const g = gameOfDay(today), said = (key) => [...people()].reverse().filter((n) => gameLog(key, n)).map((n) => key === 'tie' ? `${nameOf(n)} tied one` : `${nameOf(n)} ${gameLog(key, n).score} of ${gameLog(key, n).of}`).join(', ')
-  $('smallName').textContent = (g.key === 'tie' ? `Tie a ${KNOTS[knotOfDay(today)].name.toLowerCase()}` : g.name.replace(/\?$/, '')) + '.'
-  $('smallLine').textContent = said(g.key) ? `Today: ${said(g.key)}.` : g.line
-  $('smallGo').textContent = gameLog(g.key, who) ? 'Play again' : 'Play'
-  $('smallGo').onclick = () => games.open(g.key)
   const back = dueNow().filter((id) => question(id)).length
-  $('backBox').hidden = !back; $('smallGo').className = back ? '' : 'main'
+  $('backBox').hidden = !back
   $('backWord').textContent = back === 1 ? 'One question you missed is ready for another try.' : `${back} questions you missed are ready for another try.`
-  $('gameList').replaceChildren(...GAMES.map((q) => {
-    const b = el('button', { type: 'button', textContent: 'Play', onclick: () => games.open(q.key) })
-    b.setAttribute('aria-label', `Play ${q.name}`)
-    return el('li', {}, el('div', {}, el('h3', { textContent: q.name }), el('p', { textContent: said(q.key) ? `Today: ${said(q.key)}.` : q.line })), b)
+  // Today's comes first and has the main button. The others stand beside it, in the open.
+  $('gameList').replaceChildren(...[g, ...GAMES.filter((q) => q !== g)].map((q) => {
+    const now = q === g, name = now && q.key === 'tie' ? `Tie a ${KNOTS[knotOfDay(today)].name.toLowerCase()}` : q.name
+    const b = el('button', { type: 'button', className: now && !back ? 'main' : '', textContent: gameLog(q.key, who) ? 'Play again' : 'Play', onclick: () => games.open(q.key) })
+    b.setAttribute('aria-label', `${b.textContent}: ${name}`)
+    return el('li', {}, el('div', {}, ...(now ? [el('span', { className: 'kind', textContent: 'Today’s game' })] : []), el('h3', { textContent: name }), el('p', { textContent: said(q.key) ? `Today: ${said(q.key)}.` : q.line })), b)
   }))
 }
 
@@ -568,14 +566,13 @@ for (const [id, go] of [['wouldGo', true], ['wouldStay', false]]) $(id).onclick 
 /* The menu */
 const lapId = (name) => `${today}-lap-${name}`
 const lap = (name) => log.get(lapId(name))
-// Nobody has sailed here yet: one lesson and one button. The rest shows after the first sail, or when you ask for it.
+// Nobody has sailed here yet: a line says what this is and where to start. Nothing is kept from you.
 let newHere = !walks
-const isNew = () => newHere === 'test' || newHere && who === 'me' && !entries().length && !store.get('seen', false)
-$('showAll').onclick = () => { store.set('seen', true); newHere = false; renderMenu(); scrollTo(0, 0); $('start').focus({ preventScroll: true }) }
+const isNew = () => newHere === 'test' || newHere && who === 'me' && !entries().length
 $('more').addEventListener('toggle', () => { if ($('more').open && modeNow() === 'real') renderReal() })   // the curve needs its width
 function renderMenu() {
   if (state !== 'menu') return
-  const fresh = isNew(); $('hello').hidden = $('showAll').hidden = !fresh; if (fresh) document.body.dataset.new = ''; else delete document.body.dataset.new
+  const fresh = isNew(); $('hello').hidden = !fresh; if (fresh) document.body.dataset.new = ''; else delete document.body.dataset.new
   $('ready').hidden = false
   const what = modeNow(), done = doneLessons()
   $('mode-' + what).checked = true
@@ -597,7 +594,7 @@ function renderMenu() {
   if (what === 'real') renderReal()
   const go = course.lesson ? (done.has(course.key) ? 'Sail it again' : 'Start this lesson') : 'Cast off'
   if (casting) $('start').dataset.word = go; else $('start').textContent = go
-  $('openBook').hidden = !course.lesson || fresh
+  $('openBook').hidden = !course.lesson
   $('openBook').textContent = `All ${LESSONS.length} lessons`
   const best = people().filter((n) => lap(n)?.ms).map((n) => `${nameOf(n)} ${clockText(lap(n).ms / 1000)}${lap(n).two ? ' with both sails' : ''}`)
   $('target').textContent = `You sail ${course.spot.name}. Wind ${course.wind.speed} knots from the ${compassWord(course.from)}${course.shifty ? ', shifty' : ''}. ${C.seaWord(course.sea)}`

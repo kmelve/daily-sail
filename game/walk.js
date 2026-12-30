@@ -200,7 +200,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     t.state('menu')
   }
   if (wants('page')) {
-    t.fresh(); await at('The very first time', stage); await edge('The very first time', $('menu')); if (visible($('modes')) || !visible($('start')) || !visible($('showAll'))) bad.add('The very first time: more or less than one lesson and one button'); $('showAll').click(); if (!visible($('modes'))) bad.add('Show me everything: shows nothing')
+    t.fresh(); await at('The very first time', stage); await edge('The very first time', $('menu')); for (const id of ['hello', 'modes', 'start', 'openBook', 'gameList', 'pick', 'days', 'setGo']) if (!visible($(id))) bad.add(`The very first time: ${id} is hidden`)
     await openAll('Page', document.querySelector('main'))
     // One settings screen, from the page and from Pause. A switch works at once.
     const set = $('settings'); $('setGo').click(); await at('Settings', set); await edge('Settings', set)

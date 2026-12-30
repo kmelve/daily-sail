@@ -61,15 +61,15 @@
   <div id="menu" class="sheet">
     <h1><img src="icon-192.png" width="40" height="40" alt="">Daily sail</h1>
     <div id="hello">
-      <p>Learn to sail, two minutes a day. No account, and nothing to set up.</p>
+      <p>Learn to sail, two minutes a day. New to it? Start with lesson 1.</p>
     </div>
     <div id="ready" hidden>
       <button id="tally" type="button"><span class="fairway" aria-hidden="true"></span><b id="tallyNow"></b><span id="tallyDays"></span></button>
       <fieldset id="modes">
         <legend class="unseen">What do you want to sail?</legend>
-        <label><input type="radio" name="mode" id="mode-learn" value="learn"><span>Lessons</span></label>
-        <label><input type="radio" name="mode" id="mode-daily" value="daily"><span>Daily course</span></label>
-        <label><input type="radio" name="mode" id="mode-real" value="real"><span>Realistic</span></label>
+        <label><input type="radio" name="mode" id="mode-learn" value="learn"><span>Lessons <small>24 short ones</small></span></label>
+        <label><input type="radio" name="mode" id="mode-daily" value="daily"><span>Daily course <small>A new one each day</small></span></label>
+        <label><input type="radio" name="mode" id="mode-real" value="real"><span>Realistic <small>Today’s wind and tide</small></span></label>
       </fieldset>
       <div id="drill"><p id="kicker"></p><h2 id="title"></h2><button id="whereGo" type="button" class="link" aria-label="Change place" hidden>Change</button><p id="idea"></p></div>
       <p id="needs" class="small" hidden></p>
@@ -102,7 +102,7 @@
         <div id="map"></div>
         <p id="target" class="small"></p>
       </details>
-      <div class="row go"><button id="start" data-press="Enter" type="button" class="main">Cast off</button><button id="onChart" type="button" class="link" hidden>Start on the chart</button><button id="openBook" type="button" class="link">All lessons</button><button id="showAll" type="button" class="link" hidden>Show me everything</button></div>
+      <div class="row go"><button id="start" data-press="Enter" type="button" class="main">Cast off</button><button id="onChart" type="button" class="link" hidden>Start on the chart</button><button id="openBook" type="button" class="link">All lessons</button></div>
     </div>
   </div>
 
@@ -131,14 +131,9 @@
 
 <main>
   <section id="small">
-    <h2>Today’s small game</h2>
+    <h2>Small games</h2>
     <div id="backBox" hidden><p id="backWord"></p><button id="backGo" type="button" class="main">One more time</button></div>
-    <p><strong id="smallName"></strong> <span id="smallLine"></span></p>
-    <div class="row"><button id="smallGo" type="button" class="main">Play</button></div>
-    <details id="games">
-      <summary>All the small games</summary>
-      <ul id="gameList"></ul>
-    </details>
+    <ul id="gameList"></ul>
   </section>
 
   <section id="today">
@@ -152,17 +147,19 @@
     </details>
   </section>
 
+  <section id="log">
+    <h2>Your log</h2>
+    <h3 id="streak"></h3>
+    <p id="streakNote"></p>
+    <div id="days" role="img"></div>
+    <p id="whose" class="small key"></p>
+    <fieldset id="who" hidden></fieldset>
+    <p id="saving" class="small"></p>
+    <div class="row share"><claude-share></claude-share></div>
+  </section>
+
   <section id="rest">
     <button id="setGo" type="button">Settings</button>
-    <details id="log">
-      <summary><span id="streak">Your log</span></summary>
-      <p id="streakNote"></p>
-      <div id="days" role="img"></div>
-      <p id="whose" class="small key"></p>
-      <fieldset id="who" hidden></fieldset>
-      <p id="saving" class="small"></p>
-      <div class="row share"><claude-share></claude-share></div>
-    </details>
     <details id="about">
       <summary>What’s real about this water</summary>
       <p>The lessons and the daily course sail off Richmond, on San Francisco Bay, so everyone gets the same water. Realistic starts there too, until you pick a place of your own. The shore, the ship channel, the training wall and Brooks Island sit where they really are, traced by eye to about 50 meters, and the courses stay in water that a local sailing school uses for beginners.</p>

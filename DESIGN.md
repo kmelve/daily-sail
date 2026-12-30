@@ -34,6 +34,7 @@ Upright, sideways and wide screens only change `grid-template-areas`. The parts 
 ## One thing per screen
 
 - Nothing hides below the edge. What you have to see or press fits without scrolling. Two things that don't fit together become two steps, as after a sail: what you got, then the quick question, then how it went.
+- **Fold away only what is long and seldom needed:** the full list of ideas, the explanations, the tide by the hour. What there is to do stands in the open, on a first visit too. One clear place to start comes from one main button and a line that says so, never from hiding the rest.
 - The main button is always in view, at the bottom, in the same place on every screen.
 - A long list may scroll (all lessons, badges, settings). Then “More below” stands at the bottom until you reach the end. `edges.js` puts it there, and nothing else may say so.
 - What appears after a tap appears in sight. The reason under an answer scrolls into view by itself.
@@ -172,7 +173,7 @@ How a change goes live is in the README.
 ## The start screen
 
 - One picture on top, one headline, one main button. Everything else is under a tap, and Start stays in reach.
-- The very first time there is one lesson and one button. The modes, the points and the page below show after the first sail, or on “Show me everything”. Nobody has to skip anything to get to what they came for.
+- The very first time, a line says what this is and where to start, and the three ways to sail say in a few words what they are. The page below shows as it does for everybody. Points come after the first sail. Hiding the rest behind “Show me everything” was tried, and it left people wondering what the app holds.
 - Realistic: a north-up map with one bold arrow for the wind and small ones for the current, and three big numbers. The tide through the day is under “Tide, current and another hour”. You pick the hour on the curve, with a finger, the arrow keys or VoiceOver. `game/start.js` draws both in the screen's own points.
 - Lessons and Daily course: the 3D picture shows the whole boat from the side, from the top of the mast to the wake, in whatever room the panel leaves. `fromShore` in `game/deck.js` works out the view from that room.
 - Realistic is one way in: “Where to?” is a short, medium or long way round, or a harbor. Whatever you pick, the button says “Cast off”.
