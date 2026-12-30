@@ -196,7 +196,7 @@ grid-template-areas:"bar bar bar bar" "mini task dial sheet" ". open open sheet"
 #drill{display:grid;gap:4px}#kicker{font-size:15px;color:var(--soft);font-weight:600}#idea:empty{display:none}#idea{margin-top:4px}
 #scene,#legend{display:none}
 /* The very first time: what this is, the three ways to sail in a few words each, and where to start. Points come once there are some. */
-body[data-new] #tally,body:not([data-new]) #modes small{display:none}#modes small{font-weight:400;font-size:13px;line-height:1.2}
+body[data-new] #tally,body:not([data-new]) #modes small{display:none}#modes small{font-weight:400;font-size:13px;line-height:1.2}#modes span{height:100%;box-sizing:border-box}
 @media(max-width:719px) and (max-aspect-ratio:1/1){body[data-new] #menu:has(#ready:not([hidden])) h1{position:static;width:auto;height:auto;clip-path:none;overflow:visible}}
 #stage[data-state=menu][data-scene=map] #scene{display:block;position:absolute;inset:0;width:100%;height:100%;background:var(--shoal)}
 #stage[data-state=menu][data-scene=map] :is(canvas#chart,canvas#sea,#tools){visibility:hidden}

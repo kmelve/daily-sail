@@ -172,7 +172,7 @@ How a change goes live is in the README.
 
 ## The start screen
 
-- One picture on top, one headline, one main button. Everything else is under a tap, and Start stays in reach.
+- One picture on top, one headline, one main button, and Start stays in reach. Beside it stand the other ways in, and below it what else there is to do.
 - The very first time, a line says what this is and where to start, and the three ways to sail say in a few words what they are. The page below shows as it does for everybody. Points come after the first sail. Hiding the rest behind “Show me everything” was tried, and it left people wondering what the app holds.
 - Realistic: a north-up map with one bold arrow for the wind and small ones for the current, and three big numbers. The tide through the day is under “Tide, current and another hour”. You pick the hour on the curve, with a finger, the arrow keys or VoiceOver. `game/start.js` draws both in the screen's own points.
 - Lessons and Daily course: the 3D picture shows the whole boat from the side, from the top of the mast to the wake, in whatever room the panel leaves. `fromShore` in `game/deck.js` works out the view from that room.
