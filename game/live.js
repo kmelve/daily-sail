@@ -66,7 +66,7 @@ export function line(course, me, other, { name, done, out, online }) {
   return gap(course, me, other, name)
 }
 /** How it went. Only times, and never a word about the sailor. */
-export function result({ mine, theirs, name, out, next, marks, gone }) {
+export function result({ mine, theirs, name, out, next, marks, gone, quiet }) {
   if (theirs !== undefined) {
     // Counted from the two times as they stand there, so that the sum adds up.
     if (Math.abs(mine - theirs) < 100) return `Dead heat with ${name}.`
@@ -74,6 +74,7 @@ export function result({ mine, theirs, name, out, next, marks, gone }) {
   }
   if (out) return `${name} left the race, so this was a lap of your own.`
   if (gone) return `There’s no result from ${name}. Your lap counts all the same.`
+  if (quiet) return `No word from ${name} right now. The result comes here by itself.`
   return `${name} is still out there${next === undefined ? '' : `, on the way to mark ${Math.min(next + 1, marks)} of ${marks}`}. The result comes here by itself.`
 }
 export { clockOf }

@@ -1463,19 +1463,23 @@ function atLiveMark(last) {
   live.times.push(boat.t); sayWhere(true); const i = live.times.length - 1
   if (!last) { live.round = { i, by: live.t + 1.5 }; sayRound() }
 }
+/** No word from the other boat right now, or no signal here. */
+const noNews = () => !walks && (!lined || !!live.boat.faint)
 /** Who was first at a mark is said once their news is in, so that two close boats don't both hear that they were. */
 function sayRound() {
   const r = live.round; if (!r || (live.rival.times[r.i] === undefined && lined && live.t < r.by)) return
-  live.round = null; note(L.atMark(r.i, live.times[r.i], live.rival.times[r.i], live.name), 5)
+  live.round = null; if (live.rival.times[r.i] === undefined && noNews()) return   // then nobody knows
+  note(L.atMark(r.i, live.times[r.i], live.rival.times[r.i], live.name), 5)
 }
 function drawLive(dt) {
   live.t = (now3() - live.start) / 1000; if (state === 'paused') sayWhere(); const r = live.rival.at(live.t, dt); Object.assign(live.boat, r); sayRound()
-  if (live.t < 0 || live.done || Math.abs(live.t - live.lined) < 0.7) return
-  live.lined = live.t; live.line = L.line(live.course, boat, { ...live.boat }, { name: live.name, done: live.end[live.other], out: live.out.includes(live.other), online: walks || lined })
+  if (live.t < 0 || Math.abs(live.t - live.lined) < 0.7) return
+  live.lined = live.t; if (live.done) return void (live.end[live.other] === undefined && renderLive())
+  live.line = L.line(live.course, boat, { ...live.boat }, { name: live.name, done: live.end[live.other], out: live.out.includes(live.other), online: walks || lined })
 }
 function finishLive(ms) { live.done = ms; owed = { id: live.id, ms }; store.set('race', null); live.end = { ...live.end, [myId()]: ms }; pay() }
 function renderLive() {
-  const theirs = live.end[live.other], said = L.result({ mine: live.end[myId()] ?? live.done, theirs, name: live.name, out: live.out.includes(live.other), gone: live.gone, next: live.rival.heard ? live.rival.next : undefined, marks: live.course.marks.length })
+  const theirs = live.end[live.other], said = L.result({ mine: live.end[myId()] ?? live.done, theirs, name: live.name, out: live.out.includes(live.other), gone: live.gone, quiet: noNews(), next: live.rival.heard ? live.rival.next : undefined, marks: live.course.marks.length })
   if (theirs !== undefined) { $('result').textContent = said; $('line').textContent = `${L.clockOf(live.done)}, and ${live.name} ${L.clockOf(theirs)}.` }
   $('versus').hidden = theirs !== undefined; $('versus').textContent = said
 }
