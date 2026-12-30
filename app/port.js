@@ -126,7 +126,7 @@ function renderCrew() {
   } else if (now === 'crewOut') $('crewTitle').textContent = 'You and your crew'
   else if (now === 'crewIn') {
     $('crewTitle').textContent = `You’re in, ${name}`
-    $('inWho').textContent = others.length ? `You sail with ${list(others)}. What you sailed on this phone before is in the log too.` : 'It’s only you in the crew so far. Invite someone when you like: tap your name on the first screen.'
+    $('inWho').textContent = others.length ? `You sail with ${list(others)}.${welcome.along ? ' What you sailed on this phone before is in the log too.' : ''}` : 'It’s only you in the crew so far. Invite someone when you like: tap your name on the first screen.'
     $('inKey').hidden = $('inSave').hidden = !canKey() || !!welcome.keys
   } else if (now === 'crewIs') {
     $('crewTitle').textContent = 'You and your crew'
@@ -136,12 +136,12 @@ function renderCrew() {
   }
 }
 /** Into a crew, by a code, an invite, a passkey or a new one. What was sailed here before goes along, unless your log has that already. */
-function arrive(card, how = null) {
+function arrive(card, greet = false) {
   const who = card.who, mine = (id) => id.endsWith('-' + who) || id.endsWith('-both')
   const kept = new Map([...read('log', []), ...read('queue', [])])
   for (const [id, e] of [...kept]) if (id.endsWith('-me')) { const own = id.slice(0, -2) + who; if (e && !kept.has(own)) kept.set(own, { ...e, who }) }
   write('queue', [...kept].filter(([id, e]) => mine(id) && !(e?.kind === 'lap' && !e.track)))   // a lap without its track was saved before
-  if (how) write('welcome', { how, keys: card.passkeys ?? 0 }); if (asked) write('joined', asked); write('invite', null)
+  if (greet) write('welcome', { keys: card.passkeys ?? 0, along: read('queue', []).length > 0 }); if (asked) write('joined', asked); write('invite', null)
   setMe(who, card.names); location.reload()
 }
 const busy = (b, run) => async () => { if (b.disabled) return; b.disabled = true; try { await run() } finally { b.disabled = false } }
@@ -172,7 +172,7 @@ $('crewAsk').onsubmit = async (e) => {
   const newcomer = !$('askNamed').hidden, name = newcomer ? oneWord($('askName').value) : null
   if (newcomer && !name) { $('askSay').textContent = NOT_A_NAME; return }
   go.disabled = true; $('askSay').textContent = ''
-  try { const card = await call('/api/join', { code: asked, ...(name ? { name } : {}) }); if (name) write('name', name); arrive(card, name ? 'new' : 'code') } catch (err) { $('askSay').textContent = WRONG[err.code] ?? FAILED() }
+  try { const card = await call('/api/join', { code: asked, ...(name ? { name } : {}) }); if (name) write('name', name); arrive(card, true) } catch (err) { $('askSay').textContent = WRONG[err.code] ?? FAILED() }
   go.disabled = false
 }
 $('askNot').onclick = () => { $('crewCode').value = asked ?? ''; asked = null; renderCrew() }
@@ -183,7 +183,7 @@ $('crewMe').onsubmit = (e) => {
 }
 $('crewMake').onclick = busy($('crewMake'), async () => {
   const name = oneWord($('crewMyName').value); if (!name) { $('crewMeSay').textContent = `First your name. ${NOT_A_NAME}`; $('crewMyName').focus(); return }
-  try { write('name', name); arrive(await call('/api/crew', { name }), 'new') } catch (e) { $('startSay').textContent = e.code === 'too_many' ? 'Too many crews were started today. Try again tomorrow.' : e.code === 'closed' ? 'New crews aren’t open yet. You can join one with an invite.' : FAILED() }
+  try { write('name', name); arrive(await call('/api/crew', { name }), true) } catch (e) { $('startSay').textContent = e.code === 'too_many' ? 'Too many crews were started today. Try again tomorrow.' : e.code === 'closed' ? 'New crews aren’t open yet. You can join one with an invite.' : FAILED() }
 })
 $('inGo').onclick = () => $('crewBox').close()
 
