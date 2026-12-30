@@ -35,6 +35,7 @@ Upright, sideways and wide screens only change `grid-template-areas`. The parts 
 
 - Nothing hides below the edge. What you have to see or press fits without scrolling. Two things that don't fit together become two steps, as after a sail: what you got, then the quick question, then how it went.
 - **Fold away only what is long and seldom needed:** the full list of ideas, the explanations, the tide by the hour. What there is to do stands in the open, on a first visit too. One clear place to start comes from one main button and a line that says so, never from hiding the rest.
+- The start screen ends before the window does, so the next heading shows at the foot and says that the page goes on.
 - The main button is always in view, at the bottom, in the same place on every screen.
 - A long list may scroll (all lessons, badges, settings). Then “More below” stands at the bottom until you reach the end. `edges.js` puts it there, and nothing else may say so.
 - What appears after a tap appears in sight. The reason under an answer scrolls into view by itself.
