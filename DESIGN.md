@@ -197,7 +197,7 @@ Two people in one crew sail today's course at the same moment, each on their own
 - It's the fourth way to sail on the first screen, and always there. Without a crew, or alone in one, it says what's missing and the main button leads there. When someone from your crew is at the start, a button on the first screen says who.
 - One line says where things stand, and one button does the next thing: “I’m ready”, “Sail on”, “Race again”. Ten seconds after both are ready, both start.
 - Each phone sails its own boat, so a bad signal never slows you, stops you or costs you time. It only makes the other boat faint, and a line says so in words.
-- The boats pass through each other. The other one is blue, with a name, on the chart, the bay map and the water. Color never says it alone.
+- The boats pass through each other. The other one is blue, with a name, on the chart, the bay map and the water. Color never says it alone. On the chart boats are drawn far larger than they are, so when the two are close the other one is drawn beside yours, on its own side, and never under it.
 - The clock runs on when you pause, take a call or close the app. The pause screen says so. Come back within half an hour and your boat is where you left her.
 - The two starts lie ten meters apart, as far from the first mark, and you swap sides each time. Mishaps count only when both have them on.
 - The end compares times in one sentence, and Brack grumbles about the wind and the fish, never about who was faster. A race counts in the log like a daily course, for both.

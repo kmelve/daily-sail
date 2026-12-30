@@ -872,7 +872,7 @@ const put = (id, text) => { const n = $(id); if (n.textContent !== text) n.textC
 let flashTimer
 function flash(text) {
   $('flash').textContent = text
-  $('flash').classList.add('on')
+  $('flash').className = 'on'
   clearTimeout(flashTimer)
   flashTimer = setTimeout(() => $('flash').classList.remove('on'), 1300)
 }
@@ -1449,7 +1449,7 @@ function liveTime(dt) {
   live.t = (now3() - live.start) / 1000; sayWhere()
   if (live.t < 0) {
     const n = Math.ceil(-live.t); clock += dt; readInput(dt)
-    if (n !== live.said && n <= 10) { live.said = n; flash(String(n)); if (n <= 5) sound.play('count') }
+    if (n !== live.said && n <= 10) { live.said = n; flash(String(n)); $('flash').classList.add('count'); if (n <= 5) sound.play('count') }
     return 0
   }
   if (live.said !== 0) { live.said = 0; if (live.t < 2) { flash('Go!'); sound.play('mark') } }
