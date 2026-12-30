@@ -13,11 +13,11 @@ export async function pack(from) {
   let s = ''; for (const b of await through(new TextEncoder().encode(JSON.stringify(bag)), new CompressionStream('gzip'))) s += String.fromCharCode(b)
   return { n, text: btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') }
 }
-/** Puts it on this phone. What is here already stays as it is. */
+/** Puts it on this phone. What is here already stays as it is. A phone that brought its log signs in right here, also in Safari, so the log gets to the crew (port.js). */
 export async function unpack(text, to) {
   const bytes = Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)), bag = parsed(new TextDecoder().decode(await through(bytes, new DecompressionStream('gzip')))) ?? {}, had = new Map(parsed(to.getItem(key('log'))) ?? [])
   let n = 0; for (const [id, e] of [...list(bag.log), ...list(bag.queue)]) if (e && !had.has(id)) { had.set(id, e); n++ }
-  return { n, keep() { to.setItem(key('log'), JSON.stringify([...had])); for (const k of TAKEN.slice(2)) if (k in bag && to.getItem(key(k)) === null) to.setItem(key(k), JSON.stringify(bag[k])) } }
+  return { n, keep() { to.setItem(key('log'), JSON.stringify([...had])); to.setItem(key('brought'), 'true'); for (const k of TAKEN.slice(2)) if (k in bag && to.getItem(key(k)) === null) to.setItem(key(k), JSON.stringify(bag[k])) } }
 }
 if (globalThis.location?.hash.startsWith('#bring=')) {
   const text = location.hash.slice(7); history.replaceState(null, '', location.pathname)
