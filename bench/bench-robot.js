@@ -15,6 +15,7 @@ const $ = (id) => document.getElementById(id), skill = +(q.get('skill') ?? 1)
 const press = (id) => { for (const type of ['pointerdown', 'pointerup']) $(id).dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'mouse' })); $(id).click() }
 export function robot(S, now) {
   const helm = S.autopilot()
+  if (via && $('mode-race').checked) { $('mode-learn').click(); setTimeout(() => $('mode-race').click(), 50) }   // the app may have opened its line before this file came
   addEventListener('message', (e) => {
     const what = e.data?.do
     if (what === 'race') $('mode-race').click(); else if (what === 'press') press(e.data.id); else if (what === 'cut') cut = true; else if (what === 'back') cut = false

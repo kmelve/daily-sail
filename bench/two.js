@@ -6,7 +6,7 @@
 const q = new URLSearchParams(location.search), out = document.getElementById('out'), box = document.getElementById('w'), from = Date.now()
 const at = { ada: location.origin, bo: q.get('b') ?? location.origin }, frames = {}, last = {}, trail = { ada: [], bo: [] }, off = { fresh: [], cut: [] }
 const say = (t) => { out.textContent += `\n${((Date.now() - from) / 1000).toFixed(1)} ${t}`; out.scrollTop = 1e9 }
-const put = (who) => { frames[who]?.remove(); const f = document.createElement('iframe'); f.src = `${at[who]}/?check=robot&as=${who}${q.get('l') ? '&line=' + q.get('l') : ''}&skill=${q.get(who) ?? (who === 'bo' ? 0.97 : 1)}${last[who]?.crew ? '' : `#join=PREVIEW-${who.toUpperCase()}`}`; f.style.order = who === 'ada' ? 0 : 1; box.append(f); frames[who] = f }
+const put = (who) => { frames[who]?.remove(); const f = document.createElement('iframe'); f.inert = true; f.src = `${at[who]}/?check=robot&as=${who}${q.get('l') ? '&line=' + q.get('l') : ''}&skill=${q.get(who) ?? (who === 'bo' ? 0.97 : 1)}${last[who]?.crew ? '' : `#join=PREVIEW-${who.toUpperCase()}`}`; f.style.order = who === 'ada' ? 0 : 1; box.append(f); frames[who] = f }
 const tell = (who, what, id) => frames[who]?.contentWindow?.postMessage({ do: what, id }, '*')
 const seen = {}, once = (who, key, v) => { if (v && seen[who + key] !== v) { seen[who + key] = v; say(`${who} ${key}: ${v}`) } }
 addEventListener('message', (e) => {
