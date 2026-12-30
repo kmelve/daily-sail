@@ -13,13 +13,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
-      - run: npm ci
-      - run: npm test
-      - run: npm run typecheck
-      - run: npm run build
+        with: { node-version: 24 }
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm typecheck
+      - run: pnpm build
         env: { PREVIEW: "yes" }
-      - run: npx wrangler deploy --dry-run
+      - run: pnpm exec wrangler deploy --dry-run
   walk:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -27,16 +28,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
-      - run: npm run web
-      - run: npm run walk
+      - run: node scripts/build-web.mjs
+      - run: node tools/walk.mjs
   phones:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
-      - run: npm ci
-      - run: npm run build
-      - run: npm run test:live
+        with: { node-version: 24 }
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test:live
       - run: node tools/phones.mjs

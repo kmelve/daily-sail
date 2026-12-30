@@ -1,5 +1,5 @@
 // Plays the game's sounds into numbers, since a cloud computer has no ears: how loud, how bright, how often the sail beats.
-// npm i --no-save node-web-audio-api, then: node tools/sound-check.mjs [folder for .wav files]
+// pnpm add -D node-web-audio-api (and leave it out of the commit), then: node tools/sound-check.mjs [folder for .wav files]
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { makeSounds } from '../game/sound.js'

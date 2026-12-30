@@ -1,0 +1,4 @@
+# These two want to run a script after they're installed. They work without it, so nothing runs.
+allowBuilds:
+  esbuild: false
+  workerd: false

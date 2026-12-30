@@ -9,7 +9,7 @@ if (bench) HEADERS['content-security-policy'] = HEADERS['content-security-policy
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain', '.md': 'text/plain' }
 http.createServer(async (q, a) => {
   const path = decodeURIComponent(new URL(q.url, 'http://x').pathname)
-  if (/^\/(api|oauth|mcp|\.well-known)(\/|$)/.test(path)) { a.writeHead(502); a.end('Only the files here. The whole app: npm run local'); return }
+  if (/^\/(api|oauth|mcp|\.well-known)(\/|$)/.test(path)) { a.writeHead(502); a.end('Only the files here. The whole app: pnpm local'); return }
   try {
     const find = async (from) => { const file = normalize(join(from, path === '/' ? 'index.html' : path)); if (!file.startsWith(from)) throw 0; return readFile(file) }
     const data = await find(web).catch((e) => { if (bench) return find(bench); throw e })
