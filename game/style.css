@@ -81,7 +81,7 @@ grid-template-areas:"bar bar bar" "task task task" "mini open dial" "tip tip she
 /* The free water. The game measures it and keeps the boat in the middle of it. */
 #open{grid-area:3/1/4/-1;display:grid;align-items:start;justify-items:center;min-height:0}
 #flash{padding:var(--s2) var(--dialsize);text-align:center;font:700 clamp(28px,7.4vw,44px)/1.05 "Barlow Semi Condensed",Barlow,sans-serif;color:var(--text);text-shadow:0 1px 3px rgb(8 26 41/.8),0 0 22px rgb(8 26 41/.75);opacity:0;transition:opacity .35s}
-#flash.on{opacity:1}
+#flash.on{opacity:1}#flash.count{font-size:64px}
 
 /* One tip at a time. A note from the app takes the place of the coach. */
 #tip{grid-area:tip;align-self:end}
@@ -152,7 +152,7 @@ grid-template-areas:"bar bar bar bar bar bar bar" ". . task task task . ." "mini
 grid-template-areas:"bar bar bar bar" "mini task dial sheet" ". open open sheet" "tiller tip tip sheet" "tiller acts acts sheet"}
 /* Sideways, height is scarce and the bar is mostly empty, so the task stands in it. */
 #task{grid-area:bar;align-self:center;margin:0 9.1em 0 13.1em;padding:4px 0 6px;font-size:var(--t2);line-height:1.25;background:none;border:0;border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none}#taskBar{height:3px;border-radius:2px}
-#bar{min-height:46px}#open{grid-area:tip}#flash{padding:0;font-size:26px;line-height:34px;white-space:nowrap}#hud:has(#flash.on) #tip{visibility:hidden}
+#bar{min-height:46px}#open{grid-area:tip}#flash,#flash.count{padding:0;font-size:26px;line-height:34px;white-space:nowrap}#hud:has(#flash.on) #tip{visibility:hidden}
 #stage[data-first] #tiller,#stage:not([data-shows~=sheet]) #tiller{grid-area:tiller}#stage[data-first] #acts,#stage:not([data-shows~=sheet])[data-first] #acts{grid-area:acts}
 /* Sideways the tips and the buttons share a center, and without the mainsheet they get its room. */
 #tip{justify-self:center;max-width:440px}#stage:not([data-shows~=sheet]) :is(#tip,#acts){grid-column:2/-1}#stage:not([data-shows~=sheet]) #dial{grid-column:3/-1}
@@ -192,6 +192,11 @@ grid-template-areas:"bar bar bar bar" "mini task dial sheet" ". open open sheet"
 .sheet:has(#ready:not([hidden])) h1{font-size:27px}#stage[data-scene=map] #title{font-size:28px}
 #modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#modes legend{grid-column:1/-1}#modes span{text-align:center;line-height:1.15;padding-inline:2px}@media(max-width:400px),(max-height:560px) and (max-width:860px){#modes{gap:6px}#modes span{font-size:14.5px}}
 #lengths{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}@media(max-width:400px),(max-height:560px) and (max-width:860px){#lengths{gap:6px}#lengths label span{font-size:14.5px}}#havenGo{padding:0;min-height:32px;font:inherit;font-weight:600;text-align:start;overflow-wrap:anywhere}#when{display:grid;gap:12px;padding-bottom:8px}#lengths legend{grid-column:1/-1}#lengths label span{text-align:center;line-height:1.15;padding-inline:2px}#lengths #farSay{display:inline;border:0;padding:0;min-height:0;font-weight:400;font-size:15px}
+/* The start of a live race: who's there, and what happens next. */
+#live{display:grid;gap:10px;justify-items:start}#live[hidden]{display:none}#liveWho{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}#liveWho[hidden]{display:none}#liveWho li{padding:6px 12px;border-radius:18px;background:color-mix(in srgb,var(--soft) 18%,transparent);overflow-wrap:anywhere}#liveWho li.on{background:var(--good);color:var(--panel)}#calling{border-color:var(--good);width:100%;font-weight:600;overflow-wrap:anywhere}
+/* Who's at the start matters more than what the course is about: on a low screen it comes first, in view without scrolling. */
+@media(max-height:720px){#ready:has(#live:not([hidden])) #idea{display:none}}@media(max-height:560px) and (min-aspect-ratio:1/1){#ready:has(#live:not([hidden])) :is(#tally,#kicker){display:none}}
+#modes:has(#toRace:not([hidden])){grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:719px) and (max-aspect-ratio:1/1){#modes:has(#toRace:not([hidden])){gap:6px}#modes:has(#toRace:not([hidden])) span{font-size:14.5px}}@media(max-width:359px){#modes:has(#toRace:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}}
 #hand{display:flex;gap:10px;align-items:center;flex-wrap:wrap}#hand:not([hidden]){margin-top:10px}#hand label{font-weight:600}#askWind:not(:has(>:not([hidden]))){display:none}
 /* THE START SCREEN. A picture on top, one headline, one main button. The rest is under a tap. */
 .unseen{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

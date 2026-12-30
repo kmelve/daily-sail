@@ -9,7 +9,7 @@ const site = join(root, 'game'), icons = join(root, 'icon')
 rmSync(out, { recursive: true, force: true }); mkdirSync(out)
 cpSync(site, out, { recursive: true })
 cpSync(join(src, 'fonts'), join(out, 'fonts'), { recursive: true })
-for (const f of ['bring.js', 'port.js', 'qr.js', 'remind.js']) cpSync(join(src, f), join(out, f))
+for (const f of ['bring.js', 'port.js', 'qr.js', 'remind.js', 'wire.js']) cpSync(join(src, f), join(out, f))
 cpSync(join(icons, 'icon-512.png'), join(out, 'icon-512.png'))
 cpSync(join(root, 'shore'), join(out, 'shore'), { recursive: true })   // the world's shoreline: a phone fetches the piece it needs
 

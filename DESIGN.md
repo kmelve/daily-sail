@@ -8,7 +8,7 @@ Everything on the water sits in `#hud`, a grid with named slots. A slot pushes i
 | Slot | Holds | When it's empty |
 | --- | --- | --- |
 | `bar` | leg, clock, speed, buttons | always there |
-| `task` | what this step asks for; sideways it stands inside the bar | takes no room |
+| `task` | what this step asks for, or in a live race how you stand to the other boat; sideways it stands inside the bar | takes no room |
 | `mini`, `dial` | bay map left, wind dial right | the water gets the room |
 | `open` | free water, and the big word when you tack | grows to fill |
 | `tip` | one line: a note from the app, or else the coach | takes no room |
@@ -174,7 +174,7 @@ How a change goes live is in the README.
 ## The start screen
 
 - One picture on top, one headline, one main button, and Start stays in reach. Beside it stand the other ways in, and below it what else there is to do.
-- The very first time, a line says what this is and where to start, and the three ways to sail say in a few words what they are. The page below shows as it does for everybody. Points come after the first sail. Hiding the rest behind “Show me everything” was tried, and it left people wondering what the app holds.
+- The very first time, a line says what this is and where to start, and the four ways to sail say in a few words what they are. The page below shows as it does for everybody. Points come after the first sail. Hiding the rest behind “Show me everything” was tried, and it left people wondering what the app holds.
 - Realistic: a north-up map with one bold arrow for the wind and small ones for the current, and three big numbers. The tide through the day is under “Tide, current and another hour”. You pick the hour on the curve, with a finger, the arrow keys or VoiceOver. `game/start.js` draws both in the screen's own points.
 - Lessons and Daily course: the 3D picture shows the whole boat from the side, from the top of the mast to the wake, in whatever room the panel leaves. `fromShore` in `game/deck.js` works out the view from that room.
 - Realistic is one way in: “Where to?” is a short, medium or long way round, or a harbor. Whatever you pick, the button says “Cast off”.
@@ -190,6 +190,18 @@ How a change goes live is in the README.
 - On an iPhone in Safari, the Home Screen comes first and the invite goes along (`app/manifest.mjs`). The letters are shown too, in case it doesn’t.
 - One job, one button: invite someone, add a phone of yours, connect Claude. A code for one is never explained as a code for another.
 - The square is made on the phone (`app/qr.js`), dark on white, also at night.
+
+## The live race
+Two people in one crew sail today's course at the same moment, each on their own phone. `game/live.js` has the rules, `app/wire.js` the line between a phone and the room, and `server/lib/race.ts` the room.
+
+- It's the fourth way to sail on the first screen, and always there. Without a crew, or alone in one, it says what's missing and the main button leads there. When someone from your crew is at the start, a button on the first screen says who.
+- One line says where things stand, and one button does the next thing: “I’m ready”, “Sail on”, “Race again”. Ten seconds after both are ready, both start.
+- Each phone sails its own boat, so a bad signal never slows you, stops you or costs you time. It only makes the other boat faint, and a line says so in words.
+- The boats pass through each other. The other one is blue, with a name, on the chart, the bay map and the water. Color never says it alone. On the chart boats are drawn far larger than they are, so when the two are close the other one is drawn beside yours, on its own side, and never under it.
+- The clock runs on when you pause, take a call or close the app. The pause screen says so. Come back within half an hour and your boat is where you left her.
+- The two starts lie ten meters apart, as far from the first mark, and you swap sides each time. Mishaps count only when both have them on.
+- The end compares times in one sentence, and Brack grumbles about the wind and the fish, never about who was faster. A race counts in the log like a daily course, for both.
+- Nothing calls you to a race. “Ask them to come” opens the phone's own share sheet with words you can change.
 
 ## Sound
 

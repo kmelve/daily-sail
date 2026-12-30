@@ -11,7 +11,7 @@ const hash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
 export function palette(el, night = false) {
   // Light water or dark water? The background is the one color the browser has already worked out.
   const [red = 255, green = 255, blue = 255] = (getComputedStyle(el).backgroundColor ?? '').match(/[\d.]+/g)?.map(Number) ?? []
-  return { dark: night || red * 0.3 + green * 0.59 + blue * 0.11 < 110, ...colorsOf(el, ['water', 'shoal', 'deep', 'flats', 'chartland', 'line', 'ink', 'soft', 'wind', 'mark', 'good', 'sail', 'hull', 'ghost', 'flow']) }
+  return { dark: night || red * 0.3 + green * 0.59 + blue * 0.11 < 110, ...colorsOf(el, ['water', 'shoal', 'deep', 'flats', 'chartland', 'line', 'ink', 'soft', 'wind', 'mark', 'good', 'sail', 'hull', 'ghost', 'flow', 'boatblue']) }
 }
 
 export function createChart(canvas) {
@@ -208,13 +208,14 @@ export function createChart(canvas) {
       g.globalAlpha = 1
     })
 
+    const at = (o) => o.live ? clearOf(X(o.x), Y(o.z), cx, cy, b.h, sized(1.6), clock) : [X(o.x), Y(o.z)]
     // The light of the hour lies over the water, and under everything you have to read.
     if (lit(course.sky)) {
-      for (const o of b.others ?? []) lamps(X(o.x), Y(o.z), o.h, o.kind, o.kind === 'ship' ? 90 * scale : o.kind === 'ferry' ? 46 : 38)
+      for (const o of b.others ?? []) lamps(...at(o), o.h, o.kind, o.kind === 'ship' ? 90 * scale : o.kind === 'ferry' ? 46 : 38)
       lamps(cx, cy, b.h, 'sloop', 46)
       const m = marks[b.next]; if (m && b.t % 2.5 < 1.1) glow(X(m.x), Y(m.z) - 6, 26, '255,179,92')
     }
-    for (const o of b.others ?? []) other(o, X(o.x), Y(o.z), pal, clock)
+    for (const o of b.others ?? []) { const [x, y] = at(o); other(o, x, y, pal, clock, x - cx, y - cy) }
 
     if (ghost) {
       g.globalAlpha = 0.55
@@ -229,6 +230,16 @@ export function createChart(canvas) {
     if (spot && dial) north(w - 34, insetTop + 26, -spot.windFrom, pal)
   }
 
+  // Boats on the chart are drawn many times their size, so the one you race would lie hidden under yours just when you're close.
+  // Then it's drawn beside you, on the side where it is. How far ahead or behind it is stays true.
+  let aside = 0, asideAt = 0, onSide = 0
+  function clearOf(x, y, cx, cy, h, size, clock) {
+    const sin = Math.sin(h * rad), cos = Math.cos(h * rad), dx = x - cx, dy = y - cy, over = dx * cos + dy * sin, along = dx * sin - dy * cos, need = 27 * size
+    if (!onSide || Math.abs(over) > 5 * size) onSide = over < 0 ? -1 : 1
+    aside += (onSide - aside) * (asideAt && clock > asideAt ? Math.min(1, (clock - asideAt) * 2.5) : asideAt ? 0 : 1); asideAt = clock
+    const near = clamp(2 - Math.abs(along) / (32 * size), 0, 1), push = over * onSide < need ? (aside * need - over) * near : 0
+    return [x + push * cos, y + push * sin]
+  }
   // Which way the nearest named shore lies when it is off the edge.
   function landmark(spot, b, cx, cy, scale, top, bottom, pal) {
     const far = (n) => Math.hypot(n.at[0] - b.x, n.at[1] - b.z)
@@ -312,7 +323,7 @@ export function createChart(canvas) {
     g.fillStyle = fill; g.fill(); g.strokeStyle = ink; g.lineWidth = 1.6; g.stroke()
     g.restore()
   }
-  function other(o, x, y, pal, clock) {
+  function other(o, x, y, pal, clock, dx, dy) {
     if (o.kind === 'person') {
       const bob = 2 * Math.sin(clock * 3)
       g.beginPath(); g.arc(x, y + bob, 7, 0, TAU); g.fillStyle = pal.mark; g.fill(); g.strokeStyle = pal.ink; g.lineWidth = 2; g.stroke()
@@ -331,11 +342,18 @@ export function createChart(canvas) {
       return
     }
     if (o.kind === 'motor') return void hull(x, y, o.h, 1.35 * small, pal.ghost, pal.ink)   // sails down, engine on
-    // Another sloop, its boom on the side away from the wind.
-    hull(x, y, o.h, 1.35 * small, pal.ghost, pal.ink)
+    // Another sloop, its boom on the side away from the wind. The one you race has a color and a name, and pales when there's no news of it.
+    if (o.live) g.globalAlpha = o.faint ? 0.4 : 1
+    hull(x, y, o.h, 1.35 * small, o.live ? pal.boatblue : pal.ghost, pal.ink)
     const twa = ((((-o.h) % 360) + 540) % 360) - 180, side = twa >= 0 ? -1 : 1, boom = side * Math.max(9, Math.min(80, (Math.abs(twa) - 38) * 0.8))
     g.save(); g.translate(x, y); g.rotate(o.h * rad); g.scale(1.35 * small, 1.35 * small); g.translate(0, -8); g.rotate(-boom * rad)
     g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(side * 6, 14, 0, 30); g.strokeStyle = pal.dark ? '#0b1a26' : pal.ink; g.lineWidth = 5.4; g.stroke(); g.strokeStyle = pal.sail; g.lineWidth = 3; g.stroke(); g.restore()
+    if (o.live) {
+      // Its name: under it, and when it's close beside you, on the side away from your boat.
+      g.textAlign = 'center'; g.font = '600 14px Barlow, sans-serif'; g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = pal.water
+      const d = Math.hypot(dx, dy) || 1, by = clamp(3.2 - d / (40 * small), 0, 1), half = (g.measureText(o.name).width ?? 30) / 2, tx = x + by * dx / d * (26 * small + half), ty = y + 52 * small + by * (dy / d * 44 * small - 52 * small)
+      g.strokeText(o.name, tx, ty); g.fillStyle = pal.ink; g.fillText(o.name, tx, ty); g.globalAlpha = 1
+    }
   }
   function boatShape(x, y, b, pal, clock, size) {
     hull(x, y, b.h, size, pal.hull, pal.ink)

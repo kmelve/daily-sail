@@ -70,10 +70,13 @@
         <label><input type="radio" name="mode" id="mode-learn" value="learn"><span>Lessons <small>24 short ones</small></span></label>
         <label><input type="radio" name="mode" id="mode-daily" value="daily"><span>Daily course <small>New each day</small></span></label>
         <label><input type="radio" name="mode" id="mode-real" value="real"><span>Realistic <small>Today’s wind</small></span></label>
+        <label id="toRace" hidden><input type="radio" name="mode" id="mode-race" value="race"><span>Live race <small>With your crew</small></span></label>
       </fieldset>
+      <button id="calling" type="button" hidden></button>
       <div id="drill"><p id="kicker"></p><h2 id="title"></h2><button id="whereGo" type="button" class="link" aria-label="Change place" hidden>Change</button><p id="idea"></p></div>
       <p id="needs" class="small" hidden></p>
       <p id="rival" hidden></p>
+      <div id="live" hidden><ul id="liveWho"></ul><p id="liveSay" role="status"></p><button id="liveToo" type="button" hidden></button></div>
       <div id="real" hidden>
         <dl id="tiles"></dl>
         <p id="source" class="small" role="status"></p>
@@ -108,6 +111,7 @@
 
   <div id="paused" class="sheet" hidden>
     <h2>Paused</h2>
+    <p id="pausedSay" hidden>Your boat waits where she is, and the race clock runs on.</p>
     <p id="boatFrom" class="small" hidden></p>
     <div class="row go"><button id="resume" data-press="Enter" type="button" class="main">Keep sailing</button><button id="landAgain" type="button" hidden>Land again</button><button id="tune" type="button">Settings</button><button id="quit" type="button">Back to the dock</button></div>
   </div>

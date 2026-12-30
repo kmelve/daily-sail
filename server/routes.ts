@@ -1,15 +1,16 @@
-import { appOrigin, openCrews, originOf } from "./lib/config";
+import { appOrigin, isPreview, openCrews, originOf } from "./lib/config";
 import { around } from "./lib/boats";
 import { harborAt, harborOf, harborsNear } from "./lib/harbors";
 import { away, find, placeOf } from "./lib/places";
 import { countedAs, dropCodes, newCode, newInvite, noCookie, phoneCookie, phonePerson, readCode, ready, useCode } from "./lib/crew";
-import { addMember, crewOf, Full, leaveForGood, makeCrew, MEMBERS, nameOf, namesIn, rename, told, touch, type Me } from "./lib/crews";
+import { addMember, crewOf, FIRST, Full, leaveForGood, makeCrew, MEMBERS, nameOf, namesIn, rename, told, touch, type Me } from "./lib/crews";
 import { manifest } from "../app/manifest.mjs";
 import { caller, limiter, type Limit } from "./lib/limit";
 import { entries, since, write } from "./lib/log";
 import { authorize, metadata, register, token } from "./lib/oauth";
 import { addKey, ask, useKey } from "./lib/passkey";
 import { follow, pushKey, test, turnAllOff, turnOff, turnOn } from "./lib/reminders";
+import { raceOn, theRoom, type Line } from "./lib/race";
 import { store } from "./lib/store";
 import { wind } from "./lib/wind";
 
@@ -19,6 +20,9 @@ const GET = (path: string, run: Route["run"]): Route => ({ method: "GET", path, 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => Response.json(body, { status, headers: { "cache-control": "no-store", ...headers } });
 /** Only our own page may write: the cookie is SameSite=Strict, and the Origin has to match too. */
 const ours = (request: Request) => request.headers.get("origin") === originOf(request);
+/** A preview also takes a race's line from its own other addresses, for the two-phone test (bench/two.html), and there ?as= says which of
+ *  its two made-up people it is. The app never does either. */
+const beside = (r: Request) => { const rest = (u: string) => URL.canParse(u) ? new URL(u).host.split(".").slice(1).join(".") : ""; return isPreview() && rest(r.url).split(".").length > 2 && rest(r.headers.get("origin") ?? "") === rest(r.url); };
 async function body(request: Request, most: number) {
   if (Number(request.headers.get("content-length") ?? 0) > most * 4) return null;
   const text = await request.text();
@@ -41,8 +45,8 @@ const mine = (limit: Limit, run: (r: Request, me: Me) => Promise<Response>) => g
 });
 /** What a phone knows about itself: who it is, and who else is in the crew. */
 async function card(me: Me | null) {
-  const c = me && (await crewOf(store(), me.crew)); if (!me || !c) return { who: null, open: openCrews() };
-  return { who: me.who, names: namesIn(c), passkeys: c.members[me.who].keys?.length ?? 0, open: openCrews(), ...(c.back ? { back: c.back } : {}) };
+  const c = me && (await crewOf(store(), me.crew)); if (!me || !c) return { who: null, open: openCrews(), race: raceOn() };
+  return { who: me.who, names: namesIn(c), passkeys: c.members[me.who].keys?.length ?? 0, open: openCrews(), race: raceOn(), ...(c.back ? { back: c.back } : {}) };
 }
 const signedIn = async (r: Request, me: Me) => json(await card(me), 200, { "set-cookie": await phoneCookie(store(), originOf(r), me) });
 
@@ -96,7 +100,7 @@ export const routes: Route[] = [
     const me = await who(r); if (!me) return json({ error: "join" }, 401);
     await touch(store(), me.crew);
     const rev = Number(new URL(r.url).searchParams.get("since") ?? 0), c = await crewOf(store(), me.crew);
-    return json({ ...(await since(store(), me.crew, Number.isSafeInteger(rev) && rev > 0 ? rev : 0)), names: namesIn(c!), ...(c!.back ? { back: c!.back } : {}) });
+    return json({ ...(await since(store(), me.crew, Number.isSafeInteger(rev) && rev > 0 ? rev : 0)), names: namesIn(c!), start: raceOn() ? theRoom().waiting(me) : null, ...(c!.back ? { back: c!.back } : {}) });
   })),
   POST("/api/log", mine("save", async (r, me) => {
     const b = await body(r, 500_000), changes = b?.changes;
@@ -104,6 +108,16 @@ export const routes: Route[] = [
     if (!Array.isArray(changes) || changes.length > 200) return json({ error: "bad_request" }, 400);
     return json(await write(store(), changes, me));
   })),
+  // The live race: a line that stays open between a phone and the crew's room (lib/race.ts), and the same by single calls for a phone that can't get one.
+  GET("/api/race", guard("race", async (r) => {
+    if (r.headers.get("upgrade") !== "websocket") return json({ error: "bad_request" }, 426);
+    if (!ours(r) && !beside(r)) return json({ error: "forbidden" }, 403);
+    if (!raceOn()) return json({ error: "closed" }, 403);
+    const as = new URL(r.url).searchParams.get("as"), me = await who(r) ?? (beside(r) && (as === "ada" || as === "bo") ? { crew: FIRST, who: as } : null); if (!me) return json({ error: "join" }, 401);
+    const { 0: phone, 1: line } = new WebSocketPair(); await theRoom().enter(line as unknown as Line, me);
+    return new Response(null, { status: 101, webSocket: phone } as ResponseInit);
+  })),
+  POST("/api/race", mine("race", async (r, me) => raceOn() ? json(await theRoom().by(me, await body(r, 200))) : json({ error: "closed" }, 403))),
   // Everything of yours, as a file. And the way out: your name, your entries, your passkeys and your reminders go.
   GET("/api/export", guard("code", async (r) => {
     const me = await who(r); if (!me) return json({ error: "join" }, 401);
@@ -112,7 +126,7 @@ export const routes: Route[] = [
   })),
   POST("/api/forget", mine("code", async (r, me) => {
     if ((await body(r, 100))?.sure !== true) return json({ error: "bad_request" }, 400);
-    await turnAllOff(store(), me); await dropCodes(store(), me); await leaveForGood(store(), me);
+    await turnAllOff(store(), me); await dropCodes(store(), me); await leaveForGood(store(), me); theRoom().drop(me);
     return json({ who: null }, 200, { "set-cookie": noCookie(originOf(r)) });
   })),
   // The daily reminder: the key a phone needs to sign up, and signing up, trying it out and signing off.

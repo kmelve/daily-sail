@@ -11,6 +11,7 @@ export const LIMITS = {
   claude: 60,     // Claude signing in: its page, its registration and its tokens
   mcp: 300,       // Claude reading: it calls from a few addresses that many people share
   save: 240, read: 400, remind: 60, wind: 60, look: 200, place: 60,
+  race: 240,      // a new line to the race room, after each loss of signal, and asking how it went without one
 } as const;
 export type Limit = keyof typeof LIMITS;
 

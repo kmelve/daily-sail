@@ -3,13 +3,13 @@
 import { boatMesh } from './boat-mesh.js'
 import { REEF } from '../sim.js'
 
-const cloth = [0.955, 0.95, 0.92, 2]
+const white = [0.955, 0.95, 0.92, 2], blue = [0.05, 0.27, 0.55, 2]
 const metal = [0.82, 0.83, 0.84, 7], alloy = [0.8, 0.81, 0.82, 5], rope = [0.41, 0.397, 0.344, 8], teak = [0.42, 0.2, 0.08, 5], points = [0.62, 0.1, 0.07, 8]
 const fender = [0.1, 0.16, 0.3, 6], line = [0.86, 0.84, 0.76, 8]
 const { sin, cos, PI, exp, abs } = Math
 
 // rig: { boom, side, luff, collapsed, reef, jib, backed, tiller, time }. boom and jib in degrees, positive to starboard. reef from 0, full sail, to 1.
-export function sailsFor({ boom, side, luff, collapsed = 0, backed = false, reef = 0, furled = 0, lowered = 0, moor = null, jib: foresail = boom * 0.8 + side * 9, tiller = 0, jibLuff = luff, time }) {
+export function sailsFor({ boom, side, luff, collapsed = 0, backed = false, reef = 0, furled = 0, lowered = 0, moor = null, jib: foresail = boom * 0.8 + side * 9, tiller = 0, jibLuff = luff, time, cloth = white }) {
   const mesh = boatMesh(), { plus, lerp, surface, tube } = mesh
   const b = boom * PI / 180
   // Slack cloth ripples from the front edge back. A little slack shows only at the front.
@@ -129,7 +129,7 @@ export function liveMesh(gl, gpu) {
 }
 
 // Another sloop's sails, set for its own course. Side is where the boom is.
-export const otherSails = (side) => sailsFor({ boom: side * 32, side, luff: 0, time: 0 })
+export const otherSails = (side, live = false) => sailsFor({ boom: side * 32, side, luff: 0, time: 0, cloth: live ? blue : white })   // blue for the one you race
 
 // Someone in the water, in an orange lifejacket, waving.
 export function swimmer() {

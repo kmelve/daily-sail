@@ -76,7 +76,7 @@ export function createMini(canvas) {
         if (o.kind === 'person') continue
         const [e, n] = spot.back(o.x, o.z), x = X(e), y = Y(n), a = (o.h + spot.windFrom) * rad, r = o.kind === 'ship' ? 3.2 : 2.3; if (x < 0 || y < 0 || x > size || y > size) continue
         g.strokeStyle = pal.ink; g.lineWidth = 1.4; g.beginPath(); g.moveTo(x, y); if (o.v > 0.5) g.lineTo(x + Math.sin(a) * 8, y - Math.cos(a) * 8); g.stroke()
-        g.beginPath(); g.arc(x, y, r, 0, TAU); g.fillStyle = o.real ? pal.ink : pal.sail; g.fill(); g.stroke()
+        g.beginPath(); g.arc(x, y, r, 0, TAU); g.fillStyle = o.live ? pal.boatblue : o.real ? pal.ink : pal.sail; g.fill(); g.stroke()
       }
       const x = X(at[0]), y = Y(at[1]), s = size < 130 ? 0.9 : 1.1
       g.save(); g.translate(x, y); g.rotate((boat.h + spot.windFrom) * rad); g.scale(s, s)
