@@ -3,6 +3,7 @@
 // Never change an id: a phone remembers the last one it has seen.
 export const NEWS = [
   { id: 'welcome-back', on: '2026-12-31', what: 'Cast off from the first screen', say: 'If you’ve sailed here before, one button takes you straight out on today’s course. The other ways to sail are right beside it.' },
+  { id: 'best-kept', on: '2026-12-31', what: 'Your fastest lap and your pennants both stay', say: 'A faster lap no longer costs you points when it’s a messy one. The day keeps your best time and your most pennants, also when you sail on two phones.' },
   { id: 'story', on: '2026-12-31', what: 'How this was built', say: 'Read who made the game, how a change gets in and what it stands on. It’s linked at the bottom of the page, beside this list.' },
   { id: 'reef-words', on: '2026-12-31', what: 'Know when to reef', say: 'To reef is to make the mainsail smaller when the wind picks up. The reef line now tells you when there’s no need yet, when to let the sheet out first, and when to go.' },
   { id: 'true-touch', on: '2026-12-31', what: 'Boats touch when they look like they touch', say: 'On the chart, a near miss now shows water between the hulls. Whoever should have kept clear still sails a full circle.' },

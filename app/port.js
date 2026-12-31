@@ -2,16 +2,20 @@
 // Everything also works with no signal. Then entries wait on the phone, and the game saves them later.
 const key = (k) => 'daily-sail-' + k
 const read = (k, or) => { try { return JSON.parse(localStorage.getItem(key(k))) ?? or } catch { return or } }
-const write = (k, v) => { try { localStorage.setItem(key(k), JSON.stringify(v)) } catch { /* private window */ } }
+const write = (k, v) => { try { localStorage.setItem(key(k), JSON.stringify(v)); return true } catch { return false /* a private window, or a full phone */ } }
 
 let waiting = [], canRace = true
 let me = read('crew', null), names = read('names', {}), rev = read('rev', 0), pulling = null
-const docs = new Map(read('shared', [])), watchers = new Map()
+const docs = new Map(read('shared', [])), watchers = new Map(), gone = new Map()   // gone: deleted by somebody while our own word on it still waited here
+// Phones from before this could say they had more of the log than fit on them. So each reads the whole log once.
+let whole = read('whole', false); const upTo = rev; if (!whole) rev = 0
+let cut = read('cut', [])   // what this phone deleted itself, so it can have it back
 // A lap's track is only raced the same day, so the phone keeps the last few and the server keeps them all.
 const keep = () => {
   const old = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10)
   for (const [id, e] of docs) if (e?.track && e.date < old) { const { track, ...rest } = e; docs.set(id, rest) }
-  write('shared', [...docs]); write('rev', rev)
+  // How far we've read only counts together with what we read. On a full phone neither is kept, and the next time it asks for the rest again.
+  if (write('shared', [...docs]) && whole) { write('rev', rev); write('whole', true) }
 }
 
 class Refused extends Error { constructor(code) { super(code); this.code = code } }
@@ -42,7 +46,9 @@ function pull() {
   if (!me) return Promise.resolve()
   return pulling ??= (async () => {
     const got = await call('/api/log?since=' + rev)
-    for (const { id, entry } of got.changes) if (entry) docs.set(id, entry); else docs.delete(id)
+    const mine = new Map(read('queue', []))
+    for (const { id, entry } of got.changes) if (entry) docs.set(id, entry); else { docs.delete(id); if (mine.get(id)) gone.set(id, JSON.stringify(mine.get(id))) }
+    whole = true
     rev = got.rev; keep(); if (got.names) setNames(got.names); if (String(got.start ?? '') !== String(waiting) || canRace !== (got.start !== null)) { waiting = got.start ?? []; canRace = got.start !== null; dispatchEvent(new Event('waiting')) } if (got.back) backAgain(got.back); tell(false)
   })().finally(() => { pulling = null })
 }
@@ -55,16 +61,17 @@ function push(id, entry) {
   return mine.sent.then((answers) => { const code = answers.get(id); if (code) throw new Refused(code) })
 }
 async function send() {
-  const all = [...parcel.items], answers = new Map(); parcel = null
+  const all = [...parcel.items], answers = new Map(), after = (id, e) => e && gone.get(id) === JSON.stringify(e) ? 0 : cut.includes(id) ? undefined : Math.max(rev, upTo); parcel = null; let news = false
   for (let i = 0, some; i < all.length; i += some.length) {
     some = all.slice(i, i + 20); while (some.length > 1 && JSON.stringify(some).length > 3e5) some.pop()
     try {
-      const along = new Set(read('along', [])), { refused } = await call('/api/log', { changes: some.map(([id, entry]) => ({ id, entry, ...(along.has(id) ? { add: true } : {}) })) }), no = new Set(refused.map((r) => r.id)), why = new Map(refused.map((r) => [r.id, r.why]))
+      const along = new Set(read('along', [])), { refused } = await call('/api/log', { changes: some.map(([id, entry]) => ({ id, entry, rev: after(id, entry), ...(along.has(id) ? { add: true } : {}) })) }), no = new Set(refused.map((r) => r.id)), why = new Map(refused.map((r) => [r.id, r.why]))
       if (along.size) { for (const [id] of some) along.delete(id); write('along', [...along]) }
-      for (const [id, entry] of some) if (why.get(id) === 'there') continue; else if (no.has(id)) answers.set(id, why.get(id) === 'full' ? 'full' : 'invalid_argument'); else if (entry) docs.set(id, entry); else docs.delete(id)
+      for (const [id, entry] of some) if (gone.delete(id), why.get(id) === 'there') news = true; else if (no.has(id)) answers.set(id, why.get(id) === 'full' ? 'full' : 'invalid_argument'); else if (entry) docs.set(id, entry); else { docs.delete(id); cut = [...cut.filter((c) => c !== id), id].slice(-50); write('cut', cut) }
     } catch (e) { for (const [id] of all.slice(i)) answers.set(id, e.code ?? 'unavailable'); break }
   }
-  keep(); return answers
+  keep(); if (news) pull().catch(() => {})   // the log had something better, or something newer
+  return answers
 }
 
 const log = {
@@ -156,15 +163,15 @@ function arrive(card, greet = false, made = false) {
   const who = card.who, old = me && me !== who ? me : null, mine = (id) => id.endsWith('-' + who) || id.endsWith('-both')
   const kept = new Map([...read('log', []), ...read('queue', [])])
   // What was sailed before you were in this crew only fills gaps. The server never lets it replace what your log has.
-  const first = [], from = (id) => id.endsWith('-me') ? 2 : old && id.endsWith('-' + old) ? old.length : 0
-  for (const [id, e] of [...kept]) if (from(id)) { const own = id.slice(0, -from(id)) + who; if (e && !kept.has(own)) { kept.set(own, { ...e, who }); first.push(own) } }
+  const first = [], alone = new Set(), from = (id) => id.endsWith('-me') ? 2 : old && id.endsWith('-' + old) ? old.length : 0
+  for (const [id, e] of [...kept]) if (from(id)) { const own = id.slice(0, -from(id)) + who; if (e && !kept.has(own)) { kept.set(own, { ...e, who }); first.push(own); if (id.endsWith('-me')) alone.add(own) } }
   write('along', first); if (old) forget()
-  write('queue', [...kept].filter(([id, e]) => mine(id) && !(e?.kind === 'lap' && !e.track)))   // a lap without its track was saved before
+  write('queue', [...kept].filter(([id, e]) => mine(id) && (alone.has(id) || !(e?.kind === 'lap' && !e.track))))   // a lap without its track was saved before, but not one from before any crew
   if (greet) write('welcome', { keys: card.passkeys ?? 0, along: read('queue', []).length > 0 || !!old, made }); if (asked) write('joined', asked); write('invite', null); setKeys(card.passkeys)
   making = ways = false; setMe(who, card.names); location.reload()
 }
 const busy = (b, run) => async () => { if (b.disabled) return; b.disabled = true; try { await run() } finally { b.disabled = false } }
-const WRONG = { slow_down: 'That was a lot of tries. Wait ten minutes, then type it again.', wrong_code: 'That one isn’t right, it’s too old, or it was used already. Ask for a new one.', full: 'That crew is full. It has room for eight.', already: 'You’re in a crew with others. To join another one, sign out of this phone first. What you’ve logged stays with the crew you’re in now.', name: NOT_A_NAME }
+const WRONG = { for_claude: 'That code connects Claude, and nothing else. For a phone, tap “Add a phone” on one that’s signed in.', slow_down: 'That was a lot of tries. Wait ten minutes, then type it again.', wrong_code: 'That one isn’t right, it’s too old, or it was used already. Ask for a new one.', full: 'That crew is full. It has room for eight.', already: 'You’re in a crew with others. To join another one, sign out of this phone first. What you’ve logged stays with the crew you’re in now.', name: NOT_A_NAME }
 const strong = (words) => { const e = line('strong', words); e.className = 'code'; return e }
 const leaving = () => (solo() ? ' The crew you’re in now has only you in it, so it closes, and what you’ve sailed comes along.' : '')
 /** First what the invite or the code is for, and only then in. Looking doesn't use it up. */
@@ -181,7 +188,7 @@ async function look(code) {
     sure = true; $('askGo').hidden = !!is.full; $('askGo').textContent = is.is === 'invite' ? 'Join the crew' : 'Yes, sign in'
   } catch (e) {
     if (asked !== code) return
-    if (e.code === 'wrong_code') { if (invite === code) { invite = null; write('invite', null) } write('joined', code); asked = null; (me && !ways ? $('crewBack') : $('crewSay')).textContent = WRONG.wrong_code; if (me && !ways) $('crewBack').hidden = false; $('crewCode').value = ''; renderCrew(); return }
+    if (e.code === 'wrong_code' || e.code === 'for_claude') { if (invite === code) { invite = null; write('invite', null) } write('joined', code); asked = null; (me && !ways ? $('crewBack') : $('crewSay')).textContent = WRONG[e.code]; if (me && !ways) $('crewBack').hidden = false; $('crewCode').value = ''; renderCrew(); return }
     $('crewTitle').textContent = 'Your invite'; $('askWhy').textContent = WRONG[e.code] ?? FAILED(); $('askGo').hidden = false; $('askGo').textContent = 'Try again'
   }
 }
@@ -238,14 +245,14 @@ $('crewInvite').onclick = busy($('crewInvite'), async () => {
 $('crewPhone').onclick = busy($('crewPhone'), async () => {
   const box = $('phoneNew')
   try {
-    const { code, minutes } = await call('/api/code', {}), square = await scan(code, 'A square to scan with your other phone')
+    const { code, minutes } = await call('/api/code', { for: 'phone' }), square = await scan(code, 'A square to scan with your other phone')
     box.replaceChildren(square, line('p', `It works once, within ${minutes} minutes, and signs in as ${names[me] ?? 'you'}. Keep it to yourself. Without a camera, open Daily sail there and type:`), strong(code))
   } catch (e) { box.replaceChildren(line('p', WRONG[e.code] ?? FAILED())) }
 })
 $('crewClaude').onclick = busy($('crewClaude'), async () => {
   const box = $('claudeNew')
   try {
-    const { code, minutes, connector } = await call('/api/code', {})
+    const { code, minutes, connector } = await call('/api/code', { for: 'claude' })
     box.replaceChildren(line('p', `In Claude’s settings, add a custom connector with this address: ${connector}`), line('p', `Then connect it, and enter this code. It works once, within ${minutes} minutes.`), strong(code))
   } catch (e) { box.replaceChildren(line('p', WRONG[e.code] ?? FAILED())) }
 })
@@ -299,10 +306,10 @@ $('crewCopy').onclick = busy($('crewCopy'), async () => {
     $('dataSay').textContent = ''
   } catch { $('dataSay').textContent = FAILED() }
 })
-const forget = () => { docs.clear(); rev = 0; keep(); setKeys(null) }
+const forget = () => { docs.clear(); rev = 0; whole = true; write('cut', cut = []); keep(); setKeys(null) }
 $('crewLeave').onclick = async () => {
   if (!confirm(read('queue', []).length ? 'Some entries haven’t been saved yet, and they would stay on this phone only. Sign out anyway?' : keys ? 'Sign out here? Your passkey gets you back in.' : keys === null ? 'Sign out here? We couldn’t check if you have a passkey. Without one you’ll need another phone that’s signed in as you to get back in.' : 'Sign out here? You have no passkey, so you’ll need another phone that’s signed in as you to get back in.')) return
-  try { await window.dailySail.remind?.leave(); await call('/api/leave', {}) } catch { $('dataSay').textContent = 'You need a connection to sign out.'; return }
+  try { await window.dailySail.remind?.leave(); await pulling?.catch(() => {}); await call('/api/leave', {}) } catch { $('dataSay').textContent = 'You need a connection to sign out.'; return }
   forget(); setMe(null); location.reload()
 }
 $('crewForget').onclick = async () => {

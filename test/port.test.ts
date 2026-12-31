@@ -44,9 +44,9 @@ test("the phone keeps old laps without their tracks, and a hanging request ends"
 });
 
 test("what was sailed before anyone signed in goes along, and never over your own", async () => {
-  const p = phone({ log: [["2026-12-28-lap-me", lap("2026-12-28", "me")], ["2026-12-29-lap-me", lap("2026-12-29", "me")], ["2026-12-29-lap-olga", { ...lap("2026-12-29", "olga"), ms: 1 }], ["2026-12-27-x-knut", { date: "2026-12-27", who: "knut", kind: "x" }]] });
+  const p = phone({ log: [["2026-12-28-lap-me", lap("2026-12-28", "me")], ["2026-12-01-lap-me", { date: "2026-12-01", who: "me", kind: "lap", ms: 1 }], ["2026-12-29-lap-me", lap("2026-12-29", "me")], ["2026-12-29-lap-olga", { ...lap("2026-12-29", "olga"), ms: 1 }], ["2026-12-27-x-knut", { date: "2026-12-27", who: "knut", kind: "x" }]] });
   p.server.answer = (_, b) => b.look ? { is: "code", name: "Olga" } : ({ who: "olga", names: { knut: "Knut", olga: "Olga" } }); p.el("crewCode")!.value = "https://sail.test/#join=ABCD-EFGH"; await p.el("crew")!.onsubmit({ preventDefault() {} }); assert.equal(p.sail.me, null, "it asks first"); assert.equal(p.el("crewTitle").textContent, "Is this you, Olga?"); await p.el("crewAsk").onsubmit({ preventDefault() {} });
-  const queue = new Map<string, any>(p.ls("queue")); assert.deepEqual([...queue.keys()].sort(), ["2026-12-28-lap-olga", "2026-12-29-lap-olga"]);
+  const queue = new Map<string, any>(p.ls("queue")); assert.deepEqual([...queue.keys()].sort(), ["2026-12-01-lap-olga", "2026-12-28-lap-olga", "2026-12-29-lap-olga"], "also one whose track is gone");
   assert.equal(queue.get("2026-12-28-lap-olga").who, "olga"); assert.equal(queue.get("2026-12-29-lap-olga").ms, 1); assert.equal(p.sail.me, "olga"); assert.deepEqual({ ...p.sail.names }, { knut: "Knut", olga: "Olga" });
 });
 

@@ -56,7 +56,7 @@ export function createMini(canvas) {
   return {
     // Where the boat is and points, on a map with north up.
     draw({ boat, course, trail, pal }, mode) {
-      const size = canvas.clientWidth, ratio = Math.min(2, devicePixelRatio || 1), spot = course.spot
+      const size = canvas.clientWidth, ratio = Math.min(3, devicePixelRatio || 1), spot = course.spot
       if (!size || !spot) return
       const px = Math.round(size * ratio)
       if (canvas.width !== px || canvas.height !== px) canvas.width = canvas.height = px
