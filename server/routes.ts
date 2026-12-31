@@ -1,5 +1,5 @@
 import { appOrigin, isPreview, openCrews, originOf } from "./lib/config";
-import { around } from "./lib/boats";
+import { around, older } from "./lib/boats";
 import { harborAt, harborOf, harborsNear } from "./lib/harbors";
 import { away, find, placeOf } from "./lib/places";
 import { countedAs, dropCodes, newCode, newInvite, noCookie, phoneCookie, phonePerson, readCode, ready, useCode } from "./lib/crew";
@@ -169,8 +169,8 @@ export const routes: Route[] = [
   // Real boats near a rounded place. Only the game itself gets them, and nothing about them is kept.
   POST("/api/boats", guard("place", async (r) => {
     if (!ours(r)) return json({ error: "forbidden" }, 403);
-    const at = placeOf(await body(r, 200)); if (!at) return json({ error: "bad_request" }, 400);
-    const a = await around(at, appOrigin()); return a ? json(a) : json({ error: "busy" }, 429, { "retry-after": "60" });
+    const b = await body(r, 200), at = placeOf(b); if (!at) return json({ error: "bad_request" }, 400);
+    const a = await around(at, appOrigin()); return a ? json(b.kinds ? a : older(a)) : json({ error: "busy" }, 429, { "retry-after": "60" });
   })),
   // Harbors near a rounded place, and one of them up close.
   POST("/api/harbors", guard("place", async (r) => {

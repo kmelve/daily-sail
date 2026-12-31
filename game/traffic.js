@@ -4,11 +4,12 @@
 import { clamp, norm, seeded, windSpeed } from './sim.js'
 import { givesWay } from './rules.js'
 import { clearance, blocked } from './geo.js'
-import { HULL, between, circling, owe } from './contact.js'
+import { between, circling, owe } from './contact.js'
+import { FLEET, isBig, isHuge } from './fleet.js'
 const rad = Math.PI / 180, KN = 0.514444 * 1.7   // knots to metres a second, at the pace of the game
 export const ROOM = 45                            // how far apart two boats pass, for a careful skipper, metres
 const SOON = 26                                   // how early a careful skipper acts, seconds
-export const SIZE = Object.fromEntries(Object.entries(HULL).map(([k, [long]]) => [k, long]))
+export const SIZE = Object.fromEntries(Object.entries(FLEET).map(([k, { long }]) => [k, long]))
 
 const speedOf = (o) => [Math.sin(o.h * rad) * o.v * KN, Math.cos(o.h * rad) * o.v * KN]
 /** How close two boats come if both go on as they are: { d, t, now, ahead }. ahead: b passes in front of a. */
@@ -18,10 +19,15 @@ export function passing(a, b) {
   return { d: Math.hypot(x, z), t, now: Math.hypot(dx, dz), closing: dx * vx + dz * vz < 0 }
 }
 const asRule = (o, other, name) => ({ x: o.x, y: o.z, h: o.h, sail: o.kind === 'sloop', fast: o.v > other.v + 0.3, name })
+// Why you keep clear of the big ones. A boat with its nets out comes before a sailboat (rule 18), and the rest can't turn in time.
+const BIG = {
+  fishing: 'A fishing boat with its net out comes before a sailboat. Keep clear, and pass well behind the net.',
+  tug: 'A tugboat may have something on a long line behind it. Keep clear, and never pass between the two.',
+}
 /** Who gives way: 'you', 'them' or 'both', and the rule in a few words. me is your boat, under sail. */
 export function duty(me, o) {
   if (o.real) return ['you', 'That’s where a real boat is, and it can’t see you here. Keep clear of it.']
-  if (o.kind === 'ship' || o.kind === 'ferry') return ['you', `A ${o.kind} can’t turn or stop for you. Keep well clear, and pass behind it.`]
+  if (isBig(o.kind)) return ['you', BIG[o.kind] ?? `A ${FLEET[o.kind].word.toLowerCase()} can’t turn or stop for you. Keep well clear, and pass behind it.`]
   const mine = { ...asRule(me, o, 'me'), sail: true }, theirs = asRule(o, me, 'them'), [i] = givesWay(mine, theirs)
   const tack = (h) => norm(-h) > 0 ? 'starboard' : 'port', over = (from, to) => from.fast && Math.abs(norm(Math.atan2(from.x - to.x, from.y - to.y) / rad - to.h - 180)) < 67.5 && Math.abs(norm(from.h - to.h)) < 60
   if (over(mine, theirs)) return ['you', 'You’re catching up, so you give way. Pass with room to spare.']
@@ -33,8 +39,8 @@ export function duty(me, o) {
 
 // Between the made-up boats: does the first one give way?
 const yields = (a, b) => {
-  if (b.real || b.kind === 'ship' || b.kind === 'ferry') return true
-  if (a.kind === 'ship' || a.kind === 'ferry') return false
+  if (b.real || isBig(b.kind)) return true
+  if (isBig(a.kind)) return false
   const [i] = givesWay(asRule(a, b, 'a'), asRule(b, a, 'b')); return i === 0 || i === 'both'
 }
 
@@ -48,18 +54,19 @@ export function makeTraffic(course, date, real = []) {
     const to = somewhere(60, 200); if (!at || !to || Math.hypot(at.x, at.z) < 100) continue
     others.push({ kind, ...at, h: Math.atan2(to.x - at.x, to.z - at.z) / rad, v: 0, to, tack: roll() < 0.5 ? 1 : -1, held: 0, skill: pick(0.85, 1), seed: Math.floor(pick(0, 1e6)) })
   }
-  // A ferry or a ship far off, straight past the lap, where there's water for it.
+  // A big one far off, straight past the lap, where there's water for it. Another kind on another day, and the small ones come closer.
+  const big = ['ship', 'tanker', 'liner'][Math.floor(pick(0, 3))], small = ['ferry', 'fishing', 'tug'][Math.floor(pick(0, 3))]
   if (!real.some((o) => o.v > 0.5)) for (let i = 0; i < 24; i++) {
-    const h = pick(0, 360), off = (roll() < 0.5 ? -1 : 1) * pick(420, 800), long = 800, kind = i < 12 ? 'ship' : 'ferry', s = Math.sin(h * rad), c = Math.cos(h * rad), at = (d) => [off * c + s * d, -off * s + c * d]
-    if (![-1, -0.6, -0.2, 0.2, 0.6, 1, 1.6, 2.2].every((k) => free(...at(k * long), kind === 'ship' ? 220 : 90))) continue
-    const [x, z] = at(-long); others.push({ kind, x, z, h, v: kind === 'ship' ? 9 : 14, straight: true }); break
+    const kind = i < 12 ? big : small, slow = FLEET[kind].pace < 8, h = pick(0, 360), off = (roll() < 0.5 ? -1 : 1) * (slow ? pick(230, 420) : pick(420, 800)), long = slow ? 420 : 800, s = Math.sin(h * rad), c = Math.cos(h * rad), at = (d) => [off * c + s * d, -off * s + c * d]
+    if (![-1, -0.6, -0.2, 0.2, 0.6, 1, 1.6, 2.2].every((k) => free(...at(k * long), isHuge(kind) ? 220 : 90))) continue
+    const [x, z] = at(-long); others.push({ kind, x, z, h, v: FLEET[kind].pace, straight: true }); break
   }
   return { others: [...others, ...real.map((o) => ({ ...o }))], met: new Map(), gave: 0, asked: 0, mine: 0, theirs: 0, tip: null, roll }
 }
 /** Real boats from the server, metres east and north of the rounded place, laid into this course. Nothing on land, and nothing on top of your start. */
 export function layIn(list, course, origin) {
   const { spot } = course
-  return list.map((o) => { const [x, z] = spot.turn([origin[0] + o.e, origin[1] + o.n]); return { kind: o.kind, word: o.word, x, z, h: norm(o.h - course.from), v: o.v, real: true, straight: true } })
+  return list.filter((o) => FLEET[o.kind]).map((o) => { const [x, z] = spot.turn([origin[0] + o.e, origin[1] + o.n]); return { kind: o.kind, word: o.word, x, z, h: norm(o.h - course.from), v: o.v, real: true, straight: true } })
     .filter((o) => Math.hypot(o.x, o.z) < 6000 && Math.hypot(o.x, o.z) > 150 && !blocked(spot, o.x, o.z))
 }
 
@@ -174,8 +181,7 @@ function touching(b, me, o, T) {
   else if (own) { b.note = fresh ? TOUCH.tacked : TOUCH.yours(why); owe(b) }
   else { b.note = TOUCH.theirs; o.owes = 360; o.spin = Math.sign(norm(Math.atan2(o.x - b.x, o.z - b.z) / rad - o.h)) || 1; T.met.delete(o) }
 }
-const NAME = { sloop: 'Sailboat', motor: 'Motorboat', ferry: 'Ferry', ship: 'Ship' }
-export const wordOf = (o) => o.word ?? NAME[o.kind]
+export const wordOf = (o) => o.word ?? FLEET[o.kind]?.word
 /** For the end of a sail. */
 const times = (n) => n === 1 ? 'once' : `${n} times`
 export const summary = (T) => !T ? '' : [T.asked ? `You gave way ${T.gave} of ${T.asked} ${T.asked === 1 ? 'time' : 'times'}.` : '', T.mine ? `You ran into another boat ${times(T.mine)}.` : '', T.theirs ? `Another boat ran into you ${times(T.theirs)}.` : ''].filter(Boolean).join(' ')

@@ -1,7 +1,7 @@
 // Boats that really are out there right now, from Open Waters AIS (https://openwaters.io/ais/): free for non-commercial use, no account.
 // The game gets a small picture of it, never the records: what kind of boat, about where, which way and how fast. No name, no number,
 // no time, no track. It's for this app only, and not a feed to pass on. The answer stays in this server's memory for two minutes and nowhere else.
-export interface Boat { kind: "sloop" | "motor" | "ferry" | "ship"; word: string; /** Metres east and north of the place asked for, to the nearest 50. */ e: number; n: number; h: number; v: number }
+export interface Boat { /** One of the kinds in game/fleet.js. */ kind: "sloop" | "motor" | "fishing" | "tug" | "ferry" | "coaster" | "ship" | "tanker" | "liner"; word: string; /** Metres east and north of the place asked for, to the nearest 50. */ e: number; n: number; h: number; v: number }
 export interface Around { boats: Boat[]; /** Who to credit, from CREDITS in game/index.html. */ from: string[] }
 type Fetch = typeof fetch;
 const MINUTE = 60_000, FRESH = 2 * MINUTE, KEPT = 60, KN = 0.514444, DEG = 111_195, rad = Math.PI / 180;
@@ -14,13 +14,13 @@ function kindOf(type: unknown, long: number): [Boat["kind"], string] | null {
   const t = Number(type), big = long >= 100;
   if (t === 36) return ["sloop", "Sailboat"];
   if (t === 37) return ["motor", "Motorboat"];
-  if (t === 30) return [long > 24 ? "ferry" : "motor", "Fishing boat"];
-  if (t === 31 || t === 32 || t === 52) return ["ferry", "Tugboat"];
+  if (t === 30) return ["fishing", "Fishing boat"];
+  if (t === 31 || t === 32 || t === 52) return ["tug", "Tugboat"];
   if (t === 50) return ["motor", "Pilot boat"];
   if (t >= 40 && t < 50) return ["ferry", "Fast ferry"];
-  if (t >= 60 && t < 70) return big ? ["ship", "Passenger ship"] : ["ferry", "Ferry"];
-  if (t >= 70 && t < 80) return [big ? "ship" : "ferry", "Cargo ship"];
-  if (t >= 80 && t < 90) return [big ? "ship" : "ferry", "Tanker"];
+  if (t >= 60 && t < 70) return big ? ["liner", "Passenger ship"] : ["ferry", "Ferry"];
+  if (t >= 70 && t < 80) return [big ? "ship" : "coaster", "Cargo ship"];
+  if (t >= 80 && t < 90) return [big ? "tanker" : "coaster", "Tanker"];
   return null;
 }
 const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null), to = (v: number, step: number) => Math.round(v / step) * step || 0;
@@ -41,6 +41,10 @@ export function fromOpenWaters(answer: any, at: { lat: number; lon: number }, no
   const boats = found.sort((a, b) => Number(!a.v) - Number(!b.v) || a.far - b.far).slice(0, 40).map(({ far, ...b }) => b);
   return { boats, from: boats.length ? [...from].sort() : [] };
 }
+
+/** For a phone that still has the game from before it knew these kinds. The word stays right. */
+const BEFORE: Partial<Record<Boat["kind"], Boat["kind"]>> = { fishing: "motor", tug: "ferry", coaster: "ferry", tanker: "ship", liner: "ship" };
+export const older = (a: Around): Around => ({ ...a, boats: a.boats.map((b) => ({ ...b, kind: BEFORE[b.kind] ?? b.kind })) });
 
 const known = new Map<string, { at: number; asked: Promise<Around> }>();
 let minute = 0, asks = 0;

@@ -3,8 +3,10 @@
 import { berthOf, closeTo, HALF } from './dock.js'
 import { colorsOf } from './colors.js'
 import { lit } from './sky.js'
+import { kindOf, isBig, isHuge } from './fleet.js'
 import { ROUND, PACE, REEF, bearingTo, clamp, goalOf, overGround, jibAngle, jibAback } from './sim.js'
 const rad = Math.PI / 180, TAU = Math.PI * 2
+const LEAST = { motor: 66, fishing: 76, tug: 86, ferry: 104 }   // points on the chart. A sailboat is 73
 
 const hash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s) }
 
@@ -222,7 +224,7 @@ export function createChart(canvas) {
     const at = (o) => o.live ? clearOf(X(o.x), Y(o.z), cx, cy, b.h, sized(1.6), clock) : [X(o.x), Y(o.z)]
     // The light of the hour lies over the water, and under everything you have to read.
     if (lit(course.sky)) {
-      for (const o of b.others ?? []) lamps(...at(o), o.h, o.kind, o.kind === 'ship' ? 90 * scale : o.kind === 'ferry' ? 46 : 38)
+      for (const o of b.others ?? []) lamps(...at(o), o.h, o.kind, isBig(o.kind) ? Math.max(38, outOf(o.kind) * 0.5) : 38)
       lamps(cx, cy, b.h, 'sloop', 46)
       const m = marks[b.next]; if (m && b.t % 2.5 < 1.1) glow(X(m.x), Y(m.z) - 6, 26, '255,179,92')
     }
@@ -334,6 +336,32 @@ export function createChart(canvas) {
     g.fillStyle = fill; g.fill(); g.strokeStyle = ink; g.lineWidth = 1.6; g.stroke()
     g.restore()
   }
+  /* The other kinds from above, each by what you'd know it from: the containers, the pipes along a tanker, the net on its drum. Orange stays for the marks. The big
+     ones are as big as they are, the small ones no smaller than you can read. Across from -1 to 1, along from 0 at the bow to 1 at the stern. */
+  const outOf = (k) => Math.max(kindOf(k).long * scale, (LEAST[k] ?? 0) * small)   // how long it's drawn, in points
+  function deck(o, x, y, pal) {
+    const { long, beam } = kindOf(o.kind), L = outOf(o.kind), B = Math.max(L * beam / long, 9), line = Math.min(1.6, 0.8 + L / 120), p = (a, l) => [a * B / 2, (l - 0.5) * L]
+    const box = (a, l, a2, l2, fill, edge = true) => { const [x0, y0] = p(a, l), [x1, y1] = p(a2, l2); if (fill) { g.fillStyle = fill; g.fillRect(x0, y0, x1 - x0, y1 - y0) } if (edge) g.strokeRect(x0, y0, x1 - x0, y1 - y0) }
+    const path = (...at) => { g.beginPath(); for (const [a, l] of at) g.lineTo(...p(a, l)); g.stroke() }, spot = (a, l, r, fill) => { g.beginPath(); g.arc(...p(a, l), r * B, 0, TAU); g.fillStyle = fill; g.fill(); g.stroke() }
+    g.save(); g.translate(x, y); g.rotate(o.h * rad); g.lineJoin = 'round'; g.lineCap = 'butt'
+    // Where it's going, for the ones that won't turn for you.
+    if (o.v > 0.5 && isBig(o.kind)) { g.setLineDash([10, 8]); g.strokeStyle = pal.mark; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -L / 2); g.lineTo(0, -L / 2 - (isHuge(o.kind) ? 260 : 78) * scale); g.stroke(); g.setLineDash([]) }
+    const [nose, stern] = { motor: [0.62, 0.8], fishing: [0.5, 0.84], tug: [0.42, 0.72], ferry: [0.2, 0.94], coaster: [0.2, 0.9], ship: [0.2, 0.9], tanker: [0.18, 0.9], liner: [0.32, 0.88] }[o.kind]
+    g.beginPath(); g.moveTo(0, -L / 2); g.bezierCurveTo(B * 0.3, -L * (0.5 - nose * 0.12), B / 2, -L * (0.5 - nose * 0.6), B / 2, -L * (0.5 - nose)); g.lineTo(B / 2, L * 0.4); g.quadraticCurveTo(B / 2, L * 0.5, B / 2 * stern, L / 2); g.lineTo(-B / 2 * stern, L / 2); g.quadraticCurveTo(-B / 2, L * 0.5, -B / 2, L * 0.4); g.lineTo(-B / 2, -L * (0.5 - nose)); g.bezierCurveTo(-B / 2, -L * (0.5 - nose * 0.6), -B * 0.3, -L * (0.5 - nose * 0.12), 0, -L / 2); g.closePath()
+    g.fillStyle = { ship: pal.soft, tanker: pal.soft, coaster: pal.soft, tug: pal.soft }[o.kind] ?? pal.ghost; g.fill(); g.strokeStyle = pal.ink; g.lineWidth = line; g.stroke(); g.lineWidth = line * 0.7
+    if (o.kind === 'motor') { box(-0.62, 0.36, 0.62, 0.7, pal.hull); path([-0.62, 0.36], [0, 0.27], [0.62, 0.36]); path([-0.7, 0.86], [0.7, 0.86]) }
+    if (o.kind === 'fishing') { box(-0.6, 0.27, 0.6, 0.48, pal.hull); box(-0.56, 0.78, 0.56, 0.87, pal.flow); path([-0.72, 0.95], [0.72, 0.95]); path([0, 0.48], [0, 0.95]) }
+    if (o.kind === 'tug') { box(-0.62, 0.24, 0.62, 0.62, pal.hull); box(-0.42, 0.3, 0.42, 0.5, pal.ghost); spot(-0.36, 0.67, 0.07, pal.ink); spot(0.36, 0.67, 0.07, pal.ink); spot(0, 0.82, 0.08, pal.ink) }
+    if (o.kind === 'ferry') { box(-0.76, 0.17, 0.76, 0.88, pal.hull); box(-0.5, 0.23, 0.5, 0.42, pal.ghost); for (const l of [0.7, 0.76, 0.82]) path([-0.5, l], [0.5, l]) }
+    if (o.kind === 'coaster') { for (let i = 0; i < 4; i++) box(-0.66, 0.14 + i * 0.165, 0.66, 0.28 + i * 0.165, pal.ghost); box(-0.8, 0.83, 0.8, 0.94, pal.hull) }
+    if (o.kind === 'ship') {
+      for (let i = 0; i < 9; i++) { const l = 0.1 + i * 0.079; box(-0.84, l, 0.84, l + 0.066, [pal.ghost, pal.flow, pal.hull][(i * 5) % 3]); if (B > 22) for (const a of [-0.42, 0, 0.42]) path([a, l], [a, l + 0.066]) }
+      box(-0.8, 0.84, 0.8, 0.93, pal.hull); path([-1, 0.85], [1, 0.85])
+    }
+    if (o.kind === 'tanker') { for (const a of B > 22 ? [-0.14, 0, 0.14] : [0]) path([a, 0.12], [a, 0.82]); for (const l of [0.45, 0.49, 0.53]) path([-0.8, l], [0.8, l]); box(-0.76, 0.83, 0.76, 0.93, pal.hull); path([-1, 0.84], [1, 0.84]) }
+    if (o.kind === 'liner') { box(-0.84, 0.17, 0.84, 0.92, pal.hull); box(-0.34, 0.32, 0.34, 0.42, pal.flow); box(-0.3, 0.6, 0.3, 0.68, pal.ghost); path([-1, 0.21], [1, 0.21]); if (B > 14) for (let i = 0; i < 8; i++) for (const s of [-1, 1]) spot(s * 0.91, 0.26 + i * 0.075, 0.03, pal.hull) }
+    g.restore()
+  }
   function other(o, x, y, pal, clock, dx, dy) {
     if (o.kind === 'person') {
       const bob = 2 * Math.sin(clock * 3)
@@ -342,17 +370,7 @@ export function createChart(canvas) {
       g.beginPath(); g.arc(x, y, 17 + 3 * Math.sin(clock * 3), 0, TAU); g.strokeStyle = pal.mark; g.stroke()
       return
     }
-    if (o.kind === 'ship' || o.kind === 'ferry') {
-      const k = o.kind === 'ship' ? 1 : 0.21, long = 180 * scale * k, wide = 28 * scale * (k < 1 ? 0.34 : 1), on = 260 * scale * (o.kind === 'ship' ? 1 : 0.3)
-      g.save(); g.translate(x, y); g.rotate(o.h * rad)
-      if (o.v > 0.5) { g.setLineDash([10, 8]); g.strokeStyle = pal.mark; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -long / 2); g.lineTo(0, -long / 2 - on); g.stroke(); g.setLineDash([]) }
-      g.beginPath(); g.moveTo(0, -long / 2); g.quadraticCurveTo(wide / 2, -long * 0.4, wide / 2, -long * 0.28); g.lineTo(wide / 2, long / 2); g.lineTo(-wide / 2, long / 2); g.lineTo(-wide / 2, -long * 0.28); g.quadraticCurveTo(-wide / 2, -long * 0.4, 0, -long / 2); g.closePath()
-      g.fillStyle = pal.soft; g.fill(); g.strokeStyle = pal.ink; g.lineWidth = 1.6; g.stroke()
-      g.fillStyle = pal.hull; g.fillRect(-wide * 0.36, long * 0.3, wide * 0.72, long * 0.12); g.strokeRect(-wide * 0.36, long * 0.3, wide * 0.72, long * 0.12)
-      g.restore()
-      return
-    }
-    if (o.kind === 'motor') return void hull(x, y, o.h, 1.35 * small, pal.ghost, pal.ink)   // sails down, engine on
+    if (o.kind !== 'sloop' && kindOf(o.kind)) return deck(o, x, y, pal)
     // Another sloop, its boom on the side away from the wind. The one you race has a color and a name, and pales when there's no news of it.
     if (o.live) g.globalAlpha = o.faint ? 0.4 : 1
     hull(x, y, o.h, 1.35 * small, o.live ? pal.boatblue : pal.ghost, pal.ink)

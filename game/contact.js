@@ -1,9 +1,9 @@
 // Two boats that touch: how close two hulls are, and the circle that whoever should have kept clear sails for it.
 // The circle comes from sailboat racing, where a boat that broke a right-of-way rule turns twice, "each turn including one tack
 // and one gybe" (rule 44.2). Here it's one, so a daily sail stays short. No page code in here.
+import { FLEET } from './fleet.js'
 const rad = Math.PI / 180, turnTo = (d) => ((((d + 180) % 360) + 360) % 360) - 180
-/** Length and beam of the hulls you can touch, metres. */
-export const HULL = { sloop: [7.8, 2.4], motor: [8, 2.7], ferry: [38, 10], ship: [180, 28] }
+const size = (o) => { const k = FLEET[o.kind] ?? FLEET.sloop; return [k.long, k.beam] }
 
 // The nearest points of two lines, each from its middle out to both ends. Gives how far along each, and how far apart.
 function nearest(a, b, la, lb) {
@@ -17,7 +17,7 @@ function nearest(a, b, la, lb) {
 }
 /** The water between two hulls in metres, less than nothing when they overlap, and the way out for the first one: { d, x, z }. */
 export function between(a, b) {
-  const [al, ab] = HULL[a.kind] ?? HULL.sloop, [bl, bb] = HULL[b.kind] ?? HULL.sloop, n = nearest(a, b, (al - ab) / 2, (bl - bb) / 2), reach = (ab + bb) / 2
+  const [al, ab] = size(a), [bl, bb] = size(b), n = nearest(a, b, (al - ab) / 2, (bl - bb) / 2), reach = (ab + bb) / 2
   if (n.d > 0.05) return { d: n.d - reach, x: n.x / n.d, z: n.z / n.d }
   // One lies right across the other: out over the side it came from.
   const x = Math.cos(b.h * rad), z = -Math.sin(b.h * rad), side = (a.x - b.x) * x + (a.z - b.z) * z < 0 ? -1 : 1

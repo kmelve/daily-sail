@@ -7,7 +7,8 @@ import { capeDory } from './dory.js'
 import { uploadBoat } from './boat-mesh.js'
 import { resources } from './resources.js'
 import { glsl } from './shaders.js'
-import { sailsFor, otherSails, swimmer, cargoShip, ferryBoat, markBuoy, liveMesh } from './sails.js'
+import { sailsFor, otherSloop, swimmer, markBuoy, liveMesh } from './sails.js'
+import { SHAPES } from './fleet.js'
 import { linkSky, underSky } from './sky-link.js'
 import { N, bandTiles, microTile, trainTile, epochOf, randomSequence, spectrum } from './spectrum.js'
 
@@ -368,13 +369,10 @@ void main(){
         // Sails that move with the sheet, and buoys that lie flat on the water.
         vessel.sails = liveMesh(gl, gpu)
         vessel.buoy = [true, false].map((lit) => uploadBoat(gl, gpu, markBuoy(lit)))
-        vessel.sloop = [-1, 1].map((side) => uploadBoat(gl, gpu, otherSails(side)))
-        vessel.racer = [-1, 1].map((side) => uploadBoat(gl, gpu, otherSails(side, true)))
         vessel.glow = program('glow', 'sparkAt')
         vessel.sparks = map(3, SPARKS, gl.RGBA32F, false, false, false)
         vessel.person = uploadBoat(gl, gpu, swimmer())
-        vessel.ship = uploadBoat(gl, gpu, cargoShip())
-        vessel.ferry = uploadBoat(gl, gpu, ferryBoat())
+        vessel.fleet = {}
         vessel.flat = map(1, 1, gl.RGBA32F, false, false, false)
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1, 1, gl.RGBA, gl.FLOAT, new Float32Array(4))
       }
@@ -776,9 +774,10 @@ void main(){
       for (const m of p.marks ?? []) draw(vessel.sailing, scene, still(m.x, m.z), vessel.buoy[m.lit ? 0 : 1])
       for (const o of p.others ?? []) {
         const there = { yacht: [o.x, o.z, o.h * Math.PI / 180, 0], hullPose: vessel.flat, boatEnabled: false }
-        if (o.kind === 'sloop') { draw(vessel.sailing, scene, there, hull); draw(vessel.sailing, scene, there, (o.live ? vessel.racer : vessel.sloop)[o.side > 0 ? 1 : 0]) }
-        else if (o.kind === 'motor') draw(vessel.sailing, scene, there, hull)
-        else draw(vessel.sailing, scene, there, vessel[o.kind] ?? vessel.person)
+        // Each kind is made the first time one comes along.
+        const side = o.side > 0 ? 1 : -1, key = o.kind === 'sloop' ? `sloop${side}${!!o.live}` : o.kind, make = o.kind === 'sloop' ? () => otherSloop(side, !!o.live) : SHAPES[o.kind]
+        if (make && !vessel.fleet[key]) { vessel.fleet[key] = uploadBoat(gl, gpu, make()); gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND) }
+        draw(vessel.sailing, scene, there, vessel.fleet[key] ?? vessel.person)
       }
       draw(vessel.sailing, scene, own, hull)
       if (p.sparks?.count && vessel.glow) {
