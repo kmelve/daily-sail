@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import vm from "node:vm";
+import { part } from "../server/lib/part.js";
 
 const web = join(import.meta.dirname, "..", "web");
 const mark = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 12);
@@ -73,4 +74,31 @@ test("an update that stops halfway leaves the version you have alone", async () 
   const p = phone(), first = readFileSync(join(web, "sw.js"), "utf8"); await p.run("install"); await p.run("activate"); const [had] = p.stores.keys();
   p.start(first.replace(/daily-sail-[0-9a-f]{12}/, "daily-sail-next").replace(/"\/quiz\.js":"[0-9a-f]+"/, '"/quiz.js":"000000000000"')); p.net.up = false;
   await assert.rejects(p.run("install")); p.start(first); assert.match((await p.ask("/"))!, /<title>/); assert.ok(p.stores.has(had));
+});
+
+// What a message shows with a link, before anyone opens it.
+const card = (f: string) => Object.fromEntries([...page(f).toString().matchAll(/<meta property="(og:[^"]+)" content="([^"]*)">/g)].map((m) => [m[1], m[2]]));
+test("each kind of link shows what it is, and an invite or a lap never leaves the phone", async () => {
+  const [plain, race, crew] = ["/", "race.html", "crew.html"].map(card);
+  assert.doesNotMatch(JSON.stringify(plain), /race|beat|crew|invite/i); assert.match(race["og:title"], /beat this lap/); assert.match(crew["og:title"], /invited to a crew/); assert.equal(crew["og:video"], undefined);
+  for (const c of [plain, race, crew]) { assert.equal(c["og:site_name"], "Daily sail"); assert.ok(c["og:title"].length < 45 && c["og:description"].length < 95 && !/Daily sail/.test(c["og:title"])); }
+  assert.ok(plain["og:url"]); assert.equal(race["og:url"], undefined, "an app that opens og:url would lose the lap"); assert.equal(crew["og:url"], undefined);
+  const said = (f: string) => page(f).toString().replace(/<meta property="og:[^>]*>\n/g, ""); assert.equal(said("race.html"), said("/")); assert.equal(said("crew.html"), said("/"));   // the same game behind each
+  assert.match(readFileSync(join(web, "app.js"), "utf8"), /\/race#dare=\$/); assert.match(readFileSync(join(web, "port.js"), "utf8"), /\/crew#join=\$/);
+  const p = phone(); await p.run("install"); p.net.up = false; for (const f of ["/race", "/crew"]) assert.match(await p.ask(f, "navigate"), /<title>/, f);
+});
+test("the pictures and the videos are what the messaging apps ask for", () => {
+  for (const f of ["/", "race.html", "crew.html"]) {
+    const c = card(f), file = (u: string) => { const { pathname, search } = new URL(u), b = page(pathname.slice(1)); assert.equal(search, "?v=" + createHash("sha256").update(b).digest("hex").slice(0, 8)); return b; };
+    const jpg = file(c["og:image"]); assert.ok(jpg.length < 300e3, f); let at = 2; while (jpg[at + 1] < 0xc0 || jpg[at + 1] > 0xc2) at += 2 + jpg.readUInt16BE(at + 2); assert.deepEqual([jpg.readUInt16BE(at + 7), jpg.readUInt16BE(at + 5)], [1200, 630]);
+    if (!c["og:video"]) continue;
+    // Small, silent, H.264, and with its index first, so it can start before all of it is there.
+    const mp4 = file(c["og:video"]); assert.ok(mp4.length < 3e6, `${mp4.length}`); assert.ok(mp4.includes("avc1") && !mp4.includes("soun")); assert.ok(mp4.indexOf("moov") < mp4.indexOf("mdat"));
+  }
+});
+test("a video comes whole, or in the parts a phone asks for", async () => {
+  const file = () => new Response("0123456789", { headers: { "content-type": "video/mp4", "content-length": "10" } }), ask = async (range: string | null) => { const r = await part(file(), range); return [r.status, r.headers.get("content-range"), await r.text()]; };
+  assert.deepEqual(await ask(null), [200, null, "0123456789"]); assert.deepEqual(await ask("bytes=0-1"), [206, "bytes 0-1/10", "01"]); assert.deepEqual(await ask("bytes=7-"), [206, "bytes 7-9/10", "789"]);
+  assert.deepEqual(await ask("bytes=-3"), [206, "bytes 7-9/10", "789"]); assert.deepEqual(await ask("bytes=4-99"), [206, "bytes 4-9/10", "456789"]); assert.deepEqual(await ask("bytes=10-"), [416, "bytes */10", ""]); assert.equal((await ask("bytes=1-2,4-5"))[0], 200);
+  assert.equal((await part(new Response("no", { status: 404 }), "bytes=0-1")).status, 404); assert.equal((await part(file(), "bytes=0-1")).headers.get("content-type"), "video/mp4");
 });
