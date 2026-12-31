@@ -9,8 +9,10 @@ const KIEL = { name: 'Kiel', where: 'Germany', country: 'DE', lat: 54.42, lon: 1
 async function phone({ kept = {}, answers = {}, offline = false }) {
   localStorage.clear(); for (const [k, v] of Object.entries(kept)) localStorage.setItem('daily-sail-' + k, JSON.stringify(v))
   const f = document.createElement('iframe'); f.inert = true; f.style.cssText = 'width:402px;height:874px'; f.src = '/'
-  const box = document.createElement('div'); box.attachShadow({ mode: 'closed' }).append(f); document.getElementById('w').replaceChildren(box); await new Promise((r) => { f.onload = r })
-  const W = f.contentWindow, D = f.contentDocument, real = W.fetch.bind(W)
+  const box = document.createElement('div'); box.attachShadow({ mode: 'closed' }).append(f); document.getElementById('w').replaceChildren(box); const open = new Promise((r) => { f.onload = r })
+  // The answers have to stand ready before the app asks its first question.
+  while (f.contentWindow.location.href === 'about:blank') await wait(0)
+  const W = f.contentWindow, D = W.document, real = W.fetch.bind(W)
   if (offline) Object.defineProperty(W.navigator, 'onLine', { get: () => false })
   W.WebSocket = class { constructor() { if (!answers.race) setTimeout(() => this.onclose?.({ code: 1006 })) } send() {} close() {} }
   W.fetch = async (url, o) => {
@@ -23,8 +25,7 @@ async function phone({ kept = {}, answers = {}, offline = false }) {
   const $ = (s) => D.querySelector(s), read = (s) => ($(s)?.textContent ?? '').replace(/\s+/g, ' ').trim()
   const p = { $, read, tap: (s) => $(s).click(), type: (s, v) => { $(s).value = v },
     async says(s, words, ms = 5000) { for (const end = Date.now() + ms; Date.now() < end; await wait(60)) if (words.test(read(s))) return true; return false } }
-  for (let i = 0; i < 100 && !$('#mode-real'); i++) await wait(50)
-  await wait(300); return p
+  await open; await wait(400); return p
 }
 const real = (p) => p.tap('#mode-real'), where = async (p) => { real(p); p.tap('#whereGo'); p.type('#whereName', 'Kiel'); p.$('#whereForm').requestSubmit() }, harbor = async (p) => { real(p); await wait(200); p.tap('#toHarbor input') }
 const wind = { wind: () => windOf() }, boats = { ...wind, boats: () => ({ boats: [], from: [] }) }
