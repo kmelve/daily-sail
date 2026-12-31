@@ -113,17 +113,16 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
   // From the helm: on the windward side, looking forward past the sail. Metres in the boat's own frame.
   const look = { yaw: 0, pitch: 0 }   // where you look, away from ahead, degrees: see gaze.js
   const eye = { x: 0, y: 2.02, z: -3.15 }
-  let sits = 0
-  function fromHelm(b, aspect, dt) {
+  let sits = 0, seat = 0   // seat: the same for whoever you see at the tiller. They sit on one side or the other, and only cross over on a tack
+  function fromHelm(b, aspect, hidden) {
     const p = ocean.pose() ?? [0, 0, (b.heel ?? 0) * rad, 0], a = b.h * rad
-    sits += (clamp(-b.boom / 12, -1, 1) - sits) * Math.min(1, dt * 1.6)          // you change sides when the boat tacks
     eye.x = sits * (blood ? 0.58 : 0.72)   // near enough to the middle that the tiller stays in view, also hard over on a narrow phone
     const x = eye.x * Math.cos(p[2]) + eye.y * Math.sin(p[2]), y = eye.y * Math.cos(p[2]) - eye.x * Math.sin(p[2])
     const up = y * Math.cos(p[1]) + eye.z * Math.sin(p[1]), z = eye.z * Math.cos(p[1]) - y * Math.sin(p[1])
     const last = trail.at(-1)
     scene.camera = { pos: [last.x + Math.cos(a) * x + Math.sin(a) * z, last.z - Math.sin(a) * x + Math.cos(a) * z], yaw: a - sits * 0.1 + look.yaw * rad, height: up + p[0], pitch: (aspect < 1 ? 0.1 : 0.07) - (blood ? 0.05 : 0) + look.pitch * rad }   // Blood shows the tiller, so you look a little lower
     scene.focal = aspect < 1 ? 285 : 330
-    scene.level = 270
+    scene.level = 270 - (blood ? clamp(360 * hidden, 0, 66) : 0)   // the controls hide the bottom of a phone, so what's above them moves up
   }
 
   // Looking around from behind: the camera goes round the boat and over it, always with the boat in the middle. It stays above the
@@ -153,6 +152,8 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
     restart() { trail = []; yaw = null; close = 0 },
     draw({ boat: b, course, clock, dt, still = false, ghost = null, insetTop = 0, insetBottom = 0, insetLeft = 0 }) {
       scene.aboard = this.helm
+      sits += (clamp(-b.boom / 12, -1, 1) - sits) * Math.min(1, dt * 1.6)   // whoever steers changes sides when the boat tacks
+      const side = Math.abs(b.boom) > 2 ? -Math.sign(b.boom) : Math.sign(seat) || 1; seat = trail.length ? seat + clamp(side - seat, -dt * 1.5, dt * 1.5) : side
       const slot = berthOf(course), shore = slot ? course.marks : course.spot
       if (shoreOf !== shore) { shoreOf = shore; scene.land = course.spot ? landMesh(course.spot, course.green, slot) : null }
       const turned = turning(at = this.turn), red = turned.sky, sky = turned.night ? EMBER : course.sky ?? null; if (skyOf !== sky) light(sky)
@@ -180,11 +181,11 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
       scene.focal *= clamp(free / 0.62, 0.62, 1)
       if (this.whole && !this.helm) fromShore(b, h, insetTop, insetBottom)
       if (insetLeft) scene.camera.yaw -= Math.atan(270 * insetLeft / h / scene.focal)   // the menu stands on the left, so the boat goes right
-      if (this.helm) fromHelm(b, aspect, dt)
+      if (this.helm) fromHelm(b, aspect, (insetBottom - insetTop) / h)
       scene.turned = turned; scene.blood = red; scene.dim = turned.dim; scene.bled = red < 1 ? Math.min(1e6, turned.front) : 0; scene.shine = turned.night ? turned.moon : 1; scene.glint = shine * scene.shine
       scene.bodyColor = BLUE.map((v, i) => v + (RED[i] - v) * red)
       scene.heel = b.heel ?? 0
-      scene.rig = { ...rigOf(b, clock), moor: slot && moored(b, slot), torch: +turned.night }
+      scene.rig = { ...rigOf(b, clock), moor: slot && moored(b, slot), torch: +turned.night, sits: this.helm ? sits : seat }
       scene.marks = (course.quiet ? [] : course.marks).map((m, i) => ({ x: m.show?.[0] ?? m.x, z: m.show?.[1] ?? m.z, lit: i === b.next, off: m.show === false || Array.isArray(m.show) || unseen(course, b, i) })).filter((m, i) => i >= b.next && !m.off)
       scene.others = (b.others ?? []).map((o) => ({ ...o, side: norm(-o.h) >= 0 ? -1 : 1 }))
       if (ghost?.dare) scene.others.push({ x: ghost.x, z: ghost.z, h: ghost.h, kind: 'sloop', live: true, side: norm(-ghost.h) >= 0 ? -1 : 1 })
