@@ -6,6 +6,7 @@ import { objectFiles } from "./lib/object";
 import { store, storeOn, useStore } from "./lib/store";
 import { crewOf, namesIn } from "./lib/crews";
 import { raceRoom, useRoom, type Line, type Lines, type Room } from "./lib/race";
+import { part } from "./lib/part";
 import { mcp } from "./mcp";
 import { routes } from "./routes";
 import { tick } from "./timer";
@@ -33,7 +34,10 @@ const app = (env: Env) => env.APP.getByName("app", { locationHint: "wnam" });
 const SERVER = /^\/(api|oauth|mcp|\.well-known)(\/|$)/;
 
 export default {
-  async fetch(r: Request, env: Env) { return SERVER.test(new URL(r.url).pathname) ? app(env).fetch(r) : env.ASSETS.fetch(r); },
+  async fetch(r: Request, env: Env) {
+    const { pathname } = new URL(r.url); if (SERVER.test(pathname)) return app(env).fetch(r);
+    return pathname.endsWith(".mp4") && r.method === "GET" ? part(await env.ASSETS.fetch(r), r.headers.get("range")) : env.ASSETS.fetch(r);
+  },
   /** Every 15 minutes, by Cloudflare's own timer. No address leads here, and a preview has no timer. */
   async scheduled(_: unknown, env: Env) { await app(env).tick(); },
 };

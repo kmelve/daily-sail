@@ -6,12 +6,12 @@ import { fileURLToPath } from 'node:url'
 import { HEADERS } from './headers.mjs'
 const at = (p) => fileURLToPath(new URL(p, import.meta.url)), web = at('../web/'), bench = process.env.BENCH ? at('../bench/') : null, port = +(process.env.PORT ?? 3000)
 if (bench) HEADERS['content-security-policy'] = HEADERS['content-security-policy'].replace("frame-ancestors 'none'", "frame-ancestors 'self'")
-const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain', '.md': 'text/plain' }
+const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.mp4': 'video/mp4', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain', '.md': 'text/plain' }
 http.createServer(async (q, a) => {
   const path = decodeURIComponent(new URL(q.url, 'http://x').pathname)
   if (/^\/(api|oauth|mcp|\.well-known)(\/|$)/.test(path)) { a.writeHead(502); a.end('Only the files here. The whole app: pnpm local'); return }
   try {
-    const find = async (from) => { const file = normalize(join(from, path === '/' ? 'index.html' : path)); if (!file.startsWith(from)) throw 0; return readFile(file) }
+    const find = async (from) => { const file = normalize(join(from, path === '/' ? 'index.html' : /^\/(race|crew)$/.test(path) ? path + '.html' : path)); if (!file.startsWith(from)) throw 0; return readFile(file) }
     const data = await find(web).catch((e) => { if (bench) return find(bench); throw e })
     a.writeHead(200, { ...HEADERS, 'content-type': TYPE[extname(path) || '.html'] ?? 'application/octet-stream', 'cache-control': 'no-cache' }); a.end(data)
   } catch { a.writeHead(404); a.end('Not found') }

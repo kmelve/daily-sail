@@ -44,7 +44,7 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || u.origin !== location.origin || /^\/(api|oauth|mcp|\.well-known)(\/|$)/.test(u.pathname)) return
   e.respondWith((async () => {
     if (u.pathname.startsWith('/shore/')) return shore(u.pathname)
-    const cache = await caches.open(VERSION), path = u.pathname === '/index.html' ? '/' : u.pathname
+    const cache = await caches.open(VERSION), path = /^\/(index\.html|race|crew)$/.test(u.pathname) ? '/' : u.pathname   // one game, whichever kind of link opened it
     return await cache.match(path) ?? (path in LATER ? later(cache, path) : fetch(e.request))
   })())
 })
