@@ -25,7 +25,8 @@ Daily sail is a small daily sailing game, played for two minutes on a phone in t
 
 3. Before you build, write down each state the screen can be in (`states.md`), and what the change replaces (R11). Look in `references/gaps.md` for what's wrong there already. Mend it only if Knut said so.
 4. Check it as `references/checks.md` says: the tests, the walk, and your own eyes on every screen that changed, narrow and wide.
-5. In the pull request, name the rules you leaned on, and any you had to bend and why.
+5. If somebody would notice the change, add its entry at the top of `game/news.js` (R18). If it changes what “How this was built” says or credits, change that page too.
+6. In the pull request, name the rules you leaned on, and any you had to bend and why.
 
 A change that a visitor would notice waits for Knut's yes. If two of Knut's rules pull apart, say so and ask. Don't settle it quietly. Rules with an E are borrowed from Emil Kowalski (`THIRD-PARTY.md`): where one differs from Knut's, Knut's wins.
 

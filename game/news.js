@@ -1,0 +1,37 @@
+// What's new, for people who sail here. The newest stands first. A change that somebody would notice brings its own entry, in the same
+// pull request: what you can do now, in a sailor's words, never how it was built. `on` is the day it goes into the app, Pacific time.
+// Never change an id: a phone remembers the last one it has seen.
+export const NEWS = [
+  { id: 'best-kept', on: '2026-12-31', what: 'Your fastest lap and your pennants both stay', say: 'A faster lap no longer costs you points when it’s a messy one. The day keeps your best time and your most pennants, also when you sail on two phones.' },
+  { id: 'story', on: '2026-12-31', what: 'How this was built', say: 'Read who made the game, how a change gets in and what it stands on. It’s linked at the bottom of the page, beside this list.' },
+  { id: 'reef-words', on: '2026-12-31', what: 'Know when to reef', say: 'To reef is to make the mainsail smaller when the wind picks up. The reef line now tells you when there’s no need yet, when to let the sheet out first, and when to go.' },
+  { id: 'true-touch', on: '2026-12-31', what: 'Boats touch when they look like they touch', say: 'On the chart, a near miss now shows water between the hulls. Whoever should have kept clear still sails a full circle.' },
+  { id: 'quiet-radio', on: '2026-12-31', what: 'A radio that’s quiet until it matters', say: 'Small boats no longer call you. A ship calls once, if you keep heading for it. “On the radio” in the small games shows when you’d use one, and what to say.' },
+  { id: 'new-sea', on: '2026-12-31', what: 'A new 3D sea', say: 'Newer browsers now get a sea drawn in a new way. Others keep the one they had. You can switch in Settings, under 3D view.' },
+  { id: 'open-sea', on: '2026-12-31', what: 'The sea fills the first screen', say: '“Start sailing” takes you down to the ways to sail.' },
+  { id: 'past-days', on: '2026-12-31', what: 'Sail another day', say: 'Pick a date back to 1940 and sail in that day’s wind, or take one of your own sails again. You find it under Realistic.' },
+  { id: 'gauges', on: '2026-12-31', what: 'Instruments', say: 'Press your speed while you sail. You get the wind you feel, the true wind, your heading, your heel and the way to the next mark.' },
+  { id: 'nine-boats', on: '2026-12-31', what: 'Other boats you can tell apart', say: 'From a sailboat to a tanker, each kind has its own shape, its real size and its own lights at night.' },
+  { id: 'dare', on: '2026-12-30', what: 'Dare a friend', say: 'After the daily course you can send a link with your lap in it. Your friend sails the same course, with your boat alongside.' },
+  { id: 'crew-name', on: '2026-12-30', what: 'Start a crew with your first name', say: 'No email and no password. Your face, your finger or your screen lock brings you back in on another phone.' },
+  { id: 'live-race', on: '2026-12-30', what: 'Race someone in your crew, live', say: 'You start at the same moment, each on your own phone, and see each other on the water.' },
+  { id: 'look-round', on: '2026-12-29', what: 'Look around', say: 'Drag the water in the 3D view to turn your head.' },
+  { id: 'how-far', on: '2026-12-29', what: 'A short, medium or long way round', say: 'Choose how far you go in Realistic before you cast off.' },
+  { id: 'harbors', on: '2026-12-28', what: 'Real harbors, anywhere by the sea', say: 'Pick a town on the coast, sail in the wind it has right now, and tie up at a real dock.' },
+  { id: 'first', on: '2026-12-28', what: 'The first version', say: 'Lessons, a course that’s new each day, today’s wind, and a rope to practice knots with.' },
+]
+export const TIMES = 3   // how often the line on the page comes back for somebody who leaves it alone
+
+/** What to tell somebody who opens the app. was: what the phone kept from last time, or null. first: nobody has sailed on it yet.
+    Someone new has nothing to catch up on, so they get no line, and from then on only what comes after. */
+export function catchUp(was, first, news = NEWS) {
+  const top = news[0].id, all = { list: [], keep: { id: top } }
+  if (first) return all
+  // From before the phone kept count: the newest day is news, and the rest isn't.
+  const at = was ? news.findIndex((n) => n.id === was.id) : news.findIndex((n) => n.on !== news[0].on), list = news.slice(0, Math.max(0, at)), times = was?.top === top ? (was.times ?? 0) + 1 : 1
+  return !list.length || times > TIMES ? all : { list, keep: { id: news[at].id, top, times } }
+}
+/** One line: the newest by name, and how many more. */
+export const headline = (list) => `${list[0].what}${list.length > 1 ? `, and ${list.length - 1} more` : ''}`
+/** The entries by day, newest first. */
+export const byDay = (news = NEWS) => news.reduce((days, n) => { if (days.at(-1)?.on !== n.on) days.push({ on: n.on, list: [] }); days.at(-1).list.push(n); return days }, [])

@@ -149,6 +149,7 @@
 <svg class="coast" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true"><path class="shallow" d="M0 26C90 6 170 40 280 28S470 4 590 20s190 26 300 8 210-14 310 6v26H0Z"/><path class="shore" d="M0 42c110-18 190 12 300 2s180-26 300-10 200 20 310 4 200-10 290 6v16H0Z"/></svg>
 
 <main>
+  <p id="fresh" hidden><button id="freshGo" type="button" class="link"><b>New</b> <span id="freshSay"></span></button></p>
   <section id="small">
     <h2>Small games</h2>
     <div id="backBox" hidden><p id="backWord"></p><button id="backGo" type="button" class="main">One more time</button></div>
@@ -194,8 +195,54 @@
 </main>
 <footer>
   <p id="by">Made by Knut Melvær <span><a href="https://knut.fyi" target="_blank" rel="noopener">knut.fyi</a> <a href="https://www.linkedin.com/in/knutmelvaer" target="_blank" rel="noopener">LinkedIn</a> <a href="https://github.com/kmelve" target="_blank" rel="noopener">GitHub</a> <a href="https://x.com/kmelve" target="_blank" rel="noopener">X</a></span></p>
+  <p id="read"><a id="newsGo" href="#new">What’s new</a> <a id="builtGo" href="#built">How this was built</a></p>
   <p>Water by <a href="https://github.com/kylemcdonald/nalu.js">nalu.js</a>, © 2026 Kyle McDonald, <a href="https://github.com/kylemcdonald/nalu.js/blob/main/LICENSE">MIT License</a>, changed for this game.</p>
 </footer>
+<dialog id="news" data-frame="page" tabindex="-1" aria-labelledby="newsTitle">
+  <header><strong id="newsTitle">What’s new</strong><button id="newsClose" type="button"></button></header>
+  <div class="two"><div class="lead"><p>What has changed in Daily sail, the newest first.</p></div><div id="newsList" class="rest"></div></div>
+</dialog>
+<dialog id="built" data-frame="page" tabindex="-1" aria-labelledby="builtTitle">
+  <header><strong id="builtTitle">How this was built</strong><button id="builtClose" type="button"></button></header>
+  <div class="two">
+  <div class="lead">
+    <blockquote id="builtWhy"><p>“We’re going to take sailing lessons, and I wanted to put theory into more practice.”</p><cite>Knut</cite></blockquote>
+    <p>Daily sail is a small sailing game that runs in a browser. Knut built it with Claude, and the first version went up on December 28, 2026.</p>
+    <p>There’s no app store and no download. It opens from an address, and once it’s on your Home Screen it also works without a signal.</p>
+  </div>
+  <div class="rest">
+    <section><h3>Who does what</h3>
+      <p>Knut decides what the game should be, sails it and says what’s wrong with it. Claude writes the code. Each change first goes to an address of its own, where Knut can try it. If you’d notice it in the game, it waits for a yes from Knut.</p>
+      <p>What Knut says about a screen becomes a written rule when it holds for more than that one. Where a computer can check a rule, there’s a test for it. Claude reads the rules before the next change.</p></section>
+    <section><h3>One boat, three pictures</h3>
+      <p>A single model works out how the boat moves: the wind, the trim of the sails, the heel, the waves and the current. The chart and the two 3D views only draw it, so a lap takes as long in all of them.</p>
+      <p>The newer 3D view is written in a programming language called Blood and needs a browser with WebGPU. The other is built on nalu.js, an ocean for the web. Your browser gets the one it can run.</p>
+      <p>The rest is plain JavaScript. The sounds are made from noise and tones while you sail, so there are no recordings in it.</p></section>
+    <section><h3>Real wind, real shores</h3>
+      <p>Realistic starts from a forecast and a real shoreline. Off Richmond, California, your phone works out the tide by itself from NOAA’s numbers. The waves are an estimate from the wind, the depth and how far the wind has blown over open water.</p>
+      <p>Much is simplified, and it’s never for navigation. “What’s real about this water”, at the bottom of the page, says what’s measured, what’s estimated and what’s made up.</p></section>
+    <section><h3>How a change gets in</h3>
+      <p>A script opens every screen at 13 sizes, then again with larger letters. It answers every question wrong, then right, and fails if a word is cut off or a button is covered. Other tests start a crew on five simulated phones and check that every control changes the picture.</p>
+      <p>What a script can’t see is whether it looks good or feels right in your hand. That takes a person with a phone.</p></section>
+    <section><h3>What broke</h3>
+      <p>On December 28 the 3D view was gone from the app, and you could sail a lesson on an empty view. Now the game notices when nothing was drawn and shows the chart instead.</p>
+      <p>On December 30 the app moved to a new server, and the wind, the other places and the real boats all stopped. Every test was still green, because the tests ran on another engine than the server does. Now everything the app asks for from outside is tested on the server’s own.</p></section>
+    <section id="builtFrom"><h3>What it stands on</h3>
+      <ul>
+        <li><b>Water:</b> <a href="https://github.com/kylemcdonald/nalu.js" target="_blank" rel="noopener">nalu.js</a>, © 2026 Kyle McDonald, <a href="nalu/LICENSE.txt" target="_blank">MIT License</a>, changed for this game. The boat’s hull comes from it too.</li>
+        <li><b>The newer 3D view:</b> <a href="https://github.com/anomalyco/blood" target="_blank" rel="noopener">Blood</a>, © 2026 Anomaly, and <a href="https://github.com/stevepryde/sgl-blood" target="_blank" rel="noopener">SGL for Blood</a>, © 2026 Stephen Pryde. Both are under the <a href="blood/LICENSE.txt" target="_blank">MIT License</a>, with notices for the parts from musl and FDLIBM.</li>
+        <li><b>Wind:</b> the US <a href="https://www.weather.gov/" target="_blank" rel="noopener">National Weather Service</a> for Richmond. <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, for other places and past days.</li>
+        <li><b>Tide and current:</b> <a href="https://tidesandcurrents.noaa.gov/harcon.html?id=9414863" target="_blank" rel="noopener">NOAA’s tide constants</a> for Richmond, and Open-Meteo elsewhere.</li>
+        <li><b>Shores and docks:</b> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, under the Open Database License, the shores by way of <a href="https://github.com/simonepri/geo-maps" target="_blank" rel="noopener">geo-maps</a>. The small map of the Bay is simplified from <a href="https://www.soest.hawaii.edu/pwessel/gshhg/" target="_blank" rel="noopener">GSHHG</a> by Paul Wessel and Walter H. F. Smith, under the LGPL.</li>
+        <li><b>Place names:</b> <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</li>
+        <li><b>Real boats:</b> <a href="https://openwaters.io/ais/" target="_blank" rel="noopener">Open Waters AIS</a> and those it gathers from: its <a href="https://openwaters.io/ais/faq/license/" target="_blank" rel="noopener">volunteers</a>, under the Open Database License, <a href="https://www.aishub.net" target="_blank" rel="noopener">AISHub</a> contributors, the Norwegian Coastal Administration, under <a href="https://data.norge.no/nlod/en/2.0" target="_blank" rel="noopener">NLOD 2.0</a>, <a href="https://www.barentswatch.no/en/articles/api-terms-and-conditions/" target="_blank" rel="noopener">BarentsWatch</a>, and Fintraffic / <a href="https://www.digitraffic.fi/en/terms-of-service/" target="_blank" rel="noopener">digitraffic.fi</a>, CC BY 4.0. We round what they send and leave out the names.</li>
+        <li><b>Rules of the road:</b> the US Coast Guard’s <a href="https://navcen.uscg.gov/navigation-rules-amalgamated" target="_blank" rel="noopener">Navigation Rules</a>. “On the radio” lists its own sources.</li>
+        <li><b>Letters:</b> Barlow, © 2017 The Barlow Project Authors, and Oranienbaum, © 2012 Oleg Pospelov and Jovanny Lemonad, under the <a href="fonts/OFL.txt" target="_blank">SIL Open Font License</a>.</li>
+        <li><b>Rules for the screens:</b> some of them are adapted from <a href="https://github.com/emilkowalski/skills" target="_blank" rel="noopener">Emil Kowalski’s skills</a>, © 2026 Emil Kowalski, MIT License.</li>
+      </ul></section>
+  </div>
+  </div>
+</dialog>
 <dialog id="havens" data-frame="page" tabindex="-1" aria-labelledby="havensTitle">
   <header><strong id="havensTitle">Which harbor?</strong><button id="havenClose" type="button"></button></header>
   <div class="two">
