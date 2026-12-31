@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as K from "../game/contact.js";
 import * as L from "../game/live.js";
+import { createChart } from "../game/chart.js";
+import { FLEET, outline } from "../game/fleet.js";
 import * as S from "../game/sim.js";
 import * as T from "../game/traffic.js";
 
@@ -20,8 +22,8 @@ function meet(h: number, other: any, { risk = true, seconds = 30, turned = -9, s
 }
 test("the water between two hulls, also when one lies across the other", () => {
   const at = (x: number, z: number, h: number, kind = "sloop") => ({ kind, x, z, h }), d = (a: any, b: any) => K.between(a, b);
-  assert.ok(Math.abs(d(at(0, 0, 0), at(5, 0, 0)).d - 2.6) < 1e-9); assert.ok(Math.abs(d(at(0, 0, 0), at(0, 10, 0)).d - 2.2) < 1e-9, "bow to stern"); assert.ok(d(at(0, 0, 90), at(0, 1, 0)).d < 0);
-  assert.ok(d(at(20, 80, 0), at(0, 0, 0, "ship")).d > 0 && d(at(14, 80, 0), at(0, 0, 0, "ship")).d < 0, "a ship is long and narrow, not a circle"); assert.ok(d(at(0, 100, 90), at(0, 0, 0, "ship")).d > 7);
+  assert.ok(Math.abs(d(at(0, 0, 0), at(5, 0, 0)).d - 2.6) < 0.02); assert.ok(Math.abs(d(at(0, 0, 0), at(0, 10, 0)).d - 2.2) < 1e-9, "bow to stern"); assert.ok(d(at(0, 0, 90), at(0, 1, 0)).d < 0);
+  assert.ok(d(at(20, 80, 0), at(0, 0, 0, "ship")).d > 0 && d(at(14, 40, 0), at(0, 0, 0, "ship")).d < 0, "a ship is long and narrow, not a circle"); assert.ok(d(at(14, 80, 0), at(0, 0, 0, "ship")).d > 2, "and its bow is pointed"); assert.ok(d(at(0, 100, 90), at(0, 0, 0, "ship")).d > 7);
   for (let i = 0; i < 400; i++) { const r = S.seeded("h" + i), a = at(r() * 30, r() * 30, r() * 360), b = at(r() * 30, r() * 30, r() * 360), one = d(a, b), two = d(b, a); assert.ok(Math.abs(one.d - two.d) < 1e-6); assert.ok(Math.abs(Math.hypot(one.x, one.z) - 1) < 1e-6); }
 });
 test("a circle has to go all the way round, one way, and until then no mark counts", () => {
@@ -59,4 +61,40 @@ test("no news, a pause, the start or a circle under way: then there was no touch
   const b: any = { x: 0, z: 0, h: 50, t: 40, lastTurn: 0 }, o: any = { x: 1, z: 1, h: 40, age: 0.2 }; assert.ok(L.touches(b, o, 40));
   for (const [why, me, them, at] of [["faint", b, { ...o, faint: true }, 40], ["old", b, { ...o, age: 1.4 }, 40], ["paused", b, { ...o, waits: true }, 40], ["theirs", b, { ...o, owes: true }, 40], ["mine", { ...b, owes: {} }, o, 40], ["the start", b, o, 5], ["far", b, { ...o, x: 9 }, 40], ["home", { ...b, done: true }, o, 40]] as any) assert.ok(!L.touches(me, them, at), why);
   const r: any = L.createRival({ x: 0, z: 0, h: 0 }), p = L.pack({ x: 1, z: 1, h: 0, v: 3, turn: 0, next: 0, owes: {} }, 20, false, []); r.hear(p); const at = r.at(20.1, 1 / 60); assert.ok(at.owes && !at.waits); r.hear(L.pack({ x: 1, z: 1, h: 0, v: 3, turn: 0, next: 0 }, 21, true, [])); assert.ok(!r.at(21.1, 1 / 60).owes && r.waits);
+});
+
+/* What the chart really draws: a pen that remembers every closed shape in its place on the canvas, turns and sizes worked out. */
+function plotter() {
+  let m = [1, 0, 0, 1, 0, 0], path: number[][] = [], closed = false; const kept: number[][] = [], shapes: { at: number[][]; fill: string }[] = [], state: any = { fillStyle: "" };
+  const by = (a: number, b: number, c: number, d: number, e: number, f: number) => { const [p, q, r, s, t, u] = m; m = [p * a + r * b, q * a + s * b, p * c + r * d, q * c + s * d, p * e + r * f + t, q * e + s * f + u]; };
+  const point = (x: number, y: number) => path.push([m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]);
+  const known: any = {
+    save: () => kept.push(m), restore: () => { m = kept.pop()!; }, setTransform: (...a: number[]) => { m = a; }, translate: (x: number, y: number) => by(1, 0, 0, 1, x, y), scale: (x: number, y: number) => by(x, 0, 0, y, 0, 0),
+    rotate: (a: number) => by(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), 0, 0), beginPath: () => { path = []; closed = false; }, moveTo: point, lineTo: point, closePath: () => { closed = true; }, fill: () => { if (closed && path.length > 40) shapes.push({ at: path, fill: state.fillStyle }); },
+  };
+  return { shapes, pen: new Proxy(state, { get: (t, k) => known[k] ?? t[k] ?? (() => ({ addColorStop() {}, width: 30 })), set: (t, k, v) => ((t[k] = v), true) }) };
+}
+/** Do two shapes on the canvas lie over each other? Both are convex, so a line fits between them when they don't. */
+const apart = (p: number[][], q: number[][]) => { let most = -Infinity; for (const [a, b] of [[p, q], [q, p]]) for (let i = 0; i < a.length; i++) { const [x, y] = a[i], [u, v] = a[(i + 1) % a.length], l = Math.hypot(u - x, v - y); if (l < 1e-6) continue; const n = [(v - y) / l, -(u - x) / l], side = (w: number[]) => (w[0] - x) * n[0] + (w[1] - y) * n[1], own = Math.max(...a.map(side)) < 1e-3 ? 1 : -1; most = Math.max(most, Math.min(...b.map((w) => own * side(w)))); } return most; };
+test("on the chart two boats look like they touch when they do, and never before", () => {
+  Object.assign(globalThis, { devicePixelRatio: 1 }); const pal: any = new Proxy({ dark: false }, { get: (t: any, k) => t[k] ?? String(k) }); let near = 0, hit = 0, least = 99;
+  for (const live of [false, true]) for (const kind of live ? ["sloop"] : Object.keys(FLEET)) for (let i = 0; i < 90; i++) {
+    const r = S.seeded(kind + live + i), k = (FLEET as any)[kind], h = r() * 360, a = r() * 7, off = r() * (k.long / 2 + 40), b: any = { ...S.newBoat(water(r() * 360)), x: 5, z: 9 }, o: any = { kind, h, x: 5 + Math.sin(a) * off, z: 9 + Math.cos(a) * off, v: 3, ...(live && { live: true, name: "Bo" }) };
+    b.h = r() * 360; b.others = [o]; const { pen, shapes } = plotter(), [wide, tall] = r() < 0.5 ? [402, 730] : [1280, 800], chart = createChart({ getContext: () => pen, clientWidth: wide, clientHeight: tall } as any), far = ["short", "long"][Math.floor(r() * 2)];
+    const scene: any = { boat: b, course: { marks: [{ x: 0, z: 200 }], start: {}, spot: null, far }, trail: [], ghost: null, clock: 3, pal, dt: 9, still: true, insetTop: 180, insetBottom: 220 };
+    chart.draw(scene); shapes.length = 0; chart.draw(scene);
+    const mine = shapes.find((s) => s.fill === "hull")!, other = shapes.find((s) => s.fill !== "hull")!; assert.ok(mine && other, `${kind} isn't drawn`);
+    const real = K.between(b, o).d, seen = apart(mine.at, other.at), long = Math.max(...mine.at.map(([x, y]) => Math.max(...mine.at.map(([u, v]) => Math.hypot(x - u, y - v)))));
+    if (Math.abs(real) > 0.1) assert.equal(seen < 0, real < 0, `${kind} ${i}: ${real.toFixed(2)} m of water, and ${seen.toFixed(1)} points on the chart`);
+    if (real > 2) assert.ok(seen > 5, `${kind} ${i}: ${real.toFixed(1)} m apart looks like ${seen.toFixed(1)} points`);
+    assert.ok(long > 34, `${kind} ${i}: your boat is ${long.toFixed()} points long`); least = Math.min(least, long); if (real < 0) hit++; else if (real < 10) near++;
+  }
+  assert.ok(hit > 60 && near > 60, `${hit} touches and ${near} near ones tried`);
+});
+test("every outline bends one way, and is as long and wide as the boat", () => {
+  for (const kind of Object.keys(FLEET)) for (const fine of [8, 16]) { const p: number[][] = outline(kind, fine); for (let i = 0; i < p.length; i++) { const [a, b, c] = [p[i], p[(i + 1) % p.length], p[(i + 2) % p.length]]; assert.ok((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) > -1e-6, `${kind} dents at ${i}`); } assert.ok(Math.abs(Math.max(...p.map((q) => q[0])) - 1) < 0.02, `${kind} ${Math.max(...p.map((q) => q[0]))}`); assert.equal(p[0][1], 0); assert.ok(Math.abs(Math.max(...p.map((q) => q[1])) - 1) < 1e-9); }
+});
+test("far apart boats are as large as ever, and only the ones close to each other shrink", () => {
+  const at = (x: number, z: number, h = 0, kind = "sloop") => ({ x, z, h, kind }); assert.deepEqual(K.keeps([at(0, 0), at(200, 0), at(0, 200)], [86, 73, 73], 1.5), [1, 1, 1]);
+  const [me, close, far] = K.keeps([at(0, 0), at(12, 0), at(200, 0)], [86, 73, 73], 1.5); assert.ok(me < 1 && close < 1 && far === 1); let was = 1; for (let x = 80; x > 0; x -= 1) { const [k] = K.keeps([at(0, 0), at(x, 0)], [86, 73], 1.5); assert.ok(k <= was + 0.02, "coming closer never makes them larger"); was = k; } assert.equal(was, 0);
 });

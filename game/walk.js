@@ -281,6 +281,9 @@ export async function walk({ only = '', n = Infinity } = {}) {
       for (const kind of ['waiting', 'theirs', 'left', 'gone']) { t.home(kind, z); await at(`Live race, the end, ${kind}`, stage); await edge(`Live race, the end, ${kind}`, $('done')) }
       t.noRace(); t.call(['bo']); await at('Someone is at the start', stage); await edge('Someone is at the start', $('menu')); if (!visible($('calling'))) bad.add('Someone is at the start: nothing says so'); t.call(); t.crew({})
     }
+    // Another boat close beside you on the chart: nothing the picture does then may push the words about.
+    for (const kind of [...t.kinds, ...(window.dailySail?.race ? ['live'] : [])]) for (const cm of [400, 0]) { t.beside(kind, cm); await rest(60); await at(`Beside another boat, ${kind}, ${cm ? 'close' : 'touching'}`, $('hud')) }
+    t.state('menu'); if (window.dailySail?.race) t.noRace()
     // Alone, two and a full crew, with the longest names there can be.
     for (const n of [1, 2, 8]) {
       t.full(n); await at(`A crew of ${n}`)

@@ -14,7 +14,7 @@ import { KNOTS } from './knots.js'
 import * as T from './traffic.js'
 import { nameFor, reply, talk } from './radio.js'
 import { FLEET } from './fleet.js'
-import { CIRCLE, owe } from './contact.js'
+import { between, CIRCLE, owe } from './contact.js'
 import { stretch, lengthOf, milesOf, better } from './routes.js'
 import { cleanHarbor, openHarbor, makeHarbor, pilot, SAY, helpFor, takeHelp } from './harbor.js'
 import { createSound } from './sound.js'
@@ -1989,6 +1989,7 @@ if (walks) {
   const said = (f) => f ? [...String(f).matchAll(/'((?:[^'\\]|\\.){18,})'/g)].map((m) => m[1]) : [], first = today
   const daily = Array.from({ length: 7 }, (_, d) => d), set = (what) => { mode = what; hourAt = 0; call = null; setCourse(); demo(); renderMenu() }
   const go = (key) => { setState('menu'); if (key === 'real') set('real'); else if (key === 'again') { mode = 'real'; setCourse() } else if (key.startsWith('day')) { refreshDay(shift(first, +key.slice(3) || 0)); set('daily') } else { lessonKey = key; set('learn') } }
+  let pinned = 0
   window.tour = {
     lessons: LESSONS.map((l) => l.key), knots: TIES,
     /** Who's in the crew, by id, and the question that comes once: what to call you. */
@@ -2074,6 +2075,14 @@ if (walks) {
       around = real ? { key: `${w.lat},${w.lon}`, at: Date.now(), origin: course.spot.at, from: Object.keys(CREDIT), boats: Array.isArray(real) ? real : [{ kind: 'liner', word: 'Passenger ship', e: 900, n: 700, h: 90, v: 11 }, { kind: 'fishing', word: 'Fishing boat', e: -700, n: 500, h: 20, v: 6 }] } : { key: '', at: 0, boats: [], from: [], failed: true }
       putBoats(); const me = { kind: 'sloop', x: 0, z: 0, h: 45, v: 5 }, at = (o) => ({ kind: 'sloop', x: 60, z: 60, h: -45, v: 5, ...o }), long = 'Passenger ship behind you. '
       return [T.duty(me, at({})), T.duty({ ...me, h: -45 }, at({ h: 45, x: -60 })), T.duty(me, at({ kind: 'motor', h: -90 })), T.duty(me, at({ kind: 'ferry' })), T.duty(me, at({ kind: 'liner' })), T.duty(me, at({ kind: 'fishing' })), T.duty(me, at({ kind: 'tug' })), T.duty(me, at({ real: true })), T.duty({ ...me, v: 7 }, at({ kind: 'motor', x: 40, z: 40, h: 45, v: 3 })), T.duty(me, at({ x: 60, z: 10, h: 45 })), T.duty(me, at({ x: -60, z: -10, h: 45 }))].map(([, why]) => long + why).concat(T.TOUCH.tacked, T.TOUCH.theirs, T.TOUCH.soft, T.TOUCH.yours(T.duty(me, at({ real: true }))[1]), CIRCLE, 'You had to give way there. Turn early, and so much that they can see it.')
+    },
+    /** Two boats held close together on the chart, with so many centimeters of water between them, and none when they touch. kind: any of the fleet, or live for a race. */
+    kinds: Object.keys(FLEET),
+    beside(kind = 'sloop', water = 300, turn = 70, round = 60) {
+      clearInterval(pinned); const race = kind === 'live'; if (race) this.against('Bo'); else this.sail('real'); showChart(); const o = race ? live.boat : { kind, straight: true, v: 0 }, h = boat.h, { x, z } = boat; if (!race) { boat.traffic = { others: [o], met: new Map(), us: true }; boat.others = [o]; boat.risk = S.risks(today) }
+      const a = (h + round) * Math.PI / 180, at = (d) => ({ kind: race ? 'sloop' : kind, x: x + Math.sin(a) * d, z: z + Math.cos(a) * d, h: S.norm(h - turn) }); let low = 0, high = 400; for (let i = 0; i < 40; i++) { const d = (low + high) / 2; if (between({ x, z, h }, at(d)).d < water / 100) low = d; else high = d }
+      const hold = () => { const p = at(high); Object.assign(boat, { x, z, h, v: 0, turn: 0 }); if (race) live.rival.hear(L.pack({ ...p, v: 0, turn: 0, next: 0 }, live.t, false, [])); else Object.assign(o, p, { v: 0 }) }
+      hold(); pinned = setInterval(() => state === 'race' ? hold() : clearInterval(pinned), 8)
     },
     /** A call on the radio from every kind of boat, before you answer (-1) and after. */
     airs: Object.keys(FLEET).flatMap((kind) => ['you', 'them'].flatMap((who) => [-1, 0, 1].map((answer) => ({ kind, who, answer })))),
