@@ -1,0 +1,43 @@
+# On the water: looking around, two sheets, mistakes, keys and sound
+
+## Looking around
+
+- In 3D you drag the open water or the sky, with a finger or the mouse, and the view turns. Let go, and after 0.8 seconds it swings back ahead by itself. With reduced motion it's simply ahead again, with no sweep. The rules are in `game/gaze.js`.
+- In the cockpit you turn your head: 170 degrees to either side, so over the shoulder too, 38 up the mast and 34 down. From behind, the view goes all the way round the boat, from just above the water to nearly overhead. It never dips under the docks, and it moves in closer when there's land where it would stand.
+- Steering stays the boat's. The tiller, the sheet and the water within 52 px of them never turn the view, and a second finger can steer while the first one looks. On the chart all the water still steers and trims.
+- Q and E look to port and starboard for as long as you hold them, because you need that while you sail. There are no other keys for it.
+- The gesture is explained once, in a quiet moment. Brack has a kind word when you look round before "Ready about".
+- The look check in the walk does it with two fingers. Before the camera, the land or the docks change, look to the side and astern in the three harbors as well: `VIEWS=chase@90,chase@180,helm@-90,helm@160`.
+- Docks in a marina float half a meter above the water, and only a pier on its own stands on legs (`afloat` in `harbor.js`), so from the cockpit you look down on the dock you're tied to.
+
+## Two sheets
+
+The first lessons have one sheet, and the jib follows the mainsail. “Trim two sails” gives the jib a sheet of its own, and “Trim both sails” in Settings does the same for Daily course and Realistic. It's off until someone picks it. There's still one rope on the screen: the switch above it says which sail it moves, and a thin line shows where the other one stands. Two sails that are both right are as fast as one sheet, so times compare. A lap with both sails is marked in the log.
+
+## Mistakes have consequences
+
+- A lesson talks only about what's on the screen. Where the crew has the sail, they haul in for a jibe, and no message or pelican blames you for it.
+- Only in Daily course and Realistic, and only while "Mistakes have consequences" is on. Lessons stay gentle. `risks()`, `unready()` and `trouble()` in `sim.js` hold all of it.
+- Always a sign first, in words, sound and color. Turning without a call lights up "Ready about?" while there's still time. The first missed call is a warning. Heel puts the rail in the water, with foam and noise, at least 3 seconds before the rudder lets go.
+- Always a way back. Someone in the water becomes the recovery from the lesson, and after two and a half minutes another boat picks them up. A keelboat always comes up again.
+- The date throws the dice, so both sailors face the same luck on the same day.
+- Serious, never graphic. The person floats and waves. Nobody is shown hurt.
+- What's true: tacks and jibes play a part in 30% of keelboat injuries ([a survey of 1,860 sailors](https://journals.sagepub.com/doi/full/10.1016/j.wem.2010.06.006)), and too much heel makes the rudder lose its grip, so the boat turns into the wind ([Practical Boat Owner](https://www.pbo.co.uk/seamanship/broaching-on-a-boat-and-how-to-prevent-it-87340)). How often it happens here is made up, and the page says so.
+
+## Keys, in detail
+
+- W and S are the main, I and K are the jib, whichever sail the rope on the screen shows. Keys that are held work together, so you can steer and trim both.
+- Only letters, digits, Space, Enter, Esc, the arrows and `?`. Signs like `/` and `;` sit elsewhere on a Norwegian keyboard. Letters go by what the key says.
+- Never a key together with Command, Control or Option: those belong to the browser and VoiceOver. No key works while someone types in a field. "Letters and numbers work as shortcuts" in the list turns them off, for people who dictate.
+- A key's label is small and quiet, only while you sail, only on a computer, and gone after four uses.
+- The walk presses every sailing key with one sheet and with two, alone and together. `test/keys.test.ts` tries both keyboards and that no two clash.
+
+## Sound
+
+- `game/sound.js` makes every sound from noise and tones, so there are no files, no licences and nothing to load.
+- The sound teaches. Wind follows the wind over the deck, water follows the boat's speed, and the sail flutters at the front edge, flogs when it's far out, and goes quiet when it's trimmed. The winch clicks while you haul in.
+- Sound never tells anything alone. What it signals also stands on the screen.
+- It starts after a tap, plays only while you sail or answer, and sleeps under Pause, in the background and ashore. One switch, in Settings, is remembered.
+- It asks iOS for the `ambient` kind: Silent Mode mutes it, and the person's own music plays on. A web page can't see that switch, so the page says so in words. [What WebKit says](https://bugs.webkit.org/show_bug.cgi?id=237322).
+- Play in Silent Mode is a switch of its own, off until they turn it on, and only where the phone has `navigator.audioSession`. It asks for the `playback` kind, which stops their music, so the game asks for it only when a sound is due and goes back to `ambient` when it sleeps.
+- After a change, run `tools/sound-check.mjs`. It plays every sound into numbers: a trimmed boat shows no beats, a fluttering edge shows about ten a second, and nothing goes over 0 dB. It can't say whether it sounds good. That takes ears.

@@ -1,0 +1,60 @@
+# Crew, race, points, the pelican and the reminder
+
+## You and your crew
+
+- One button on the first screen, over the water at the top right: “Join a crew”, “You’re invited”, or your name. Nothing else on the page leads there.
+- A profile is a first name. It stays on the phone until you join a crew. No email, no password.
+- An invite is a link or a square to scan. It says whose it is before anyone joins, and a code for another phone asks “Is this you?” first. Looking uses nothing up.
+- The name and the join button stand on one screen. Right after, once, the app offers to save your place with a passkey.
+- On an iPhone in Safari, the Home Screen comes first and the invite goes along (`app/manifest.mjs`). The letters are shown too, in case it doesn’t.
+- One job, one button: invite someone, add a phone of yours, connect Claude. A code for one is never explained as a code for another.
+- The square is made on the phone (`app/qr.js`), dark on white, also at night.
+
+## The live race
+
+Two people in one crew sail today's course at the same moment, each on their own phone. `game/live.js` has the rules, `app/wire.js` the line between a phone and the room, and `server/lib/race.ts` the room.
+
+- It's the fourth way to sail on the first screen, and always there. Without a crew, or alone in one, it says what's missing and the main button leads there. When someone from your crew is at the start, a button on the first screen says who.
+- One line says where things stand, and one button does the next thing: “I’m ready”, “Sail on”, “Race again”. Ten seconds after both are ready, both start.
+- Each phone sails its own boat, so a bad signal never slows you, stops you or costs you time. It only makes the other boat faint, and a line says so in words.
+- The boats pass through each other. The other one is blue, with a name, on the chart, the bay map and the water. Color never says it alone. On the chart boats are drawn far larger than they are, so when the two are close the other one is drawn beside yours, on its own side, and never under it.
+- The clock runs on when you pause, take a call or close the app. The pause screen says so. Come back within half an hour and your boat is where you left her.
+- The two starts lie ten meters apart, as far from the first mark, and you swap sides each time. Mishaps count only when both have them on.
+- The end compares times in one sentence, and Brack grumbles about the wind and the fish, never about who was faster. A race counts in the log like a daily course, for both.
+- Nothing calls you to a race. “Ask them to come” opens the phone's own share sheet with words you can change.
+
+## Points
+
+- Points say what you did today. They never judge: no lives, no guilt, no nagging, nothing to buy, and nothing is locked.
+- They're counted from the log, in `game/points.js`, by the app and by what Claude reads. Nothing is stored beside the log, so old laps count, both phones agree, and one thing can't count twice.
+- One missed day in any seven keeps the days in a row. Travel days count too: a small game or something off the screen is enough.
+- Each picks a goal for the day. It can change at any time, on any phone.
+- The finish counts the points up. With reduced motion they just stand there, and the sound follows the sound switch.
+- Someone in the water is never a joke, and neither is anything else about safety.
+
+## Badges and the week
+
+- A badge is for something you can do on a real boat. It never comes from luck, from days in a row or from beating somebody, and once you have it, it stays. `game/ranks.js` counts them from the log, for the app and for Claude.
+- Each badge flies the real signal flag of its first letter (`flags.js`). One you don't have is shown gray with the way to earn it, never as a lock.
+- The jokes are about wind, gear and sailors in general. Getting someone out of the water has no joke in it.
+- The week's goal is shared by whoever is in the log: five days at the goal each picked. Alone it's your own.
+- Points, days in a row and badges are all the scoring there is. The log still keeps how well a lap went as `pennants`, 1 to 3, because old laps have it and the points come from it. The page never says the word.
+- Names and the number of people come from the log.
+
+## The pelican
+
+- What it says has to be true of this sail and of how it ended. Each subject in `about()` rests on something the sail measured, and in a harbor the landing gets the last word. A line that names a cause (a gust, a call, a flutter) needs a fact for that cause.
+- It's ours: drawn in `pelican.js` in the app's own line and colors, and not a likeness of any known pelican. Its name stands in one place.
+- It speaks once after a sail, about what really happened, and once more if you tap it. Never in the middle of sailing, never in a reminder.
+- It grumbles about the wind, the fish and the gear. Never about who sailed, days that were missed, or how two people compare.
+- After someone was in the water, a boom that came over by itself or a boat that rounded up, it drops the jokes and says what helps.
+- Praise is rare, so it means something. A line waits as long as there's something else to say about the sail.
+- A switch in Settings keeps it quiet. With reduced motion it sits still.
+
+## The daily reminder
+
+- Off until someone turns it on, on that phone, at an hour they pick. Turning it off takes one tap, right beside.
+- It says what today's course is. No places, no streaks, no scores, no names, no guilt: it stands on a lock screen.
+- One a day at most, and none on a day with something logged.
+- A tap opens today's course. It never reloads a game that's under way.
+- iOS sends only to the app on the Home Screen, and shows its question only straight after a tap. The page says so before it asks. Whether it really arrives, only a phone can tell: that's what Send a test is for.
