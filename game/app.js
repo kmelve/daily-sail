@@ -1948,7 +1948,7 @@ if (walks) {
       sails4 = names && names.map((name, i) => ({ id: i + 1, seed: '2026-07-14', far: 'medium', ms: 372e3, two: i % 2 === 0, step: 0.5, track: Array.from({ length: 900 }, (_, k) => k), source: 'NWS', level: null, current: null, hour: { t: Date.UTC(2026, 6, 14, 21) + i * 864e5, kn: 12, gust: 17, from: 247.5 }, place: name ? { name, lat: 0, lon: 0, country: 'ES', zone: 'Atlantic/Canary' } : null }))
       return names ? openDays() : null
     },
-    again: () => pickSail(sails().at(-1)), days: openDays, rightNow: () => $('whenNow').click(),
+    resail: () => pickSail(sails().at(-1)), days: openDays, rightNow: () => $('whenNow').click(),
     points(all = ['ana', 'bo']) { const put = (kind, name, more) => log.set(`${today}-${kind}-${name}`, { date: today, kind, who: name, ...more }); for (const p of all) { put('lap', p, { pennants: 3, ms: 9e4 }); put('real', p, { pennants: 2, ms: 9e4 }); for (const g of GAMES) log.set(`${today}-game-${g.key}-${p}`, { date: today, kind: 'game', who: p, game: g.key, score: 1, of: 1 }) } for (let i = 1; i < 130; i++) log.set(`${shift(today, -i)}-lap-ana`, { date: shift(today, -i), kind: 'lap', who: 'ana', pennants: 3, ms: 9e4 }); log.set(`${shift(today, -7)}-lap-bo`, { date: shift(today, -7), kind: 'lap', who: 'bo', pennants: 3, ms: 9e4 }); put('feat', 'ana', { did: ['called', 'trim', 'jibe', 'rescue', 'night'] }); renderLog() },
     /** The finish with new badges on it, a few at a time. */
     win(from, to) { $('earned').hidden = false; showWon(Rk.BADGES.slice(from, to)) }, badges: Rk.BADGES.length,
