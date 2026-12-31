@@ -51,7 +51,7 @@ Two people in one crew sail today's course at the same moment, each on their own
 - Each badge flies the real signal flag of its first letter (`flags.js`). One you don't have is shown gray with the way to earn it, never as a lock.
 - The jokes are about wind, gear and sailors in general. Getting someone out of the water has no joke in it.
 - The week's goal is shared by whoever is in the log: five days at the goal each picked. Alone it's your own.
-- Points, days in a row and badges are all the scoring there is. The log still keeps how well a lap went as `pennants`, 1 to 3, because old laps have it and the points come from it. The page never says the word.
+- Points, days in a row and badges are all the scoring there is. While you sail there's one number more: at each mark, the gap to the time to beat, for three seconds. It gives no points and isn't kept. The log still keeps how well a lap went as `pennants`, 1 to 3, because old laps have it and the points come from it. The page never says the word.
 - Names and the number of people come from the log.
 
 ## The pelican
