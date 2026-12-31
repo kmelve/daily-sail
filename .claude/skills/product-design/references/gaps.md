@@ -6,6 +6,7 @@ Found by going through every screen on December 30, 2026, the most noticeable fi
 | --- | --- | --- |
 | `no-press` | A button gives no sign when a finger lands on it. In the game the browser's own flash is off, and nothing took its place. | E2 |
 | `one-knot` | “1 knots” and “1 miles”. | E15 |
+| two-word names | “Mary Ann” is refused with “One word, up to 16 letters.” (`oneWord` in `app/port.js`, and the server). | E13 |
 | `held-text` | A long press on a button on the crew, places, points and settings screens can select its words. Only the water, the small games and the list of lessons are safe. | R15 |
 | `double-tap` | Two quick taps on a choice such as “Daily course”, on a link or on something that folds open can zoom the page. | E5 |
 | `turned-letters` | On an iPhone on its side some letters may grow by themselves. Not seen yet: it takes a phone. | E11 |
