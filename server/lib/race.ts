@@ -4,6 +4,7 @@
 import type { Me } from "./crews";
 import { FIRST, isWho } from "./crews";
 import type { Store } from "./store";
+import { AGAIN, NEAR, ruling } from "../../game/live.js";
 
 /** One end of a live line, as Cloudflare hands it over. What's attached to it stays while the server sleeps. */
 export interface Line { send(text: string): void; close(code?: number, why?: string): void; serializeAttachment(v: unknown): void; deserializeAttachment(): unknown }
@@ -26,6 +27,7 @@ export const over = (r: Race, now = Date.now()) => now > r.start + LASTS || r.wh
 export const raceOn = (env: NodeJS.ProcessEnv = process.env) => env.RACE !== "off";
 
 export function raceRoom(lines: Lines, store: () => Store, names: (crew: string) => Promise<Record<string, string>>) {
+  const touched = new Map<string, { id: string; who: string; at: number; p: number[]; heard: number; ruled: number }>();
   const races = new Map<string, Race | null>(), counts = new WeakMap<Line, { n: number; until: number }>(), today = new Map<string, number>(); let day = "", others = 0;
   const seatOf = (l: Line) => l.deserializeAttachment() as Seat | null;
   const tell = (l: Line, what: unknown) => { try { l.send(typeof what === "string" ? what : JSON.stringify(what)); } catch { /* it's gone already */ } };
@@ -82,6 +84,14 @@ export function raceRoom(lines: Lines, store: () => Store, names: (crew: string)
       if (m?.t === "at") {   // numbers only, and only to the other one in the race
         const race = await raceOf(me.crew); if (!race || race.id !== m.id || !race.who.includes(me.who) || !Array.isArray(m.p) || m.p.length > 16 || !m.p.every(num)) return;
         const on = JSON.stringify({ t: "at", id: race.id, who: me.who, p: m.p }); for (const o of here(me.crew, l)) if (race.who.includes(seatOf(o)!.who)) tell(o, on);
+        return;
+      }
+      if (m?.t === "touch") {   // the two boats touched, says this phone. Only when the other one says so too does it count, and then the room says who sails a circle
+        const race = await raceOf(me.crew), now = Date.now(); if (!race?.risk || race.id !== m.id || !race.who.includes(me.who) || race.out.length || Object.keys(race.end).length || !num(m.at) || Math.abs(now - race.start - m.at) > 5000 || !Array.isArray(m.p) || m.p.length !== 6 || !m.p.every(num)) return;
+        const other = touched.get(me.crew), known = other?.id === race.id ? other : null; if (known && known.ruled > now - AGAIN) return;
+        if (!known || known.who === me.who || known.ruled || Math.abs(known.at - m.at) > NEAR || now - known.heard > 3000) return void touched.set(me.crew, { id: race.id, who: me.who, at: m.at, p: m.p, heard: now, ruled: 0 });
+        known.ruled = now; const owes = ruling(known.p, m.p) ? me.who : known.who;
+        for (const l of here(me.crew)) if (race.who.includes(seatOf(l)!.who)) tell(l, { t: "touch", id: race.id, at: Math.round((known.at + m.at) / 2), owes });
         return;
       }
       if (m?.t === "ready") {

@@ -58,10 +58,10 @@ export function drawWater(svg, { width, height: tall, room, course, keep = [] })
   svg.replaceChildren(...out)
 }
 
-/* The tide from three hours ago to the last hour with wind. */
+/* The tide from three hours ago to the last hour with wind. whole: a day that has been, from its first hour to its last, with no “now” in it. */
 // level, next and unit: the water somewhere else. With no tide to show, level is the wind.
-export function tideDay({ now, hours, at, width, time, level: height = tide, next: nextTide = nextHere, unit = 'ft' }) {
-  const tall = 112, top = 30, foot = tall - 22, from = now - 3 * HOUR, to = Math.max(hours.at(-1).t, now + 9 * HOUR) + HOUR / 2
+export function tideDay({ now, hours, at, width, time, level: height = tide, next: nextTide = nextHere, unit = 'ft', whole = false }) {
+  const tall = 112, top = 30, foot = tall - 22, from = now - (whole ? HOUR / 2 : 3 * HOUR), to = (whole ? hours.at(-1).t : Math.max(hours.at(-1).t, now + 9 * HOUR)) + HOUR / 2
   const x = (t) => (t - from) / (to - from) * width
   const line = []; for (let t = from; t <= to; t += 600e3) line.push([t, height(t)])
   const lo = Math.min(...line.map((p) => p[1])), hi = Math.max(...line.map((p) => p[1])), y = (h) => foot - 6 - (h - lo) / (hi - lo || 1) * (foot - 6 - top)
@@ -86,11 +86,11 @@ export function tideDay({ now, hours, at, width, time, level: height = tide, nex
     let at = Math.max(half, Math.min(width - half, x(next.t)))
     if (Math.abs(at - near) < clear) at = near + clear + half < width && x(next.t) >= near || near - clear < half ? near + clear : near - clear
     // Never on the other side of now: a high that has been would read as one to come.
-    const passed = (at < near) !== (x(next.t) < near)
+    const passed = !whole && (at < near) !== (x(next.t) < near)
     if (next.t > from + HOUR / 2 && !passed) out.push(make('text', { class: 'turn', x: at.toFixed(1), y: under(at, half, next.kind).toFixed(1) }, word))
     t = next.t + HOUR
   }
-  const word = at ? time(pick.t) : 'Now', half = word.length * 4 + 9, mid = Math.max(half, Math.min(width - half, px)), h = height(at ? pick.t : now)
+  const word = at || whole ? time(pick.t) : 'Now', half = word.length * 4 + 9, mid = Math.max(half, Math.min(width - half, px)), h = height(at ? pick.t : now)
   out.push(make('path', { class: 'mark', d: `M${px.toFixed(1)} 20V${foot}` }), make('circle', { class: 'dot', cx: px.toFixed(1), cy: y(h).toFixed(1), r: 6 }),
     make('rect', { class: 'pill', x: (mid - half).toFixed(1), y: 0, width: 2 * half, height: 21, rx: 10.5 }), make('text', { class: 'when', x: mid.toFixed(1), y: 15 }, word))
   // Which hour lies nearest to a finger.

@@ -2,7 +2,8 @@
 
 From https://github.com/kylemcdonald/nalu.js, MIT, Copyright (c) 2026 Kyle McDonald. See LICENSE.txt.
 
-- `sails.js` is new: sails, boom and buoys that move with the game, and the other boats, the ship and the swimmer in the lessons.
+- `sails.js` is new: sails, boom and buoys that move with the game, and the other sailboats and the swimmer in the lessons.
+- `fleet.js` is new: the motorboat, fishing boat, tug, ferry, small and big cargo ship, tanker and passenger ship, drawn for this game.
 - `land.js` is new: rough shores and hills around Richmond.
 - `scenes.js`: a scene can carry `voyageAt(seconds)`, the path of a boat that someone steers.
 - `ocean.js`: draws those sails, buoys, shores and other boats, and takes a `wakeSize` option for smaller devices. `pose()` tells how the hull rides, for a camera on board.

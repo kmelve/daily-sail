@@ -106,9 +106,9 @@ export async function honest(where, root) {
   const box = own ? root : page, end = () => own ? root.scrollHeight - root.clientHeight : Math.max(0, root.getBoundingClientRect().bottom + scrollY - innerHeight)   // asked again each time, since a line can still come in
   for (const k of [0, 0.5, 1]) {
     box.scrollTo({ top: end() * k, behavior: 'instant' }); await rest(70)
-    // The sign follows a frame later. On a busy computer that can take a moment, so a second look decides.
+    // The sign follows a frame later. On a busy computer that can take a moment, so it gets a few looks, and the last one decides.
     let found = []
-    for (const more of [0, 250]) {
+    for (const more of [0, 250, 600, 1200]) {
       if (more) await rest(more)
       found = []; const q = root.getBoundingClientRect(), edge = Math.min(innerHeight, q.bottom, go ? go.getBoundingClientRect().top : Infinity), left = lowest(root, go) - edge
       const cue = [...root.querySelectorAll('.cue')].find(visible), c = cue?.firstElementChild.getBoundingClientRect(), hit = c && document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2)
@@ -154,7 +154,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     t.points(); $('tally').click(); await at('Points', $('points')); await edge('Points', $('points')); for (const g of $('points').querySelectorAll('input')) { g.click(); await at('Points, another goal', $('points')) } $('points').close(); await at('Start, with points', stage); t.who('me'); $('tally').click(); await at('Points for someone alone', $('points')); $('points').close(); t.who('ana')
     t.show('learn'); $('openBook').click(); await at('Lesson book', $('book')); await edge('Lesson book', $('book')); $('book').close()
     t.missed(); await at('Something missed comes back'); $('openBook').click(); await at('Lesson book, with some to sail again', $('book')); $('book').close()
-    $('backGo').click(); for (let i = 0; i < 20 && $('play').open; i++) { await at(`One more time, ${i + 1}`, $('play')); if (t.answer(null, i % 3 === 1)) await at(`One more time, ${i + 1}, answered`, $('play')); $('playKeys').querySelector('.main')?.click() } if ($('play').open) { bad.add('One more time never ends'); $('play').close() }
+    $('backGo').click(); for (let i = 0; i < 40 && $('play').open; i++) { await at(`One more time, ${i + 1}`, $('play')); if (t.answer(null, i % 3 === 1)) await at(`One more time, ${i + 1}, answered`, $('play')); $('playKeys').querySelector('.main')?.click() } if ($('play').open) { bad.add('One more time never ends'); $('play').close() }
   }
   // The keys for sailing, really pressed, as typed in America and in Norway, with one sheet and with two.
   if (wants('keys')) {
@@ -176,12 +176,38 @@ export async function walk({ only = '', n = Infinity } = {}) {
       await press('p'); document.activeElement?.blur(); await press('Enter'); must('Enter to sail on', t.now() === 'race'); await press('r', { metaKey: true }); must('leaving Command and R alone', !t.hold(0).reef)
     }
     if ($('opt-two').checked !== two) $('opt-two').click()
+    // The lines on their cleats, with a finger: a small pull springs back, a long one stays, and a tap turns it over again.
+    t.sail('hove'); await rest(300)
+    const pull = async (el, far) => { const r = el.getBoundingClientRect(), to = (type, y) => el.dispatchEvent(new PointerEvent(type, { pointerId: 9, pointerType: 'touch', bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + 20 + y })); to('pointerdown', 0); if (far) { to('pointermove', far / 2); to('pointermove', far) } to('pointerup', far); await rest(400) }, fast = () => $('act').getAttribute('aria-pressed') === 'true'
+    await pull($('act'), 9); must('a small pull that springs back', !fast()); await pull($('act'), 70); must('a long pull on the line', fast()); await at('On the water with the jib made fast', $('hud')); await pull($('act'), 0); must('a tap that lets it go', !fast())
+    await pull($('call'), 0); must('a tap on “Ready about?”', t.hold(0).called)
     for (const [land, more] of [['an American', { code: 'Slash' }], ['a Norwegian', { code: 'Minus' }]]) { t.sail('real'); await press('?', { shiftKey: true, ...more }); must(`? on ${land} keyboard`, t.now() === 'paused' && open() === 'keys'); await at('The list of keys', $('keys')); await edge('The list of keys', $('keys')); $('keys').close() }
     t.show('learn'); document.activeElement?.blur(); for (const k of ['l', 'd', 'b', '1', 'q', 'x']) await press(k); must('leaving the other letters alone', t.now() === 'menu' && !open() && $('mode-learn').checked)
     t.sail('real'); t.state('paused'); $('opt-letters').click(); await press('p'); must('turning the letters off', t.now() === 'paused'); $('opt-letters').click(); await press('p'); must('and on again', t.now() === 'race'); t.state('menu')
     t.open('quiz'); await press('2'); must('2 for the second answer', $('playKeys').querySelector('.main')); $('play').close()
     t.open('parts'); await press('ArrowDown'); must('an arrow for the first part', $('playArt').querySelector('.aim') || $('playKeys').querySelector('.choices')); $('play').close()
     t.tie(t.knots[0], false); const first = $('playCount').textContent; for (let i = 0; i < 90 && $('playCount').textContent === first; i++) await press('ArrowRight'); must('the right arrow along the rope', $('playCount').textContent !== first); $('play').close()
+  }
+  // The instruments: a press on your speed opens and closes them, five quick ones never turn the sea, and the first lessons have none.
+  if (wants('gauges')) {
+    const must = (what, ok) => { places++; if (!ok) bad.add(`Instruments: ${what}`) }, tap = (el) => el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' })), red = () => 'blood' in stage.dataset
+    t.sail('daily'); t.gauges(false); must('they show before you ask', !visible($('gauges')))
+    $('gauge').click(); must('a press on the speed doesn’t open them', visible($('gauges')) && $('gauge').getAttribute('aria-expanded') === 'true'); t.gauges(true); await at('Instruments, open', stage)
+    must('a number is missing', [...$('readings').querySelectorAll('b')].length === 6 && [...$('readings').querySelectorAll('b')].every((b) => b.textContent.trim() && !/NaN|undefined/.test(b.textContent)))
+    const was = red(); for (let i = 0; i < 5; i++) tap($('speed')); must('quick presses on the speed turned the sea', red() === was)
+    // A finger's taps, as fast as a thumb goes, where the page really puts them.
+    const finger = (el) => { el?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })); el?.click() }, shown = () => visible($('gauges'))
+    const f = $('facts').getBoundingClientRect(), g = $('gauge').getBoundingClientRect(), y = (f.top + f.bottom) / 2, spot = (x, dy = 0) => document.elementFromPoint(x, y + dy), open0 = shown()
+    for (const [name, a, b] of [['the clock', f.left, g.left], ['the speed', g.left, g.right]]) must(`${name} is ${Math.round(b - a)} by ${Math.round(f.height)}, too small for a thumb`, b - a >= 44 && f.height >= 44)
+    must('the clock’s side isn’t all the clock’s', [6, 0.25, 0.5, 0.75, 0.97].every((k) => [-18, 0, 18].every((dy) => { const el = spot(k === 6 ? f.left + 6 : f.left + (g.left - f.left) * k, dy); return $('facts').contains(el) && !$('gauge').contains(el) })))
+    must('the speed’s side isn’t all the speed’s', [0.05, 0.5, 0.95].every((k) => [-18, 0, 18].every((dy) => $('gauge').contains(spot(g.left + g.width * k, dy)))))
+    for (let i = 0; i < 4; i++) { finger(spot(f.left + (g.left - f.left) * (0.2 + 0.2 * i), i % 2 ? 14 : -14)); await rest(110); must('a quick tap on the clock moved the instruments', shown() === open0) }
+    finger($('speed')); must('a thumb that slips from the clock moved the instruments', shown() === open0); must('a slip onto the speed counted for blood mode', red() === was); await rest(1100)
+    finger($('speed')); must('the speed doesn’t close them for a finger', shown() !== open0); await rest(60); finger($('speed')); must('the speed doesn’t open them again', shown() === open0)
+    for (let i = 0; i < 5; i++) finger($('clock')); must('five on the clock moved the instruments', shown() === open0); for (let i = 0; i < 80 && red() === was; i++) await rest(100); must('five on the clock no longer turn it', red() !== was); await document.fonts.load('80px Oranienbaum'); await at('Instruments, blood mode', stage)   // with its own letters, since a stand-in is taller
+   ; t.blood(false)
+    t.sail('steer'); must('the first lessons have them', !visible($('gauges'))); $('gauge').click(); must('the first lessons can open them', !visible($('gauges')))
+    t.sail('daily'); must('they don’t stay as you left them', visible($('gauges'))); $('gauge').click(); must('a second press doesn’t close them', !visible($('gauges'))); t.state('menu')
   }
   // Looking round with one finger while another one steers. Only in 3D, and close to the tiller the water still steers.
   if (wants('look')) {
@@ -213,6 +239,18 @@ export async function walk({ only = '', n = Infinity } = {}) {
       t.where(); await at('Where to sail', $('where')); await edge('Where to sail', $('where')); $('where').close(); t.been(); t.where(); await at('Where to sail, been before', $('where')); await edge('Where to sail, been before', $('where')); $('where').close(); t.been(null)
       t.where([['Santa Cruz de la Sierra del Mar', 'Comunidad Autónoma de Canarias, Spain'], ['Bergen', 'Vestland, Norway'], ['A', '']].map(([name, where]) => ({ name, where, lat: 0, lon: 0 })))
       $('whereSay').textContent = 'There’s no sea with room to sail near Santa Cruz de la Sierra del Mar. Try a town by the coast.'; await at('Where to sail, places found', $('where')); $('whereSay').textContent = ''; $('where').close(); t.home()
+      // Another day: from before the tide data starts, with a tide, and one of your own sails again.
+      for (const [day, tide] of [['1953-01-31', false], ['2024-09-26', true]]) {
+        t.past(day, tide); await at(`Another day, ${day}`); await edge(`Another day, ${day}`, $('menu')); $('more').open = true; await at(`Another day, ${day}, more`); $('more').open = false
+        for (const view of ['chart', 'water']) { t.sail('real'); stage.dataset.view = view; await at(`On the water on ${day}, ${view}`, $('hud')) } t.state('menu')
+      }
+      await t.there('Llanfairpwllgwyngyll', false); t.past('1953-01-31', false); await at('Another day in Llanfairpwllgwyngyll'); if (!/no tide or current/i.test($('source').textContent)) bad.add('Another day: doesn’t say that there’s no tide'); t.home()
+      t.sails([]); await at('Another day, no sails yet', $('otherDay')); await edge('Another day, no sails yet', $('otherDay')); $('otherDay').close()
+      // A finished sail is kept, and opens again with the same way round.
+      t.done('real', 3); const sailed = $('line').textContent; t.state('menu'); t.days(); const rows = $('sailList').querySelectorAll('button'); if (rows.length !== 1) bad.add(`Another day: a finished sail left ${rows.length} rows`); await at('Another day, the sail you just finished', $('otherDay'))
+      if (rows.length) { await t.resail(); t.sail('again'); await at('Sailing it again', $('hud')); t.done('again', 3); await at('Sailed again', stage); if (!/your earlier sail/.test($('versus').textContent) || $('versus').hidden) bad.add(`Sailed again: isn’t set against the earlier sail (${sailed})`); t.state('menu'); t.days(); if ($('sailList').querySelectorAll('button').length !== 1) bad.add('Sailed again: kept twice'); $('otherDay').close(); t.rightNow() }
+      t.sails(['Puerto Deportivo de Santa Cruz de la Palma', 'Llanfairpwllgwyngyll', '', 'Bergen', '']); $('daySay').textContent = 'You need a signal for another day. Your own sails below work without one.'; await at('Another day, with sails', $('otherDay')); await edge('Another day, with sails', $('otherDay'))
+      await t.resail(); await at('One of your sails again'); if (!/Your own sail/.test($('source').textContent) || $('whenNow').hidden) bad.add('One of your sails again: didn’t open'); t.rightNow(); if (!$('whenNow').hidden) bad.add('Back to right now: didn’t go back'); t.sails(null)
       // Into a harbor: the start, the list, and the way in with everything you can hear there.
       for (const name of ['Marina Bay Yacht Harbor', 'Puerto Deportivo de Santa Cruz de la Palma']) { t.haven(name); await at(`Into ${name}`); await edge(`Into ${name}`, $('menu')); $('more').open = true; await at(`Into ${name}, more`); $('more').open = false }
       for (const say of [undefined, 'Puerto Deportivo de Santa Cruz de la Palma has no way in that’s wide enough to sail, or no dock on the map. Try another one.']) { t.havens(['Marina Bay Yacht Harbor', 'Puerto Deportivo de Santa Cruz de la Palma', 'A', 'Harbor '.repeat(4), 'Harbor '.repeat(5), 'Point San Pablo Yacht Harbor', 'Loch Lomond Marina at San Rafael', 'Richmond Yacht Harbor and Marina West'].map((name, i) => ({ name, lat: 37.9 + i / 20, lon: -122.3 })), say); await at('The list of harbors', $('havens')); await edge('The list of harbors', $('havens')) }
@@ -280,8 +318,15 @@ export async function walk({ only = '', n = Infinity } = {}) {
     }
     // What goes wrong, and what it says then.
     for (const view of ['chart', 'water']) for (const say of t.mistakes()) { stage.dataset.view = view; say.go(); await at(`On the water, ${say.name}, ${view}`, $('hud')) }
+    // Everything at once: the instruments open, while something goes wrong or a boat calls.
+    t.gauges(true)
+    for (const say of t.mistakes()) { stage.dataset.view = 'chart'; say.go(); await at(`Instruments open, ${say.name}`, $('hud')) }
+    for (const view of ['chart', 'water']) for (const a of t.airs.filter((a) => ['ferry', 'cargo', 'sloop'].includes(a.kind))) { stage.dataset.view = view; t.air(a); if (view === 'water') t.see(); const where = `Instruments open and the radio, ${view}, ${a.kind}, ${a.who} ${a.answer}`; if (!visible($('air'))) bad.add(`${where}: nobody calls`); await at(where, $('hud')) }
+    for (const view of ['chart', 'water']) for (const line of t.boats(true).slice(0, 3)) { stage.dataset.view = view; if (view === 'water') t.see(); $('note').textContent = ''; $('coach').className = ''; $('coach').textContent = line; await at(`Instruments open, other boats, ${view}, ${line.slice(0, 60)}`, $('hud')) }
+    t.gauges(false)
     for (const real of [false, true]) {
-      for (const view of ['chart', 'water']) for (const line of t.boats(real)) { stage.dataset.view = view; $('note').textContent = ''; $('coach').className = ''; $('coach').textContent = line; await at(`On the water, other boats, ${view}, ${line.slice(0, 60)}`, $('hud')) }
+      if (real) for (const view of ['chart', 'water']) for (const a of t.airs) { stage.dataset.view = view; t.air(a); const where = `The radio, ${view}, ${a.kind}, ${a.who} ${a.answer}`; if (!visible($('air'))) bad.add(`${where}: nobody calls`); await at(where, $('hud')) }
+      for (const view of ['chart', 'water']) for (const line of t.boats(real)) { stage.dataset.view = view; if (view === 'water') t.see(); $('note').textContent = ''; $('coach').className = ''; $('coach').textContent = line; await at(`On the water, other boats, ${view}, ${line.slice(0, 60)}`, $('hud')) }
       t.state('paused'); await openAll(`Paused with ${real ? 'real' : 'made-up'} boats`, $('paused')); t.show('real'); await openAll(`Realistic with ${real ? 'real' : 'made-up'} boats`, $('menu'))
     }
     t.sail('real'); t.state('paused'); await at('Paused', stage); await edge('Paused', $('paused')); await openAll('Paused', $('paused'))
@@ -322,7 +367,8 @@ export async function walk({ only = '', n = Infinity } = {}) {
       const next = box.querySelector('#playKeys .main'); if (!next) { bad.add(`${where}: no way on`); continue }
       next.click(); await at(`${where}, ${k}, the result`, box)
     }
-    for (const key of ['parts', 'spot', 'rules', 'quiz']) { t.open(key); for (let i = 0; i < 12 && t.answer(null, true); i++) { await rest(); box.querySelector('#playKeys .main').click() } await at(`${key}, everything wrong`, box) }
+    t.open('radio'); await at('On the radio, the lessons', box); await edge('On the radio, the lessons', box); $('realRadio').showModal(); await at('Using a real radio', $('realRadio')); await edge('Using a real radio', $('realRadio')); $('realRadio').close()
+    for (const key of ['parts', 'spot', 'rules', 'quiz', ...t.radio]) { t.radio.includes(key) ? t.open('radio', key) : t.open(key); for (let i = 0; i < 12 && t.answer(null, true); i++) { await rest(); box.querySelector('#playKeys .main').click() } await at(`${key}, everything wrong`, box) }
     ;[...box.querySelectorAll('button')].find((b) => b.textContent === 'Another game').click(); await at('Another game', box)
     for (const knot of t.knots) for (const memory of [false, true]) {
       t.tie(knot, memory)

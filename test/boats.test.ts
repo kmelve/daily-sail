@@ -23,7 +23,7 @@ test("made-up boats stay off land and out of each other's way, for thirty laps",
       T.think(b, c, 1 / 30); S.step(b, c, helm(b, c, 1 / 30), 1 / 30); b.events.length = 0; if (i % 10) continue;
       b.others.forEach((o: any, p: number) => { if (blocked(c.spot, o.x, o.z)) land++; b.others.forEach((q: any, r: number) => { if (r > p && Math.hypot(o.x - q.x, o.z - q.z) < 9) hit.add(`${p}-${r}`); }); });
     }
-    close += hit.size; bumps += b.traffic.close; done += +b.done;
+    close += hit.size; bumps += b.traffic.mine + b.traffic.theirs; done += +b.done;
   }
   assert.equal(done, 30); assert.equal(land, 0); assert.ok(close <= 1, `${close} times two of them came within a boat's length`);
   assert.ok(bumps <= 6, `our own helmsman, who never looks, touched ${bumps}`);
@@ -51,4 +51,10 @@ test("we ask politely: once for everyone near, with the app's address, a rounded
   assert.equal(asked.length, 1); assert.equal(a, b); assert.match(asked[0].agent, /^daily-sail\/1\.0 \(https:\/\/example\.test\)$/); assert.match(asked[0].url, /bbox=9\.96,19\.96,10\.24,20\.24&/);
   let none = 0; for (let i = 0; i < ASKS + 5; i++) none += +((await around({ lat: 40 + i, lon: 5 }, "https://example.test", { get, now: NOW + 1000 })) === null); assert.ok(none >= 5, "over the limit it says no"); assert.ok(asked.length <= ASKS);
   await assert.rejects(around({ lat: 1, lon: 1 }, "https://example.test", { get: (async () => new Response("", { status: 503 })) as any, now: NOW + 120_000 })); assert.ok(await around({ lat: 1, lon: 1 }, "https://example.test", { get, now: NOW + 121_000 }), "a failure isn't remembered");
+});
+test("a tag says what a real boat is and how fast, and a list says it in a few words", () => {
+  assert.deepEqual(T.tagOf({ kind: "tanker", word: "Tanker", v: 9.5, real: true }), ["Real tanker", "10 knots"]); assert.deepEqual(T.tagOf({ kind: "ferry", word: "Fast ferry", v: 1 }), ["Real fast ferry", "1 knot"]); assert.deepEqual(T.tagOf({ kind: "ship", v: 0 }), ["Real cargo ship", "not moving"]);
+  const of = (...words: string[]) => T.kindsOf(words.map((word) => ({ word })));
+  assert.equal(of("Tanker"), "a tanker"); assert.equal(of("Ferry", "Tanker", "Ferry"), "2 ferries and a tanker"); assert.equal(of("Ferry", "Ferry", "Tanker", "Tugboat"), "2 ferries, a tanker and a tugboat");
+  assert.equal(T.kindsOf(["Tugboat", "Tugboat", "Ferry", "Tanker", "Sailboat", "Motorboat"].map((word) => ({ word })), 3), "2 tugboats, a ferry and 3 more");
 });

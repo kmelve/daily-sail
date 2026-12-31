@@ -3,7 +3,8 @@
 //   &size=844x390  the phones' size, and view:20:1 in the plan taps the button that changes to the 3D view and back
 //   &l= is a third address, for the two live lines only (see bench-robot.js)
 //   /two?b=https://…&go=1        go=1 starts the race by itself, and then does what plan says
-//   plan=cut:20:10,gone:45:12    at 20 s Bo has no signal for 10 s, at 45 s Bo's app is closed for 12 s, pause:70:6 taps Pause for 6 s
+//   plan=cut:20:10,gone:45:12    at 20 s Bo has no signal for 10 s, at 45 s Bo's app is closed for 12 s, pause:70:6 taps Pause for 6 s,
+//                              ram:12:1 lets Bo steer at Ada until they touch, and ram:12:1:ada the other way round
 const q = new URLSearchParams(location.search), out = document.getElementById('out'), box = document.getElementById('w'), from = Date.now()
 const at = { ada: location.origin, bo: q.get('b') ?? location.origin }, frames = {}, last = {}, trail = { ada: [], bo: [] }, off = { fresh: [], cut: [] }
 const size = q.get('size')?.split('x'); if (size) box.style.flexWrap = 'wrap'
@@ -15,7 +16,7 @@ addEventListener('message', (e) => {
   const m = e.data, who = m?.robot; if (!who || !(who in frames) || e.source !== frames[who].contentWindow) return
   last[who] = m; const other = who === 'ada' ? 'bo' : 'ada'
   for (const k of ['state', 'crew', 'start', 'say', 'note', 'result', 'versus', 'wire']) once(who, k, m[k])
-  if (m.line) once(who, 'line', m.line.replace(/\d+ boat/, 'N boat')); if (m.flash) once(who, 'word', m.flash)
+  once(who, 'owes a circle', String(!!m.owes)); if (m.line) once(who, 'line', m.line.replace(/\d+ boat/, 'N boat')); if (m.flash) once(who, 'word', m.flash)
   if (m.t > 0 && m.state === 'race') {
     trail[who].push([m.at, m.x, m.z]); if (trail[who].length > 60) trail[who].shift()
     const p = trail[other].findLast((p) => p[0] <= m.at), n = trail[other].find((p) => p[0] > m.at) ?? p
@@ -24,7 +25,7 @@ addEventListener('message', (e) => {
 })
 const num = (a) => a.length ? `${a.length} looks, half within ${[...a].sort((x, y) => x - y)[a.length >> 1].toFixed(1)} m, 95% within ${[...a].sort((x, y) => x - y)[Math.floor(a.length * 0.95)].toFixed(1)} m` : 'none'
 const wait = async (ok, most = 60) => { for (let i = 0; i < most * 10; i++) { if (ok()) return true; await new Promise((r) => setTimeout(r, 100)) } say('WAITED TOO LONG'); return false }
-const acts = { cut: (w) => { tell(w, 'cut'); return () => tell(w, 'back') }, gone: (w) => { frames[w].remove(); return () => { put(w) } }, pause: (w) => { tell(w, 'press', 'pause'); return () => tell(w, 'press', 'resume') }, view: (w) => { tell(w, 'press', 'view'); return () => {} }, quit: (w) => { tell(w, 'press', 'pause'); return () => tell(w, 'press', 'quit') } }
+const acts = { ram: (w) => { tell(w, 'ram'); return () => {} }, cut: (w) => { tell(w, 'cut'); return () => tell(w, 'back') }, gone: (w) => { frames[w].remove(); return () => { put(w) } }, pause: (w) => { tell(w, 'press', 'pause'); return () => tell(w, 'press', 'resume') }, view: (w) => { tell(w, 'press', 'view'); return () => {} }, quit: (w) => { tell(w, 'press', 'pause'); return () => tell(w, 'press', 'quit') } }
 async function race() {
   await wait(() => last.ada?.crew && last.bo?.crew && last.ada.state === 'menu' && last.bo.state === 'menu'); tell('ada', 'race'); tell('bo', 'race')
   if (!(await wait(() => last.ada.here === 2 && last.bo.here === 2))) return

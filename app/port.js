@@ -95,8 +95,8 @@ window.dailySail = {
   // Before you're in a crew, the game keeps its own log on this phone, and brings it along when you join one.
   async use(name) { return name === 'user' ? { can: async () => true } : name === 'db' && me ? log : null },
   wind: () => call('/api/wind'),
-  place: (lat, lon) => call('/api/place', { lat, lon }), find: async (name) => (await call('/api/find', { name })).places,
-  boats: (lat, lon) => call('/api/boats', { lat, lon }),
+  place: (lat, lon) => call('/api/place', { lat, lon }), day: (lat, lon, day) => call('/api/day', { lat, lon, day }), find: async (name) => (await call('/api/find', { name })).places,
+  boats: (lat, lon) => call('/api/boats', { lat, lon, kinds: 2 }),
   harbors: async (lat, lon) => (await call('/api/harbors', { lat, lon })).harbors, harbor: (lat, lon) => call('/api/harbors', { lat, lon, close: true }),
   // The live race: who in your crew is at the start, and the line to them (wire.js).
   get waiting() { return waiting }, get canRace() { return canRace },

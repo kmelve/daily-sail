@@ -52,8 +52,8 @@ These hold for every screen. Each one comes from something Knut said about this 
 - **Applies to:** every word on a screen, in a reminder and in what Claude reads.
 - **Said:** “we need to rethink that anyways if we are making this for everyone” (Dec 28, 2026), and about a place that only fitted one crew: “do we need to take these assumptions out too?” (Dec 29, 2026)
 - **Why:** the app is for everyone.
-- **Good:** “Good places to sail”. Names and the number of people come from the log.
-- **Bad:** any name, school, class, trip, home town or number of people written into the app.
+- **Good:** “Good places to sail”. Names and the number of people come from the log. The one name on the page is who made it, once, in the footer: “the footer also need to credit me with links” (Knut, Dec 30, 2026).
+- **Bad:** any other name, a school, class, trip, home town or number of people written into the app.
 - **Caught by:** `test/screens.test.ts`, which looks for the words we once had. A new kind of assumption is yours to spot.
 
 ## R7. A question or a button says what it's about

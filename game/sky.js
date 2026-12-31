@@ -1,4 +1,5 @@
 // Where the sun stands, and what light that gives. For any place and any moment.
+import { FLEET } from './fleet.js'
 const rad = Math.PI / 180, wrap = (a) => ((((a + 180) % 360) + 360) % 360) - 180
 /** Height over the horizon and bearing from north, in degrees. Good to a few hundredths of a degree. t in milliseconds. */
 export function sunAt(t, lat, lon) {
@@ -59,18 +60,11 @@ export function crossing(t, lat, lon, height = SET) {
 /* Navigation lights, from sunset to sunrise (rules 20 to 25). A green or a red light on each side, from straight ahead to a
    little behind the beam, and a white one astern. An engine adds a white light up the mast, and a ship over 50 metres two. */
 const RED = '#ff3b30', GREEN = '#24e06a', WHITE = '#fff3d6'
-// Where they sit, in metres: to starboard, up, forward.
-const LAMPS = {
-  sloop: { red: [-0.35, 1.55, 3.9], green: [0.35, 1.55, 3.9], stern: [0, 1.1, -4.7] },
-  motor: { red: [-0.35, 1.55, 3.9], green: [0.35, 1.55, 3.9], stern: [0, 1.1, -4.7], mast: [[0, 7.2, 1]] },
-  ferry: { red: [-3.6, 7, 4], green: [3.6, 7, 4], stern: [0, 6, -18.5], mast: [[0, 13, 3]] },
-  ship: { red: [-12.5, 21, -64], green: [12.5, 21, -64], stern: [0, 12, -91], mast: [[0, 24, 76], [0, 36, -70]] },
-}
 /** The lights a boat shows to someone at a point, as { color, at, strength }. toward: from the boat to that point, both in degrees.
     A real lamp doesn't stop at a line: it fades out over a few degrees at the edge of its arc. */
 const RUN = 2.5, edge = (over) => Math.max(0, Math.min(1, 0.5 - over / (2 * RUN)))   // half as bright on the line itself
 export function lightsOf(kind, heading, toward) {
-  const has = LAMPS[kind]; if (!has) return []
+  const has = FLEET[kind]; if (!has) return []
   const side = wrap(toward - heading), out = [], put = (color, at, strength) => { if (strength > 0.01) out.push({ color, at, strength }) }
   // From dead ahead both sides show, as they do on a real boat.
   const ahead = (s) => Math.max(0, Math.min(1, 1 - (-s - 1) / 2)) * edge(s - 112.5)
@@ -80,4 +74,4 @@ export function lightsOf(kind, heading, toward) {
   return out
 }
 /** Where a boat's lamps sit, whoever looks: they light the boat itself. */
-export const lampsOn = (kind) => { const l = LAMPS[kind]; return l ? [{ color: RED, at: l.red }, { color: GREEN, at: l.green }, { color: WHITE, at: l.stern }] : [] }
+export const lampsOn = (kind) => { const l = FLEET[kind]; return l ? [{ color: RED, at: l.red }, { color: GREEN, at: l.green }, { color: WHITE, at: l.stern }] : [] }

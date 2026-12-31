@@ -22,12 +22,13 @@
   <i id="veil"></i><p id="omen" aria-hidden="true"><small id="omenWhat"></small><b id="omenIs"></b></p>
   <p id="legend" aria-hidden="true"><span class="w">Wind</span><span class="c" id="flowWord"></span></p>
 
+  <div id="tags" aria-hidden="true"></div>
   <!-- One grid with named slots: bar, task, map and dial, open water, tip, controls. See DESIGN.md. -->
   <div id="hud">
     <p id="runs" hidden></p>
     <div id="bar">
       <div id="facts" role="status" aria-live="off">
-        <strong id="leg"></strong><span id="clock">0:00</span><span id="speed"></span><span id="how2"></span>
+        <strong id="leg"></strong><span id="clock">0:00</span><button id="gauge" type="button" aria-expanded="false" aria-controls="gauges"><span id="speed"></span><span id="how2"></span><span class="unseen">, all the instruments</span></button>
       </div>
       <div id="tools">
         <button id="view" type="button">3D view</button>
@@ -36,10 +37,11 @@
       </div>
     </div>
     <div id="task" hidden><p id="taskText" aria-live="polite"></p><i id="taskBar"></i></div>
+    <div id="gauges" role="group" aria-label="Instruments" hidden><canvas id="rose" aria-hidden="true"></canvas><dl id="readings"></dl></div>
     <button id="mini" type="button"><canvas aria-hidden="true"></canvas><span id="miniWord"></span></button>
     <div id="open"><p id="flash" role="status"></p></div>
     <canvas id="dial" aria-hidden="true"></canvas>
-    <div id="tip"><p id="note" role="status"></p><p id="coach" aria-live="polite"></p></div>
+    <div id="tip"><p id="note" role="status"></p><p id="coach" aria-live="polite"></p><section id="air" aria-label="Radio" hidden><p class="on"><b id="airOn"></b> <span>Practice, nothing is sent</span></p><p id="airSays" aria-live="polite"></p><p id="airThen" role="status"></p><div><button id="air0" type="button"></button><button id="air1" type="button"></button></div></section></div>
     <div id="controls">
       <div id="tiller" tabindex="0" role="slider" aria-label="Tiller" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
         <div class="swing"><i class="stick"></i></div>
@@ -83,6 +85,7 @@
       <div id="real" hidden>
         <dl id="tiles"></dl>
         <p id="source" class="small" role="status"></p>
+        <p id="dayRow" class="row"><button id="whenGo" type="button" class="link">Sail another day</button><button id="whenNow" type="button" class="link" hidden>Back to right now</button></p>
         <div id="askWind"><div id="windRow" class="row"><button id="getWind" type="button">Get today’s wind</button><button id="byHand" type="button" class="link">Enter the wind yourself</button></div>
         <form id="hand" hidden>
           <label for="handKn">Knots</label><input id="handKn" type="number" inputmode="numeric" min="0" max="60" step="1" required>
@@ -115,6 +118,7 @@
   <div id="paused" class="sheet" hidden>
     <h2>Paused</h2>
     <p id="pausedSay" hidden>Your boat waits where she is, and the race clock runs on.</p>
+    <ul id="boatList" hidden></ul>
     <p id="boatFrom" class="small" hidden></p>
     <div class="row go"><button id="resume" data-press="Enter" type="button" class="main">Keep sailing</button><button id="landAgain" type="button" hidden>Land again</button><button id="tune" type="button">Settings</button><button id="quit" type="button">Back to the dock</button></div>
   </div>
@@ -173,13 +177,15 @@
       <p>In the lessons and the daily course, the wind is what’s usual off Richmond, mostly west-southwest, and the tide stands still. Realistic uses AccuWeather’s hourly wind for Richmond, or wind you enter yourself. Its tide comes from NOAA’s constants for Richmond, and lands within about 5 minutes of NOAA’s own table for December 28, 2026. Its current is an estimate, fitted to a week of published predictions for half a mile west of Point Richmond, and usually within 10 minutes of them at slack water.</p>
       <p>The waves are an estimate too. Their height and length come from the wind, how far it has blown over open water and the depth, using a standard engineering formula. A current against the wind makes them shorter and steeper. At 15 to 19 knots they agree with a San Mateo County study of the Bay, but they haven’t been checked against measurements off Richmond. How much they slow and push the boat is our guess, and ship wakes and ocean swell are left out.</p>
       <p>Real ships use the channel and the Long Wharf is a security zone, so keep clear of both on the day. The hills are rough shapes, the clouds are made up, the game stops at 22 knots, how often a missed call puts someone in the water is made up, and the jib trims itself unless you pick two sheets. Boats differ, so the one you learn on may have a smaller and more open cockpit than the one in the 3D view.</p>
-      <p>In Realistic you meet other boats. Most are made up and keep the rules of the road. For right now, real ones show too where they send a signal, from Open Waters AIS: what kind of boat, about where, and how fast, never a name. Many small boats send no signal, so not every boat is shown.</p>
+      <p>The instruments measure the boat in the game. Heading and the direction to the next mark count from true north, not from the compass’s magnetic north. There’s no depth on them, since the game knows none good enough to show.</p>
+      <p>In Realistic you meet other boats. Most are made up and keep the rules of the road. For right now, real ones show too, with a tag that says what they are and how fast they go, never a name. They come from Open Waters AIS, where somebody nearby listens for their signals and shares them. In many places nobody does, and many small boats send none, so not every boat is shown.</p>
       <p>The sun stands where it really does off Richmond at that hour, in the daily course too. After dusk the game is much brighter than a real night, so that you can see to play, and the boats show their lights. The lights follow <a href="https://navcen.uscg.gov/navigation-rules-amalgamated">the Navigation Rules</a>. The moon and the bright stars are where they really are. The faint stars and the lights on shore are made up.</p>
       <p>Not for navigation. Read more: <a href="https://www.tradewindssailing.com/graphics/sailareas.webp">the sailing school’s area</a>, <a href="https://nauticalcharts.noaa.gov/publications/coast-pilot/files/cp7/CPB7_C07_WEB.pdf">NOAA Coast Pilot 7</a>, <a href="https://www.windfinder.com/windstatistics/richmond_inner_harbor">wind records</a>, <a href="https://tidesandcurrents.noaa.gov/harcon.html?id=9414863">NOAA’s tide constants</a>, <a href="https://tidesnear.me/current_stations/2485">current predictions</a>, <a href="https://csherwood-usgs.github.io/jsed/Fetch%20and%20Depth%20Limited%20Waves,%20USGS.html">the wave formula</a>, <a href="https://fostercitylevee.org/wp-content/uploads/2021/01/coastal_flood_hazard_study.pdf">the San Mateo County study</a>. The shoreline on the small map is simplified from <a href="https://www.soest.hawaii.edu/pwessel/gshhg/">GSHHG</a> by Wessel and Smith, under the LGPL.</p>
     </details>
   </section>
 </main>
 <footer>
+  <p id="by">Made by Knut Melvær <span><a href="https://knut.fyi" target="_blank" rel="noopener">knut.fyi</a> <a href="https://www.linkedin.com/in/knutmelvaer" target="_blank" rel="noopener">LinkedIn</a> <a href="https://github.com/kmelve" target="_blank" rel="noopener">GitHub</a> <a href="https://x.com/kmelve" target="_blank" rel="noopener">X</a></span></p>
   <p>Water by <a href="https://github.com/kylemcdonald/nalu.js">nalu.js</a>, © 2026 Kyle McDonald, <a href="https://github.com/kylemcdonald/nalu.js/blob/main/LICENSE">MIT License</a>, changed for this game.</p>
 </footer>
 <dialog id="havens" data-frame="page" tabindex="-1" aria-labelledby="havensTitle">
@@ -202,6 +208,17 @@
   <div class="fine">
   <p class="small">“Near me” asks your phone where it is, and rounds that to about 6 miles right away. Only the rounded place goes to our server, to get the wind and the tide. It isn’t kept with your name or in your log.</p>
   <p class="small">The shore is from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, wind, tide and current from <a href="https://open-meteo.com/">Open-Meteo</a>, and place names from <a href="https://www.geonames.org/">GeoNames</a>. The shore can be 100 meters or more off, depths and marks are missing, and the current is a rough estimate. Not for navigation.</p></div>
+  </div>
+</dialog>
+<dialog id="otherDay" data-frame="page" tabindex="-1" aria-labelledby="otherTitle">
+  <header><strong id="otherTitle">Sail another day</strong><button id="otherClose" type="button"></button></header>
+  <div class="two">
+  <div class="lead"><form id="dayForm"><label for="dayIs">Pick a date, back to 1940</label><div class="row"><input id="dayIs" type="date" min="1940-01-02" autocapitalize="off" spellcheck="false" enterkeyhint="go" required><button type="submit" class="main">Sail this day</button></div></form>
+  <p id="daySay" role="status"></p></div>
+  <div class="rest"><h3>Your sails, to sail again</h3><p id="sailsNone">Finish a Realistic sail and it’s kept here, with its wind and water. The last 10 stay on this phone.</p><div id="sailList"></div><button id="sailsGone" type="button" class="link">Forget these sails</button></div>
+  <div class="fine">
+  <p class="small">The wind of a past day is from <a href="https://open-meteo.com/">Open-Meteo</a>, worked out by weather models from what was measured, so close to a shore the real wind may have been different. Off Richmond we work out the tide and current for any day. Elsewhere they come from a sea model that starts in January 2022.</p>
+  </div>
   </div>
 </dialog>
 <dialog id="nameBox" data-frame="form" data-leave="Skip this" tabindex="-1" aria-labelledby="nameTitle">
@@ -269,6 +286,10 @@
   <p class="small">Turn this off if keys do things you didn’t mean, for example when you dictate. Tab, the arrows, Space, Enter and Esc keep working.</p></div>
   <div id="keysList" class="rest"></div>
   </div>
+</dialog>
+<dialog id="realRadio" data-frame="page" tabindex="-1" aria-labelledby="realRadioTitle">
+  <header><strong id="realRadioTitle">Using a real radio</strong><button id="realRadioClose" type="button"></button></header>
+  <div class="two"><div id="realRadioRules" class="lead"></div><div id="realRadioFrom" class="rest"></div></div>
 </dialog>
 <script type="module" src="app.js"></script>
 </body>

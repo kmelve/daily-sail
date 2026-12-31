@@ -27,6 +27,7 @@ A new address or service gets a row here and its states in `bench/states.js`, in
 | Asks | For | Says it in |
 | --- | --- | --- |
 | `/api/wind`, `/api/place` | today's wind, here or elsewhere | `#source`, and `#tiles` go dim when it's a guess |
+| `/api/day` | the wind of a day that has been, and the water elsewhere | `#daySay`, and `#source` says when a day has no tide or current |
 | `/api/find` | towns | `#whereSay` |
 | `./shore/` | the shore elsewhere | `#source`, and `#havenSay` for a harbor |
 | `/api/harbors` | harbors and their docks | `#havenSay` |

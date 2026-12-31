@@ -10,15 +10,36 @@
 - The look check in the walk does it with two fingers. Before the camera, the land or the docks change, look to the side and astern in the three harbors as well: `VIEWS=chase@90,chase@180,helm@-90,helm@160`.
 - Docks in a marina float half a meter above the water, and only a pier on its own stands on legs (`afloat` in `harbor.js`), so from the cockpit you look down on the dock you're tied to.
 
+## Instruments
+
+- A press on your speed opens one panel: a wind dial like the one at the top of a mast, and six numbers. It stays as you left it. The first lessons have none, and there's no key for it.
+- The solid needle, A, is the wind you feel on board. The hollow one, T, is the true wind. Both point to where the wind comes from, with the bow up. Red and green mark close-hauled on port and starboard.
+- Everything comes from the boat in `sim.js`, through `readings` in `gauges.js`. What the game doesn't know isn't shown and isn't guessed, so there is no depth.
+- Headings and bearings are true. Where the water moves, the speed shows through the water and over the ground.
+- The speed takes its own taps, so only the clock and the leg count towards blood mode. A tap that slips onto the speed in the middle of quick ones on the clock does nothing.
+
 ## Two sheets
 
 The first lessons have one sheet, and the jib follows the mainsail. “Trim two sails” gives the jib a sheet of its own, and “Trim both sails” in Settings does the same for Daily course and Realistic. It's off until someone picks it. There's still one rope on the screen: the switch above it says which sail it moves, and a thin line shows where the other one stands. Two sails that are both right are as fast as one sheet, so times compare. A lap with both sails is marked in the log.
+
+## Lines on their cleats
+
+Knut, Dec 30, 2026: “i'm not in love with the reef or ready about buttons - could we make them feel more skeumorphic, like the sail and till controls”. So whatever a crew does with a line looks and moves like one. `game/lines.js` draws them, and holds the sums.
+
+- **“Ready about?”** is the jib sheet in its cam cleat. It comes off the cleat the moment you touch it, follows your finger, and falls back into the cleat when the call has run out. That's what the crew does on a real boat: they make the sheet ready, and let go as the bow turns. A jib you leave made fast stays in its cleat, also when you call.
+- **The reef** is a line you haul down through its cleat, down like the mainsheet hauls in. Past halfway it stays, and a green mark on the line comes out of the cleat, as sailors mark a real one. With a full mainsail it jams, and a note says to let the sheet out first.
+- **“Leave the jib”** is the same jib sheet on a horn cleat: one turn, or crossed over and made fast.
+- One tap, the key and a screen reader still do the whole job. A pull is a nicer way, never the only one.
+- The jib sheet has a blue fleck and the reef line a red one, as real lines have colors to tell them apart. The words stand there too.
+- Help on the way into a harbor stands in the same place, but it's no line, so it's a plain button.
 
 ## Mistakes have consequences
 
 - A lesson talks only about what's on the screen. Where the crew has the sail, they haul in for a jibe, and no message or pelican blames you for it.
 - Only in Daily course and Realistic, and only while "Mistakes have consequences" is on. Lessons stay gentle. `risks()`, `unready()` and `trouble()` in `sim.js` hold all of it.
 - Always a sign first, in words, sound and color. Turning without a call lights up "Ready about?" while there's still time. The first missed call is a warning. Heel puts the rail in the water, with foam and noise, at least 3 seconds before the rudder lets go.
+- After a touch the tip says how to get round: away from the wind first, because she's slow. Nobody has to call that turn, and nobody goes overboard in it.
+- While the sea is blood, a boat that owes a circle burns until it's sailed, and the fire goes down as she comes round. Nobody is hurt and nothing breaks.
 - Always a way back. Someone in the water becomes the recovery from the lesson, and after two and a half minutes another boat picks them up. A keelboat always comes up again.
 - The date throws the dice, so both sailors face the same luck on the same day.
 - Serious, never graphic. The person floats and waves. Nobody is shown hurt.
