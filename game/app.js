@@ -22,6 +22,7 @@ import { createSeas } from './seas.js'
 import { DARK, TAKES } from './turning.js'
 import * as Runs from './runs.js'
 import * as Dare from './dare.js'
+import { lapFile } from './lapcard.js'
 import { createKeys, HOLD, LIST, plain, PRESS } from './keys.js'
 import * as P from './points.js'
 import * as Rk from './ranks.js'
@@ -627,7 +628,7 @@ for (const [id, go] of [['wouldGo', true], ['wouldStay', false]]) $(id).onclick 
 
 /* The menu */
 /* A dare: somebody's lap came with the link that opened the page. It stays until you sail something else. */
-let dare = null, dareNote = '', dareSide = 1, dareLink = '', dareTime = ''
+let dare = null, dareNote = '', dareSide = 1, dareLink = '', dareTime = '', lapPic = null
 const dared = () => dare && !live && (who ? modeNow() : 'daily') === 'daily' ? dare : null
 const dayWord = (date) => new Date(date + 'T12:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' })
 function takeDare() {
@@ -1179,7 +1180,7 @@ function finish() {
     if (did.some((d) => !old.includes(d))) save(id, { date: today, kind: 'feat', who, did: [...new Set([...old, ...did])] })
   }
   $('brackWho').textContent = calledMe() ? `${Pel.NAME}, to ${calledMe()}` : Pel.NAME
-  pokes = 0; dareLink = ''; setState('done'); showStep('got')
+  pokes = 0; dareLink = ''; lapPic = null; setState('done'); showStep('got')
   const lesson = course.lesson
   $('toHow').hidden = !!lesson
   $('again').className = lesson ? '' : 'main'
@@ -1271,13 +1272,29 @@ function ask() {
 function showDare(other, gap, ms) {
   const link = live || !app ? null : Dare.pack({ date: course.date, ms, track: record, name: calledMe() ?? '', two: allTwo })
   dareLink = link ? `${location.origin}/race#dare=${link}` : ''; dareTime = clockText(boat.t)
-  $('dare').hidden = !link; $('dare').textContent = !other ? 'Dare a friend' : gap < 0 ? 'Dare them back' : 'Dare someone else'
+  $('dare').hidden = !link; $('copy').hidden = !!link; $('dare').textContent = !other ? 'Send your lap' : gap < 0 ? 'Dare them back' : 'Send your lap'
+  if (!link) return
+  $('again').className = ''
+  // Drawn now, because a phone only opens its share sheet right at the tap.
+  const mine = dareLink; lapPic = null
+  lapFile({ track: record, marks: course.marks, title: course.title, time: dareTime, wind: C.count(course.wind.speed, 'knot'), place: location.host, red: bled }).then((f) => { if (mine === dareLink) lapPic = f }, () => {})
 }
+// A phone sends the picture and the link through its own share sheet. On a computer you get both to copy.
+const dareText = () => `I sailed this in ${dareTime} on Daily sail. Can you beat that? My boat sails beside yours. ${dareLink}`
 $('dare').onclick = () => {
-  const text = `I sailed this in ${dareTime} on Daily sail. Can you beat that? My boat sails beside yours.`, say = (t) => { $('dare').textContent = t }
-  const copy = () => navigator.clipboard.writeText(`${text} ${dareLink}`).then(() => say('Link copied'), () => say('Couldn’t copy it'))
-  if (navigator.share && small) navigator.share({ text, url: dareLink }).catch((e) => { if (e?.name !== 'AbortError') copy() }); else copy()
+  const text = dareText(), files = lapPic && [lapPic], sent = (e) => { if (e?.name !== 'AbortError') showLap() }
+  if (small && files && navigator.canShare?.({ files, text })) navigator.share({ files, text }).catch(sent)
+  else if (small && navigator.share) navigator.share({ text }).catch(sent)
+  else showLap()
 }
+let lapUrl = ''
+function showLap() {
+  URL.revokeObjectURL(lapUrl); lapUrl = lapPic ? URL.createObjectURL(lapPic) : ''; $('lapPic').hidden = $('lapCopy').hidden = !lapPic; if (lapPic) $('lapPic').src = lapUrl
+  $('lapPic').alt = `Your lap on the chart, ${dareTime}, and “Can you beat it?”`; $('lapSay').textContent = ''; $('lapLink').textContent = 'Copy the link'; $('lapCopy').textContent = 'Copy the picture'; $('lapBox').showModal()
+}
+$('lapLink').onclick = () => navigator.clipboard.writeText(dareText()).then(() => { $('lapLink').textContent = 'Link copied' }, () => { $('lapSay').textContent = 'This browser can’t copy it.' })
+$('lapCopy').onclick = () => navigator.clipboard.write([new ClipboardItem({ 'image/png': lapPic })]).then(() => { $('lapCopy').textContent = 'Picture copied' }, () => { $('lapSay').textContent = 'This browser can’t copy a picture. Press it with the right button to save it.' })
+$('lapClose').onclick = () => $('lapBox').close()
 $('copy').onclick = () => {
   const text = `Daily sail, ${course.title.toLowerCase()}: ${clockText(boat.t)} in ${C.count(course.wind.speed, 'knot')}, sail in trim ${S.trimScore(boat)}%. Your turn.`
   navigator.clipboard.writeText(text).then(() => { $('copy').textContent = 'Copied' }, () => { $('copy').textContent = 'Couldn’t copy' })
@@ -2130,6 +2147,8 @@ if (walks) {
     been(list = ['Llanfairpwllgwyngyll', 'Oslo', 'Bilbao', 'Sydney'].map((name) => ({ name, where: 'Somewhere by the sea', country: 'NO', lat: 0, lon: 0 }))) { been4 = list },
     where(list) { openWhere(); if (list) $('whereList').replaceChildren(...list.map(placeRow)) }, home() { goHome(); set('real') },
     done(key, n) { go(key); setCourse(); stageCourse = course; place0(); boat.t = 252; boat.tacks = 3; record = Array.from({ length: 1515 }, (_, i) => i % 360); asked = n; finish() },
+    /** The window with your lap in it, once the picture is there. */
+    sends() { if (!lapPic) return false; showLap(); return $('lapPic').decode().then(() => true) },
     /** Somebody's dare, as the link brings it: with the longest name, or without one, and one that came apart on the way. */
     dare(name = 'Maximiliane Ros', days = 0) { setState('menu'); dare = name === null ? null : { date: shift(today, -days), ms: 252000, name, two: false, step: 2, track: Array.from({ length: 381 }, (_, i) => i % 360) }; dareNote = dare ? '' : 'That dare couldn’t be read. Part of the link may be missing, so ask for it again.'; set('daily') }, noDare() { dare = null; dareNote = '' },
     ...games.tour(),

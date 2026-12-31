@@ -429,6 +429,7 @@ dialog[data-frame]{--gap:20px}dialog[data-frame][open]{padding-bottom:max(10px,v
 [data-frame=form] .f-keys{margin-top:0}[data-frame=form] .row{flex-wrap:nowrap}.pictures.two{grid-template:minmax(0,1fr)/repeat(2,minmax(0,1fr))}.pictures button{padding:3px}
 }
 @media(max-height:340px) and (min-aspect-ratio:1/1){#play .f-say{font-size:14.5px;line-height:1.28;margin-block:2px 6px}}
+#lapPic{display:block;height:clamp(150px,100dvh - 400px,480px);width:auto;aspect-ratio:4/5;border-radius:14px;justify-self:center}#lapSay:empty{display:none}#lapSay{margin:0}#lapBox .row .main{min-height:54px}@media(max-height:560px) and (min-aspect-ratio:1/1){#lapPic{height:58dvh}#lapBox .row .main{min-height:46px}}
 #nameBox .row .main{flex:1 1 100%;min-height:54px}@media(max-height:560px) and (min-aspect-ratio:1/1){#nameBox .row .main{flex:1;min-height:46px}}
 .boat path,.boat rect,.boat circle{fill:none;stroke:var(--ink);stroke-linejoin:round;stroke-linecap:round}
 .boat .water{fill:var(--water);stroke:none}.boat .hull{fill:var(--hull);stroke-width:2.5}.boat .fin{fill:var(--steel);stroke-width:2}.boat .cabin{fill:var(--hull);stroke-width:2}.boat .dark{fill:var(--soft);stroke-width:1.5}
