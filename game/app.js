@@ -1130,7 +1130,7 @@ function landAgain() {
   trail = []; coached = ''; scold = 0; chart.reset(); deck?.restart(); showAgain(); flash(help.kind === 'tow' ? 'The harbor launch lets you go here' : 'Once more'); if (state === 'paused') setState('race')
 }
 function renderAct() {
-  if (shows('again')) { $('actWord').textContent = HELP[offered][0]; $('actWhy').textContent = HELP[offered][1]; $('act').setAttribute('aria-pressed', 'false'); return showLines() }
+  if (shows('again')) { $('actWord').textContent = HELP[offered][0]; $('actWhy').textContent = HELP[offered][1]; $('act').setAttribute('aria-pressed', 'false'); delete $('act').dataset.on; return showLines() }
   const jib = shows('jib'), on = jib ? boat.jib === 'held' : boat.reef
   const reef = jib ? null : S.reefWord(boat)
   $('actWord').textContent = jib ? (on ? 'Jib held' : 'Leave the jib') : reef.word

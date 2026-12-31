@@ -175,7 +175,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
       await at(`On the water with the keys beside them${name}`, $('hud'))
       await press(' ', { code: 'Space' }); must(`Space${name}`, t.hold(0).called); stage.dataset.view = 'chart'
       if (tight()) { await press('v'); must('V', t.now() === 'race'); await press('v') } else if ($('view').textContent !== 'Loading') {   // each key really changes what you see
-        await press('v'); must('V for the 3D view', stage.dataset.view === 'water'); const seat = $('look').textContent; await press('c'); must('C for the other seat', stage.dataset.view === 'water' && $('look').textContent !== seat); await press('c'); must('C and back', $('look').textContent === seat); await press('v'); must('V for the chart', stage.dataset.view === 'chart')
+        await press('v'); must('V for the 3D view', stage.dataset.view === 'water'); const seat = $('look').textContent; await press('c'); must('C for the other seat', stage.dataset.view === 'water' && $('look').textContent !== seat); await press('c'); must('C and back', $('look').textContent === seat); await press('v'); must('V for the chart', stage.dataset.view === 'chart'); await press('v')
         for (const id of ['view', 'look', 'pause', 'tiller', 'starboard', 'letOut', 'haulIn', 'callWord', 'actWord']) if (matchMedia('(hover: hover) and (pointer: fine)').matches && visible($(id)) && !$(id).dataset.tag) bad.add(`${id} has no key beside it`)
       }
       await press('p'); must(`P for a pause${name}`, t.now() === 'paused'); await press('p'); await press('Escape')
