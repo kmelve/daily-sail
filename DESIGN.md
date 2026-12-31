@@ -5,7 +5,10 @@ The rules moved into a skill, so that an agent loads only what a change needs. S
 | File | Holds |
 | --- | --- |
 | [rules.md](.claude/skills/product-design/references/rules.md) | Knut's rules, with reasons and examples |
-| [states.md](.claude/skills/product-design/references/states.md) | loading, failed, empty and old data, and what isn't right yet |
+| [states.md](.claude/skills/product-design/references/states.md) | loading, failed, empty and old data |
+| [phone.md](.claude/skills/product-design/references/phone.md) | what makes it feel at home on a phone, borrowed from Emil Kowalski |
+| [worst-data.md](.claude/skills/product-design/references/worst-data.md) | short, long, one and very many, borrowed from Emil Kowalski |
+| [gaps.md](.claude/skills/product-design/references/gaps.md) | where the app falls short today |
 | [screens.md](.claude/skills/product-design/references/screens.md) | the grid, the frame, sizes, the first screen |
 | [water.md](.claude/skills/product-design/references/water.md) | looking around, two sheets, mistakes, keys, sound |
 | [picture.md](.claude/skills/product-design/references/picture.md) | the 3D picture and the light |

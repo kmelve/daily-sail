@@ -23,12 +23,22 @@ test("every rule has a number, Knut's words, a reason, a good and a bad example,
   for (const [, n] of all.matchAll(/\bR(\d+)\b/g)) assert.ok(+n >= 1 && +n <= list.length, `R${n} isn't a rule`);
 });
 
+test("borrowed rules are whole, marked as Emil Kowalski's, and never taken for Knut's", () => {
+  const files = ["phone.md", "worst-data.md"].map((f) => read(`${HOME}references/${f}`)), list = files.flatMap((f) => f.split(/^## /m).slice(1).filter((r) => /^E\d/.test(r))); assert.ok(list.length >= 16);
+  for (const f of files) assert.match(f.split("\n## ")[0], /These rules are Emil Kowalski's, not Knut's: .*MIT, see `THIRD-PARTY\.md`.*Knut's rule wins/s);
+  list.forEach((r, i) => { assert.ok(r.startsWith(`E${i + 1}. `), `${r.slice(0, 30)} is out of order`); for (const part of ["Why", "Good", "Bad", "Caught by"]) assert.match(r, new RegExp(`^- \\*\\*${part}:\\*\\* \\S`, "m"), `${r.split("\n")[0]} has no “${part}”`); assert.doesNotMatch(r, /\*\*Said:/, "only Knut's own rules have “Said”"); });
+  for (const [, n] of [skill, rules, states, read(HOME + "references/gaps.md"), ...files].join("\n").matchAll(/\bE(\d+)\b/g)) assert.ok(+n >= 1 && +n <= list.length, `E${n} isn't a rule`);
+  // The license asks for its notice to stay with what was taken.
+  const notice = read(HOME + "THIRD-PARTY.md"); for (const need of [/Copyright \(c\) 2026 Emil Kowalski/, /Permission is hereby granted, free of charge/, /THE SOFTWARE IS PROVIDED "AS IS"/]) assert.match(notice, need);
+});
+
 test("everything the app asks for has its states written down, and the known gaps are the same in both places", () => {
   const asks = new Set([...(read("app/port.js") + read("app/remind.js")).matchAll(/(?:call|fetch)\('(\/api\/\w+)/g)].map((m) => m[1])); assert.ok(asks.size > 10);
   for (const a of asks) assert.ok(states.includes("`" + a + "`"), `${a} has no row in states.md: what does the screen say when it's slow, fails, is empty or is old?`);
   // Whoever asks the game's own files for something else than code has to be in there too.
   for (const [, a] of read("game/app.js").matchAll(/fetch\([`'"](\.\/\w+\/)/g)) assert.ok(states.includes("`" + a + "`"), a);
-  const looked = [...new Set([...read("bench/states.js").matchAll(/, '([a-z]+-[a-z]+)'\],/g)].map((m) => m[1]))].sort(), listed = [...states.matchAll(/^- \*\*`([a-z-]+)`\*\*/gm)].map((m) => m[1]).sort();
+  const gapped = [["bench/states.js", /, '([a-z]+-[a-z]+)'\],/g], ["bench/worst.js", /, '([a-z]+-[a-z]+)'\],/g], ["test/phone.test.ts", /\bknown\("([a-z-]+)"/g]] as const;
+  const looked = [...new Set(gapped.flatMap(([f, how]) => [...read(f).matchAll(how)].map((m) => m[1])))].sort(), listed = [...read(HOME + "references/gaps.md").matchAll(/^\| `([a-z-]+)` \|/gm)].map((m) => m[1]).sort();
   assert.deepEqual(looked, listed);
 });
 

@@ -39,6 +39,4 @@ A new address or service gets a row here and its states in `bench/states.js`, in
 | `/api/name`, `/api/export`, `/api/leave`, `/api/forget` | your own data | `#nameNew`, `#dataSay` |
 | `/api/remind` | the daily reminder | `#remindSay` |
 
-## Not there yet
-
-Nothing we know of. The five gaps found by going through every screen on December 30, 2026 were fixed the same day, on Knut's word: “Merge and fix all five”. A new one that a visitor would notice the fix of waits for Knut. List it here, with a name in code letters if `bench/states.js` checks for it, and take it off once it's fixed.
+What isn't right yet is in `gaps.md`.

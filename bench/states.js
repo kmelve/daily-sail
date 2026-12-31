@@ -1,14 +1,15 @@
 // What every screen says when a service is slow, fails, has nothing to give or gave its answer hours ago.
 // Opened with /bench?states=1 on a preview, and by GitHub on every pull request (tools/walk.mjs). The app runs in a frame, and
-// its server is played by the answers here. The rule and the known gaps: .claude/skills/product-design/references/states.md.
+// its server is played by the answers here. The rule and the known gaps: .claude/skills/product-design/references/states.md
+// and gaps.md.
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), HOUR = 36e5, NEVER = () => new Promise(() => {}), FAILS = () => { throw 0 }
-const windOf = (hoursOld = 0, source = 'NWS') => ({ source, at: Date.now() - hoursOld * HOUR, alerts: [], hours: Array.from({ length: 12 }, (_, i) => ({ t: (Math.floor(Date.now() / HOUR) + i) * HOUR, kn: 11, gust: 15, from: 290, miles: 9, rain: 0, words: '', dark: false })) })
+export const windOf = (hoursOld = 0, now = {}) => ({ source: 'NWS', at: Date.now() - hoursOld * HOUR, alerts: [], hours: Array.from({ length: 12 }, (_, i) => ({ t: (Math.floor(Date.now() / HOUR) + i) * HOUR, kn: 11, gust: 15, from: 290, miles: 9, rain: 0, words: '', dark: false, ...now })) })
 const KIEL = { name: 'Kiel', where: 'Germany', country: 'DE', lat: 54.42, lon: 10.2 }, crew = { crew: 's1234567', names: { s1234567: 'Ada', s2345678: 'Bo' } }
 
 // A phone in a frame: what it remembers, what its server says, and whether it has a signal.
-async function phone({ kept = {}, answers = {}, offline = false, mute = false }) {
+export async function phone({ kept = {}, answers = {}, offline = false, mute = false, size = '402x874' }) {
   localStorage.clear(); for (const [k, v] of Object.entries(kept)) localStorage.setItem('daily-sail-' + k, JSON.stringify(v))
-  const f = document.createElement('iframe'); f.inert = true; f.style.cssText = 'width:402px;height:874px'; f.src = '/'
+  const f = document.createElement('iframe'); f.inert = true; const [w, h] = size.split('x'); f.style.cssText = `width:${w}px;height:${h}px;border:0`; f.src = '/'
   const box = document.createElement('div'); box.attachShadow({ mode: 'closed' }).append(f); document.getElementById('w').replaceChildren(box); const open = new Promise((r) => { f.onload = r })
   // The answers have to stand ready before the app asks its first question.
   while (f.contentWindow.location.href === 'about:blank') await wait(0)
@@ -24,7 +25,7 @@ async function phone({ kept = {}, answers = {}, offline = false, mute = false })
     return new W.Response(JSON.stringify(is), { status: 200 })
   }
   const $ = (s) => D.querySelector(s), read = (s) => ($(s)?.textContent ?? '').replace(/\s+/g, ' ').trim()
-  const p = { $, read, tap: (s) => $(s).click(), type: (s, v) => { $(s).value = v },
+  const p = { $, read, W, D, frame: f, tap: (s) => $(s).click(), type: (s, v) => { $(s).value = v },
     async says(s, words, ms = 5000) { for (const end = Date.now() + ms; Date.now() < end; await wait(60)) if (words.test(read(s))) return true; return false } }
   // The race room answers with this.
   p.race = async (says) => { for (let i = 0; i < 60 && !line?.onmessage; i++) await wait(50); line.onopen(); line.onmessage({ data: JSON.stringify({ now: Date.now(), ...says }) }) }
@@ -33,7 +34,7 @@ async function phone({ kept = {}, answers = {}, offline = false, mute = false })
 const real = (p) => p.tap('#mode-real'), where = async (p) => { real(p); p.tap('#whereGo'); p.type('#whereName', 'Kiel'); p.$('#whereForm').requestSubmit() }, harbor = async (p) => { real(p); await wait(200); p.tap('#toHarbor input') }
 const wind = { wind: () => windOf() }, boats = { ...wind, boats: () => ({ boats: [], from: [] }) }
 
-// [what it is, the phone, what a person does, where the words stand, what they have to say, and for a known gap its name in states.md]
+// [what it is, the phone, what a person does, where the words stand, what they have to say, and for a known gap its name in gaps.md]
 const STATES = [
   ['wind, loading', { answers: { wind: NEVER } }, real, '#source', /^Getting today’s wind/],
   ['wind, loading: the numbers look like a guess', { answers: { wind: NEVER } }, real, '#water', /A guess:/],
@@ -85,7 +86,7 @@ export async function states(say) {
   for (const [name, set, run, at, words, gap] of STATES) {
     let ok = false, said = ''
     try { const p = await phone(set); await run(p); ok = await p.says(at, words, gap ? 1500 : 6000); said = p.read(at).slice(-200) } catch (e) { said = String(e?.message ?? e) }
-    if (gap && ok) bad.push(`${name}: this gap is closed. Take “${gap}” off the list in states.md, and its name here`)
+    if (gap && ok) bad.push(`${name}: this gap is closed. Take “${gap}” off the list in gaps.md, and its name here`)
     else if (gap) { gaps.add(gap); say(`   known gap (${gap}): ${name}: “${said}”`) }
     else if (!ok) bad.push(`${name}: ${at} says “${said}”`)
   }

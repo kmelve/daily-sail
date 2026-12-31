@@ -8,7 +8,11 @@
 
 ## The states
 
-`/bench?states=1` on a preview opens the screens with a server that is slow, fails, has nothing to give or gave its answer hours ago, and reads what they say (`bench/states.js`). GitHub does it on every pull request, right after the walk. A known gap is listed and doesn't fail. Once it's fixed the check fails until it's off the list.
+`/bench?states=1` on a preview opens the screens with a server that is slow, fails, has nothing to give or gave its answer hours ago, and reads what they say (`bench/states.js`). GitHub does it on every pull request, right after the walk. A known gap is listed and doesn't fail. Once it's fixed the check fails until it's off the list (`gaps.md`).
+
+## Unkind data
+
+`/bench?worst=1` on a preview opens the screens with the least kind data that's still real, at three sizes (`bench/worst.js`, `worst-data.md`). GitHub does this too, last of all.
 
 ## The layout check
 

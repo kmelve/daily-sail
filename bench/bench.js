@@ -1,15 +1,17 @@
 // The app in frames of any size, side by side. Only on a preview.
 //   ?s=402x874,667x375        sizes, or c=402x874!steps~667x375!steps to give each its own steps
 //   states=1                  what each screen says when a service is slow, fails, is empty or old (states.js)
+//   worst=1                   the least kind data that's still real: one letter, one knot, a year of sailing (worst.js)
 //   &do=click:%23start|wait:900   steps: click, game, done, wait, scroll, open, show, set, text, box
 //   &check=1                  run the layout check first       &st=62   pretend there's a clock at the top, as on an iPhone
 //   &ls.who="knut"            what the phone remembers         &theme=dark  &scale=.5  &css=…  &page=?check  &water=1 a stand-in for 3D
 const q = new URLSearchParams(location.search), out = document.getElementById('out'), wait = (ms) => new Promise((r) => setTimeout(r, ms)), lines = [], k = +(q.get('scale') ?? 1)
 const say = (t) => { lines.push(t); out.textContent = lines.join('\n') }
 if (q.has('states')) await import('./states.js').then((m) => m.states(say))
+if (q.has('worst')) await import('./worst.js').then((m) => m.worst(say))
 if (!q.has('keep')) localStorage.clear()
 for (const [n, v] of q) if (n.startsWith('ls.')) localStorage.setItem('daily-sail-' + n.slice(3), v)
-const cases = q.has('states') ? [] : q.get('c') ? q.get('c').split('~').map((x) => x.split('!')) : (q.get('s') ?? '402x874').split(',').map((x) => [x, q.get('do') ?? ''])
+const cases = q.has('states') || q.has('worst') ? [] : q.get('c') ? q.get('c').split('~').map((x) => x.split('!')) : (q.get('s') ?? '402x874').split(',').map((x) => [x, q.get('do') ?? ''])
 await Promise.all(cases.map(async ([size, steps = '']) => {
   const [w, h] = size.split('x').map(Number), box = document.createElement('div'), f = document.createElement('iframe'); f.inert = true
   box.style.cssText = `width:${w * k}px;height:${h * k}px;overflow:hidden`; f.style.cssText = `width:${w}px;height:${h}px;transform:scale(${k});transform-origin:0 0`

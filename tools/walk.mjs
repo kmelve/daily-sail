@@ -1,5 +1,7 @@
 // Walks through the whole app in a real Chrome, at every size on the list, and fails when a word or a button is cut
-// off, covered or can't be pressed, or when a screen doesn't say that something is loading, failed or empty. GitHub runs it on every pull request. What it looks for: game/walk.js and bench/states.js.
+// off, covered or can't be pressed, when a screen doesn't say that something is loading, failed or
+// empty, or when real but unkind data breaks it. GitHub runs it on every pull request. What it looks for: game/walk.js,
+// bench/states.js and bench/worst.js.
 //   pnpm web && node tools/walk.mjs              CHROME=/path/to/chrome if it isn't called google-chrome
 import { spawn } from 'node:child_process'
 import { mkdtempSync, writeFileSync } from 'node:fs'
@@ -7,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 const SIZES = '320x548,360x640,375x667,390x844,402x812,440x956,568x320,667x375,852x393,820x1180,1180x820,1280x800,1920x1080', PORT = 3617, TALK = 9333, wait = (ms) => new Promise((r) => setTimeout(r, ms))
-const ROUNDS = [['every size', `s=${SIZES}`], ['larger text', 's=360x640,390x844,667x375,820x1180,1280x800&text=1.3'], ['stale, failed, empty and loading', 'states=1']]
+const ROUNDS = [['every size', `s=${SIZES}`], ['larger text', 's=360x640,390x844,667x375,820x1180,1280x800&text=1.3'], ['stale, failed, empty and loading', 'states=1'], ['the least kind data that’s still real', 'worst=1']]
 const server = spawn(process.execPath, [fileURLToPath(new URL('../scripts/files.mjs', import.meta.url))], { env: { ...process.env, PORT, BENCH: '1' }, stdio: 'inherit' })
 const chrome = spawn(process.env.CHROME ?? 'google-chrome', ['--headless=new', `--remote-debugging-port=${TALK}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'walk-'))}`, '--window-size=1600,1400', '--no-first-run', '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4', '--disable-background-timer-throttling', 'about:blank'], { stdio: 'ignore' })
 let failed = 0

@@ -1,6 +1,6 @@
 # Knut's design rules
 
-These hold for every screen. Each one comes from something Knut said about this app, quoted as written. **Why** is Knut's own reason. Where Knut gave none, it says so, and nobody fills one in. **Caught by** is what fails when the rule is broken.
+These hold for every screen. Each one comes from something Knut said about this app, quoted as written. **Why** is Knut's own reason. Where Knut gave none, it says so, and nobody fills one in. Borrowed rules have an E, stand in other files, and give way to these. **Caught by** is what fails when the rule is broken.
 
 ## R1. Nothing is cut off
 
@@ -117,7 +117,7 @@ These hold for every screen. Each one comes from something Knut said about this 
 - **Why:** no reason given. Knut said it three times. The third time every outside service had failed since a move, and no test had noticed.
 - **Good:** “The weather service didn’t answer. These numbers are a guess.”, with “Try again” beside it, and the lessons still open.
 - **Bad:** wind from five hours ago under “right now”.
-- **Caught by:** `bench/states.js` on every pull request, and `test/outside.test.ts` for the services themselves. How to do it, and what isn't right yet: `states.md`.
+- **Caught by:** `bench/states.js` on every pull request, and `test/outside.test.ts` for the services themselves. How to do it: `states.md`.
 
 ## R14. The picture is sharp, true and never blank
 
@@ -134,8 +134,8 @@ These hold for every screen. Each one comes from something Knut said about this 
 - **Said:** “Still that fade in the top.” (Dec 28, 2026, the second time) and “sometimes text selection gets activiated on the controls etc.” (Dec 28, 2026)
 - **Why:** no reason given.
 - **Good:** `#lid`, a fixed, full-width, opaque box over 10 px tall, is the top thing on the page, and there is no `black-translucent` tag. iOS then paints a solid strip. Without them it blurs the top of a Home Screen app down to about 105 px. [Why, and how it was found](https://github.com/rexdotsh/ios-pwa-top-blur). Controls have `user-select: none`.
-- **Bad:** anything fixed above `#lid`, or a new control outside the parts that can't be selected.
-- **Caught by:** `test/design.test.ts`. The tag is read when the app is installed, so a copy from before that keeps the fade: there `--st` is 62 and `--air` keeps everything you read below it.
+- **Bad:** anything fixed above `#lid`, or a new control outside the parts that can't be selected. Some are today: `held-text` in `gaps.md`.
+- **Caught by:** `test/design.test.ts` and `test/phone.test.ts`. The tag is read when the app is installed, so a copy from before that keeps the fade: there `--st` is 62 and `--air` keeps everything you read below it.
 
 ## R16. Lessons open in any order
 
