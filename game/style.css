@@ -191,7 +191,7 @@ grid-template-areas:"runs runs runs runs runs runs runs" "bar bar bar bar bar ba
 @media(min-width:1000px) and (min-height:561px){
 #hud{grid-template-columns:300px minmax(0,1fr) minmax(0,460px) minmax(0,1fr) 180px 110px;grid-template-rows:auto auto auto auto minmax(calc(var(--dialsize) + var(--s2)),1fr) auto;
 grid-template-areas:"runs runs runs runs runs runs" "bar bar bar bar bar bar" ". . task . . ." "gauges gauges gauges gauges gauges gauges" "mini open open open dial dial" ". . tip . . ."}
-#stage #hud #tiller{grid-area:5/1/-1/2;width:190px}#stage #hud #ropes{grid-area:5/6/-1/7;height:calc(var(--rope) + 10px)}#stage #hud #acts{grid-area:5/5/-1/6}
+#stage #hud #tiller{grid-area:5/1/-1/2;width:240px}#stage #hud #ropes{grid-area:5/6/-1/7;height:calc(var(--rope) + 10px)}#stage #hud #acts{grid-area:5/5/-1/6}
 #stage:not([data-shows~=sheet]) #hud #acts{grid-column:5/-1}#stage[data-state=race] #hud #tip{grid-column:3}
 }
 @media(min-width:1000px) and (min-height:561px) and (max-height:700px){#stage{--dialsize:84px}}
