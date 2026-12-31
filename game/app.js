@@ -534,7 +534,7 @@ for (const r of $('lengths').querySelectorAll('input')) r.onchange = () => {
 function renderReal() {
   if (modeNow() !== 'real' || !course.real) return
   const f = wind0(), list = hours(), h = course.hour, w = course.water, known = f.source !== 'usual', old = isOld(f), when = (hourAt || past) && list[hourAt] ? bayTime(h.t) : 'right now'
-  $('title').textContent = `${there?.name ?? 'Richmond'}${past ? `, ${Past.dateWord(past.day)}, ${when.replace(':00', '')}` : hourAt ? ' at ' + when.replace(':00', '') : old ? '' : ' right now'}`
+  $('title').textContent = `${there?.name ?? 'Richmond'}${past ? `, ${`${Past.dateWord(past.day)}, ${when.replace(':00', '')}`.replace(/\s/g, '\u00a0')}` : hourAt ? ' at ' + when.replace(':00', '') : old ? '' : ' right now'}`
   // Three numbers to look at. The sentences are under “More about this water”.
   const ft = course.sea.H / 0.3048, tile = (name, value, unit, line, words) => el('div', {}, el('dt', { textContent: name }), el('dd', { title: words }, el('b', { textContent: value }), ' ' + unit, el('small', { textContent: line })))
   $('tiles').replaceChildren(
@@ -802,8 +802,9 @@ let sails4 = null   // the walk's own, so nothing of yours is touched
 const again = () => course.real && !course.port && past?.sail?.track && (course.far ?? 'short') === past.sail.far ? past.sail : null
 function keepSail(ms) {
   // AccuWeather's terms don't let anyone keep its numbers, and a harbor is a picture of its own.
-  if (walks || course.port || wind0().source === 'AccuWeather') return
+  if ((walks && !sails4) || course.port || wind0().source === 'AccuWeather') return
   let list = Past.withSail(sails(), Past.sailOf({ course, f: wind0(), there, track: record, ms, two: allTwo }), again()?.id ?? null)
+  if (sails4) return void (sails4 = list)
   // A full phone keeps fewer of them.
   for (; list.length; list = list.slice(0, -1)) try { localStorage.setItem('daily-sail-sails', JSON.stringify(list)); return } catch { /* one less, then */ }
 }
@@ -1877,7 +1878,7 @@ if (walks) {
   // What the walk in walk.js needs to go everywhere. Texts that depend on the boat are read from the lessons themselves.
   const said = (f) => f ? [...String(f).matchAll(/'((?:[^'\\]|\\.){18,})'/g)].map((m) => m[1]) : [], first = today
   const daily = Array.from({ length: 7 }, (_, d) => d), set = (what) => { mode = what; hourAt = 0; call = null; setCourse(); demo(); renderMenu() }
-  const go = (key) => { setState('menu'); if (key === 'real') set('real'); else if (key.startsWith('day')) { refreshDay(shift(first, +key.slice(3) || 0)); set('daily') } else { lessonKey = key; set('learn') } }
+  const go = (key) => { setState('menu'); if (key === 'real') set('real'); else if (key === 'again') { mode = 'real'; setCourse() } else if (key.startsWith('day')) { refreshDay(shift(first, +key.slice(3) || 0)); set('daily') } else { lessonKey = key; set('learn') } }
   window.tour = {
     lessons: LESSONS.map((l) => l.key), knots: TIES,
     /** Who's in the crew, by id, and the question that comes once: what to call you. */
@@ -1947,7 +1948,7 @@ if (walks) {
       sails4 = names && names.map((name, i) => ({ id: i + 1, seed: '2026-07-14', far: 'medium', ms: 372e3, two: i % 2 === 0, step: 0.5, track: Array.from({ length: 900 }, (_, k) => k), source: 'NWS', level: null, current: null, hour: { t: Date.UTC(2026, 6, 14, 21) + i * 864e5, kn: 12, gust: 17, from: 247.5 }, place: name ? { name, lat: 0, lon: 0, country: 'ES', zone: 'Atlantic/Canary' } : null }))
       return names ? openDays() : null
     },
-    again: () => pickSail(sails().at(-1)), rightNow: () => $('whenNow').click(),
+    again: () => pickSail(sails().at(-1)), days: openDays, rightNow: () => $('whenNow').click(),
     points(all = ['ana', 'bo']) { const put = (kind, name, more) => log.set(`${today}-${kind}-${name}`, { date: today, kind, who: name, ...more }); for (const p of all) { put('lap', p, { pennants: 3, ms: 9e4 }); put('real', p, { pennants: 2, ms: 9e4 }); for (const g of GAMES) log.set(`${today}-game-${g.key}-${p}`, { date: today, kind: 'game', who: p, game: g.key, score: 1, of: 1 }) } for (let i = 1; i < 130; i++) log.set(`${shift(today, -i)}-lap-ana`, { date: shift(today, -i), kind: 'lap', who: 'ana', pennants: 3, ms: 9e4 }); log.set(`${shift(today, -7)}-lap-bo`, { date: shift(today, -7), kind: 'lap', who: 'bo', pennants: 3, ms: 9e4 }); put('feat', 'ana', { did: ['called', 'trim', 'jibe', 'rescue', 'night'] }); renderLog() },
     /** The finish with new badges on it, a few at a time. */
     win(from, to) { $('earned').hidden = false; showWon(Rk.BADGES.slice(from, to)) }, badges: Rk.BADGES.length,
