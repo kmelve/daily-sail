@@ -3,13 +3,13 @@ import { around } from "./lib/boats";
 import { harborAt, harborOf, harborsNear } from "./lib/harbors";
 import { away, find, placeOf } from "./lib/places";
 import { countedAs, dropCodes, newCode, newInvite, noCookie, phoneCookie, phonePerson, readCode, ready, useCode } from "./lib/crew";
-import { addMember, crewOf, FIRST, Full, leaveForGood, makeCrew, MEMBERS, nameOf, namesIn, rename, told, touch, type Me } from "./lib/crews";
+import { addMember, alone, crewOf, FIRST, Full, leaveForGood, luggage, makeCrew, mayMake, MEMBERS, nameOf, namesIn, rename, told, touch, type Me } from "./lib/crews";
 import { manifest } from "../app/manifest.mjs";
 import { caller, limiter, type Limit } from "./lib/limit";
 import { entries, since, write } from "./lib/log";
 import { authorize, metadata, register, token } from "./lib/oauth";
-import { addKey, ask, useKey } from "./lib/passkey";
-import { follow, pushKey, test, turnAllOff, turnOff, turnOn } from "./lib/reminders";
+import { addKey, ask, askStart, startKey, useKey } from "./lib/passkey";
+import { follow, moveAll, pushKey, test, turnAllOff, turnOff, turnOn } from "./lib/reminders";
 import { raceOn, theRoom, type Line } from "./lib/race";
 import { store } from "./lib/store";
 import { wind } from "./lib/wind";
@@ -48,6 +48,13 @@ async function card(me: Me | null) {
   const c = me && (await crewOf(store(), me.crew)); if (!me || !c) return { who: null, open: openCrews(), race: raceOn() };
   return { who: me.who, names: namesIn(c), passkeys: c.members[me.who].keys?.length ?? 0, open: openCrews(), race: raceOn(), ...(c.back ? { back: c.back } : {}) };
 }
+/** From a crew of one into another. What they logged and their reminders go along, and the crew that's now empty goes. If the log didn't fit, the old crew stays as it was. */
+async function moveOn(from: Me, to: Me) {
+  const all = await luggage(store(), from, to); let whole = true;
+  for (let i = 0; i < all.length; i += 200) if ((await write(store(), all.slice(i, i + 200) as never, to)).refused.some((r) => r.why !== "there")) whole = false;
+  await moveAll(store(), from, to); if (!whole) return;
+  await dropCodes(store(), from); await leaveForGood(store(), from); theRoom().drop(from);
+}
 const signedIn = async (r: Request, me: Me) => json(await card(me), 200, { "set-cookie": await phoneCookie(store(), originOf(r), me) });
 
 export const routes: Route[] = [
@@ -56,26 +63,33 @@ export const routes: Route[] = [
   // says what it's for, so nobody signs in as someone, or into a crew, without seeing whose it is.
   POST("/api/join", guard("join", async (r) => {
     if (!ours(r)) return json({ error: "forbidden" }, 403);
-    const b = await body(r, 500), is = await readCode(store(), b?.code), wrong = async () => { await new Promise((done) => setTimeout(done, 400)); return json({ error: "wrong_code" }, 401); };
+    const b = await body(r, 500), is = await readCode(store(), b?.code), had = await who(r), wrong = async () => { await new Promise((done) => setTimeout(done, 400)); return json({ error: "wrong_code" }, 401); };
     if (!is) return wrong();
     if (b.look === true) {
       const names = namesIn((await crewOf(store(), is.crew)) ?? { made: "", used: "", members: {} });
       return is.who ? (names[is.who] ? json({ is: "code", name: names[is.who] }) : wrong()) : json({ is: "invite", from: names[is.by ?? ""] ?? null, crew: Object.values(names), full: Object.keys(names).length >= MEMBERS });
     }
+    // Somebody who's in a crew with others leaves it first. From a crew of one the way is open, because that's how a crew started by mistake looks.
+    const goes = !!had && !(had.crew === is.crew && had.who === is.who); if (goes && !(await alone(store(), had))) return json({ error: "already" }, 409);
+    if (goes && had.crew === is.crew) return json({ error: "already" }, 409);
     const name = is.who ? null : nameOf(b?.name); if (!is.who && !name) return json({ error: "name" }, 409);
     if (!is.who && Object.keys((await crewOf(store(), is.crew))?.members ?? {}).length >= MEMBERS) return json({ error: "full" }, 409);
     const used = await useCode(store(), b.code); if (!used) return wrong();
     const me = used.who ? { crew: used.crew, who: used.who } : await addMember(store(), used.crew, name!).catch((e) => { if (e instanceof Full) return "full" as const; throw e; });
     if (me === "full") return json({ error: "full" }, 409);
-    return me && (await crewOf(store(), me.crew))?.members[me.who] ? signedIn(r, me) : wrong();
+    if (!me || !(await crewOf(store(), me.crew))?.members[me.who]) return wrong();
+    if (goes) await moveOn(had, me);
+    return signedIn(r, me);
   })),
-  // A new crew. Switched off for strangers until NEW_CREWS says "open".
+  // A new crew, for anyone, with a name and nothing else. The passkey comes along in the same call, so there is never half a crew. NEW_CREWS=open switches it on.
   POST("/api/crew", guard("crew", async (r) => {
     if (!ours(r)) return json({ error: "forbidden" }, 403);
     if (!openCrews()) return json({ error: "closed" }, 403);
     if (await who(r)) return json({ error: "already" }, 409);
-    const name = nameOf((await body(r, 200))?.name); if (!name) return json({ error: "name" }, 409);
-    const me = await makeCrew(store(), name, caller(r)); return me ? signedIn(r, me) : json({ error: "too_many" }, 429, { "retry-after": "86400" });
+    const b = await body(r, 8000), name = nameOf(b?.name), late = () => json({ error: "too_many" }, 429, { "retry-after": "86400" }); if (!name) return json({ error: "name" }, 409);
+    if (!(await mayMake(store(), caller(r)))) return late();
+    const own = b.passkey ? await startKey(store(), b.passkey, originOf(r)) : null; if (b.passkey && !own) return json({ error: "bad_request" }, 400);
+    const me = await makeCrew(store(), name, caller(r), Date.now(), own?.me, own?.key); return me ? signedIn(r, me) : late();
   })),
   // An iPhone keeps Safari and the Home Screen app apart. This makes the app open with the invite already in it.
   GET("/api/app.webmanifest", guard("look", async (r) => {
@@ -89,8 +103,9 @@ export const routes: Route[] = [
   POST("/api/passkey", guard("claude", async (r) => {
     if (!ours(r)) return json({ error: "forbidden" }, 403);
     const at = originOf(r), b = await body(r, 8000), me = await who(r);
-    if (b?.do === "use") { const is = await useKey(store(), b, at); return is ? signedIn(r, is) : json({ error: "wrong_key" }, 401); }
+    if (b?.do === "use") { const is = await useKey(store(), b, at); if (is && me && is.crew !== me.crew && (await alone(store(), me))) await moveOn(me, is); return is ? signedIn(r, is) : json({ error: "wrong_key" }, 401); }
     if (b?.do === "ask") return json({ challenge: ask(at, null) });
+    if (b?.do === "start") return me ? json({ error: "already" }, 409) : !openCrews() ? json({ error: "closed" }, 403) : (await mayMake(store(), caller(r))) ? json(askStart(at)) : json({ error: "too_many" }, 429, { "retry-after": "86400" });
     if (!me) return json({ error: "join" }, 401);
     if (b?.do === "new") { const c = await crewOf(store(), me.crew), m = c!.members[me.who]; return json({ challenge: ask(at, me), user: `${me.crew}.${me.who}`, name: m.name, have: (m.keys ?? []).map((k) => k.id) }); }
     return b?.do === "add" && (await addKey(store(), me, b, at)) ? json(await card(me)) : json({ error: "bad_request" }, 400);
@@ -137,7 +152,7 @@ export const routes: Route[] = [
     if (b?.zone && b.hour === undefined) return json({ on: await follow(store(), me, b.endpoint, b.zone) });
     // The test waits a few seconds, so there's time to lock the phone.
     if (b?.test) return json({ result: await test(store(), me, b.endpoint, { origin: originOf(r), wait: 8000 }) });
-    return (await turnOn(store(), me, b)) ? json({ on: true }) : json({ error: "bad_request" }, 400);
+    const on = await turnOn(store(), me, b); return on === true ? json({ on: true }) : json({ error: on || "bad_request" }, on ? 409 : 400);
   })),
   // The free forecast is for anyone who opens the game. The server asks for a new one every half hour at most (wind.ts).
   GET("/api/wind", guard("wind", async (r) => json(await wind(store(), (await who(r)) ? "game" : "open")))),

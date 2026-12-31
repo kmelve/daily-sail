@@ -11,8 +11,8 @@ export interface Crew { made: string; used: string; members: Record<string, Memb
 /** Somebody in a crew. */
 export interface Me { crew: string; who: string }
 
-export const FIRST = "first", MEMBERS = 8, IDLE = 365, NOTICE = 60; // days without use, and then the days before a log is deleted
-export const crewFile = (id: string) => `crews/${id}/crew`, logFile = (id: string) => `crews/${id}/log`;
+export const FIRST = "first", MEMBERS = 8, IDLE = 365, NOTICE = 60, UNUSED = 30; // days without use, the days before a log is deleted, and how long an empty crew stays
+export const crewFile = (id: string) => `crews/${id}/crew`, logFile = (id: string) => `crews/${id}/log`, claudeFile = (id: string) => `crews/${id}/claude`;
 const none = (): Crew => ({ made: "", used: "", members: {} }), INDEX = "crews/index";
 export const dayOf = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
 const later = (day: string, n: number) => dayOf(Date.parse(day + "T00:00:00Z") + n * 864e5);
@@ -55,21 +55,28 @@ export async function addMember(s: Store, crew: string, name: string, now = Date
   });
 }
 
+/** Ids for a crew that isn't there yet, and for the one who starts it. A passkey is made for them before the crew is (passkey.ts). */
+export const newIds = (): Me => ({ crew: random(20), who: newWho() });
 /** How many crews may be made in a day: from one address, by everyone, and in all. */
 export const MADE = { here: 3, day: 100, all: 2000 };
 interface Index { seen: Record<string, string>; ending: Record<string, string>; swept?: string; made?: { day: string; n: number; from: Record<string, number> } }
 const index = (): Index => ({ seen: {}, ending: {} });
-/** A new crew with one person in it, or null when too many were made. The address itself is never written down, only a mark of it that means nothing the next day. */
-export async function makeCrew(s: Store, name: string, address: string, now = Date.now()): Promise<Me | null> {
-  const day = dayOf(now), from = createHmac("sha256", settings().secret).update(`made ${day} ${address}`).digest("base64url").slice(0, 16), id = random(20), who = newWho();
+/** Only a mark of the address, which means nothing the next day. The address itself is never written down. */
+const markOf = (day: string, address: string) => createHmac("sha256", settings().secret).update(`made ${day} ${address}`).digest("base64url").slice(0, 16);
+const tooMany = (d: Index, day: string, from: string) => (d.made?.day === day && (d.made.n >= MADE.day || (d.made.from[from] ?? 0) >= MADE.here)) || Object.keys(d.seen).length >= MADE.all;
+/** Asked before anybody shows a face or a finger for a crew that couldn't be made. */
+export async function mayMake(s: Store, address: string, now = Date.now()) { const day = dayOf(now); return s.room() && !tooMany(await s.read(INDEX, index()), day, markOf(day, address)); }
+/** A new crew with one person in it, or null when too many were made. With a passkey the ids are the ones it was made for. */
+export async function makeCrew(s: Store, name: string, address: string, now = Date.now(), { crew: id, who }: Me = newIds(), key?: Passkey): Promise<Me | null> {
+  const day = dayOf(now), from = markOf(day, address);
   const ok = await s.change(INDEX, index(), (d) => {
     if (id in d.seen) return true;                            // our own write, when its answer got lost
     if (d.made?.day !== day) d.made = { day, n: 0, from: {} };
-    if (d.made.n >= MADE.day || (d.made.from[from] ?? 0) >= MADE.here || Object.keys(d.seen).length >= MADE.all) return false;
+    if (tooMany(d, day, from)) return false;
     d.made.n++; d.made.from[from] = (d.made.from[from] ?? 0) + 1; d.seen[id] = day; return true;
   });
   if (!ok) return null;
-  await change(s, id, (c) => { c.made = c.used = day; c.members[who] ??= { name, since: day, ep: random(12) }; });
+  await change(s, id, (c) => { c.made = c.used = day; c.members[who] ??= { name, since: day, ep: random(12), ...(key ? { keys: [key] } : {}) }; });
   return { crew: id, who };
 }
 
@@ -82,10 +89,11 @@ export async function touch(s: Store, id: string, now = Date.now()) {
 }
 export const told = (s: Store, id: string) => change(s, id, (c) => { delete c.back; });
 async function erase(s: Store, id: string) {
-  await s.remove(logFile(id)); await s.remove(`crews/${id}/race`); await s.remove(crewFile(id));
+  await s.remove(logFile(id)); await s.remove(`crews/${id}/race`); await s.remove(claudeFile(id)); await s.remove(crewFile(id));
   await s.change(INDEX, index(), (d) => { delete d.seen[id]; delete d.ending[id]; });
 }
-/** Once a day: a crew nobody has opened for a year gets a last day, two months ahead. When that comes, both of its files go. Never the first crew. */
+/** Once a day: a crew nobody has opened for a year gets a last day, two months ahead. When that comes, its files go. One with nothing in it
+ *  goes after a month: a single person who never logged a thing and never came back. So a script can't use up the room for new crews. Never the first crew. */
 export async function sweep(s: Store, now = Date.now()) {
   const day = dayOf(now); if ((await s.read(INDEX, index())).swept === day) return 0;
   const over = await s.change(INDEX, index(), (d) => {
@@ -93,8 +101,10 @@ export async function sweep(s: Store, now = Date.now()) {
     for (const [id, seen] of Object.entries(d.seen)) if (later(seen, IDLE) < day) d.ending[id] ??= later(day, NOTICE);
     return Object.keys(d.ending).filter((id) => d.ending[id] < day && later(d.seen[id] ?? "2000-01-01", IDLE) < day);
   });
-  for (const id of over) await erase(s, id);
-  return over.length;
+  const quiet = Object.entries((await s.read(INDEX, index())).seen).filter(([, seen]) => later(seen, UNUSED) < day).map(([id]) => id);
+  for (const id of quiet) if (Object.keys((await s.read(crewFile(id), none())).members).length < 2 && !Object.values((await s.read(logFile(id), EMPTY)).rows).some((r) => r.entry)) over.push(id);
+  for (const id of new Set(over)) await erase(s, id);
+  return new Set(over).size;
 }
 
 /** Takes a person and everything they wrote out of a crew. What was logged as everyone's stays with the others. The last one out takes the crew along. */
@@ -105,3 +115,11 @@ export async function leaveForGood(s: Store, me: Me) {
   return left;
 }
 export const rename = (s: Store, me: Me, name: string) => change(s, me.crew, (c) => { const m = c.members[me.who]; if (m) m.name = name; return !!m; });
+
+/** Somebody who's alone in a crew, and could go to another one without leaving anybody. Never in the first crew. */
+export const alone = async (s: Store, me: Me) => me.crew !== FIRST && Object.keys((await crewOf(s, me.crew))?.members ?? {}).length === 1;
+/** What they logged there, under the name they have in the next crew. What that log has already stays as it is. */
+export const luggage = async (s: Store, from: Me, to: Me) => Object.entries((await s.read(logFile(from.crew), EMPTY)).rows).flatMap(([id, r]) => {
+  const e = r.entry as { who: string } | null; if (!e || (e.who !== from.who && e.who !== "both")) return [];
+  return [e.who === "both" ? { id, entry: e, add: true } : { id: id.slice(0, -from.who.length) + to.who, entry: { ...e, who: to.who }, add: true }];
+});

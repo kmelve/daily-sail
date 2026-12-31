@@ -31,11 +31,14 @@ try {
   }
 
   const opens = (p) => p.says('the app opens again', `document.readyState === 'complete' && !!window.dailySail`)
-  const ada = await phone('Ada'); assert.match(await ada.text('crewOpen'), /Join a crew/); await ada.tap('crewOpen'); await ada.says('new crews are open', `!document.getElementById('crewStart').hidden`)
-  await ada.tap('crewMake'); assert.match(await ada.js(`document.getElementById('crewMeSay').textContent`), /^First your name/); await ada.put('crewMyName', 'Ada'); await ada.tap('crewMake'); const id = await ada.says('a crew of one', 'window.dailySail?.me')
-  await opens(ada); await ada.says('it says welcome', `!document.getElementById('crewIn').hidden && document.getElementById('crewBox').open`); await wait(800); await ada.tap('inSave'); await ada.says('the place is saved', `/^Saved/.test(document.getElementById('inWho').textContent)`)
+  const ada = await phone('Ada'); assert.match(await ada.text('crewOpen'), /Start or join a crew/); await ada.tap('crewOpen'); await ada.says('new crews are open', `!document.getElementById('crewStart').hidden`)
+  await ada.tap('crewNew'); await wait(800); await ada.tap('makeGo'); assert.match(await ada.js(`document.getElementById('startSay').textContent`), /^One word/)
+  // No to the phone's question means no crew. A yes makes the crew and the passkey in one go.
+  await ada.tell('WebAuthn.setUserVerified', { authenticatorId: ada.authenticatorId, isUserVerified: false }); await ada.put('makeName', 'Ada'); await ada.tap('makeGo'); await ada.says('nothing was made', `/there’s no crew yet/.test(document.getElementById('startSay').textContent) && !document.getElementById('makeBare').hidden`); assert.equal(await ada.me(), '')
+  await ada.tell('WebAuthn.setUserVerified', { authenticatorId: ada.authenticatorId, isUserVerified: true }); await wait(800); await ada.tap('makeGo'); const id = await ada.says('a crew of one', 'window.dailySail?.me')
+  await opens(ada); await ada.says('it says the crew is ready', `!document.getElementById('crewIn').hidden && document.getElementById('crewBox').open && document.getElementById('crewTitle').textContent === 'Your crew is ready, Ada'`); assert.match(await ada.text('inWho'), /Your passkey is saved/); assert.ok(await ada.js(`document.getElementById('inSave').hidden && !document.getElementById('inMore').hidden`))
   const { credentials } = await ada.tell('WebAuthn.getCredentials', { authenticatorId: ada.authenticatorId }); assert.equal(credentials.length, 1); await ada.tap('inGo'); await ada.says('the button has the name', `document.getElementById('crewOpen').textContent.includes('Ada')`)
-  await ada.tap('crewOpen'); await ada.tap('crewInvite'); const inviteOf = `document.querySelector('#inviteNew .code')?.textContent`, link = '/#join=' + await ada.says('an invite', inviteOf); assert.ok(await ada.js(`!!document.querySelector('#inviteNew svg.scan path')`), 'with a square to scan'); console.log('Ada started a crew, saved the place and made an invite')
+  await ada.tap('crewOpen'); await ada.tap('crewInvite'); const inviteOf = `document.querySelector('#inviteNew .code')?.textContent`, link = '/#join=' + await ada.says('an invite', inviteOf); assert.ok(await ada.js(`!!document.querySelector('#inviteNew svg.scan path')`), 'with a square to scan'); console.log('Ada started a crew with a name and a face, and made an invite')
 
   const bo = await phone('Bo', link); assert.equal(await bo.js('location.hash'), ''); await bo.says('whose invite it is', `document.getElementById('crewTitle').textContent === 'Ada invited you'`); await bo.tap('askGo'); assert.match(await bo.js(`document.getElementById('askSay').textContent`), /^One word/)
   await bo.put('askName', 'Bo'); await bo.tap('askGo'); await bo.says('in the crew', 'window.dailySail?.me'); assert.equal(await bo.names(), 'Ada,Bo'); await opens(bo); await bo.says('it says welcome', `document.getElementById('crewTitle').textContent === 'You’re in, Bo'`); await bo.tap('inGo'); console.log('Bo came in by the link')
@@ -47,9 +50,16 @@ try {
   const later = await phone('Ada’s new phone'); await later.tell('WebAuthn.addCredential', { authenticatorId: later.authenticatorId, credential: credentials[0] })
   await later.tap('crewOpen'); await wait(800); await later.tap('crewKey'); await later.says('back in', 'window.dailySail?.me'); assert.equal(await later.me(), id); assert.equal(await later.names(), 'Ada,Bo'); console.log('Ada got back in with the passkey alone')
 
+  // Somebody starts a crew by mistake, and then opens the way into the one they have: no empty crew is left, and what they sailed comes along.
+  await ada.tap('crewPhone'); const mine = await ada.says('a code for another phone', `document.querySelector('#phoneNew .code')?.textContent`), oops = await phone('Ada, by mistake'); await oops.js(`localStorage.setItem('daily-sail-log', JSON.stringify([['2026-12-29-lap-me', { date: '2026-12-29', who: 'me', kind: 'lap', ms: 90000 }]]))`)
+  await oops.tap('crewOpen'); await oops.tap('crewNew'); await wait(800); await oops.put('makeName', 'Ada'); await oops.tap('makeGo'); await oops.says('a crew of one', 'window.dailySail?.me'); await opens(oops); await oops.tap('inGo'); const wrong = await oops.me(); assert.notEqual(wrong, id)
+  await oops.says('the lap is saved there', `JSON.parse(localStorage.getItem('daily-sail-shared') ?? '[]').some(([k]) => k === '2026-12-29-lap-${wrong}')`)
+  await oops.tell('Page.navigate', { url: O + '/?again#join=' + mine }); await oops.says('it asks, and says what happens to the empty one', `document.getElementById('crewTitle')?.textContent === 'Is this you, Ada?' && /only you in it, so it closes/.test(document.getElementById('askWhy').textContent)`); await oops.tap('askGo'); await oops.says('in the real crew', `window.dailySail?.me === ${JSON.stringify(id)}`); await opens(oops)
+  await oops.says('with the lap', `JSON.parse(localStorage.getItem('daily-sail-shared') ?? '[]').some(([k]) => k === '2026-12-29-lap-${id}')`); assert.equal(await oops.names(), 'Ada,Bo'); console.log('A crew started by mistake was left behind, and the lap came along')
+
   await opens(later); await later.tap('crewOpen'); await later.says('it knows of the passkey', `/^You have a passkey/.test(document.getElementById('keySay').textContent)`)
   await later.tap('crewForget'); await later.says('gone', `window.dailySail && !window.dailySail.me`); const none = await phone('With a dead passkey'); await none.tell('WebAuthn.addCredential', { authenticatorId: none.authenticatorId, credential: { ...credentials[0], signCount: 9 } })
   await none.tap('crewOpen'); await wait(800); await none.tap('crewKey'); await none.says('the passkey opens nothing now', `/doesn’t open a crew/.test(document.getElementById('keyNo').textContent)`); assert.equal(await none.me(), ''); console.log('Ada left for good, and the passkey opens nothing')
 } catch (e) { bad = e } finally { for (const p of up) p.kill(); app.stop() }
 if (bad) { console.error(bad, app.said().slice(-2000)); process.exit(1) }
-console.log('Three phones, one crew: all of it works.'); process.exit(0)
+console.log('Five phones, one crew: all of it works.'); process.exit(0)

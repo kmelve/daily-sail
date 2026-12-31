@@ -34,7 +34,7 @@ A new address or service gets a row here and its states in `bench/states.js`, in
 | `/api/log` | the shared log | `#saving` |
 | `/api/race` | the live race | `#liveSay` at the start, one line on the water |
 | `/api/me`, `/api/passkey` | who you are, and a way back in | `#keySay`, `#keyNo` |
-| `/api/join`, `/api/crew` | getting into a crew | `#askWhy`, `#askSay`, `#crewSay`, `#startSay` |
+| `/api/join`, `/api/crew` | getting into a crew | `#askWhy`, `#askSay`, `#crewSay`, `#startSay` (also when too many were started today) |
 | `/api/invite`, `/api/code` | an invite, a code | the box under the button |
 | `/api/name`, `/api/export`, `/api/leave`, `/api/forget` | your own data | `#nameNew`, `#dataSay` |
 | `/api/remind` | the daily reminder | `#remindSay` |

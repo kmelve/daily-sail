@@ -73,6 +73,8 @@ const STATES = [
   ['log, nothing in it yet', {}, () => {}, '#streak', /^Day one is waiting/],
   ['invite, loading', { answers: { join: NEVER } }, (p) => { p.tap('#crewOpen'); p.type('#crewCode', 'ABCD-EFGH-JKLM'); p.$('#crew').requestSubmit() }, '#askWhy', /^Looking at your invite/],
   ['invite, failed', {}, (p) => { p.tap('#crewOpen'); p.type('#crewCode', 'ABCD-EFGH-JKLM'); p.$('#crew').requestSubmit() }, '#askWhy', /didn’t go through\. Try again/],
+  ['starting a crew, too many today', { answers: { passkey: () => { throw 'too_many' } } }, async (p) => { p.tap('#crewOpen'); p.tap('#crewNew'); p.type('#makeName', 'Ada'); await wait(300); p.$('#crewMake').requestSubmit() }, '#startSay', /^Too many crews were started today/],
+  ['starting a crew, failed', {}, async (p) => { p.tap('#crewOpen'); p.tap('#crewNew'); p.type('#makeName', 'Ada'); await wait(300); p.$('#crewMake').requestSubmit() }, '#startSay', /didn’t go through\. Try again/],
   ['passkey, loading', { kept: crew, answers: { me: NEVER } }, (p) => p.tap('#crewOpen'), '#keySay', /^Checking if you have a passkey/],
   ['passkey, failed', { kept: crew }, (p) => p.tap('#crewOpen'), '#keySay', /^We couldn’t check if you have a passkey/],
   ['passkey, failed, and this phone remembers one', { kept: { ...crew, keys: 1 } }, (p) => p.tap('#crewOpen'), '#keySay', /^You have a passkey/],

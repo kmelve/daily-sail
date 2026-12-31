@@ -21,7 +21,7 @@ Live at https://daily-sail.knutmelvaer.workers.dev, on [Cloudflare Workers](http
 ## How a change goes live
 
 1. Make a branch and open a pull request. Cloudflare builds a preview at `https://<branch>-daily-sail.knutmelvaer.workers.dev`, which opens for anyone, with no key and no sign-in.
-2. Wait for the three checks. `phones` runs the real server and lets three Chromes start a crew, join by a link and come back with a passkey. `tests` runs the tests, the types and the whole build. `walk` opens every panel, answers every question at 11 screen sizes and again with larger letters, and fails when something is cut off or covered. Then it opens the screens once more with a server that is slow, fails, has nothing or has only something old, and fails when they don't say so (`bench/states.js`, or `/bench?states=1` on a preview). Last, it tries the least kind data that's still real, such as one knot of wind or a year of sailing for eight people (`bench/worst.js`, or `/bench?worst=1`). It can't draw the 3D view, and it isn't an iPhone.
+2. Wait for the three checks. `phones` runs the real server and lets five Chromes start a crew, join by a link, come back with a passkey, and leave a crew that was started by mistake. `tests` runs the tests, the types and the whole build. `walk` opens every panel, answers every question at 11 screen sizes and again with larger letters, and fails when something is cut off or covered. Then it opens the screens once more with a server that is slow, fails, has nothing or has only something old, and fails when they don't say so (`bench/states.js`, or `/bench?states=1` on a preview). Last, it tries the least kind data that's still real, such as one knot of wind or a year of sailing for eight people (`bench/worst.js`, or `/bench?worst=1`). It can't draw the 3D view, and it isn't an iPhone.
 3. Look at the changed screens on `/bench` of that preview, for example `/bench?s=402x874,375x667&check=1&ls.who="knut"`.
 4. After a change to the live race, let two phones race on the preview itself: `/two?go=1&b=https://<another address of the preview>`. `bench/two.js` says how to add a lost signal, a pause or a closed app. Cloudflare gives every push an address of its own, and its comment on the pull request has the newest.
 5. Merge to `main`. That goes live, and phones pick up the new version the next time their menu shows.
@@ -34,10 +34,13 @@ A preview is open, so it holds nothing real. It has a database of its own, no ti
 
 Nobody needs a sign-in to sail: the log stays on the phone. A crew is for sharing one. `server/lib/crews.ts` keeps each crew in files of its own, `crews/<id>/crew` with the names and `crews/<id>/log`, and `server/lib/passkey.ts` checks passkeys without a library.
 
+- **Starting one:** a first name and a passkey, in one call. The server picks the ids and signs them into the question, so nobody chooses their own, and without a yes on the phone nothing is made. It works without a passkey too, on a browser that can’t keep one.
 - **In:** an invite is for somebody new (12 letters, once, three days). A code is for another phone of yours, or for Claude (8 letters, once, ten minutes). A passkey brings you back when your phone is gone. No emails, no passwords. Both codes travel as `/#join=CODE`, in a link or a square to scan, and `/api/join` with `look` says whose it is without using it up.
-- **Limits:** eight people a crew, a log of 3.5 MB (old tracks go first), three new crews a day from one address, 100 a day and 2,000 in all. A crew nobody opens for a year gets a warning in the app, and is deleted 60 days later.
+- **From one into another:** somebody alone in a crew can go on to another one with an invite, a code or a passkey. What they logged comes along, never replaces what is there, and the empty crew closes. With anyone else in it, they have to sign out first. Nobody can leave the first crew this way.
+- **Limits:** eight people a crew, a log of 1.5 MB (3.5 MB for the first crew; old tracks go first), three new crews a day from one address, 100 a day and 2,000 in all. A crew nobody opens for a year gets a warning in the app, and is deleted 60 days later. A crew of one with nothing in its log goes after 30 days.
 - **Your own data:** everyone can rename themselves, save a copy, and delete themselves with all they logged. Tap the name on the first screen.
-- **Strangers:** starting a new crew is off. The setting `NEW_CREWS=open` turns it on. It's off on previews too.
+- **Strangers:** anyone can start a crew. Take `NEW_CREWS` out of `wrangler.jsonc` and only invites lead in; the crews that are there stay. Everything crews share has an end to it, and the first crew keeps its own part: past 700 MB in all, only the first crew still saves, reminders go to the first crew first and to 40 others a quarter of an hour, and a race room stops at 100,000 messages a day for one crew and 800,000 for all but the first. `test/strangers.test.ts` tries it all on the built server.
+- **What a limit can't do:** the free plan counts every call to the server, also one that gets a no, and stops at 100,000 a day until midnight UTC. Then the game still opens, and what you log waits on the phone.
 - **The first crew** is the one from before there were crews. Its people have first codes, and it never runs out.
 
 ## The live race
@@ -80,7 +83,7 @@ You need Node 24 and [pnpm](https://pnpm.io). Its version is in `package.json`, 
 `wrangler.jsonc` holds the ones that are no secret. The server makes its own signing secret on its first run and keeps it in the database. These are optional, and go into the Worker's own settings in Cloudflare, never here:
 
 - `CREW_CODE_<NAME>`: the SHA-256 of a new first code for somebody in the first crew. `scripts/new-codes.mjs` makes one. It signs that person out everywhere.
-- `NEW_CREWS`: `open` lets anyone start a crew.
+- `NEW_CREWS`: `open` lets anyone start a crew. It stands in `wrangler.jsonc`.
 - `RACE`: `off` switches the live race off.
 - `ACCUWEATHER_API_KEY`: without it the wind comes from the US National Weather Service.
 

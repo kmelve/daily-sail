@@ -1,9 +1,10 @@
 // A crew's log: the same entries the game has always kept, each with the number of the change that last touched it.
-import { Full, isWho, logFile, type Me } from "./crews";
+import { FIRST, Full, isWho, logFile, type Me } from "./crews";
 import type { Store } from "./store";
 
 export interface Entry { date: string; who: string; kind: string; [key: string]: unknown }
-export interface Change { id: string; entry: Entry | null }
+/** With `add`, the entry only goes in where there is none yet: what was sailed before somebody signed in never replaces what their log has. */
+export interface Change { id: string; entry: Entry | null; add?: boolean }
 
 const ID = /^(\d{4}-\d{2}-\d{2})-[a-z0-9-]{1,60}-([a-z][a-z0-9]{1,11})$/;
 const isDay = (d: string) => { const t = Date.parse(d + "T00:00:00Z"); return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === d; };
@@ -23,29 +24,33 @@ export function refuse(change: unknown, me: string): string | null {
 
 interface Log { rev: number; rows: Record<string, { rev: number; entry: Entry | null }> }
 const EMPTY: Log = { rev: 0, rows: {} };
-/** The most a crew's log may hold, in characters. That's many years of sailing. A lap's track is only raced the same day, so old ones go first. */
-export const MOST = 3_500_000;
-function trim(d: Log) {
-  if (JSON.stringify(d).length <= MOST) return;
+/** The most a crew's log may hold, in bytes. A year of daily sailing for eight people is about 300,000. A lap's track is only
+ *  raced the same day, so old ones go first. */
+export const MOST = 1_500_000, MOST_FIRST = 3_500_000;
+const size = (d: Log) => Buffer.byteLength(JSON.stringify(d));
+function trim(d: Log, most: number) {
+  if (size(d) <= most) return;
   const days = Object.values(d.rows).flatMap((r) => (r.entry ? [r.entry.date] : [])).sort(), last = days.at(-1) ?? "", old = new Date(Date.parse(last + "T00:00:00Z") - 7 * 864e5).toISOString().slice(0, 10);
   for (const r of Object.values(d.rows)) if (r.entry?.track && r.entry.date < old) delete r.entry.track;
-  if (JSON.stringify(d).length > MOST) throw new Full();
+  if (size(d) > most) throw new Full();
 }
 
 export async function write(s: Store, changes: Change[], me: Me) {
-  const refused: { id: string; why: string }[] = [], good: Change[] = [];
+  const refused: { id: string; why: string }[] = [], good: Change[] = [], there = new Set<string>();
   for (const c of changes) { const why = refuse(c, me.who); if (why) refused.push({ id: String(c?.id).slice(0, 100), why }); else good.push(c); }
   try {
+    if (good.some((c) => c.entry) && me.crew !== FIRST && !s.room()) throw new Full();
     if (good.length) await s.change(logFile(me.crew), EMPTY, (d) => {
-      let more = false;
-      for (const { id, entry } of good) {
+      let more = false; there.clear();
+      for (const { id, entry, add } of good) {
+        if (add === true && d.rows[id]?.entry) { there.add(id); continue; }
         if (id in d.rows ? JSON.stringify(d.rows[id].entry) === JSON.stringify(entry) : !entry) continue; // sent twice, or never there
         d.rows[id] = { rev: ++d.rev, entry }; more = true; // a deleted entry keeps its place, so the other phones hear about it
       }
-      if (more) trim(d);
+      if (more) trim(d, me.crew === FIRST ? MOST_FIRST : MOST);
     });
   } catch (e) { if (!(e instanceof Full)) throw e; return { saved: [], refused: [...refused, ...good.map((c) => ({ id: c.id, why: "full" }))] }; }
-  return { saved: good.map((c) => c.id), refused };
+  return { saved: good.map((c) => c.id).filter((id) => !there.has(id)), refused: [...refused, ...[...there].map((id) => ({ id, why: "there" }))] };
 }
 const read = (s: Store, crew: string) => s.read(logFile(crew), EMPTY);
 export async function since(s: Store, crew: string, rev: number) {

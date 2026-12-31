@@ -40,18 +40,29 @@ html = swap(html, '<dialog id="book"', `<dialog id="crewBox" data-frame="page" t
   </div>
   <div id="crewOut" class="two" hidden>
     <div class="lead">
-      <form id="crewMe"><label for="crewMyName">Your first name</label><div class="row"><input id="crewMyName" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" spellcheck="false" maxlength="16"><button>Save</button></div><p id="crewMeSay" role="status"></p></form>
-      <p>That’s all there is to a profile: no email and no password. Your name and your log stay on this phone until you join a crew.</p>
+      <p id="outWhy">A crew shares one log: the same daily course, everyone’s laps and points, and one goal for the week. You can sail without one.</p>
+      <section id="crewStart"><h3>Start a crew</h3><p>Make your own, and invite people when you like. All it takes is a first name.</p><button id="crewNew" type="button" class="main">Start a crew</button></section>
+      <section><h3>Join someone’s crew</h3><p>Someone in it sends you a link, or shows you a square to scan. Open that on this phone.</p>
+        <details id="crewLetters"><summary>Got letters instead?</summary>
+          <form id="crew"><label for="crewCode">The letters they gave you</label><div class="row"><input id="crewCode" autocomplete="off" autocapitalize="characters" enterkeyhint="go" spellcheck="false" required maxlength="80"><button id="crewGo">Next</button></div></form>
+        </details><p id="crewSay" role="alert"></p>
+      </section>
     </div>
     <div class="rest">
-      <section><h3>Join a crew</h3>
-        <p>You share one log: the same daily course, everyone’s laps and points, and one goal for the week. Got a link, or a square to scan? Open it on this phone. Got letters? Type them here.</p>
-        <form id="crew"><label for="crewCode">Invite or code</label><div class="row"><input id="crewCode" autocomplete="off" autocapitalize="characters" enterkeyhint="go" spellcheck="false" required maxlength="80"><button id="crewGo" class="main">Next</button></div><p id="crewSay" role="alert"></p></form>
+      <section id="crewAgain"><h3>Been in a crew before?</h3><p>Your passkey brings back your name, your crew and your log.</p><button id="crewKey" type="button">Use my passkey</button><p id="keyNo" role="alert"></p></section>
+      <section id="crewAlone"><h3>Just you for now?</h3><p>Your name and your log stay on this phone.</p>
+        <form id="crewMe"><label for="crewMyName">Your first name</label><div class="row"><input id="crewMyName" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" spellcheck="false" maxlength="16"><button>Save</button></div><p id="crewMeSay" role="status"></p></form>
       </section>
-      <section id="crewStart" hidden><h3>Start a crew</h3><p>Nobody has invited you yet? Start your own, and invite people when you like.</p><button id="crewMake" type="button">Start a crew</button><p id="startSay" role="alert"></p></section>
-      <section id="crewAgain"><h3>Sailed here before?</h3><p>Your passkey brings back your name, your crew and your log.</p><button id="crewKey" type="button">Use my passkey</button><p id="keyNo" role="alert"></p></section>
     </div>
   </div>
+  <form id="crewMake" hidden>
+    <p id="makeWhy"></p>
+    <label for="makeName">Your first name</label><input id="makeName" autocomplete="given-name" autocapitalize="words" enterkeyhint="go" spellcheck="false" maxlength="16">
+    <p id="makeKey"></p>
+    <p id="startSay" role="alert"></p>
+    <div class="row"><button id="makeGo" class="main">Start my crew</button><button id="makeBare" type="button" hidden>Start without it</button></div>
+    <div id="makeOld"><p id="oldWhy"></p><button id="makeNot" type="button" class="link">Go to the crew I have</button></div>
+  </form>
   <form id="crewAsk" hidden>
     <p id="askWhy" role="status"></p>
     <div id="askNamed"><label for="askName">Your first name</label><input id="askName" autocomplete="given-name" autocapitalize="words" enterkeyhint="go" spellcheck="false" maxlength="16"></div>
@@ -61,10 +72,11 @@ html = swap(html, '<dialog id="book"', `<dialog id="crewBox" data-frame="page" t
   <div id="crewIn" hidden>
     <p id="inWho"></p>
     <div id="inKey"><p>One more thing, so you never lose your place: save it with your face, your finger or your screen lock. Then you get back in on any phone of yours.</p><p id="inSay" role="alert"></p></div>
-    <div class="row"><button id="inSave" type="button" class="main">Save my place</button><button id="inGo" type="button">Start sailing</button></div>
+    <div class="row"><button id="inSave" type="button" class="main">Save my place</button><button id="inMore" type="button" class="main">Invite someone</button><button id="inGo" type="button">Start sailing</button></div>
   </div>
   <div id="crewIs" hidden>
-    <section><h3>Your crew</h3><ul id="crewAll"></ul><p>An invite lets one person in. They see everyone’s first name, points and laps here.</p><button id="crewInvite" type="button" class="main">Invite someone</button><div id="inviteNew" role="status"></div></section>
+    <section><h3>Your crew</h3><ul id="crewAll"></ul><p>An invite lets one person in. They see everyone’s first name, points and laps here.</p><button id="crewInvite" type="button" class="main">Invite someone</button><div id="inviteNew" role="status"></div>
+      <div id="crewOther"><p>Is your crew another one? This one has only you in it. What you’ve sailed here comes along.</p><button id="crewBackTo" type="button" class="link">Go to another crew</button></div></section>
     <section><h3>Your profile</h3>
       <form id="crewRename"><label for="crewNewName">Your first name</label><div class="row"><input id="crewNewName" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" spellcheck="false" maxlength="16" required><button>Change</button></div><p id="nameNew" role="status"></p></form>
       <p id="keySay"></p><button id="keyAdd" type="button">Save a passkey</button></section>
@@ -72,7 +84,7 @@ html = swap(html, '<dialog id="book"', `<dialog id="crewBox" data-frame="page" t
     <section><h3>Claude</h3><p>Claude can read your crew’s stats and scores, and can’t change them.</p><button id="crewClaude" type="button">Connect Claude</button><div id="claudeNew" role="status"></div></section>
     <details id="crewData"><summary>Your data</summary>
       <p>Kept on the server: the crew’s first names, what each of you logged, the public half of your passkeys, and the address your phone gets reminders at, if they’re on. Only your crew can see the names and the log. No email, no password, no location and nothing about how you use the app.</p>
-      <p id="crewIdle">A crew that nobody opens for a year is deleted, after a warning here and two more months.</p>
+      <p id="crewIdle">A crew that nobody opens for a year is deleted, after a warning here and two more months. One with a single person and an empty log goes after a month.</p>
       <div class="row"><button id="crewCopy" type="button">Save a copy of my log</button><button id="crewLeave" type="button">Sign out of this phone</button><button id="crewForget" type="button">Delete me and my log</button></div>
       <p id="dataSay" role="status"></p>
     </details>
@@ -110,11 +122,11 @@ writeFileSync(join(out, 'app.css'), `/* Only in the app: the crew, the reminder 
 @media(max-height:560px) and (min-aspect-ratio:1/1){#stage[data-state=menu][data-scene=map] #legend[data-at=top]{top:62px;right:calc(12px + var(--sr))}}
 #crewBox p{overflow-wrap:anywhere}
 #crewOpen i{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--navy);color:#fff;font-style:normal}#crewOpen span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#crewBox :is(section,form,#install,#crewIs,#crewIn,#inKey,#askNamed,#inviteNew,#phoneNew,#claudeNew){display:grid;gap:10px;justify-items:start;align-content:start}#crewBox :is(form,#askNamed){width:100%}#crewBox :is(#install,#crewAsk,#crewIn,section,form){max-width:480px}#crewBox [hidden]{display:none}
+#crewBox :is(section,form,#install,#crewIs,#crewIn,#inKey,#askNamed,#inviteNew,#phoneNew,#claudeNew,#makeOld,#crewOther){display:grid;gap:10px;justify-items:start;align-content:start}#crewBox :is(form,#askNamed,#crewLetters){width:100%}#crewBox :is(#install,#crewAsk,#crewMake,#crewIn,section,form){max-width:480px}#crewBox [hidden]{display:none}
 #crewOut,#crewOut .rest{gap:26px var(--gap)}#crewBox #crewIs{grid-template-columns:minmax(0,1fr);gap:26px var(--gap)}@media(min-width:720px){#crewBox #crewIs{grid-template:auto auto 1fr auto/repeat(2,minmax(0,1fr))}#crewIs>section:first-child{grid-row:1/4}}#crewData{grid-column:1/-1;width:100%}#crewData p{max-width:60ch}#crewData[open]>*+*{margin-top:12px}
-#install ol{margin:0;padding-inline-start:1.3em;display:grid;gap:8px}#install p:first-child,#askWhy,#inWho{font-size:18px}
+#install ol{margin:0;padding-inline-start:1.3em;display:grid;gap:8px}#install p:first-child,#askWhy,#makeWhy,#inWho{font-size:18px}#crewLetters[open] form{margin-top:4px}#makeOld{border-top:1px solid color-mix(in srgb,var(--soft) 40%,transparent);padding-top:14px;width:100%}#crewMake[data-had] #makeOld{order:-1;border:0;padding:0}#crewMake[data-had] #makeWhy{order:-2}
 #crewBox label{font-weight:600}#crewBox h3{margin:0}#crewBox input,#nameIs{width:100%;box-sizing:border-box;font:inherit;font-size:18px;font-weight:600;line-height:1.2;padding:12px;border-radius:8px;border:1.5px solid var(--landsoft);background:var(--panel);color:var(--ink)}
-#crewBox #crewCode{font-family:ui-monospace,Menlo,monospace;letter-spacing:.05em;text-transform:uppercase}#crewBox form:not(#crewAsk) .row{flex-wrap:nowrap;width:100%}#crewBox form .row input{flex:1;min-width:0}
+#crewBox #crewCode{font-family:ui-monospace,Menlo,monospace;letter-spacing:.05em;text-transform:uppercase}#crewBox form:not(#crewAsk,#crewMake) .row{flex-wrap:nowrap;width:100%}#crewBox form .row input{flex:1;min-width:0}
 #crewBox :is(p,div):empty{display:none}#crewBox p:is([role=alert],[role=status]):not(#askWhy),#crewBack{font-weight:600}#crewBox [role=alert]{color:var(--wind)}
 #crewAll{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}#crewAll li{padding:6px 12px;border-radius:18px;background:color-mix(in srgb,var(--soft) 18%,transparent);font-weight:600;overflow-wrap:anywhere}
 #crewBox strong.code{font:600 22px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.05em}.scan{width:min(240px,100%);height:auto;border-radius:10px;background:#fff;fill:#0b2436}
