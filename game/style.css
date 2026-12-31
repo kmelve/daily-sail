@@ -209,6 +209,8 @@ grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini gauges dial sh
 /* The radio sideways: wide and flat, and on the smallest phones what to do now is worth more than what you said. */
 @media(max-height:560px) and (min-aspect-ratio:1/1){#tip:has(#air:not([hidden])){max-width:560px;width:100%}#air{width:100%;max-width:560px;padding:4px var(--s3) 6px;font-size:15px;line-height:1.22}#air div{margin-top:4px}#air button{min-height:44px;padding-block:2px}#airThen{margin-top:2px}}
 @media(max-height:350px) and (min-aspect-ratio:1/1){#air{font-size:14px}#airSays:has(+#airThen:not(:empty)),#air .on:has(~#airThen:not(:empty)){display:none}}
+/* Sideways on a longer phone the instruments lie in one flat row beside the bay map, so the boat has the middle to herself. */
+@media(max-height:560px) and (min-aspect-ratio:1/1) and (min-width:720px){#gauges{width:auto;max-width:none;justify-self:stretch;margin-inline-start:calc(var(--dialsize) + var(--s2) - 160px)}#stage #readings{grid-template-columns:repeat(6,auto);gap:3px var(--s2)}}
 /* Sideways, somebody in the water, or a circle to sail, comes before the numbers. */
 @media(max-height:560px) and (min-aspect-ratio:1/1){#stage[data-task=now] #gauges{display:none}}
 /* Small phones, upright. */
