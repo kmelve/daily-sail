@@ -100,3 +100,5 @@ export function result({ mine, theirs, name, out, next, marks, gone, quiet }) {
   return `${name} is still out there${next === undefined ? '' : `, on the way to mark ${Math.min(next + 1, marks)} of ${marks}`}. The result comes here by itself.`
 }
 export { clockOf }
+/** Whether to tell the room once more that you're ready, after a lost line. Not when your race has begun: saying it then would be leaving it. */
+export const again = (race, me, now, willing, here) => willing && !here.find((h) => h.who === me)?.ready && !(race && race.who.includes(me) && !(me in race.end) && !race.out.includes(me) && now < race.start + 25 * 6e4)

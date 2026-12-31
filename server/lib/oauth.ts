@@ -2,7 +2,7 @@
 // their code on a page of ours, and Claude gets a token that can only read the log.
 import { createHash } from "node:crypto";
 import { spendIn, spendOnce, type Store } from "./store";
-import { claimsFor, open, personOf, readCode, useCode, sign, type Claims } from "./crew";
+import { claimsFor, forOther, open, personOf, readCode, useCode, sign, type Claims } from "./crew";
 import { claudeFile, type Me } from "./crews";
 
 export const SCOPE = "log:read";
@@ -69,7 +69,7 @@ export async function authorize(request: Request, origin: string, s: Store) {
   if (typeof a === "string") return page("Can’t connect", `<h1>Can’t connect</h1><p>${a}</p>`, 400);
   if (!posted) return askPage(a);
   // An invite is for a person, not for Claude, so it isn’t used up here.
-  const is = await readCode(s, code), used = is?.who ? await useCode(s, code) : null, person: Me | null = used?.who ? { crew: used.crew, who: used.who } : null;
+  const is = await readCode(s, code), used = is?.who && !forOther(is, "claude") ? await useCode(s, code) : null, person: Me | null = used?.who ? { crew: used.crew, who: used.who } : null;
   if (!person) { await new Promise((r) => setTimeout(r, 400)); return askPage(a, true); }
   const to = new URL(a.redirect);
   to.searchParams.set("code", sign("code", { ...(await claimsFor(s, person)), redirect: a.redirect, challenge: a.challenge, client: a.client.jti }, 90));

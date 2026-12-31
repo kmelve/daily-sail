@@ -45,6 +45,11 @@ test("a whole race: one start for both, a lost line, one who's late, and one res
   a.tell({ t: "ready", on: true, date: today, risk: true }); const next = (await c.until((m) => m.race.n === 2)).race; assert.deepEqual([...next.who].sort(), [...["ada", next.who.find((w: string) => w !== "ada")!]].sort());
   c.tell({ t: "quit" }); assert.equal((await a.until((m) => m.race.out.length)).race.out.length, 1); a.tell({ t: "quit" }); await a.until((m) => m.race.out.length === 2); a.ws.close(1000); c.ws.close(1000); await rest(80);
 });
+test("a phone that says it's ready again just as its race starts stays in it", async () => {
+  const a = await phone("ada"), b = await phone("bo"), n = a.last("room")?.race?.n ?? 0; for (const p of [a, b]) p.tell({ t: "ready", on: true, date: today }); const { race } = await b.until((m) => (m.race?.n ?? 0) > n); a.ws.close(1000); await b.until((m) => m.here.length === 1);
+  const back = await phone("ada"); back.tell({ t: "ready", on: true, date: today }); const heard = await back.until((m) => m.race?.id === race.id); await rest(80); assert.deepEqual([heard.race.out, b.last("room").race.out], [[], []]);
+  back.tell({ t: "quit" }); b.tell({ t: "quit" }); await b.until((m) => m.race.out.length === 2); back.ws.close(1000); b.ws.close(1000); await rest(60);
+});
 test("whoever had the left side has the right one the next time, and a second phone takes over", async () => {
   const a = await phone("ada"), b = await phone("bo"), sides: string[] = [];
   for (let i = 0; i < 2; i++) { const n = a.last("room")?.race?.n ?? 0; for (const p of [a, b]) p.tell({ t: "ready", on: true, date: today }); const m = await a.until((m) => (m.race?.n ?? 0) > n && m.race.out.length === 0); sides.push(m.race.who[0]); a.tell({ t: "quit" }); b.tell({ t: "quit" }); await a.until((m) => m.race.out.length === 2); }

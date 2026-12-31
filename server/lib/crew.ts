@@ -51,13 +51,13 @@ const LETTERS = "ABCDEFGHJKMNPQRSTVWXYZ23456789", MINUTES = 10; // no letters th
 export const INVITE_DAYS = 3, INVITES = 5; // open invites at a time in one crew, and open codes for one person
 const made = (length: number) => { let code = ""; while (code.length < length) { const b = randomBytes(1)[0]; if (b < 240) code += LETTERS[b % LETTERS.length]; } return code; };
 const dashed = (code: string) => code.match(/.{4}/g)!.join("-");
-/** A code for the person's next phone, or for Claude. It works once, within ten minutes. */
-export async function newCode(s: Store, me: Me) {
+/** A code for the person's next phone, or one for Claude, and neither does the other's work. It works once, within ten minutes. */
+export async function newCode(s: Store, me: Me, what?: For) {
   const code = made(8);
   await signIns(s, (d) => {
     const open = Object.entries(d.codes).filter(([, c]) => c.crew === me.crew && c.who === me.who).sort((a, b) => a[1].exp - b[1].exp);
     for (const [k] of open.slice(0, Math.max(0, open.length - INVITES + 1))) delete d.codes[k];
-    d.codes[hashCode(code)] = { crew: me.crew, who: me.who, exp: Date.now() / 1000 + MINUTES * 60 }; });
+    d.codes[hashCode(code)] = { crew: me.crew, who: me.who, exp: Date.now() / 1000 + MINUTES * 60, ...(what ? { for: what } : {}) }; });
   return { code: dashed(code), minutes: MINUTES };
 }
 /** An invite for somebody new. It works once, within three days, and a sixth one ends the oldest that's still open. */
@@ -71,15 +71,18 @@ export async function newInvite(s: Store, me: Me) {
   return { code: dashed(code), days: INVITE_DAYS };
 }
 /** Somebody's own code has `who`. An invite has none yet, and `by` says who made it. */
-export interface Code { crew: string; who: string | null; by?: string }
+export interface Code { crew: string; who: string | null; by?: string; for?: For }
+/** What a code was made for. One without it comes from a page from before that was asked, and does both for its ten minutes. */
+export type For = "phone" | "claude";
+export const forOther = (c: Code | null, what: For) => !!c?.for && c.for !== what;
 const looks = (code: unknown): code is string => typeof code === "string" && code.length <= 60 && plain(code).length >= 8;
 /** What a code is for, without using it up. */
 export async function readCode(s: Store, code: unknown): Promise<Code | null> {
   if (!looks(code)) return null;
-  const hash = hashCode(code), d = await s.read("sign-ins", { spent: {}, codes: {} } as { spent: Record<string, unknown>; codes: Record<string, { crew?: string; who: string | null; exp: number; by?: string }> });
+  const hash = hashCode(code), d = await s.read("sign-ins", { spent: {}, codes: {} } as { spent: Record<string, unknown>; codes: Record<string, { crew?: string; who: string | null; exp: number; by?: string; for?: For }> });
   const first = settings().firsts.find((f) => same(hash, f.hash)); if (d.spent["code:" + hash] && !(first && isPreview())) return null;
   if (first) return { crew: FIRST, who: first.id };
-  const c = d.codes[hash]; return c && c.exp > Date.now() / 1000 ? { crew: c.crew ?? FIRST, who: c.who, by: c.by } : null;
+  const c = d.codes[hash]; return c && c.exp > Date.now() / 1000 ? { crew: c.crew ?? FIRST, who: c.who, by: c.by, ...(c.for ? { for: c.for } : {}) } : null;
 }
 /** Whose code this is, once. The same code never works again. */
 export async function useCode(s: Store, code: unknown): Promise<Code | null> {
@@ -97,12 +100,16 @@ export async function useCode(s: Store, code: unknown): Promise<Code | null> {
 /** Codes and invites that a person made stop working when they go. */
 export const dropCodes = (s: Store, me: Me) => signIns(s, (d) => { for (const [k, c] of Object.entries(d.codes)) if ((c.crew ?? FIRST) === me.crew && (c.who === me.who || c.by === me.who)) delete d.codes[k]; });
 
-const YEAR = 365 * 86400;
+const YEAR = 365 * 86400, FRESH = 30 * 86400;
 const cookieName = (origin: string) => (origin.startsWith("https:") ? "__Host-crew" : "crew");
 const cookie = (origin: string, value: string) => `${cookieName(origin)}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${value ? YEAR : 0}${origin.startsWith("https:") ? "; Secure" : ""}`;
 export const noCookie = (origin: string) => cookie(origin, "");
 export const phoneCookie = async (s: Store, origin: string, me: Me) => cookie(origin, sign("phone", await claimsFor(s, me), YEAR));
 /** What the cookie says, before anybody checks that the person is still in the crew. Only good for counting calls. */
 const claimed = (request: Request, origin: string) => { const name = cookieName(origin) + "="; return open("phone", (request.headers.get("cookie") ?? "").split(/;\s*/).find((c) => c.startsWith(name))?.slice(name.length)); };
+/** A sign-in lasts a year from the last time the app was opened, not from the first: one that's a month old is made again. Null when it's younger. */
+export async function renewed(s: Store, request: Request, origin: string, me: Me) {
+  const c = claimed(request, origin); return c && c.exp - Date.now() / 1000 < YEAR - FRESH ? phoneCookie(s, origin, me) : null;
+}
 export const phonePerson = (s: Store, request: Request, origin: string) => personOf(s, claimed(request, origin));
 export const countedAs = (request: Request, origin: string) => { const c = claimed(request, origin); return c ? `${c.crew ?? FIRST} ${c.sub}` : null; };
