@@ -95,7 +95,7 @@ const codes = (code: string | null) => (async () => code ? Response.json({ code 
 /** Opens a link at the new address: each time the page would load again, with what the person answers to its question. */
 async function arrives(url: string, store: ReturnType<typeof phone>, yes = true) {
   const tab = new Map<string, string>(), asked: string[] = []; let to: string | null = null; assert.ok(url.startsWith(NEW), url); const hash = new URL(url).hash; assert.ok(hash.startsWith("#bring="), url);
-  await take(hash, { ask: (t: string) => { asked.push(t); return yes; }, store: store as never, tab: { setItem: (k: string, v: string) => void tab.set(k, v) } as never, kept: undefined as never, go: (t: string) => { to = t; } }); return { asked, to: to as string | null, then: tab.get("daily-sail-then") };
+  await take(hash, { ask: (t?: string) => { asked.push(t ?? ""); return yes; }, store: store as never, tab: { setItem: (k: string, v: string) => void tab.set(k, v) } as never, kept: undefined as never, go: (t: string) => { to = t; } }); return { asked, to: to as string | null, then: tab.get("daily-sail-then") };
 }
 test("old links lead to the same place at the new address, whole", async () => {
   const s = phone({ news: { id: "x" }, mode: "daily" }); for (const l of ["/", "/race#dare=abc-_1", "/crew#join=ABCD-EFGH-JKLM", "/#new", "/?daily"]) assert.equal(await link(NEW, OLD + l, { store: s as never, get: codes(null) }), NEW + l);

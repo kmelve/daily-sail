@@ -38,6 +38,9 @@ if (at?.old) {
     words(`It’s at ${name} now. Taking you there…`, 'Stay here'); $('moveGo').className = ''; $('moveNot').hidden = true
     // Not one of the game's own steps: going back from the new address mustn't stop here.
     let stay = false; const staying = () => { stay = true; box.close(); line() }; $('moveGo').onclick = $('moveClose').onclick = staying; box.showModal()
+    // What the link itself opens (an invite, “What’s new”) comes up while we wait. It waits underneath, and is there if you stay.
+    const above = new MutationObserver((l) => { if (box.open && l.some((m) => m.target !== box && m.target.localName === 'dialog' && m.target.open)) { box.close(); box.showModal() } })
+    above.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] }); box.addEventListener('close', () => { if (!box.open) above.disconnect() })
     answers(at.home).then(async (yes) => { if (stay) return; if (yes) return on(); box.close(); if (asked.includes('#bring=')) take(new URL(asked).hash) }).catch(() => box.close())
   }
   $('movedGo').onclick = async () => {
