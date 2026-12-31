@@ -232,7 +232,7 @@ $('inMore').onclick = () => { welcome = null; write('welcome', null); renderCrew
 $('inGo').onclick = () => $('crewBox').close()
 
 /* For somebody else, for another phone of yours, and for Claude: each has a code of its own that works once. */
-const linkFor = (code) => `${location.origin}/#join=${code}`, scan = async (code, says) => { try { return (await import('./qr.js')).picture(linkFor(code), says) ?? '' } catch { return '' } }
+const linkFor = (code) => `${location.origin}/crew#join=${code}`, scan = async (code, says) => { try { return (await import('./qr.js')).picture(linkFor(code), says) ?? '' } catch { return '' } }
 $('crewInvite').onclick = busy($('crewInvite'), async () => {
   const box = $('inviteNew')
   try {
@@ -340,7 +340,7 @@ $('crewHere').onclick = () => { stay = true; if (invite) look(invite); renderCre
 const joining = /^#join=([\w-]{8,40})$/.exec(location.hash ?? '')?.[1]
 let soon = !!me && !!welcome
 if (joining) {
-  history.replaceState(null, '', location.pathname + location.search)
+  history.replaceState(null, '', location.pathname.replace(/^\/crew$/, '/') + location.search)
   if (read('joined', null) !== joining) {
     if (me && solo()) { asked = joining; soon = true }
     else if (me) { write('joined', joining); $('crewBack').textContent = 'You’re in a crew already. To join another one, sign out of this phone first. What you’ve logged stays with the crew you’re in now.'; $('crewBack').hidden = false; soon = true }
