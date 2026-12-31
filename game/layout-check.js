@@ -1,7 +1,7 @@
 // Measures the real boxes of the sailing screen and fails when two overlap or text is cut off.
 // Runs inside the page, in one go, so nothing of it is ever painted. Only a real browser gives a true answer.
 //   const { failures } = window.layoutCheck()          every state at the window's current size
-const PANELS = ['bar', 'task', 'mini', 'dial', 'runs', 'note', 'coach', 'tiller', 'sheet', 'which', 'call', 'act', 'flash']
+const PANELS = ['bar', 'task', 'mini', 'dial', 'gauges', 'runs', 'note', 'coach', 'tiller', 'sheet', 'which', 'call', 'act', 'flash']
 const TEXT = ['leg', 'clock', 'speed', 'how2', 'taskText', 'note', 'coach', 'helmName', 'helmHint', 'callWord', 'callWhy', 'actWord', 'actWhy', 'whichMain', 'whichJib', 'view', 'look', 'pause']
 const LONG = {
   task: 'Man overboard! Shout, throw something that floats, and come back to stop beside them, under 1 knot.',
@@ -11,14 +11,14 @@ const LONG = {
 }
 export function states() {
   const out = []
-  for (const view of ['chart', 'water']) for (const [name, shows, first, task, act] of [
+  for (const view of ['chart', 'water']) for (const [name, shows, first, task, act, gauges] of [
     ['first lesson, tiller only', '', true, true], ['first lesson with the mainsheet', 'sheet', true, true], ['first lesson with Ready about?', 'call sheet', true, true],
     ['lesson with the jib', 'call sheet jib', false, true, ['Leave the jib', 'Keep it cleated in the tack']], ['daily course', 'call sheet', false, false], ['live race', 'call sheet', false, true],
     ['today’s real wind', 'call sheet reef', false, false, ['Reefed', 'Make the mainsail smaller']],
-    ['lesson with two sheets', 'call sheet both', false, true], ['daily course, both sails', 'call sheet both', false, false], ['today’s real wind, both sails', 'call sheet reef both', false, false, ['Reefed', 'Make the mainsail smaller']],
+    ['lesson with two sheets', 'call sheet both', false, true], ['lesson with two sheets and the instruments', 'call sheet both', false, true, , true], ['daily course with the instruments', 'call sheet', false, false, , true], ['daily course, both sails', 'call sheet both', false, false], ['today’s real wind, both sails', 'call sheet reef both', false, false, ['Reefed', 'Make the mainsail smaller']],
   ]) for (const words of ['none', 'coach', 'note', 'both', 'error']) for (const call of ['', 'asked', 'ready', 'warn']) {
     if (call && (!shows.includes('call') || words === 'none' || words === 'error')) continue
-    out.push({ name: `${name}, ${view}, ${words}${call ? ', ' + call : ''}`, view, shows, first, task, act, words, call })
+    out.push({ name: `${name}, ${view}, ${words}${call ? ', ' + call : ''}`, view, shows, first, task, act, gauges, words, call })
   }
   return out
 }
@@ -47,7 +47,8 @@ export function look(where = '') {
     const holder = el.closest('#facts, #task, #tiller, #call, #act, #note, #coach, button'), h = holder.getBoundingClientRect()
     if (w.left < h.left - 1 || w.right > h.right + 1 || w.top < h.top - 1 || w.bottom > h.bottom + 1) bad.push(`${where}: “${el.textContent.slice(0, 24)}” is cut off`)
   }
-  for (const b of document.querySelectorAll('#tools button, #acts button, #which, #mini')) { const r = seen(b); if (r && (r.width < 44 || r.height < 44)) bad.push(`${where}: ${b.id} is smaller than a thumb, ${Math.round(r.width)} × ${Math.round(r.height)}`) }
+  for (const el of document.querySelectorAll('#readings dt, #readings dd')) { const r = seen(el); if (!r) continue; const w = words(el); if (w.right > r.right + 1) bad.push(`${where}: “${el.textContent.trim()}” is cut off by ${Math.round(w.right - r.right)}`) }
+  for (const b of document.querySelectorAll('#gauge, #tools button, #acts button, #which, #mini')) { const r = seen(b); if (r && (r.width < 44 || r.height < 44)) bad.push(`${where}: ${b.id} is smaller than a thumb, ${Math.round(r.width)} × ${Math.round(r.height)}`) }
   bad.push(...crooked(where, box))
   return bad
 }
@@ -102,7 +103,8 @@ export function layoutCheck() {
   const $ = (id) => document.getElementById(id), stage = $('stage'), failures = [], list = states()
   const keep = { ...stage.dataset }, texts = [...TEXT, 'flash'].filter((id) => id !== 'pause').map((id) => [$(id), $(id).textContent])
   const kept = ['menu', 'paused', 'done', 'hello', 'ready', 'real', 'next', 'again'].map((id) => [$(id), $(id).hidden]), said = ['result', 'line', 'next'].map((id) => [$(id), $(id).textContent])
-  const was = { hidden: $('task').hidden, on: $('call').dataset.on, gone: $('coach').className, flash: $('flash').className, y: scrollY }
+  const kept2 = [...document.querySelectorAll('#readings dt, #readings b, #readings small')].map((el) => [el, el.textContent]), LONGEST = [['Wind you feel', '28 kn', '179°'], ['True wind', '28 kn', '179°'], ['Water, ground', '10.1, 12.8', 'kn'], ['Heading', '358°', ''], ['Heel', '45°', ''], ['Next mark', '358°', '12.4 km']]
+  const was = { gauges: $('gauges').hidden, hidden: $('task').hidden, on: $('call').dataset.on, gone: $('coach').className, flash: $('flash').className, y: scrollY }
   try {
     for (const s of list) {
       Object.assign(stage.dataset, { state: 'race', view: s.view, shows: s.shows })
@@ -114,6 +116,7 @@ export function layoutCheck() {
       // The picture itself has to be there, as large as the stage.
       const art = $(s.view === 'water' ? 'sea' : 'chart'), room = seen(art), all = stage.getBoundingClientRect()
       if (!room || room.width < all.width - 1 || room.height < all.height - 1) failures.push(`${s.name}: no picture`)
+      $('gauges').hidden = !s.gauges; if (s.gauges) for (const [i, div] of [...$('readings').children].entries()) [...div.querySelectorAll('dt, b, small')].forEach((el, j) => { el.textContent = LONGEST[i][j] })
       $('task').hidden = !s.task; $('coach').classList.remove('gone'); $('flash').classList.add('on')
       if (s.call) $('call').dataset.on = s.call; else delete $('call').dataset.on
       failures.push(...look(s.name))
@@ -140,6 +143,7 @@ export function layoutCheck() {
     for (const [el, text] of [...texts, ...said]) el.textContent = text
     for (const [el, hidden] of kept) el.hidden = hidden
     $('task').hidden = was.hidden; $('coach').className = was.gone; $('flash').className = was.flash
+    $('gauges').hidden = was.gauges; for (const [el, text] of kept2) el.textContent = text
     if (was.on) $('call').dataset.on = was.on; else delete $('call').dataset.on
     if (scrollY !== was.y) scrollTo(0, was.y)
   }

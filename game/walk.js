@@ -183,6 +183,17 @@ export async function walk({ only = '', n = Infinity } = {}) {
     t.open('parts'); await press('ArrowDown'); must('an arrow for the first part', $('playArt').querySelector('.aim') || $('playKeys').querySelector('.choices')); $('play').close()
     t.tie(t.knots[0], false); const first = $('playCount').textContent; for (let i = 0; i < 90 && $('playCount').textContent === first; i++) await press('ArrowRight'); must('the right arrow along the rope', $('playCount').textContent !== first); $('play').close()
   }
+  // The instruments: a press on your speed opens and closes them, five quick ones never turn the sea, and the first lessons have none.
+  if (wants('gauges')) {
+    const must = (what, ok) => { places++; if (!ok) bad.add(`Instruments: ${what}`) }, tap = (el) => el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })), red = () => 'blood' in stage.dataset
+    t.sail('daily'); t.gauges(false); must('they show before you ask', !visible($('gauges')))
+    $('gauge').click(); must('a press on the speed doesn’t open them', visible($('gauges')) && $('gauge').getAttribute('aria-expanded') === 'true'); t.gauges(true); await at('Instruments, open', stage)
+    must('a number is missing', [...$('readings').querySelectorAll('b')].length === 6 && [...$('readings').querySelectorAll('b')].every((b) => b.textContent.trim() && !/NaN|undefined/.test(b.textContent)))
+    const was = red(); for (let i = 0; i < 5; i++) tap($('speed')); must('quick presses on the speed turned the sea', red() === was)
+    for (let i = 0; i < 5; i++) tap($('clock')); must('five on the clock no longer turn it', red() !== was); await at('Instruments, blood mode', stage); t.blood(false)
+    t.sail('steer'); must('the first lessons have them', !visible($('gauges'))); $('gauge').click(); must('the first lessons can open them', !visible($('gauges')))
+    t.sail('daily'); must('they don’t stay as you left them', visible($('gauges'))); $('gauge').click(); must('a second press doesn’t close them', !visible($('gauges'))); t.state('menu')
+  }
   // Looking round with one finger while another one steers. Only in 3D, and close to the tiller the water still steers.
   if (wants('look')) {
     t.sail('daily'); document.activeElement?.blur(); for (let i = 0; i < 40 && stage.dataset.view !== 'water'; i++) await rest(100)
