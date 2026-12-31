@@ -12,7 +12,7 @@ test("the jib sheet runs straight through its cleat, and swings off it when the 
 test("the reef line goes down as far as it's hauled, and its mark comes out of the cleat last", () => {
   assert.equal(reefShape(0).y, TRAVEL[0]); assert.equal(reefShape(1).y, TRAVEL[1]);
   assert.ok(reefShape(0.5).y > TRAVEL[0] && reefShape(0.5).y < TRAVEL[1]);
-  assert.ok(reefShape(0).mark < 28 && reefShape(1).mark > 28, "the cleat ends at 30");
+  assert.ok(reefShape(0).mark < 33 && reefShape(1).mark > 33, "the cleat ends at 34");
   assert.ok(reefShape(1).run < reefShape(0).run, "the braid runs along with the line");
 });
 test("a jib made fast has more turns on its cleat than one that's ready to let go", () => assert.ok(jibShape(1).shown > jibShape(0).shown * 1.5));

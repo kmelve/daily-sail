@@ -14,6 +14,17 @@
 
 The first lessons have one sheet, and the jib follows the mainsail. “Trim two sails” gives the jib a sheet of its own, and “Trim both sails” in Settings does the same for Daily course and Realistic. It's off until someone picks it. There's still one rope on the screen: the switch above it says which sail it moves, and a thin line shows where the other one stands. Two sails that are both right are as fast as one sheet, so times compare. A lap with both sails is marked in the log.
 
+## Lines on their cleats
+
+Knut, Dec 30, 2026: “i'm not in love with the reef or ready about buttons - could we make them feel more skeumorphic, like the sail and till controls”. So whatever a crew does with a line looks and moves like one. `game/lines.js` draws them, and holds the sums.
+
+- **“Ready about?”** is the jib sheet in its cam cleat. It comes off the cleat the moment you touch it, follows your finger, and falls back into the cleat when the call has run out. That's what the crew does on a real boat: they make the sheet ready, and let go as the bow turns. A jib you leave made fast stays in its cleat, also when you call.
+- **The reef** is a line you haul down through its cleat, down like the mainsheet hauls in. Past halfway it stays, and a green mark on the line comes out of the cleat, as sailors mark a real one. With a full mainsail it jams, and a note says to let the sheet out first.
+- **“Leave the jib”** is the same jib sheet on a horn cleat: one turn, or crossed over and made fast.
+- One tap, the key and a screen reader still do the whole job. A pull is a nicer way, never the only one.
+- The jib sheet has a blue fleck and the reef line a red one, as real lines have colors to tell them apart. The words stand there too.
+- Help on the way into a harbor stands in the same place, but it's no line, so it's a plain button.
+
 ## Mistakes have consequences
 
 - A lesson talks only about what's on the screen. Where the crew has the sail, they haul in for a jibe, and no message or pelican blames you for it.

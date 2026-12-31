@@ -11,7 +11,7 @@ Everything on the water sits in `#hud`, a grid with named slots. A slot pushes i
 | `mini`, `dial` | bay map left, wind dial right | the water gets the room |
 | `open` | free water, and the big word when you tack | grows to fill |
 | `tip` | one line: a note from the app, or else the coach | takes no room |
-| `call` / `acts` | Ready about?, reef, jib | takes no room |
+| `call` / `acts` | Ready about?, reef, jib: two lines on their cleats, side by side (`water.md`) | takes no room |
 | `tiller`, `sheet` | the two controls | the sheet leaves when the crew has it |
 
 Upright, sideways and wide screens only change `grid-template-areas`. The parts stay the same.

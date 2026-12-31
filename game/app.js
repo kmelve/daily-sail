@@ -1064,7 +1064,7 @@ function press(id, act, ready = () => state === 'race') {
   $(id).addEventListener('click', (e) => { if (e.timeStamp - touched > 700 || !touched) act() })
 }
 // The jib sheet comes off its cleat when you warn the crew, unless you leave the jib made fast. The reef is a line you haul down.
-const canReef = () => shows('jib') || boat.drive <= 0.45
+const canReef = () => shows('jib') || !(boat.drive > 0.45)
 lines = createLines({ call: $('call'), act: $('act'), ready: () => state === 'race', calls: callTack, acts: act, may: canReef, tick: () => sound.play('click'), calm })
 
 function finish() {

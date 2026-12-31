@@ -10,10 +10,10 @@ export function callShape(free, pull = [0, 0]) {
   return { rope: `M32 -8C32 ${n(8 + bow)} ${n(x)} ${n(y - 22 + bow)} ${n(x)} ${n(y)}S${n(ex - bow)} ${n(ey - 12)} ${n(ex)} ${n(ey)}`, end: [n(ex), n(ey)], open: n(free * 34) }
 }
 /** The reef line. at: 0 all sail, 1 hauled down. The mark on the line comes out of the cleat when it's far enough, as on a real one. */
-export const TRAVEL = [42, 72]
+export const TRAVEL = [45, 74]
 export function reefShape(at, moving = 0) {
   const y = mix(...TRAVEL, at), sway = (1 - at) * 2.5
-  return { rope: `M32 -8C${n(32 - sway)} 2 32 6 32 18L32 ${n(y)}`, y: n(y), run: n(-(y - TRAVEL[0])), mark: n(y - 37), open: n(Math.abs(moving) * 16) }
+  return { rope: `M32 -8C${n(32 - sway)} 2 32 8 32 21L32 ${n(y)}`, y: n(y), run: n(-(y - TRAVEL[0])), mark: n(y - 36), open: n(Math.abs(moving) * 16), hint: n(Math.max(0, 1 - at * 4)) }
 }
 /** The jib sheet on a horn cleat. at: 0 one turn, ready to let go, 1 crossed over both horns and made fast. */
 export const WRAP = 'M32 -8C31 10 13 20 11 36C9 52 20 55 32 45C44 35 54 34 54 46C54 60 42 57 32 47C23 38 10 36 9 48C8 62 24 66 32 72'
@@ -31,7 +31,7 @@ const HORNS = '<path d="M5 37C6 33.500 12 35 18 38.500C22 40.500 25 41 27 41L37 
 const KNOT = '<g data-end=""><circle r="6.4" cx="1" cy="1.8" fill="#04101a" opacity=".4"/><circle r="6" fill="#f1e8d2"/><path class="tw" d="M-4.600-2.600C-1-5 3-3 4.800.6M-5 2C-2-.6 2 .6 3 4.600" stroke-width="2.200"/></g>'
 export const DRAW = {
   call: `<defs>${DEFS}</defs>${base(40)}${cam(-1)}${cam(1)}${rope('main')}${KNOT}`,
-  reef: `${base(16)}${cam(-1)}${cam(1)}${rope('main')}<rect data-mark="" x="28" width="8" height="5" rx="1.500" fill="#2fbf8f"/><g data-grip=""><rect x="-19" y="-5.500" width="40" height="15" rx="7.500" fill="#04101a" opacity=".45"/><rect x="-20" y="-7.500" width="40" height="15" rx="7.500" fill="url(#l-wood)" stroke="#fff" stroke-opacity=".25" stroke-width=".8"/><rect x="-4.200" y="-7.500" width="8.400" height="15" rx="2" fill="#f1e8d2"/><path class="tw" d="M-3.500-3.500l7-2M-3.500 1l7-2M-3.500 5.500l7-2" stroke-width="1.500"/></g>`,
+  reef: `${base(20)}<path class="down" d="M27 60l5 4.500 5-4.500M27 67.500l5 4.500 5-4.500"/>${cam(-1)}${cam(1)}${rope('main')}<rect data-mark="" x="28" width="8" height="5" rx="1.500" fill="#2fbf8f"/><g data-grip=""><rect x="-19" y="-5.500" width="40" height="15" rx="7.500" fill="#04101a" opacity=".45"/><rect x="-20" y="-7.500" width="40" height="15" rx="7.500" fill="url(#l-wood)" stroke="#fff" stroke-opacity=".25" stroke-width=".8"/><rect x="-4.200" y="-7.500" width="8.400" height="15" rx="2" fill="#f1e8d2"/><path class="tw" d="M-3.500-3.500l7-2M-3.500 1l7-2M-3.500 5.500l7-2" stroke-width="1.500"/></g>`,
   jib: `<defs><mask id="l-shown" maskUnits="userSpaceOnUse" x="-10" y="-20" width="90" height="120"><path d="${WRAP}" stroke="#fff" stroke-width="16" fill="none" data-shown=""/></mask></defs>${HORNS} fill="#04101a" opacity=".4" transform="translate(0 3)"/><rect x="21" y="42" width="22" height="12" rx="4" fill="#6d7a83"/>${HORNS} fill="url(#l-steel)" stroke="#fff" stroke-opacity=".5" stroke-width=".8"/><g mask="url(#l-shown)">${rope('main')}</g><path d="M5 37C6 33.500 11 34.600 15.500 37L13.500 45.500C8 42.500 4.300 40 5 37ZM59 37C58 33.500 53 34.600 48.500 37L50.500 45.500C56 42.500 59.700 40 59 37Z" fill="url(#l-steel)"/>`,
 }
 /** Puts a drawing's parts where a shape says. */
@@ -40,9 +40,9 @@ export function pose(svg, kind, s) {
   const d = kind === 'jib' ? WRAP : s.rope
   if (svg._d !== d) { svg._d = d; for (const p of all('[data-rope] path')) p.setAttribute('d', d) }
   for (const p of all('[data-rope] .tw')) p.setAttribute('stroke-dashoffset', n((s.run ?? 0) + ('half' in p.dataset ? 2.6 : 0)))
-  for (const c of all('[data-cam]')) { const side = +c.dataset.cam; c.setAttribute('transform', `translate(${32 + side * 14.5} ${kind === 'call' ? 40 : 16}) rotate(${-side * s.open})`) }
+  for (const c of all('[data-cam]')) { const side = +c.dataset.cam; c.setAttribute('transform', `translate(${32 + side * 14.5} ${kind === 'call' ? 40 : 20}) rotate(${-side * s.open})`) }
   if (kind === 'call') one('[data-end]').setAttribute('transform', `translate(${s.end})`)
-  if (kind === 'reef') { one('[data-grip]').setAttribute('transform', `translate(32 ${s.y})`); one('[data-mark]').setAttribute('y', s.mark); one('[data-mark]').setAttribute('opacity', s.mark > 28 ? 1 : 0) }
+  if (kind === 'reef') { one('[data-grip]').setAttribute('transform', `translate(32 ${s.y})`); one('[data-mark]').setAttribute('y', s.mark); one('[data-mark]').setAttribute('opacity', s.mark > 33 ? 1 : 0); one('.down').setAttribute('opacity', s.hint) }
   if (kind === 'jib') one('[data-shown]').setAttribute('stroke-dasharray', `${s.shown} 400`)
 }
 

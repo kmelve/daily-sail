@@ -282,7 +282,7 @@ export const LESSONS = [
     aboard: 'Whitecaps mean it’s time. New sailors stay ashore above 15 knots.',
     steps: [
       { say: '17 knots of wind. Feel how hard this is to steer.', hold: 5, ok: (b) => b.a > 40 && b.a < 100 && b.drive > 0.4, tip: () => null },
-      { say: 'Let the sheet out until the mainsail flaps, then tap “Reef”.', ok: (b) => b.reef, tip: (b) => b.drive > 0.45 ? 'More. The sail has to be empty first.' : 'Now tap “Reef”.' },
+      { say: 'Let the sheet out until the mainsail flaps, then haul the “Reef” line down.', ok: (b) => b.reef, tip: (b) => b.drive > 0.45 ? 'More. The sail has to be empty first.' : 'Now haul “Reef” down, or tap it.' },
       { say: 'Haul in. Same wind, and the boat stands up.', hold: 6, ok: (b) => Math.abs(b.heel) < 24 && b.v > 3.6 && b.a > 42 && b.a < 80 },
       round(0, 'Sail to the mark.'),
     ] },
