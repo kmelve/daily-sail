@@ -963,7 +963,7 @@ const RESCUE = { say: 'Man overboard! Shout, throw something that floats, and co
 function renderTask() {
   const step = boat.risk?.rescue ? RESCUE : live ? { say: live.line } : course.steps?.[boat.stage]
   $('task').hidden = !step; $('taskText').ariaLive = live ? 'off' : 'polite'
-  if (step) stage.dataset.task = ''; else delete stage.dataset.task
+  if (step) stage.dataset.task = boat.risk?.rescue ? 'now' : ''; else delete stage.dataset.task
   if (step) put('taskText', step.say)
   $('taskBar').style.setProperty('--done', `${Math.round((boat.progress ?? 0) * 100)}%`)
 }

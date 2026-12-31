@@ -183,6 +183,8 @@ grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini gauges dial sh
 /* On the smallest phones the open instruments take the places of the bay map and the small dial, and beside a step to do there's no room for the coach's line. While the app has something to say there, they step aside. */
 @media(max-height:560px) and (min-aspect-ratio:1/1) and (max-width:640px){#gauges{grid-column:1/4}#stage[data-state=race] #hud #gauges:not([hidden])~:is(#mini,#dial){display:none}#hud:has(#task:not([hidden])):has(#gauges:not([hidden])) #coach,#hud:has(#task:not([hidden])):has(#note:not(:empty)) #gauges{display:none}}
 @media(max-height:320px) and (min-aspect-ratio:1/1){#stage{--dialsize:56px;--rope:136px}#stage #tiller .hint,#stage[data-first] #acts small{display:none}}
+/* Sideways, somebody in the water comes before the numbers. */
+@media(max-height:560px) and (min-aspect-ratio:1/1){#stage[data-task=now] #gauges{display:none}}
 /* Small phones, upright. */
 @media(max-height:600px) and (max-aspect-ratio:1/1){#stage{--dialsize:68px;--ctl:112px;--rope:160px}#task{font-size:16px;padding-block:7px 10px}#coach,#note{font-size:var(--t2)}#stage[data-first] #acts small{display:none}
 #rose,#readings dt::before{display:none!important}#gauges{grid-template-columns:minmax(0,1fr);padding:6px var(--s2) 6px var(--s3)}#readings{grid-template-columns:repeat(3,minmax(0,auto));justify-content:space-between;gap:3px var(--s2)}#readings dt{white-space:nowrap}#readings b{font-size:17px}
