@@ -28,7 +28,7 @@ const blood = async (_, { few }) => {
   } }
 }
 const S = await g('sim.js'), D = await g('deck.js'), C = await g('conditions.js'), L = await g('lessons.js'), P = await g('geo.js')
-const d = await D.createDeck({ clientWidth: CW, clientHeight: CH }, { small: E.SMALL !== '0', blood }); d.helm = !!E.HELM; d.whole = !!E.WHOLE; d.red = !!E.BLOOD
+const d = await D.createDeck({ clientWidth: CW, clientHeight: CH }, { small: E.SMALL !== '0', blood }); d.helm = !!E.HELM; d.whole = !!E.WHOLE; d.turn = +(E.BLOOD || 0)
 if (E.LOOK) [d.look.yaw, d.look.pitch] = E.LOOK.split(',').map(Number)
 const kn = +(E.KN || 11), from = +(E.FROM || 247), secs = +(E.SECS || 8)
 async function harbor(key) {

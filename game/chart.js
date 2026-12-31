@@ -82,7 +82,17 @@ export function createChart(canvas) {
   }
 
   const NONE = []
+  /* While the sea turns, the blood runs out from the boat over the chart you had: the chart in its other colors, inside a ragged ring. */
   function draw(s) {
+    if (!s.turning) return paint(s)
+    const { at, pals } = s.turning, { insetTop = 60, insetBottom = 160, insetLeft = 0 } = s, far = clamp((at - 0.03) / 0.8, 0, 1)
+    paint({ ...s, pal: pals[0] }); if (!w || !h || !far) return
+    const cx = insetLeft + (w - insetLeft) / 2, cy = insetTop + (h - insetTop - insetBottom) / 2, R = 1.3 * Math.hypot(w, h) * far ** 1.8, ring = new Path2D()
+    for (let i = 0; i <= 90; i++) { const a = i / 90 * TAU, r = R * (1 + 0.09 * Math.sin(3 * a + 1.7) + 0.06 * Math.sin(5 * a - 2.1 + at * 4) + 0.035 * Math.sin(11 * a + at * 9)); ring.lineTo(cx + r * Math.sin(a), cy - r * Math.cos(a)) }
+    g.save(); g.clip(ring); paint({ ...s, pal: pals[1], dt: 0 }); g.restore()
+    g.strokeStyle = '#ff3a20'; g.globalAlpha = 0.85 * (1 - far); g.lineWidth = 2.5; g.stroke(ring); g.globalAlpha = 0.25 * (1 - far); g.lineWidth = 10; g.stroke(ring); g.globalAlpha = 1
+  }
+  function paint(s) {
     const { boat: b, course, trail, ghost, clock, pal, dial = true, insetTop = 60, insetBottom = 160, insetLeft = 0, dt } = s, marks = course.quiet ? NONE : course.marks
     fit()
     if (!w || !h) return

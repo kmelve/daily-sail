@@ -129,7 +129,7 @@ pub fn View.draw(mut v: View, encoder: u64, page: u64, t: f64, p: [f32], things:
     put(mut u, cp * sy, sp, cp * cy, (270.0 - p[P_LEVEL]) / 270.0)
     put(mut u, p[P_WIDE], p[P_TALL], 1.0 / p[P_WIDE], 1.0 / p[P_TALL])
     put(mut u, sun[0], sun[1], sun[2], p[P_COVER])
-    put(mut u, light[0], light[1], light[2], mixed(exposure(sun[1]), 0.215, night))
+    put(mut u, light[0], light[1], light[2], mixed(exposure(sun[1]), 0.215, night) * p[P_DIM])
     put(mut u, v.sea.bands[0].tile, v.sea.bands[1].tile, v.sea.bands[2].tile, v.sea.wind.knots)
     put(mut u, hull.x, hull.z, hull.way, p[P_ABOARD])
     put(mut u, v.pose.up, v.pose.trim, v.pose.list, if own { hull.speed } else { -9.0 })
@@ -143,6 +143,7 @@ pub fn View.draw(mut v: View, encoder: u64, page: u64, t: f64, p: [f32], things:
     put(mut u, start, wide, across, strips.to_f32())
     let drift = std.f64.rem_euclid(t, 100000.0).to_f32()
     put(mut u, drift * 1.4, drift * 5.2, p[P_CRISP], p[P_WET])
+    put(mut u, p[P_FRONT], 0.0, 0.0, 0.0)
     Wire.floats(q, v.buffers[B_FRAME], u)
     v.uniform = move u
     if lamps.len() > 0 { Wire.floats(q, v.buffers[B_LAMPS], lamps) }

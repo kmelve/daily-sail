@@ -18,6 +18,7 @@ struct Frame {
   tint: vec4f,      // the night's color, and how strong the sky is
   grid: vec4f,      // the fan of water ahead: from which side, how wide, how many across and how many out
   swim: vec4f,      // where the clouds have drifted, how sharp to draw the picture, and lights on the water
+  tide: vec4f,      // how many metres from the hull the blood has come, while the sea turns
 }
 struct Thing {
   at: vec4f,        // where and which way
@@ -278,6 +279,14 @@ fn shaded(p: vec3f, soft: f32) -> f32 {
   return select(1.0, sum / 9.0, inside);
 }
 
+/// The blood that runs out from the hull, over the water as it was. The crests carry it ahead, and its edge glows. x: how much, y: the edge.
+fn stain(p: vec3f, l: vec2f) -> vec2f {
+  let R = F.tide.x; if (R <= 0.0) { return vec2f(0.0); }
+  let a = atan2(l.x, l.y); let rag = textureSampleLevel(noise, smooth_, p.xz / (26.0 + R * 0.9), 0.0).r + 0.5 * textureSampleLevel(noise, smooth_, p.zx / (7.0 + R * 0.25), 0.0).g - 0.75;
+  let d = length(max(abs(l) - vec2f(0.8, 3.6), vec2f(0.0))) * (1.0 + 0.13 * sin(3.0 * a + 1.7) + 0.09 * sin(5.0 * a - 2.1) + 0.05 * sin(11.0 * a + 0.6)) + rag * min(R, 60.0) * 0.55 - p.y * 1.6;
+  return vec2f(1.0 - smoothstep(R * 0.90 - 0.4, R, d), exp(-sq((d - R * 0.97) / (0.12 + 0.035 * R)))) * (1.0 - F.mood.x);
+}
+
 @fragment fn sea(v: Sea) -> @location(0) vec4f {
   let l = aboard(v.p.xz);
   let toEye = F.eye.xyz - v.p; let dist = length(toEye); let view = toEye / dist;
@@ -377,6 +386,12 @@ fn shaded(p: vec3f, soft: f32) -> f32 {
   // Haze toward the horizon.
   let hazy = 1.0 - exp(-dist / mix(26000.0, 7000.0, F.mood.z));
   color = mix(color, skyIn(normalize(vec3f(-view.x, 0.012, -view.z)), 1.5), hazy);
+  let spilt = stain(v.p, l);
+  if (F.tide.x > 0.0) {
+    let light = dot(color, vec3f(0.2126, 0.7152, 0.0722));
+    color = mix(color, light * vec3f(1.7, 0.03, 0.035) + light * light * F.light.w * vec3f(0.6, 0.12, 0.08), spilt.x);
+    color = mix(color, vec3f(0.50, 0.022, 0.006) * (0.3 + 0.9 * clamp(lift, 0.0, 1.0)) / F.light.w, 0.85 * spilt.y);
+  }
   return vec4f(min(color, vec3f(40.0)), 1.0);
 }
 

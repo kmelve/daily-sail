@@ -8,7 +8,7 @@ const FORMATS = { rgba8unorm: 1, bgra8unorm: 3 }
 // Which mesh is which.
 const M = { hull: 0, sails: 1, land: 2, lit: 3, buoy: 4, sloop: 5, racer: 7, person: 9, ferry: 10, ship: 11 }
 const HALF = { sloop: 3, motor: 3, ferry: 14, ship: 70, person: 0.6 }   // metres from the middle to where the waves lift each end
-const THINGS = 48, SPARKS = 460, PARAMS = 28
+const THINGS = 48, SPARKS = 460, PARAMS = 30
 
 // Eleven numbers a point: where, which way it faces, its paint, and how thick a wire is. Wires come last, because they are see-through.
 function packed({ verts, radii, indices }) {
@@ -81,7 +81,7 @@ export async function createSea(device, { code, looks, format, few = false }) {
         Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el), sim.lowCover ?? 0.5,
         // The night's light is the day's, as many stops weaker as nalu's view has it.
         night ? 2.6 * 2 ** (sim.exposure + 4.2) : 1, night, sim.haze ?? 0.1,
-        x, z, way, (scene.heel ?? 0) * rad, v, scene.aboard ? 1 : 0, 1, scene.blood ?? 0, crisp, scene.lampCount ?? 0, night && !scene.glint ? 0 : 1,
+        x, z, way, (scene.heel ?? 0) * rad, v, scene.aboard ? 1 : 0, 1, scene.blood ?? 0, crisp, scene.lampCount ?? 0, night && !scene.glint ? 0 : scene.shine ?? 1, scene.bled ?? 0, scene.dim ?? 1,
       ])
       floats(at.things, put.length).set(put)
       const lit = scene.lampCount ?? 0, many = Math.min(SPARKS, scene.sparks?.count ?? 0)
@@ -136,9 +136,9 @@ export async function createOcean(canvas, { few = false, any = false } = {}) {
       [0.25, 0.5, 0.75].forEach((at, i) => encoder.copyTextureToBuffer({ texture: shown, origin: [0, Math.floor(shown.height * at)] }, { buffer: copy, offset: row * i, bytesPerRow: row }, [w, 1]))
       device.queue.submit([encoder.finish()])
       copy.mapAsync(GPUMapMode.READ).then(() => {
-        const d = new Uint8Array(copy.getMappedRange()); let seen = false
-        for (let i = 0; i < 3; i++) for (let x = 0; x < w * 4; x += 4) if (d[row * i + x] + d[row * i + x + 1] + d[row * i + x + 2] > 24) seen = true
-        copy.destroy(); if (!seen) dead ||= 'the picture came out black'
+        const d = new Uint8Array(copy.getMappedRange()); let seen = false, low = 255, high = 0
+        for (let i = 0; i < 3; i++) for (let x = 0; x < w * 4; x += 4) { const v = (d[row * i + x] + d[row * i + x + 1] + d[row * i + x + 2]) / 3; if (v > 8) seen = true; low = Math.min(low, v); high = Math.max(high, v) }
+        copy.destroy(); if (!seen) dead ||= 'the picture came out black'; else if (high - low < 6) dead ||= 'the picture came out all one color'
       }).catch(() => {})
       return ''
     },

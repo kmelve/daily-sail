@@ -16,6 +16,7 @@ import { stretch, lengthOf, milesOf, better } from './routes.js'
 import { cleanHarbor, openHarbor, makeHarbor, pilot, SAY, helpFor, takeHelp } from './harbor.js'
 import { createSound } from './sound.js'
 import { createSeas } from './seas.js'
+import { DARK, TAKES } from './turning.js'
 import * as Runs from './runs.js'
 import * as Dare from './dare.js'
 import { createKeys, HOLD, LIST, plain, PRESS } from './keys.js'
@@ -116,10 +117,11 @@ let state = 'menu', boat, helm, input, trail, ghost, record, last = 0, clock = 1
 const stage = $('stage'), chart = createChart($('chart')), dial = createDial($('dial')), mini = createMini($('mini').querySelector('canvas'))
 let glass   // the colors on the dark instruments
 // After dusk the chart turns dark, whatever the phone's own theme is. Buttons and words keep the theme.
-const night = () => bled || (stageCourse?.sky?.height ?? 90) < -4
-const repaint = () => { stage.toggleAttribute('data-night', night()); pal = palette($('chart'), night()); glass = { ...palette($('open')), dark: true, hull: '#fffaf0', chartland: '#a89d7e', line: '#12303f', shoal: '#1a4760', deep: '#113248', flats: '#5d7467' }; if (bled) { Object.assign(pal, BLOOD); Object.assign(glass, BLOOD, { water: '#0b0102' }) } }
+const dusky = () => (stageCourse?.sky?.height ?? 90) < -4, night = () => bled || dusky()
+let pals   // the chart's own colors, and those of the blood: while the sea turns it shows some of both
+const repaint = () => { stage.toggleAttribute('data-night', night()); pals = [palette($('chart'), dusky()), { ...palette($('chart'), true), ...BLOOD }]; pal = pals[+bled]; glass = { ...palette($('open')), dark: true, hull: '#fffaf0', chartland: '#a89d7e', line: '#12303f', shoal: '#1a4760', deep: '#113248', flats: '#5d7467' }; if (bled) { Object.assign(glass, BLOOD, { water: '#0b0102' }) } }
 /* While the sea is blood it's a night of its own (deck.js). The chart and the small map go as dark, on water that's nearly black. */
-let red = false, bled = false   // what was asked for, and what shows: they differ for a moment, behind the dark
+let red = false, bled = false, turn = 0   // what was asked for, which of the two shows, and how far the sea has turned, 0 to 1 (turning.js)
 const BLOOD = { water: '#1c0406', shoal: '#3a0a0e', deep: '#0b0102', flats: '#3a2016', chartland: '#2b1712', line: '#7c3a2c', blood: 1 }
 new MutationObserver(() => { repaint(); look() }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { repaint(); look() })
@@ -266,13 +268,25 @@ let hadThen = new Map()
 /* The pelican. It speaks once after a sail, and once more if you tap it. */
 let sailed = null
 let pokes = 0, turning = 0, omenOver = 0
-/* The sea turns, or turns back. It goes dark for a moment, behind the controls, and the other night or day is there when it clears. */
+/* The sea turns, or turns back, while you sail on (turning.js). For people who ask for less motion the water just fades to dark, behind
+   the controls, and the other night or day is there when it clears. */
 function turnSea() {
-  red = !red; clearTimeout(turning); stage.dataset.turn = ''
-  turning = setTimeout(() => { bleed(); turning = setTimeout(() => { delete stage.dataset.turn }, 160) }, 300)
-  omen(red); return red ? Pel.RED : Pel.BLUE
+  red = !red; look(); if (!red) omen()
+  if (calm) {
+    clearTimeout(turning); stage.dataset.turn = ''
+    turning = setTimeout(() => { turn = +red; bleed(); omen(red); turning = setTimeout(() => { delete stage.dataset.turn }, 160) }, 300)
+  }
+  return red ? Pel.RED : Pel.BLUE
 }
-function bleed() { bled = red; stage.toggleAttribute('data-blood', bled); repaint(); look() }
+/** A little further, by the clock on the wall. In the dark halfway the one night or day takes over from the other. */
+function turnOn(dt) {
+  if (calm || turn === +red) return
+  const was = turn; turn = S.clamp(turn + (red ? dt / TAKES.there : -dt / TAKES.back), 0, 1); look(); deck?.settle()
+  if ((turn >= DARK) !== bled) bleed(!bled)
+  if (red && was < TITLE && turn >= TITLE) omen(true)
+}
+const TITLE = 0.6   // the words come up with the moon
+function bleed(to = red) { bled = to; stage.toggleAttribute('data-blood', bled); repaint(); look() }
 /** The big glowing words on the water: the title when it turns, and your time at the end of a sail while it's blood. */
 function omen(title = false) {
   clearTimeout(omenOver); const box = $('omen'), time = state === 'done' && red && !course.lesson
@@ -858,7 +872,11 @@ function setState(next) {
   $('done').hidden = next !== 'done'
   renderScene(); tend()
   if (next === 'race') looked = 0; else sound.sail(null)
-  if (next === 'menu') { note(''); dispatchEvent(new Event('ashore')); if (!deck && !deckLoading && wants3d() && shown) loadWater() }
+  if (next === 'menu') {
+    note(''); dispatchEvent(new Event('ashore'))
+    if (deck?.weary) { seas.drop(Runs.WEARY); otherSea() }
+    if (!deck && !deckLoading && wants3d() && shown) loadWater()
+  }
   document.documentElement.style.overflow = next === 'race' || next === 'paused' ? 'hidden' : ''
   stayAwake()
 }
@@ -1384,12 +1402,12 @@ function dropDeck(why) {
 function freshSea() { const fresh = $('sea').cloneNode(); $('sea').replaceWith(fresh) }
 /* The 3D water is made ready behind the start screen, so a lesson opens in it at once. */
 let water3d = '', scene = null
-const seas = createSeas(store, { asked: new URLSearchParams(location.search).get('view') })
+const seas = createSeas(store, { asked: new URLSearchParams(location.search).get('view'), auto: 'preview' in ($('version')?.dataset ?? {}) })
 /* What runs: which view draws, how well, and why it isn't the other one. In Settings always, and over the water when it's turned on
    there or with ?debug on the address. */
 let safe = false, other = false, drawnNow = 0, rate = 0, work = 0
 const debug = new URLSearchParams(location.search).has('debug')
-const running = () => ({ now: deck ? deck.blood ? 'blood' : 'webgl' : '', loading: deckLoading, chart: stage.dataset.view !== 'water' && state !== 'menu', able: seas.able, pick: seas.pick, why: seas.why(), safe, chip: seas.chip, rate, work,
+const running = () => ({ now: deck ? deck.blood ? 'blood' : 'webgl' : '', loading: deckLoading, chart: stage.dataset.view !== 'water' && state !== 'menu', able: seas.able, auto: seas.auto, pick: seas.pick, why: seas.why(), safe, chip: seas.chip, rate, work,
   until: seas.until() && dayWords(new Date(seas.until())), gone: water3d, stats: deck?.stats() ?? null, screen: `${innerWidth} × ${innerHeight}, ${Math.round(devicePixelRatio * 100) / 100} dots a point`, made: $('version')?.dataset.made ?? '', browser: navigator.userAgent })
 const dayWords = (d) => d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })
 function showRuns() {
@@ -1418,6 +1436,12 @@ function showWater() {
   if (deck) { stage.dataset.view = 'water'; deck.settle(); setView(); return }
   loadWater()
 }
+/** The new view gets a while to start. One that hangs is put away when it does come, and the other one takes its place. */
+async function soon(start, most = 20000) {
+  let late = false; const it = start(), over = new Promise((_, no) => { let left = most; const t = setInterval(() => { if (!document.hidden && (left -= 500) <= 0) { late = true; no(Error(Runs.LATE)) } }, 500); it.then(() => clearInterval(t), () => clearInterval(t)) })
+  it.then((made) => { if (late) made.dispose() }, () => {})
+  return Promise.race([it, over])
+}
 async function loadWater(back = false) {
   if (deck || deckLoading) return
   deckLoading = true; water3d = ''; setView()
@@ -1436,7 +1460,7 @@ async function loadWater(back = false) {
       return made
     }
     let made = null
-    if (seas.blood() && !odd) try { made = await make(await seas.open()) } catch (e) { console.warn(e); seas.drop(reason(e), !/load|fetch|import/i.test(e?.message)); freshSea() }
+    if (seas.blood() && !odd) try { made = await soon(async () => make(await seas.open())) } catch (e) { console.warn(e); seas.drop(reason(e), !/load|fetch|import/i.test(e?.message)); freshSea() }
     deck = made ?? await make(null); deckLoading = false; look()
     if (back) note('')
     if (back || wants3d() && (live?.t < 0 || (state !== 'race' && state !== 'paused'))) showWater()
@@ -1726,7 +1750,7 @@ function frame(now) {
   const dt = Math.min(0.25, ms / 1000)
   if (state !== 'paused' && state !== 'done' && !(calm && state === 'menu' && shown > 2)) advance(dt)
   if (state === 'done' && boat.done && (boat.lowered ?? 1) < 1) { S.settle(boat, calm ? 9 : dt); clock += dt }   // tied up, the sails come down and she stands up
-  hear(dt); if (race) reefWord(dt); turnHead(dt); if (live) drawLive(dt)
+  turnOn(dt); hear(dt); if (race) reefWord(dt); turnHead(dt); if (live) drawLive(dt)
   shown++
   const tall = stage.clientHeight, wide = stage.clientWidth
   // Ease towards the free water the layout leaves, so a tip that comes or goes doesn't make the chart jump.
@@ -1740,7 +1764,7 @@ function frame(now) {
     // Ashore half the frames are enough, and a picture nobody has touched for a while stands still.
     if (deck.due(now, race ? 60 : 30)) try {
       deck.helm = atHelm && (race || state === 'paused')
-      deck.red = bled
+      deck.turn = turn
       deck.whole = state === 'menu' || state === 'done'   // ashore you see the whole boat, from the side
       const from = performance.now(); deck.draw({ ...scene, dt: Math.min(0.25, drew ? (now - drew) / 1000 : dt) })
       drawnNow++; work += (performance.now() - from - work) * 0.05
@@ -1754,7 +1778,7 @@ function frame(now) {
   }
   if (state === 'race') mini.draw({ ...scene, pal: glass }, miniMode)
   plotted += dt
-  if (stage.dataset.view === 'chart' && !covered && (race || plotted > 0.028)) { chart.draw({ ...scene, dt: plotted }); plotted = 0; drawnNow++ }
+  if (stage.dataset.view === 'chart' && !covered && (race || plotted > 0.028)) { chart.draw({ ...scene, dt: plotted, turning: turn > 0 && turn < 1 ? { at: turn, pals } : null }); plotted = 0; drawnNow++ }
   if (state === 'race') { hud(); showInput() }
 }
 
@@ -1814,7 +1838,7 @@ if (walks) {
     who(name) { who = name; setState('menu'); setCourse(); renderMenu() },
     show(what) { setState('menu'); set(what) }, state: setState, now: () => state, keys: openKeys,
     /** Blood mode, at once. */
-    blood(on) { red = on; bleed(); omen(on) },
+    blood(on) { red = on; turn = +on; bleed(); omen(on) },
     /** A moment of looking round: how far the view is turned, and whether a finger holds it. */
     glance(dt = 0.1) { turnHead(dt); return { yaw: gaze.yaw, pitch: gaze.pitch, held: stage.dataset.looking === '' } },
     /** A moment of holding whatever keys are down, and where the tiller and the sheets are after it. */

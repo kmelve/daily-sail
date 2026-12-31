@@ -1,15 +1,18 @@
 // What draws the picture right now, and why, in words. For Settings, for the lines over the water and for copying. No page code in here.
 export const NAMES = { blood: 'Blood on WebGPU', webgl: 'nalu on WebGL' }
+export const LATE = 'took too long to start', WEARY = 'couldn’t keep up while sailing'
 const many = (n, one, more = one + 's') => `${n} ${n === 1 ? one : more}`
 
 /** Why it isn't Blood that draws, in plain words. '' when it is, or when nothing went wrong. */
-export function whyNot({ now, able, pick, why, safe }) {
+export function whyNot({ now, able, pick, why, safe, auto = true }) {
   if (now === 'blood') return ''
   if (!able) return 'this browser has no WebGPU'
   if (pick === 'webgl') return 'you picked nalu'
   if (safe) return 'the 3D view was closed twice before it got going, so this visit plays it safe'
-  if (!why) return ''
+  if (!why) return auto || pick ? '' : 'it’s new, so it only draws when you pick it'
   if (/^No WebGPU here/.test(why)) return 'this browser has WebGPU, but no graphics chip for it'
+  if (why === LATE) return 'it took too long to start'
+  if (why === WEARY) return 'it couldn’t keep up while you sailed'
   if (/^too slow here/.test(why)) return why.replace('too slow here', 'it was too slow here')
   if (/load|fetch|import/i.test(why)) return 'its files didn’t load'
   return `it stopped: ${why}`

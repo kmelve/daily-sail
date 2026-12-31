@@ -37,6 +37,11 @@ test("trying one out from the address is never remembered", () => {
   const store = phone(), s = createSeas(store, { able: true, asked: "blood" }); s.drop("too slow here"); assert.equal(s.blood(), false); assert.deepEqual(store.kept, {});
 });
 
+test("until phones have shown that it draws well, the new view waits to be picked", async () => {
+  const store = phone(), s = createSeas(store, { able: true, auto: false }); assert.equal(s.blood(), false); s.choose("blood"); assert.equal(s.blood(), true); assert.equal(createSeas(store, { able: true, auto: false }).blood(), true, "the pick is kept");
+  const { whyNot } = await import("../game/runs.js"), t = createSeas(phone(), { able: true, auto: false }); assert.match(whyNot({ now: "webgl", able: true, auto: false, pick: t.pick, why: t.why(), safe: false } as any), /when you pick it/);
+});
+
 test("sea.wasm was made from the Blood code that's here", () => {
   const at = (f: string) => join(import.meta.dirname, "..", f), hash = createHash("sha256");
   for (const f of ["package.blood", "main.blood", "view.blood", "draw.blood", "sea.blood", "boat.blood", "noise.blood"]) hash.update(readFileSync(at("blood/" + f)));

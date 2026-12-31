@@ -118,7 +118,7 @@ export async function linkSky(gl, gpu, cumulus) {
     // The colours of the water were measured at the sky's own saturation. A change to it belongs
     // to the camera, and the lens applies it to the sky, the sea and the boats alike.
     const { colour } = start.params
-    const [simR, simG, simB] = response(s, (borrowed * eye.gain) / sky.boost, colour)
+    const [simR, simG, simB] = response(s, (borrowed * eye.gain * (p.dim ?? 1)) / sky.boost, colour)
     // From over the clouds the sky at eye level is clear, and the far sea has to meet it.
     const over = Math.max(0.6, s.low ? s.lowBase + 0.5 * s.lowThick : 0, s.sheet ? s.sheetHeight : 0)
     const highUp = Math.min(1, Math.max(0, camera.height / 1000 - over) / 1.4)

@@ -386,7 +386,7 @@ vec3 fromPaint(vec3 c){return paintStop==1.?c:encode(decode(c)/paintStop);}
 uniform sampler2D simDome,simLight;
 const int LEVELS=9; // samples of the sky at eye level, after the three lights in simLight
 uniform vec3 simR,simG,simB;
-uniform float simTurn,blood;
+uniform float simTurn,blood,bled,drained; // bled and drained: while the sea turns, how far the blood has come and how much light is left
 // The camera's saturation can ask for less than nothing of a channel. Cut off there, a sunset
 // turns into flat patches of pure red or yellow. Ease the strongest colours toward grey instead.
 vec3 inGamut(vec3 c){
@@ -401,7 +401,7 @@ vec3 simCamera(vec3 x){
 // While the sea is blood: black above, deep red haze on the horizon, and more of it round the low moon. For Daily sail.
 vec3 embers(vec3 c,float e,float a){
   float low=exp(-6.*max(e,0.)),moon=max(0.,cos(a-sunX)*cos(e-.157));
-  return mix(c,dot(c,LUMA)*vec3(.16,.016,.011)+vec3(.0005,.00006,.00007)+vec3(.030,.0019,.0008)*low*(.42+.9*pow(moon,5.))+vec3(.045,.0045,.0014)*pow(moon,40.),blood);
+  return mix(c,dot(c,LUMA)*vec3(.16,.016,.011)+drained*(vec3(.0005,.00006,.00007)+vec3(.030,.0019,.0008)*low*(.42+.9*pow(moon,5.))+vec3(.045,.0045,.0014)*pow(moon,40.)),blood);
 }
 vec3 skyLight(float a,float e,float blur){
   vec2 uv=vec2(.5+(a+simTurn)/(2.*PI),sqrt(clamp(e,.0002,.5*PI)/(.5*PI)));
@@ -1026,7 +1026,7 @@ void main(){
   // The camera changed its exposure during some flights: \`stop\` is the light
   // it let in against the exposure the scene is rendered at.
   if(!horizontal&&response>.5){
-    float night=rods*(1.-blood);
+    float night=rods*(1.-max(blood,min(1.,bled)));
     if(bloom>0.)color.rgb+=bloom*bloomTint()*textureLod(bloomMap,uv,0.).r;
     if(night>0.)color.rgb=mix(color.rgb,dot(color.rgb,vec3(.11,.62,.27))*vec3(.94,1.,1.12),.93*night);
     color.rgb*=stop;
@@ -3375,6 +3375,16 @@ vec3 visibleFacet(vec3 v,vec3 n,float missing){
   return normalize(vec3(slope.x,1.,slope.y));
 }
 vec3 sunNow(){return simSun();}
+// For Daily sail, while the sea turns: the blood that runs out from the hull, over the water as it was. The crests carry it
+// ahead, and its edge glows. bled: how many metres it has come.
+uniform vec3 hullAt;
+vec3 spill(vec3 lit,vec2 p,float high){
+  vec2 l=turn(-hullAt.z)*(p-hullAt.xy);
+  float a=atan(l.x,l.y),rag=noise(p/(5.+bled*.18))+.5*noise(p.yx/(1.4+bled*.05))-.75;
+  float d=length(max(abs(l)-vec2(.8,3.6),vec2(0.)))*(1.+.13*sin(3.*a+1.7)+.09*sin(5.*a-2.1)+.05*sin(11.*a+.6))+rag*min(bled,60.)*.2-high*1.6;
+  float in_=(1.-smoothstep(bled*.9-.4,bled,d))*(1.-blood),rim=exp(-sq((d-bled*.97)/(.12+.035*bled)))*(1.-blood),light=dot(lit,LUMA);
+  return mix(mix(lit,light*vec3(1.15,.022,.026)+light*light*vec3(.5,.1,.07),in_),vec3(.42,.018,.005)*(.3+.9*sat(.5+high)),.85*rim);
+}
 // Lamps near the water, mirrored by the same facets as the sun: long, broken paths toward the eye.
 uniform int lampCount;
 uniform vec4 lampAt[8];
@@ -3842,6 +3852,7 @@ void shade(){
   if(highUp>0.)air=mix(air,levelLight(turned),highUp);
   lit=mix(lit,air,thick);
   if(aboveClouds){vec4 low=textureLod(waterLayer,gl_FragCoord.xy/size,0.);lit=lit*low.a+simCamera(low.rgb);}
+  if(bled>0.)lit=spill(lit,view.xz+boat,view.y+height);
   vec3 col=255.*encode(lit);
   // Among or over clouds the sky at the horizon is not the one seen from the water, and mixing
   // that in would draw a line. The air has already brought the two colours together there.

@@ -1,5 +1,6 @@
 // The view from behind the boat, on nalu.js water, or on the one written in Blood where the browser has WebGPU (view.js in blood/).
 // Loaded only when asked for, and dropped again if the device can't keep up.
+import { turning } from './turning.js'
 import { clamp, norm, PACE, jibAngle, jibAback } from './sim.js'
 import { createLamps } from './lamps.js'
 import { berthOf } from './dock.js'
@@ -62,16 +63,16 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
   await ocean.prepare(scene)
 
   // The sun, the stars and the light of the hour. North and the sun turn with the course, whose wind always comes from the top.
-  let skyOf = undefined
+  let skyOf = undefined, shine = WATER.glint   // shine: the light's path on the water, under this sky
   const noon = { ...scene.sim }
   function light(sky) {
     skyOf = sky
-    Object.assign(scene.sim, noon); delete scene.sim.hour; delete scene.sim.north; scene.glint = WATER.glint
-    if (sky === EMBER) { scene.glint = WATER.glint * 2.4; return void Object.assign(scene.sim, EMBER, { sunAzimuth: MOONRISE + scene.simHeading }) }
+    Object.assign(scene.sim, noon); delete scene.sim.hour; delete scene.sim.north; shine = WATER.glint
+    if (sky === EMBER) { shine = WATER.glint * 2.4; return void Object.assign(scene.sim, EMBER, { sunAzimuth: MOONRISE + scene.simHeading }) }
     if (!sky) return
     if (sky.height < DUSK) {
       const { height, bearing, full } = sky.moon, up = height > 1 ? full * Math.min(1, height / 12) : 0
-      scene.glint = up > 0.1 ? WATER.glint * 1.6 : 0
+      shine = up > 0.1 ? WATER.glint * 1.6 : 0
       return void Object.assign(scene.sim, NIGHT, { exposure: NIGHT.exposure + 0.8 * up, sunElevation: up > 0.1 ? Math.max(16, height) : 58, sunAzimuth: up > 0.1 ? bearing + scene.simHeading : noon.sunAzimuth })
     }
     const at = new Date(sky.t), day = (Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()) - Date.UTC(at.getUTCFullYear(), 0, 1)) / 864e5 + 1
@@ -79,7 +80,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
     Object.assign(scene.sim, { place: 'here', day, exposure: noon.exposure - 0.7 * clamp((9 - Math.abs(sky.height - 2)) / 9, 0, 1), hour: at.getUTCHours() + at.getUTCMinutes() / 60, north: sky.north + scene.simHeading, sunElevation: sky.height, sunAzimuth: sky.bearing + scene.simHeading })
   }
   const lamps = createLamps()
-  let ruddy = 0, shoreOf = null, seaOf = null, trail = [], yaw = null, close = 0
+  let at = 0, shoreOf = null, seaOf = null, trail = [], yaw = null, close = 0
   // How many lines to draw. Measured before the first sail, then watched while you sail.
   // full stands in for the canvas's own size while measuring, because the picture ashore is smaller.
   let full = null
@@ -88,6 +89,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
   const inside = (v) => clamp(v, LEAST, Math.min(1, 1900 / sharp()))
   let share = inside(kept?.share ?? 0.5), best = share, fps = kept?.fps === 30 ? 30 : 60, drawn = -1e9
   let frames = 0, spent = 0, skip = 60, bad = 0, calm = 0, falls = 0, mean = 0, tuned = null
+  let weary = false   // it had to step down since it was measured
   const steps = []   // what changed and when, for the page to show
   const note = (why) => steps.push({ s: Math.round((performance.now() - born) / 1000), lines: Math.round(share * sharp()), fps, why })
   // The boat's path over the last seconds, which nalu needs for the wake.
@@ -144,14 +146,14 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
   }
 
   return {
-    helm: false, whole: false, red: false, look, blood: !!blood,
+    helm: false, whole: false, turn: 0, look,   // turn: how far the sea has turned to blood, 0 to 1 (turning.js)
+    blood: !!blood,
     restart() { trail = []; yaw = null; close = 0 },
     draw({ boat: b, course, clock, dt, still = false, ghost = null, insetTop = 0, insetBottom = 0, insetLeft = 0 }) {
       scene.aboard = this.helm
       const slot = berthOf(course), shore = slot ? course.marks : course.spot
       if (shoreOf !== shore) { shoreOf = shore; scene.land = course.spot ? landMesh(course.spot, course.green, slot) : null }
-      ruddy = clamp(ruddy + (this.red ? 1 : -1) * dt / 0.3, 0, 1)
-      const sky = ruddy > 0.5 ? EMBER : course.sky ?? null; if (skyOf !== sky) light(sky)
+      const turned = turning(at = this.turn), red = turned.sky, sky = turned.night ? EMBER : course.sky ?? null; if (skyOf !== sky) light(sky)
       if (seaOf !== course) {
         seaOf = course
         Object.assign(scene, seaScene(course.sea, course.wind.speed), { sea: course.sea, knots: course.wind.speed })
@@ -177,9 +179,10 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
       if (this.whole && !this.helm) fromShore(b, h, insetTop, insetBottom)
       if (insetLeft) scene.camera.yaw -= Math.atan(270 * insetLeft / h / scene.focal)   // the menu stands on the left, so the boat goes right
       if (this.helm) fromHelm(b, aspect, dt)
-      scene.blood = ruddy; scene.bodyColor = BLUE.map((v, i) => v + (RED[i] - v) * ruddy)
+      scene.turned = turned; scene.blood = red; scene.dim = turned.dim; scene.bled = red < 1 ? Math.min(1e6, turned.front) : 0; scene.shine = turned.night ? turned.moon : 1; scene.glint = shine * scene.shine
+      scene.bodyColor = BLUE.map((v, i) => v + (RED[i] - v) * red)
       scene.heel = b.heel ?? 0
-      scene.rig = { ...rigOf(b, clock), moor: slot && moored(b, slot), torch: ruddy }
+      scene.rig = { ...rigOf(b, clock), moor: slot && moored(b, slot), torch: +turned.night }
       scene.marks = (course.quiet ? [] : course.marks).map((m, i) => ({ x: m.show?.[0] ?? m.x, z: m.show?.[1] ?? m.z, lit: i === b.next, off: m.show === false || Array.isArray(m.show) })).filter((m, i) => i >= b.next && !m.off)
       scene.others = (b.others ?? []).map((o) => ({ ...o, side: norm(-o.h) >= 0 ? -1 : 1 }))
       if (ghost?.dare) scene.others.push({ x: ghost.x, z: ghost.z, h: ghost.h, kind: 'sloop', live: true, side: norm(-ghost.h) >= 0 ? -1 : 1 })
@@ -234,9 +237,9 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
         calm = 0
         if (++bad < 2) return true
         bad = 0
-        if (fps === 60) { fps = 30; note('30 steady frames'); this.settle(); return true }
+        if (fps === 60) { fps = 30; weary = true; note('30 steady frames'); this.settle(); return true }
         if (share <= LEAST * 1.01) return mean < 110
-        share = inside(share * 0.85); falls++; note('too slow'); this.settle()
+        share = inside(share * 0.85); falls++; weary = true; note('too slow'); this.settle()
         return true
       }
       bad = 0
@@ -249,7 +252,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
       const { gl } = ocean, css = getComputedStyle(canvas)
       if (gl?.isContextLost()) return 'the phone took the drawing memory back'
       if (!canvas.clientWidth || !canvas.clientHeight || css.visibility !== 'visible') return 'the picture has no room on the page'
-      if (ruddy > 0.5) return ''   // that night is nearly black, and means it
+      if (at > 0.1) return ''   // that night is nearly black, and means it
       if (ocean.blank) return ocean.blank()
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, row = new Uint8Array(w * 4)
@@ -260,6 +263,8 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
       return 'the picture came out black'
     },
     set lines(n) { share = n / sharp() },
+    /** Had it to step down while you sailed? For the Blood view that's a reason to try the other one, unless you picked it. */
+    get weary() { return weary && !!blood && !blood.any },
     stats: () => ({ wide: Math.round(share * sharp() * size()[0] / Math.max(1, size()[1])), lines: Math.round(share * sharp()), screen: Math.round(sharp()), fps, mean, tuned, steps }),
     dispose() { ocean.dispose() },
   }

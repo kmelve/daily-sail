@@ -42,7 +42,9 @@ pub const P_BLOOD: u64 = 24
 pub const P_CRISP: u64 = 25
 pub const P_WET: u64 = 26
 pub const P_GLINT: u64 = 27
-pub const P_COUNT: u64 = 28
+pub const P_FRONT: u64 = 28
+pub const P_DIM: u64 = 29
+pub const P_COUNT: u64 = 30
 
 priv struct Mesh {
     points: u64 = 0

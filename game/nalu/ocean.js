@@ -561,7 +561,7 @@ void main(){
       decals: noiseMap,
       displayLut,
       ...NONE,
-      blood: 0,
+      blood: 0, dim: 1, bled: 0, drained: p.dim ?? 1, hullAt: [yacht[0], yacht[1], yacht[2]],
       ...p,
       // Some fits put all short waves in the continuous tail. If the tail
       // is switched off, use its reference slope for the ripple control.
