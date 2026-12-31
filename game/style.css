@@ -173,11 +173,11 @@ grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini task dial shee
 #stage[data-first] #tiller,#stage:not([data-shows~=sheet]) #tiller{grid-area:tiller}#stage[data-first] #acts,#stage:not([data-shows~=sheet])[data-first] #acts{grid-area:acts}
 /* Sideways the tips and the buttons share a center, and without the mainsheet they get its room. */
 #tip{justify-self:center;max-width:440px}#stage:not([data-shows~=sheet]) :is(#tip,#acts){grid-column:2/-1}#stage:not([data-shows~=sheet]) #dial{grid-column:3/-1}
-#acts{grid-auto-columns:auto;justify-content:center;justify-self:center}#stage #acts button{min-width:138px;min-height:60px;grid-template:"art word" 1fr "art why" auto/44px minmax(0,1fr);padding:0 var(--s3) 0 6px;justify-items:start;text-align:start;align-items:center}#stage #acts button:not(:has(.line)){grid-template:auto auto/auto;justify-items:center;padding-inline:var(--s3)}#stage #acts .line{grid-area:art;height:60px}#stage #acts span{align-self:center}
+#acts{grid-auto-columns:auto;justify-content:center;justify-self:center}#stage[data-state] #acts button{min-width:138px;min-height:60px;grid-template:"art word" 1fr "art why" auto/44px minmax(0,1fr);padding:0 var(--s3) 0 6px;justify-items:start;text-align:start;align-items:center}#stage[data-state] #acts button:not(:has(.line)){grid-template:auto auto/auto;justify-items:center;padding-inline:var(--s3)}#stage[data-state] #acts .line{grid-area:art;height:60px}#stage[data-state] #acts span{align-self:center}
 #stage:not([data-shows~=call],[data-shows~=reef],[data-shows~=jib],[data-shows~=again]) #tip{grid-row-end:-1}
 #ropes{align-self:stretch;margin-top:var(--s2)}#tiller{margin-top:var(--s1);grid-template-rows:minmax(80px,1fr) auto;padding-block:var(--s1)}.swing{height:88px}
 }
-@media(max-height:320px) and (min-aspect-ratio:1/1){#stage{--dialsize:56px;--rope:136px}#stage #tiller .hint,#stage[data-first] #acts small{display:none}#stage[data-first] #acts span{grid-row:1/-1;align-self:center}#stage #acts button{min-height:48px}#stage #acts .line{height:48px}}
+@media(max-height:320px) and (min-aspect-ratio:1/1){#stage{--dialsize:56px;--rope:136px}#stage #tiller .hint,#stage[data-first] #acts small{display:none}#stage[data-first] #acts span{grid-row:1/-1;align-self:center}#stage[data-state] #acts button{min-height:48px}#stage[data-state] #acts .line{height:48px}}
 /* Small phones, upright. */
 @media(max-height:600px) and (max-aspect-ratio:1/1){#stage{--dialsize:68px;--ctl:112px;--rope:160px}#task{font-size:16px;padding-block:7px 10px}#coach,#note{font-size:var(--t2)}#stage[data-first] #acts small{display:none}#stage[data-first] #acts span{grid-row:1/-1;align-self:center}}
 @media(prefers-reduced-transparency:reduce){#stage{--glass:rgb(8 26 41/.95)}}
