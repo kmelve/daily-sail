@@ -1516,7 +1516,7 @@ $('hail3d').onclick = () => { store.set('tries3d', 0); loadWater() }
 function freshSea() { const fresh = $('sea').cloneNode(); $('sea').replaceWith(fresh) }
 /* The 3D water is made ready behind the start screen, so a lesson opens in it at once. */
 let water3d = '', scene = null
-const seas = createSeas(store, { asked: new URLSearchParams(location.search).get('view') })
+const seas = createSeas(store, { asked: new URLSearchParams(location.search).get('view'), able: asks?.includes('water') ? false : undefined })   // where a stand-in draws, no graphics chip is asked for
 /* What runs: which view draws, how well, and why it isn't the other one. In Settings always, and over the water when it's turned on
    there or with ?debug on the address. */
 let safe = false, other = false, drawnNow = 0, rate = 0, work = 0
