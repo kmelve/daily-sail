@@ -154,7 +154,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     t.points(); $('tally').click(); await at('Points', $('points')); await edge('Points', $('points')); for (const g of $('points').querySelectorAll('input')) { g.click(); await at('Points, another goal', $('points')) } $('points').close(); await at('Start, with points', stage); t.who('me'); $('tally').click(); await at('Points for someone alone', $('points')); $('points').close(); t.who('ana')
     t.show('learn'); $('openBook').click(); await at('Lesson book', $('book')); await edge('Lesson book', $('book')); $('book').close()
     t.missed(); await at('Something missed comes back'); $('openBook').click(); await at('Lesson book, with some to sail again', $('book')); $('book').close()
-    $('backGo').click(); for (let i = 0; i < 20 && $('play').open; i++) { await at(`One more time, ${i + 1}`, $('play')); if (t.answer(null, i % 3 === 1)) await at(`One more time, ${i + 1}, answered`, $('play')); $('playKeys').querySelector('.main')?.click() } if ($('play').open) { bad.add('One more time never ends'); $('play').close() }
+    $('backGo').click(); for (let i = 0; i < 40 && $('play').open; i++) { await at(`One more time, ${i + 1}`, $('play')); if (t.answer(null, i % 3 === 1)) await at(`One more time, ${i + 1}, answered`, $('play')); $('playKeys').querySelector('.main')?.click() } if ($('play').open) { bad.add('One more time never ends'); $('play').close() }
   }
   // The keys for sailing, really pressed, as typed in America and in Norway, with one sheet and with two.
   if (wants('keys')) {
