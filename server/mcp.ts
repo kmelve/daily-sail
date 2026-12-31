@@ -4,6 +4,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { originOf } from "./lib/config";
 import { ready } from "./lib/crew";
+import { WORDS } from "./lib/known";
 import { caller, limiter } from "./lib/limit";
 import { reader, SCOPE } from "./lib/oauth";
 import { store } from "./lib/store";
@@ -11,7 +12,7 @@ import log from "./tools/sailing_log";
 import stats from "./tools/sailing_stats";
 import wind from "./tools/sailing_wind";
 
-const SAYS = "A private sailing practice log, shared by one crew. Start with sailing_stats for streaks, races and lessons. Use sailing_log for single days. sailing_wind gives the wind for a town by the sea, and is not for navigation.";
+const SAYS = "A private sailing practice log, shared by one crew. Start with sailing_stats for streaks, races and lessons. Use sailing_log for single days. sailing_wind gives the wind for a town by the sea, and is not for navigation. " + WORDS;
 const allow = limiter(), said = (text: string, isError = false) => ({ content: [{ type: "text" as const, text }], ...(isError ? { isError } : {}) });
 
 /** The answer, or null when the address isn't Claude's. */

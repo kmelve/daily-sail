@@ -22,8 +22,11 @@ export function palette(el, night = false) {
 export function createChart(canvas) {
   const g = canvas.getContext('2d')
   let float = null, scale = 0, w = 0, h = 0, ratio = 0
+  // As sharp as the screen, up to three points a pixel. A phone that can't keep up with that gets two, which is less than half the work.
+  let most = 3, pace = 0, slow = 0
+  function keepUp(dt) { if (most === 3 && devicePixelRatio > 2 && dt > 0) { pace += (dt - pace) * 0.05; slow = pace > 1 / 40 ? slow + dt : 0; if (slow > 1.5) most = 2 } }
   function fit() {
-    const r = Math.min(2, devicePixelRatio || 1), cw = canvas.clientWidth, ch = canvas.clientHeight
+    const r = Math.min(most, devicePixelRatio || 1), cw = canvas.clientWidth, ch = canvas.clientHeight
     if (cw !== w || ch !== h || r !== ratio) {
       w = cw; h = ch; ratio = r
       canvas.width = Math.max(1, Math.round(w * r)); canvas.height = Math.max(1, Math.round(h * r))
@@ -106,7 +109,7 @@ export function createChart(canvas) {
   }
   function paint(s) {
     const { boat: b, course, trail, ghost, clock, pal, dial = true, insetTop = 60, insetBottom = 160, insetLeft = 0, dt } = s, marks = course.quiet ? NONE : course.marks
-    fit()
+    if (dt) keepUp(dt); fit()
     if (!w || !h) return
     const cx = insetLeft + (w - insetLeft) / 2, cy = insetTop + (h - insetTop - insetBottom) / 2
     const mark = goalOf(b, course)
@@ -249,14 +252,16 @@ export function createChart(canvas) {
       g.fillStyle = pal.ink; g.font = '13px Barlow, sans-serif'
       g.fillText(ghost.name, X(ghost.x), Y(ghost.z) + 32)
     }
-    if (dial) drawDial(g, cx, cy, Math.min(118, room * 0.92), { ...s, bare: landing }, !landing)
+    // The ring stays clear of the round map beside it, however little room there is.
+    const clear = (s.busy ?? []).filter((u) => Math.abs(u[2] - u[3]) < 2 && u[2] < 140).map((u) => Math.hypot(cx - u[0] - u[2] / 2, cy - u[1] - u[3] / 2) - u[2] / 2 - 6)
+    if (dial) drawDial(g, cx, cy, Math.max(48, Math.min(118, room * 0.92, ...clear)), { ...s, bare: landing }, !landing)
     boatShape(cx, cy, b, pal, clock, mine / 54 * (course.sea && !s.still ? 1 + clamp((b.wave?.y ?? 0) * 0.16, -0.05, 0.05) * clamp(mine / (7.8 * scale) - 1, 0, 1) : 1))
-    if (spot) landmark(spot, b, cx, cy, scale, insetTop + 72, h - insetBottom - 22, pal)
+    if (spot) landmark(spot, b, cx, cy, scale, insetTop + 72, h - insetBottom - 22, pal, s.busy)
     if (spot && dial) north(w - 34, insetTop + 26, -spot.windFrom, pal)
   }
 
   // Which way the nearest named shore lies when it is off the edge.
-  function landmark(spot, b, cx, cy, scale, top, bottom, pal) {
+  function landmark(spot, b, cx, cy, scale, top, bottom, pal, busy = []) {
     const far = (n) => Math.hypot(n.at[0] - b.x, n.at[1] - b.z)
     const n = spot.names.filter((p) => p.on !== 'water').sort((p, q) => far(p) - far(q))[0]
     if (!n) return
@@ -265,7 +270,10 @@ export function createChart(canvas) {
     g.font = '600 15px Barlow, sans-serif'
     const half = g.measureText(n.name).width / 2 + 20
     const k = Math.min(1, (dx > 0 ? w - half - cx : cx - half) / Math.abs(dx || 1), (dy > 0 ? bottom - cy : cy - top) / Math.abs(dy || 1))
-    const px = cx + dx * k, py = w < 560 ? bottom : cy + dy * k, d = Math.hypot(dx, dy) // under the dial on a phone
+    // Never half behind an instrument: it moves in towards the boat until it's clear.
+    const py = w < 560 ? bottom : cy + dy * k, d = Math.hypot(dx, dy) // under the dial on a phone
+    let px = cx + dx * k; for (const u of [...busy].sort((p, q) => Math.abs(q[0] + q[2] / 2 - cx) - Math.abs(p[0] + p[2] / 2 - cx))) if (px + half + 6 > u[0] && px - half - 6 < u[0] + u[2] && py + 24 > u[1] && py - 24 < u[1] + u[3]) px = u[0] + u[2] / 2 > cx ? u[0] - half - 8 : u[0] + u[2] + half + 8
+    if (px - half < 0 || px + half > w || (busy.length && Math.abs(px - cx) < half + 30 && Math.abs(py - cy) < 60)) return   // no room at all, or only on the boat
     g.fillStyle = pal.ink; g.textAlign = 'center'; g.textBaseline = 'middle'
     g.fillText(n.name, px, py)
     g.save(); g.translate(px + (Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) * (half - 8) : 0), py + (Math.abs(dx) > Math.abs(dy) ? 0 : Math.sign(dy) * 16)); g.rotate(Math.atan2(dy / d, dx / d))
