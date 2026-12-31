@@ -1434,8 +1434,9 @@ var shortcuts = createKeys({
     if (key === '?') { setState('paused'); openKeys(); return true }
     if (!PRESS[key]) return false
     e.preventDefault(); if (e.repeat) return true
-    const b = $(PRESS[key]); learned(PRESS[key])
-    if (key === 'Space') callTack(); else if (b.checkVisibility?.() ?? true) b.click()
+    const b = $(PRESS[key])   // first what it does, then the counting
+    if (key === 'Space') callTack(); else if (key === 'v') turnView(); else if (key === 'c') switchSeat(); else if (b.checkVisibility?.() ?? true) b.click()
+    learned(PRESS[key])
     return true
   },
 })
@@ -1644,15 +1645,16 @@ function showGauges() { const on = !!options.gauges && !('first' in stage.datase
 const slipped = () => jabs !== 1 && performance.now() - jabbed < Pel.HASTE
 press('gauge', () => { if ('first' in stage.dataset || slipped()) return; options.gauges = !options.gauges; store.set('options', options); showGauges(); if (options.gauges) store.set('gaugeHint', true) })
 function switchView() {
-  if (deckLoading) return
+  if (deckLoading) { flat = ''; return flash('The 3D view is still loading') }
   resetPace()
   if (stage.dataset.view === 'water') { showChart(); flat = 'visit' } else { flat = ''; store.set('tries3d', 0); note(''); showWater() }
 }
-press('view', () => {
+const turnView = () => {
   if (!tight.matches) return switchView()
   if (stage.dataset.view === 'water' && !atHelm) return switchSeat()
   atHelm = false; store.set('helm', false); showSeat(); switchView()
-}, () => state === 'race')
+}
+press('view', turnView)
 /* In 3D you look from behind the boat, or from the helm. */
 function showSeat() { if (deck) { deck.helm = atHelm; deck.settle() } setView(); $('look').textContent = atHelm ? 'From behind' : 'Cockpit'; $('look').setAttribute('aria-label', atHelm ? 'Look from behind the boat' : 'Look from the cockpit') }
 function switchSeat() {
