@@ -137,6 +137,7 @@ grid-template-areas:"runs runs runs" "bar bar bar" "task task task" "mini open d
 #acts .line{display:block;width:100%;height:100%;min-height:0;max-height:86px;overflow:visible;pointer-events:none}#acts button:not(:has(.line)){grid-template-rows:auto auto}
 .rp path{fill:none;stroke-linecap:round}.line .tw{fill:none;stroke:var(--fleck);stroke-dasharray:1.8 3.8;stroke-linecap:butt}.line [data-end] .tw,.line [data-grip] .tw{stroke-dasharray:none}
 .down{fill:none;stroke:currentColor;stroke-opacity:.6;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.line{--fleck:#2a6ea6}.line.reef{--fleck:#c2402f}
+#callWord,#actWord{padding-inline:6px}#acts .line~span{overflow-wrap:break-word}
 #acts small{font:400 var(--t1)/1.15 Barlow,Arial,sans-serif;color:var(--dim)}
 #act[aria-pressed=true]{border-color:var(--good)}
 #call[data-on=asked]{border-color:var(--good)}
