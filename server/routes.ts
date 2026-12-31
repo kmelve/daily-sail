@@ -196,7 +196,7 @@ export const routes: Route[] = [
     const a = one ? await harborAt(one, appOrigin()) : await harborsNear(near!, appOrigin()); return a ? json(one ? a : { harbors: a }) : json({ error: "busy" }, 429, { "retry-after": "60" });
   })),
   GET("/.well-known/oauth-authorization-server", async (r) => metadata(originOf(r))),
-  POST("/oauth/register", guard("claude", (r) => register(r))),
+  POST("/oauth/register", guard("claude", (r) => register(r, originOf(r)))),
   GET("/oauth/authorize", guard("claude", (r) => authorize(r, originOf(r), store()))),
   POST("/oauth/authorize", guard("join", (r) => authorize(r, originOf(r), store()))),
   POST("/oauth/token", guard("claude", async (r) => token(r, originOf(r), store()))),

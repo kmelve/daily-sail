@@ -3,6 +3,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { spendIn, spendOnce, type Store } from "./store";
 import { claimsFor, forOther, open, personOf, phonePerson, readCode, useCode, sign, type Claims } from "./crew";
+import { isPreview } from "./config";
 import { claudeFile, type Me } from "./crews";
 import { linked, newLink, usedToday } from "./links";
 import { useKey } from "./passkey";
@@ -15,6 +16,8 @@ export function allowedRedirect(uri: unknown): uri is string {
   if (Object.hasOwn(HOSTED, uri) || /^https:\/\/chatgpt\.com\/connector\/oauth\/[\w-]{1,100}$/.test(uri)) return true;
   try { const u = new URL(uri); return u.protocol === "http:" && ["localhost", "127.0.0.1"].includes(u.hostname) && /^\/[\w/-]{1,60}$/.test(u.pathname) && !u.search && !u.hash && !u.username; } catch { return false; }
 }
+/** On a preview, our own test page may connect too (bench/listen.html). The app has no such page. */
+const testPage = (uri: unknown, origin: string) => isPreview() && uri === `${origin}/listen`;
 /** Who's asking. An app says its own name, so that one counts only where the answer stays on this computer, and then the page says that too. */
 const nameFor = (redirect: string, own: string) => HOSTED[redirect] ?? (redirect.startsWith("https://chatgpt.com/") ? "ChatGPT" : own);
 const hostFor = (redirect: string) => { const u = new URL(redirect); return u.protocol === "http:" ? "this computer" : u.host; };
@@ -30,9 +33,9 @@ export const metadata = (origin: string) => json({
 }, 200, { "access-control-allow-origin": "*" });
 
 /** The client's id is its own signed registration, so there is nothing to store. */
-export async function register(request: Request) {
+export async function register(request: Request, origin = "") {
   const body = await request.json().catch(() => null) as { redirect_uris?: unknown; client_name?: unknown } | null, uris = body?.redirect_uris;
-  if (!Array.isArray(uris) || !uris.length || uris.length > 5 || !uris.every(allowedRedirect)) return fail("invalid_redirect_uri", "Only Claude, ChatGPT or an app on the same computer can connect here.");
+  if (!Array.isArray(uris) || !uris.length || uris.length > 5 || !uris.every((u) => allowedRedirect(u) || testPage(u, origin))) return fail("invalid_redirect_uri", "Only Claude, ChatGPT or an app on the same computer can connect here.");
   const name = String(body?.client_name ?? "Claude").replace(/[^\w .-]/g, "").slice(0, 40) || "Claude";
   return json({ client_id: sign("client", { uris, name }, 5 * 365 * 86400), client_name: name, redirect_uris: uris, grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" }, 201);
 }
@@ -41,7 +44,7 @@ interface Ask { client: Claims & { uris: string[]; name: string }; redirect: str
 function readAsk(q: URLSearchParams, origin: string): Ask | string {
   const client = open("client", q.get("client_id")) as Ask["client"] | null, redirect = q.get("redirect_uri") ?? "";
   if (!client) return "This link is from a connection that no longer works. Remove Daily sail in your app and add it again.";
-  if (!allowedRedirect(redirect) || !client.uris.some((u) => sameRedirect(u, redirect))) return "This link doesn’t lead back to an app we know, so it was stopped.";
+  if (!(allowedRedirect(redirect) || testPage(redirect, origin)) || !client.uris.some((u) => sameRedirect(u, redirect))) return "This link doesn’t lead back to an app we know, so it was stopped.";
   if (q.get("response_type") !== "code" || q.get("code_challenge_method") !== "S256" || !/^[\w-]{43}$/.test(q.get("code_challenge") ?? "")) return "The app’s request was incomplete. Try connecting again.";
   if (q.has("resource") && q.get("resource")!.replace(/\/$/, "") !== `${origin}/mcp`) return "This link was made for another app.";
   return { client, redirect, state: (q.get("state") ?? "").slice(0, 1000), challenge: q.get("code_challenge")!, raw: q };
