@@ -163,7 +163,7 @@ grid-template-areas:"runs runs runs" "bar bar bar" "task task task" "gauges gaug
 #hud{grid-template-columns:var(--dialsize) minmax(0,1fr) 190px 150px 110px minmax(0,1fr) var(--dialsize);
 grid-template-areas:"runs runs runs runs runs runs runs" "bar bar bar bar bar bar bar" ". . task task task . ." ". . gauges gauges gauges . ." "mini open open open open open dial" ". . tip tip tip . ." ". . call call call . ." ". . tiller acts sheet . ."}
 #stage[data-first] #tiller{grid-column:3/5}#stage:not([data-shows~=sheet]) :is(#tiller,#tip),#stage:not([data-shows~=sheet])[data-first] #acts{grid-column:3/6}
-
+#rose{width:88px;height:88px}#readings{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:var(--s2)}
 }
 @media(min-width:860px) and (min-height:561px){#stage{--dialsize:132px}}
 @media(max-height:560px) and (min-aspect-ratio:1/1){
@@ -172,7 +172,7 @@ grid-template-areas:"runs runs runs runs runs runs runs" "bar bar bar bar bar ba
 grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini gauges dial sheet" ". open open sheet" "tiller tip tip sheet" "tiller acts acts sheet"}
 /* Sideways, height is scarce and the bar is mostly empty, so the task stands in it. */
 #task{grid-area:bar;align-self:center;margin:0 9.1em 0 13.1em;padding:4px 0 6px;font-size:var(--t2);line-height:1.25;background:none;border:0;border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none}#taskBar{height:3px;border-radius:2px}
-#bar{min-height:46px}#gauge{padding:0 15px 0 var(--s2)}#gauge::after{right:3px}#facts{column-gap:var(--s2)}#rose,#readings dt::before{display:none!important}#stage[data-state=race][data-view=water] #gauges:not([hidden])~#dial{display:block}#gauges{grid-template-columns:minmax(0,1fr);justify-self:center;align-self:start;width:100%;max-width:400px;padding:6px var(--s3)}#readings{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px var(--s3)}#readings b{font-size:17px}#open{grid-area:tip}#flash,#flash.count{padding:0;font-size:26px;line-height:34px;white-space:nowrap}#hud:has(#flash.on) #tip{visibility:hidden}
+#bar{min-height:46px}#gauge{padding:0 15px 0 var(--s2)}#gauge::after{right:3px}#facts{column-gap:var(--s2)}#rose,#readings dt::before{display:none!important}#stage[data-state=race][data-view=water] #gauges:not([hidden])~#dial{display:block}#gauges{grid-template-columns:minmax(0,1fr);justify-self:center;align-self:start;width:100%;max-width:400px;padding:6px var(--s2) 6px var(--s3)}#readings{grid-template-columns:repeat(3,minmax(0,auto));justify-content:space-between;gap:3px var(--s2)}#readings dt{white-space:nowrap}#readings b{font-size:17px}#open{grid-area:tip}#flash,#flash.count{padding:0;font-size:26px;line-height:34px;white-space:nowrap}#hud:has(#flash.on) #tip{visibility:hidden}
 #stage[data-first] #tiller,#stage:not([data-shows~=sheet]) #tiller{grid-area:tiller}#stage[data-first] #acts,#stage:not([data-shows~=sheet])[data-first] #acts{grid-area:acts}
 /* Sideways the tips and the buttons share a center, and without the mainsheet they get its room. */
 #tip{justify-self:center;max-width:440px}#stage:not([data-shows~=sheet]) :is(#tip,#acts){grid-column:2/-1}#stage:not([data-shows~=sheet]) #dial{grid-column:3/-1}
@@ -180,9 +180,13 @@ grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini gauges dial sh
 #stage:not([data-shows~=call],[data-shows~=reef],[data-shows~=jib],[data-shows~=again]) #tip{grid-row-end:-1}
 #ropes{align-self:stretch;margin-top:var(--s2)}#tiller{margin-top:var(--s1);grid-template-rows:minmax(80px,1fr) auto;padding-block:var(--s1)}.swing{height:88px}
 }
+/* On the smallest phones the open instruments take the places of the bay map and the small dial. */
+@media(max-height:560px) and (min-aspect-ratio:1/1) and (max-width:640px){#gauges{grid-column:1/4}#stage[data-state=race] #hud #gauges:not([hidden])~:is(#mini,#dial){display:none}}
 @media(max-height:320px) and (min-aspect-ratio:1/1){#stage{--dialsize:56px;--rope:136px}#stage #tiller .hint,#stage[data-first] #acts small{display:none}}
 /* Small phones, upright. */
-@media(max-height:600px) and (max-aspect-ratio:1/1){#stage{--dialsize:68px;--ctl:112px;--rope:160px}#task{font-size:16px;padding-block:7px 10px}#coach,#note{font-size:var(--t2)}#stage[data-first] #acts small{display:none}}
+@media(max-height:600px) and (max-aspect-ratio:1/1){#stage{--dialsize:68px;--ctl:112px;--rope:160px}#task{font-size:16px;padding-block:7px 10px}#coach,#note{font-size:var(--t2)}#stage[data-first] #acts small{display:none}
+#rose,#readings dt::before{display:none!important}#gauges{grid-template-columns:minmax(0,1fr);padding:6px var(--s2) 6px var(--s3)}#readings{grid-template-columns:repeat(3,minmax(0,auto));justify-content:space-between;gap:3px var(--s2)}#readings dt{white-space:nowrap}#readings b{font-size:17px}
+#hud:has(#gauges:not([hidden])){--dialsize:36px}#stage[data-state=race] #hud #gauges:not([hidden])~:is(#mini,#dial){display:none}}
 @media(prefers-reduced-transparency:reduce){#stage{--glass:rgb(8 26 41/.95)}}
 /* Increase Contrast on the phone: solid panels, clear edges, and no gray words. */
 @media(prefers-contrast:more){:root{--soft:var(--ink);--landsoft:var(--landink);--rule:var(--landink)}#stage{--glass:rgb(4 16 26/.97);--edge:rgb(255 255 255/.7);--dim:var(--text)}}
