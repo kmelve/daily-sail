@@ -46,7 +46,7 @@ test("no text gets selected on what you hold and press, and typing still works",
   // Whatever takes a drag for itself lies inside one of those.
   const html = read("game/index.html"), stage = html.slice(html.indexOf('id="stage"'), html.indexOf("<dialog"));
   for (const [, pick] of css.matchAll(/([^{}]+)\{[^{}]*touch-action:none[^{}]*\}/g)) for (const one of pick.split(",")) { const id = /#(\w+)/.exec(one)?.[1]; if (id && id !== "stage") assert.ok(stage.includes(`id="${id}"`), `${one.trim()} is outside the stage`); }
-  assert.match(css, /#stage input,#stage select\{-webkit-user-select:auto;user-select:auto\}/);
+  assert.match(css, /#stage input,#stage select,#liveNote\{-webkit-user-select:auto;user-select:auto\}/);
 });
 
 test("every lesson opens, in any order", () => {

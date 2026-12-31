@@ -12,7 +12,7 @@ Write down what the screen says in each state, in words, and put the words where
 | Failed | that it didn't work, whose fault it isn't, and the next thing to try | “The weather service didn’t answer. These numbers are a guess.” and “Try again” | silence, an error code, or yesterday's number as if it were now |
 | No signal | the same, and that it's the signal | “You need a signal to search. The places below work without one, once you’ve been there.” | “No harbors here” |
 | Empty | that we looked and there is nothing, and where to go next | “The map has no harbor with a name near here. Try another place.” | the same words as for failed |
-| Old | how old it is, and that a newer one didn't come | “From 4 hours ago. A newer one didn’t load.” | an old number under “right now” |
+| Old | how old it is, and that a newer one didn't come | “The weather service didn’t answer. This forecast is from 4 hours ago.”, and no “right now” | an old number under “right now” |
 
 - **Empty and failed are never the same words.** “None near you” is a fact. “We couldn’t look” is not.
 - **A wait ends.** The phone gives up after 15 seconds, and harbors after 32 (`call` in `app/port.js`). Only a code, an invite or a passkey has no limit, because it works once and its answer is worth waiting for.
@@ -41,10 +41,4 @@ A new address or service gets a row here and its states in `bench/states.js`, in
 
 ## Not there yet
 
-Found by going through every screen on December 30, 2026. A visitor would notice the fix, so each one waits for Knut. Take it off here, and in `bench/states.js` where it has a name, once it's fixed.
-
-- **`old-wind`**: a forecast stays in use for up to 8 hours. While a newer one loads, fails or has no signal, the screen says “right now” and only a small clock time tells its age.
-- **`boats-offline`**: with no signal the page says “No boat near you sends a signal right now”. We didn't look.
-- **`passkey-unknown`**: until the server has answered, “You and your crew” offers to save a passkey, also to someone who has one.
-- **Weather warnings**: when the warnings for Richmond can't be fetched, the forecast comes without them and nothing says so (`askNws` in `server/lib/wind.ts`). Elsewhere we have no warnings at all, and “You could go” doesn't mention it.
-- **“Ask them to come”**: where the browser can't copy, the button does nothing (`game/app.js`, `liveToo`).
+Nothing we know of. The five gaps found by going through every screen on December 30, 2026 were fixed the same day, on Knut's word: “Merge and fix all five”. A new one that a visitor would notice the fix of waits for Knut. List it here, with a name in code letters if `bench/states.js` checks for it, and take it off once it's fixed.

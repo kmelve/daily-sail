@@ -5,7 +5,7 @@ import type { Store } from "./store";
 import { isDark, type Hour } from "./wind";
 
 export interface Away {
-  source: "Open-Meteo"; at: number; hours: Hour[]; alerts: []; zone: string;
+  source: "Open-Meteo"; at: number; hours: Hour[]; alerts: null; zone: string;
   /** Metres above mean sea level, and the current in knots with where it goes to. Left out where the sea model has nothing. */
   level: { t: number; m: number }[] | null; current: { t: number; kn: number; to: number }[] | null;
 }
@@ -33,7 +33,7 @@ export function fromOpenMeteo(wind: any, sea: any, at: { lat: number; lon: numbe
   const level = times.flatMap((s, i) => { const v = n(m.sea_level_height_msl?.[i]); return v === null ? [] : [{ t: (n(s) ?? 0) * 1000, m: Math.round(v * 100) / 100 }]; });
   const current = times.flatMap((s, i) => { const v = n(m.ocean_current_velocity?.[i]), to = n(m.ocean_current_direction?.[i]); return v === null || to === null ? [] : [{ t: (n(s) ?? 0) * 1000, kn: Math.round(v / 1.852 * 100) / 100, to: Math.round(to) % 360 }]; });
   const zone = typeof wind?.timezone === "string" && /^[A-Za-z0-9_+\-/]{1,60}$/.test(wind.timezone) ? wind.timezone : "UTC";
-  return { source: "Open-Meteo", at: now, hours, alerts: [], zone, level: level.length > 12 ? level : null, current: current.length > 12 ? current : null };
+  return { source: "Open-Meteo", at: now, hours, alerts: null, zone, level: level.length > 12 ? level : null, current: current.length > 12 ? current : null };
 }
 
 async function json(get: Fetch, url: string): Promise<any> {

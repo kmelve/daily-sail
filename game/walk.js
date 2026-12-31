@@ -148,6 +148,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     for (let d = 0; d < 7; d++) { t.day(d); t.show('daily'); await at(`Start, daily course ${d + 1}`, stage) }
     t.day(0); t.show('real'); $('byHand').click(); await at('Realistic, by hand'); $('byHand').click()
     for (const kn of [0, 8, 17, 34]) for (const yes of ['wouldGo', 'wouldStay']) { t.wind(kn); await at(`Realistic, ${kn} knots`, stage); await edge(`Realistic, ${kn} knots`, $('menu')); $(yes).click(); await at(`Realistic, ${kn} knots, ${yes}`, stage) }
+    t.old(); await at('Realistic, an old forecast', stage); await edge('Realistic, an old forecast', $('menu')); t.wind(17)
     t.hours(6); await at('Realistic, a whole day'); await openAll('Realistic, a whole day', $('menu'))
     for (let i = 0; i <= +$('hour').max; i++) { $('hour').value = i; $('hour').dispatchEvent(new Event('input')); await at(`Realistic, hour ${i + 1}`, stage) }
     t.points(); $('tally').click(); await at('Points', $('points')); await edge('Points', $('points')); for (const g of $('points').querySelectorAll('input')) { g.click(); await at('Points, another goal', $('points')) } $('points').close(); await at('Start, with points', stage); t.who('me'); $('tally').click(); await at('Points for someone alone', $('points')); $('points').close(); t.who('ana')
@@ -224,6 +225,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     if (window.dailySail?.race) {
       const [x, y, z] = t.names, names = { ana: x, bo: y, cy: z }
       for (const kind of ['nobody', 'only you', 'alone', 'waiting', 'here', 'set', 'mine', 'busy', 'back', 'elsewhere']) { t.race(kind, names); await at(`Live race, ${kind}`); await edge(`Live race, ${kind}`, $('menu')); if (!visible($('start')) || $('start').disabled) bad.add(`Live race, ${kind}: nothing to press`) }
+      t.race('alone', names); $('liveNote').textContent = 'This browser can’t send or copy it. Tell them yourself: “I’m at the start of a live race in Daily sail. Open the app, tap “Live race”, and sail against me.”'; $('liveNote').hidden = false; await at('Live race, a browser that can’t copy'); await edge('Live race, a browser that can’t copy', $('menu')); $('liveNote').hidden = true
       for (const text of t.against(z)) for (const view of ['chart', 'water']) { stage.dataset.view = view; t.word(text); await at(`Live race, ${view}, “${text.slice(0, 24)}”`, $('hud')) }
       t.state('paused'); await at('Live race, paused', stage); if (!visible($('pausedSay'))) bad.add('Live race, paused: doesn’t say the clock runs on')
       for (const kind of ['waiting', 'theirs', 'left', 'gone']) { t.home(kind, z); await at(`Live race, the end, ${kind}`, stage); await edge(`Live race, the end, ${kind}`, $('done')) }
