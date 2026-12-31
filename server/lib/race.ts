@@ -97,6 +97,8 @@ export function raceRoom(lines: Lines, store: () => Store, names: (crew: string)
       if (m?.t === "ready") {
         const around = typeof m.date === "string" && /^\d{4}-\d\d-\d\d$/.test(m.date) && Math.abs(Date.parse(m.date + "T12:00:00Z") - Date.now()) < 1.6 * 864e5;
         if (m.on && !around) return;
+        // A phone that lost its line can say so again just as its race starts. That isn't leaving: it hears about the race, and sails.
+        const race = m.on ? await raceOf(me.crew) : null; if (race && !over(race) && Date.now() < race.start + 5000 && race.who.includes(me.who) && !(me.who in race.end) && !race.out.includes(me.who)) return tell(l, await state(me.crew));
         if (m.on) await leave(me);
         l.serializeAttachment({ ...me, ready: m.on ? me.ready || Date.now() : 0, date: m.on ? m.date : me.date, risk: m.risk === true });
         await start(me.crew); return everyone(me.crew);

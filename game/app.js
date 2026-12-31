@@ -42,6 +42,7 @@ import { gapWord, lapSplits, parSplits, SHOWN } from './gap.js'
 import { createLines } from './lines.js'
 import * as Past from './past.js'
 import * as L from './live.js'
+import { best } from './keep.js'
 
 const $ = (id) => document.getElementById(id)
 const el = (tag, props = {}, ...kids) => {
@@ -171,9 +172,10 @@ function noteAgain(id, knew) {
 // What waits goes first, so it still fits if the phone's storage for the app runs full. A lap's track is only for racing
 // it the same day, and it is by far the biggest part, so older ones stay in the shared log and not on the phone.
 function keep() {
+  // Without a crew nothing is waiting for anybody, and everything you ever sailed is in the queue too.
+  const old = shift(today, -2), solo = !db && !app?.me
+  for (const [id, e] of log) if (e.track && e.date < old && (solo || (db && !queue.has(id)))) { const { track, ...rest } = e; log.set(id, rest); if (solo && queue.has(id)) queue.set(id, rest) }
   store.set('queue', [...queue])
-  const old = shift(today, -2)
-  if (db) for (const [id, e] of log) if (e.track && e.date < old && !queue.has(id)) { const { track, ...rest } = e; log.set(id, rest) }
   store.set('log', [...log])
 }
 const declined = new Map()   // what the log won't take. It's tried again when the app opens, not every minute.
@@ -201,7 +203,7 @@ async function connect() {
   db.collection('log').onSnapshot((snap) => {
     if (!snap.metadata.fromCache) log.clear()
     for (const d of snap.docs) { const e = d.data(); if (e && typeof e.date === 'string') log.set(d.id, e) }
-    for (const [id, entry] of queue) if ((entry?.kind === 'again' || entry?.kind === 'feat') && log.has(id)) { const e = (entry.kind === 'feat' ? Rk : A).joined(entry, log.get(id)); queue.set(id, e); log.set(id, e) } else if (entry) log.set(id, entry); else log.delete(id)
+    for (const [id, entry] of queue) if (entry && log.has(id)) { const e = best(entry, log.get(id)); queue.set(id, e); log.set(id, e) } else if (entry) log.set(id, entry); else log.delete(id)
     if (['waiting', 'later'].includes(canSave) && !snap.metadata.fromCache) { canSave = 'yes'; flush() }
     keep(); renderLog(); renderPicks()
     if (state === 'menu' && modeNow() === 'learn' && !picked && nextLesson() !== lessonKey) { lessonKey = null; setCourse(); demo() }
@@ -1049,7 +1051,7 @@ const EVENTS = {
   tack: 'Tacked', 'called-tack': 'Helm’s a-lee! Clean tack', jibe: 'Jibe-ho! Under control', 'crash-jibe': 'Duck! Haul in before you jibe', mark: 'Mark rounded', aground: 'Aground! Five seconds lost', step: 'Good', again: 'Once more',
   scramble: 'Nobody was ready!', overboard: 'Man overboard!', rescued: 'Got them', 'picked-up': 'They’re safe', rail: 'Rail in the water', 'round-up': 'The rudder let go', knockdown: 'Knocked flat',
   knock: 'Bump!', shove: 'The crew pushes you off', lines: 'Line ashore!', docked: 'You’re docked', missed: 'Past it', furl: 'Jib rolled up',
-  bump: 'You touched!', circle: 'All the way round', 'gave-way': 'Passed well clear', forced: 'They had to turn', doubt: 'Five short blasts!',
+  bump: 'You touched!', circle: 'All the way round', 'gave-way': 'Passed well clear', forced: 'They had to turn', ahead: 'Too close in front!', doubt: 'Five short blasts!',
 }
 // In the first lesson there is only one thing to think about: where the mark is.
 function lookout() {
@@ -1247,7 +1249,9 @@ function finish() {
   if (other) $('result').textContent = gap < 0 ? `You beat ${other.name || 'your friend'}` : gap === 0 ? 'A dead heat' : `${other.name || 'Your friend'} still leads`
   showDare(other, gap, ms)
   const before = lap(who)
-  earn(!counts ? 0 : !before || ms < before.ms ? save(lapId(who), { date: today, kind: 'lap', who, ms, par, pennants: n, trim, tacks: boat.tacks, called: boat.called, ...two, track: record }) : 0)
+  // The fastest lap of the day stays, and so do the most pennants, so a fast and messy one never takes points away.
+  const now = best({ date: today, kind: 'lap', who, ms, par, pennants: n, trim, tacks: boat.tacks, called: boat.called, ...two, track: record }, before)
+  earn(counts && now !== before ? save(lapId(who), now) : 0)
   ask(); $('again').textContent = live ? 'Race again' : 'Sail it again'; if (live) renderLive()
   $('copy').textContent = 'Copy result'; omen()
 }
@@ -1427,8 +1431,8 @@ for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'])
 const playing = (e) => (state === 'race' && stage.contains(e.target)) || !!e.target.closest?.('.knot.tie')
 for (const type of ['touchstart', 'touchmove', 'touchend', 'selectstart', 'contextmenu', 'dragstart', 'gesturestart', 'dblclick'])
   document.addEventListener(type, (e) => { if (playing(e) && e.cancelable) e.preventDefault() }, { passive: false })
-const HEARD = { tack: 'swing', 'called-tack': 'swing', jibe: 'swing', 'crash-jibe': 'slam', mark: 'mark', aground: 'ground', step: 'step', again: 'wrong', scramble: 'slam', overboard: 'splash', rescued: 'done', 'picked-up': 'mark', rail: 'rail', 'round-up': 'letgo', knockdown: 'letgo', bump: 'slam', doubt: 'horn', circle: 'step', knock: 'slam', shove: 'step', lines: 'step', docked: 'mark', missed: 'wrong', furl: 'reef', 'gave-way': 'step', forced: 'wrong' }
-const NOTED = ['scramble', 'overboard', 'rescued', 'picked-up', 'round-up', 'knockdown', 'bump', 'gave-way', 'forced', 'doubt']
+const HEARD = { tack: 'swing', 'called-tack': 'swing', jibe: 'swing', 'crash-jibe': 'slam', mark: 'mark', aground: 'ground', step: 'step', again: 'wrong', scramble: 'slam', overboard: 'splash', rescued: 'done', 'picked-up': 'mark', rail: 'rail', 'round-up': 'letgo', knockdown: 'letgo', bump: 'slam', doubt: 'horn', circle: 'step', knock: 'slam', shove: 'step', lines: 'step', docked: 'mark', missed: 'wrong', furl: 'reef', 'gave-way': 'step', forced: 'wrong', ahead: 'wrong' }
+const NOTED = ['scramble', 'overboard', 'rescued', 'picked-up', 'round-up', 'knockdown', 'bump', 'gave-way', 'forced', 'ahead', 'doubt']
 const buzz = (ms) => { try { if (small && !calm) navigator.vibrate?.(ms) } catch { /* not here */ } }
 // How often each key was used, so that its label can go once you know it.
 const known = store.get('keys', {}), counted = new Set(), learned = (name) => { const sail = `${name} ${outings}`; if (counted.has(sail)) return; counted.add(sail); if ((known[name] ?? 0) < 4) { known[name] = (known[name] ?? 0) + 1; store.set('keys', known); label() } }
@@ -1684,7 +1688,7 @@ showSeat()
 
 /* The live race: two people from one crew, today's course, one start. The first screen is the start, so whoever has it open is there.
    Each phone sails its own boat by the race's clock, and what the other one says only moves the boat you see (live.js, app/wire.js). */
-let wire = null, room = null, live = null, lined = false, elsewhere = false, wanted = false, owed = null, crowd = null   // crowd: the walk's own room
+let wire = null, room = null, live = null, lined = false, rejoins = false, elsewhere = false, wanted = false, owed = null, crowd = null   // crowd: the walk's own room
 const myId = () => crowd ? crowd.me : app?.me, called = (id) => room?.names?.[id] ?? nameOf(id)
 const myRace = () => room?.race?.who.includes(myId()) ? room.race : null
 const alive = (r) => !!r && !(myId() in r.end) && !r.out.includes(myId()) && now3() < r.start + 25 * 6e4, now3 = () => wire?.clock() ?? Date.now()
@@ -1698,7 +1702,7 @@ function tend() {
   app.race(ON, kept?.off).then((w) => { if (wanted) { wire?.close(); wire = w } else w.close() }, () => { wanted = false })
 }
 const ON = {
-  line(on) { lined = on; if (on && live) sayWhere(true); else if (on && willing) ready(true); if (state === 'menu') renderStart() },
+  line(on) { lined = on; if (on && live) sayWhere(true); rejoins = on; if (state === 'menu') renderStart() },
   elsewhere() { elsewhere = true; lined = false; if (state === 'menu') renderStart() },
   at(m) { if (live && m.id === live.id && m.who === live.other) live.rival.hear(m.p) },
   touch(m) { if (live && m.id === live.id && !live.done) touchLive(m) },
@@ -1709,6 +1713,8 @@ function heardRoom(m) {
   if (owed) { if (r?.id !== owed.id || (owed.ms ? myId() in r.end : r.out.includes(myId()))) owed = null; else pay() }
   if (live && r?.id === live.id) { live.end = r.end; live.out = r.out } else if (live) live.gone = true
   if (live?.done) return renderLive()
+  // A line that came back: only the room knows if you're still to say that you're ready, or if your race began meanwhile.
+  if (rejoins && !owed) { rejoins = false; if (L.again(r, myId(), now3(), willing, room.here)) ready(true); else if (alive(myRace())) willing = false }
   if (state !== 'menu' || modeNow() !== 'race') return
   const mine = myRace(); if (!live && !owed && alive(mine) && mine.start - now3() > -4000) return sailLive(mine)
   renderStart()

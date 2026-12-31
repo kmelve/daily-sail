@@ -11,7 +11,7 @@ export interface Crew { made: string; used: string; members: Record<string, Memb
 /** Somebody in a crew. */
 export interface Me { crew: string; who: string }
 
-export const FIRST = "first", MEMBERS = 8, IDLE = 365, NOTICE = 60, UNUSED = 30; // days without use, the days before a log is deleted, and how long an empty crew stays
+export const FIRST = "first", MEMBERS = 8, IDLE = 365, NOTICE = 60, UNUSED = 7; // days without use, the days before a log is deleted, and how long an empty crew stays
 export const crewFile = (id: string) => `crews/${id}/crew`, logFile = (id: string) => `crews/${id}/log`, claudeFile = (id: string) => `crews/${id}/claude`;
 const none = (): Crew => ({ made: "", used: "", members: {} }), INDEX = "crews/index";
 export const dayOf = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
@@ -57,23 +57,28 @@ export async function addMember(s: Store, crew: string, name: string, now = Date
 
 /** Ids for a crew that isn't there yet, and for the one who starts it. A passkey is made for them before the crew is (passkey.ts). */
 export const newIds = (): Me => ({ crew: random(20), who: newWho() });
-/** How many crews may be made in a day: from one address, by everyone, and in all. */
-export const MADE = { here: 3, day: 100, all: 2000 };
+/** How many crews may be made in a day: from one address, from the addresses around it, by everyone, and in all. Empty ones go after a week,
+ *  so a script that makes as many as it can never gets to "in all". */
+export const MADE = { here: 3, near: 30, day: 200, all: 2000 };
+/** The addresses around an IPv6 one, which one network can hand out by the thousand. An IPv4 one has none. */
+const around = (address: string) => address.endsWith("::") ? "near " + address.split(":").slice(0, 3).join(":") : null;
+/** A crew of the last month. */
+export const isNew = async (s: Store, id: string, now = Date.now()) => later((await s.read(crewFile(id), none())).made || dayOf(now), 30) > dayOf(now);
 interface Index { seen: Record<string, string>; ending: Record<string, string>; swept?: string; made?: { day: string; n: number; from: Record<string, number> } }
 const index = (): Index => ({ seen: {}, ending: {} });
 /** Only a mark of the address, which means nothing the next day. The address itself is never written down. */
 const markOf = (day: string, address: string) => createHmac("sha256", settings().secret).update(`made ${day} ${address}`).digest("base64url").slice(0, 16);
-const tooMany = (d: Index, day: string, from: string) => (d.made?.day === day && (d.made.n >= MADE.day || (d.made.from[from] ?? 0) >= MADE.here)) || Object.keys(d.seen).length >= MADE.all;
+const tooMany = (d: Index, day: string, from: string, near: string | null) => (d.made?.day === day && (d.made.n >= MADE.day || (d.made.from[from] ?? 0) >= MADE.here || (!!near && (d.made.from[near] ?? 0) >= MADE.near))) || Object.keys(d.seen).length >= MADE.all;
 /** Asked before anybody shows a face or a finger for a crew that couldn't be made. */
-export async function mayMake(s: Store, address: string, now = Date.now()) { const day = dayOf(now); return s.room() && !tooMany(await s.read(INDEX, index()), day, markOf(day, address)); }
+export async function mayMake(s: Store, address: string, now = Date.now()) { const day = dayOf(now), near = around(address); return s.room(true) && !tooMany(await s.read(INDEX, index()), day, markOf(day, address), near && markOf(day, near)); }
 /** A new crew with one person in it, or null when too many were made. With a passkey the ids are the ones it was made for. */
 export async function makeCrew(s: Store, name: string, address: string, now = Date.now(), { crew: id, who }: Me = newIds(), key?: Passkey): Promise<Me | null> {
-  const day = dayOf(now), from = markOf(day, address);
+  const day = dayOf(now), from = markOf(day, address), wide = around(address), near = wide && markOf(day, wide);
   const ok = await s.change(INDEX, index(), (d) => {
     if (id in d.seen) return true;                            // our own write, when its answer got lost
     if (d.made?.day !== day) d.made = { day, n: 0, from: {} };
-    if (tooMany(d, day, from)) return false;
-    d.made.n++; d.made.from[from] = (d.made.from[from] ?? 0) + 1; d.seen[id] = day; return true;
+    if (tooMany(d, day, from, near)) return false;
+    d.made.n++; if (near) d.made.from[near] = (d.made.from[near] ?? 0) + 1; d.made.from[from] = (d.made.from[from] ?? 0) + 1; d.seen[id] = day; return true;
   });
   if (!ok) return null;
   await change(s, id, (c) => { c.made = c.used = day; c.members[who] ??= { name, since: day, ep: random(12), ...(key ? { keys: [key] } : {}) }; });
@@ -93,16 +98,22 @@ async function erase(s: Store, id: string) {
   await s.change(INDEX, index(), (d) => { delete d.seen[id]; delete d.ending[id]; });
 }
 /** Once a day: a crew nobody has opened for a year gets a last day, two months ahead. When that comes, its files go. One with nothing in it
- *  goes after a month: a single person who never logged a thing and never came back. So a script can't use up the room for new crews. Never the first crew. */
+ *  goes after a week: a single person who never logged a thing and never came back. So a script can't use up the room for new crews. Never the first crew. */
 export async function sweep(s: Store, now = Date.now()) {
   const day = dayOf(now); if ((await s.read(INDEX, index())).swept === day) return 0;
+  const old = (seen: unknown, n: number) => typeof seen === "string" && /^\d{4}-\d\d-\d\d$/.test(seen) && Number.isFinite(Date.parse(seen)) && later(seen, n) < day;
   const over = await s.change(INDEX, index(), (d) => {
     d.swept = day; if (d.made && d.made.day !== day) delete d.made;
-    for (const [id, seen] of Object.entries(d.seen)) if (later(seen, IDLE) < day) d.ending[id] ??= later(day, NOTICE);
-    return Object.keys(d.ending).filter((id) => d.ending[id] < day && later(d.seen[id] ?? "2000-01-01", IDLE) < day);
+    for (const [id, seen] of Object.entries(d.seen)) if (old(seen, IDLE)) d.ending[id] ??= later(day, NOTICE);
+    return Object.keys(d.ending).filter((id) => d.ending[id] < day && old(d.seen[id], IDLE));
   });
-  const quiet = Object.entries((await s.read(INDEX, index())).seen).filter(([, seen]) => later(seen, UNUSED) < day).map(([id]) => id);
-  for (const id of quiet) if (Object.keys((await s.read(crewFile(id), none())).members).length < 2 && !Object.values((await s.read(logFile(id), EMPTY)).rows).some((r) => r.entry)) over.push(id);
+  // This can't be undone, so all of it has to be so: one person, not a line in the log, not even a deleted one, and a week since the last opening
+  // in both places it's written down. A crew without such a day isn't old, it's unknown, and stays.
+  for (const [id, seen] of Object.entries((await s.read(INDEX, index())).seen)) {
+    if (id === FIRST || !old(seen, UNUSED)) continue;
+    const c = await s.read(crewFile(id), none()), n = Object.keys(c.members).length; if (n > 1 || Object.keys((await s.read(logFile(id), EMPTY)).rows).length) continue;
+    if (n === 1 ? old(c.used, UNUSED) : old(seen, 30)) over.push(id);   // with nobody in it, it was never finished
+  }
   for (const id of new Set(over)) await erase(s, id);
   return new Set(over).size;
 }

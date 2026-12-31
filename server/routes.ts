@@ -3,7 +3,7 @@ import { around, older } from "./lib/boats";
 import { harborAt, harborOf, harborsNear } from "./lib/harbors";
 import { away, find, placeOf } from "./lib/places";
 import { dayOf, pastDay } from "./lib/days";
-import { countedAs, dropCodes, newCode, newInvite, noCookie, phoneCookie, phonePerson, readCode, ready, useCode } from "./lib/crew";
+import { countedAs, dropCodes, forOther, newCode, newInvite, noCookie, phoneCookie, phonePerson, readCode, ready, renewed, useCode } from "./lib/crew";
 import { addMember, alone, crewOf, FIRST, Full, leaveForGood, luggage, makeCrew, mayMake, MEMBERS, nameOf, namesIn, rename, told, touch, type Me } from "./lib/crews";
 import { manifest } from "../app/manifest.mjs";
 import { caller, limiter, type Limit } from "./lib/limit";
@@ -58,14 +58,19 @@ async function moveOn(from: Me, to: Me) {
 }
 const signedIn = async (r: Request, me: Me) => json(await card(me), 200, { "set-cookie": await phoneCookie(store(), originOf(r), me) });
 
+const forWhat = (v: unknown) => v === "claude" || v === "phone" ? v : undefined;
+/** The headers that keep somebody signed in for as long as they use the app. */
+const still = async (r: Request, me: Me | null): Promise<Record<string, string>> => { const c = me && await renewed(store(), r, originOf(r), me); return c ? { "set-cookie": c } : {}; };
+
 export const routes: Route[] = [
-  GET("/api/me", guard("look", async (r) => json(await card(await who(r))))),
+  GET("/api/me", guard("look", async (r) => { const me = await who(r); return json(await card(me), 200, await still(r, me)); })),
   // A code for your own next phone, or an invite. An invite asks for a name first, and isn't used up by asking. With `look` it only
   // says what it's for, so nobody signs in as someone, or into a crew, without seeing whose it is.
   POST("/api/join", guard("join", async (r) => {
     if (!ours(r)) return json({ error: "forbidden" }, 403);
     const b = await body(r, 500), is = await readCode(store(), b?.code), had = await who(r), wrong = async () => { await new Promise((done) => setTimeout(done, 400)); return json({ error: "wrong_code" }, 401); };
     if (!is) return wrong();
+    if (forOther(is, "phone")) return json({ error: "for_claude" }, 409);
     if (b.look === true) {
       const names = namesIn((await crewOf(store(), is.crew)) ?? { made: "", used: "", members: {} });
       return is.who ? (names[is.who] ? json({ is: "code", name: names[is.who] }) : wrong()) : json({ is: "invite", from: names[is.by ?? ""] ?? null, crew: Object.values(names), full: Object.keys(names).length >= MEMBERS });
@@ -98,7 +103,7 @@ export const routes: Route[] = [
     return json(manifest(/^[\w-]{8,40}$/.test(code) ? code : null), 200, { "content-type": "application/manifest+json" });
   })),
   POST("/api/invite", mine("code", async (r, me) => json(await newInvite(store(), me)))),
-  POST("/api/code", mine("code", async (r, me) => json({ ...(await newCode(store(), me)), connector: `${originOf(r)}/mcp` }))),
+  POST("/api/code", mine("code", async (r, me) => json({ ...(await newCode(store(), me, forWhat((await body(r, 200))?.for))), connector: `${originOf(r)}/mcp` }))),
   POST("/api/name", mine("code", async (r, me) => { const name = nameOf((await body(r, 200))?.name); if (!name) return json({ error: "name" }, 409); await rename(store(), me, name); return json(await card(me)); })),
   // Passkeys: a question to sign, and the answer. Adding one takes somebody who's signed in, and using one signs them in.
   POST("/api/passkey", guard("claude", async (r) => {
@@ -116,7 +121,7 @@ export const routes: Route[] = [
     const me = await who(r); if (!me) return json({ error: "join" }, 401);
     await touch(store(), me.crew);
     const rev = Number(new URL(r.url).searchParams.get("since") ?? 0), c = await crewOf(store(), me.crew);
-    return json({ ...(await since(store(), me.crew, Number.isSafeInteger(rev) && rev > 0 ? rev : 0)), names: namesIn(c!), start: raceOn() ? theRoom().waiting(me) : null, ...(c!.back ? { back: c!.back } : {}) });
+    return json({ ...(await since(store(), me.crew, Number.isSafeInteger(rev) && rev > 0 ? rev : 0)), names: namesIn(c!), start: raceOn() ? theRoom().waiting(me) : null, ...(c!.back ? { back: c!.back } : {}) }, 200, await still(r, me));
   })),
   POST("/api/log", mine("save", async (r, me) => {
     const b = await body(r, 500_000), changes = b?.changes;
