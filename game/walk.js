@@ -190,7 +190,16 @@ export async function walk({ only = '', n = Infinity } = {}) {
     $('gauge').click(); must('a press on the speed doesn’t open them', visible($('gauges')) && $('gauge').getAttribute('aria-expanded') === 'true'); t.gauges(true); await at('Instruments, open', stage)
     must('a number is missing', [...$('readings').querySelectorAll('b')].length === 6 && [...$('readings').querySelectorAll('b')].every((b) => b.textContent.trim() && !/NaN|undefined/.test(b.textContent)))
     const was = red(); for (let i = 0; i < 5; i++) tap($('speed')); must('quick presses on the speed turned the sea', red() === was)
-    for (let i = 0; i < 5; i++) tap($('clock')); for (let i = 0; i < 80 && red() === was; i++) await rest(100); must('five on the clock no longer turn it', red() !== was); await at('Instruments, blood mode', stage); t.blood(false)
+    // A finger's taps, as fast as a thumb goes, where the page really puts them.
+    const finger = (el) => { el?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })); el?.click() }, shown = () => visible($('gauges'))
+    const f = $('facts').getBoundingClientRect(), g = $('gauge').getBoundingClientRect(), y = (f.top + f.bottom) / 2, spot = (x, dy = 0) => document.elementFromPoint(x, y + dy), open0 = shown()
+    for (const [name, a, b] of [['the clock', f.left, g.left], ['the speed', g.left, g.right]]) must(`${name} is ${Math.round(b - a)} by ${Math.round(f.height)}, too small for a thumb`, b - a >= 44 && f.height >= 44)
+    must('the clock’s side isn’t all the clock’s', [6, 0.25, 0.5, 0.75, 0.97].every((k) => [-18, 0, 18].every((dy) => { const el = spot(k === 6 ? f.left + 6 : f.left + (g.left - f.left) * k, dy); return $('facts').contains(el) && !$('gauge').contains(el) })))
+    must('the speed’s side isn’t all the speed’s', [0.05, 0.5, 0.95].every((k) => [-18, 0, 18].every((dy) => $('gauge').contains(spot(g.left + g.width * k, dy)))))
+    for (let i = 0; i < 4; i++) { finger(spot(f.left + (g.left - f.left) * (0.2 + 0.2 * i), i % 2 ? 14 : -14)); await rest(110); must('a quick tap on the clock moved the instruments', shown() === open0) }
+    finger($('speed')); must('a thumb that slips from the clock moved the instruments', shown() === open0); must('a slip onto the speed counted for blood mode', red() === was); await rest(1100)
+    finger($('speed')); must('the speed doesn’t close them for a finger', shown() !== open0); await rest(60); finger($('speed')); must('the speed doesn’t open them again', shown() === open0)
+    for (let i = 0; i < 5; i++) finger($('clock')); must('five on the clock moved the instruments', shown() === open0); for (let i = 0; i < 80 && red() === was; i++) await rest(100); must('five on the clock no longer turn it', red() !== was); await at('Instruments, blood mode', stage); t.blood(false)
     t.sail('steer'); must('the first lessons have them', !visible($('gauges'))); $('gauge').click(); must('the first lessons can open them', !visible($('gauges')))
     t.sail('daily'); must('they don’t stay as you left them', visible($('gauges'))); $('gauge').click(); must('a second press doesn’t close them', !visible($('gauges'))); t.state('menu')
   }

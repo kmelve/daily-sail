@@ -1516,7 +1516,9 @@ showMini()
 /* All the instruments, in a panel you open from your speed. It stays as you left it, and the first lessons do without. */
 const gauges = createGauges($('rose'), $('readings'))
 function showGauges() { const on = !!options.gauges && !('first' in stage.dataset); $('gauges').hidden = !on; $('gauge').setAttribute('aria-expanded', String(on)); free = null }
-press('gauge', () => { if ('first' in stage.dataset) return; options.gauges = !options.gauges; store.set('options', options); showGauges(); if (options.gauges) store.set('gaugeHint', true) })
+// Quick taps on the clock can land beside it. One that lands on the speed in the middle of them, or just after, was meant for the clock.
+const slipped = () => jabs !== 1 && performance.now() - jabbed < Pel.HASTE
+press('gauge', () => { if ('first' in stage.dataset || slipped()) return; options.gauges = !options.gauges; store.set('options', options); showGauges(); if (options.gauges) store.set('gaugeHint', true) })
 function switchView() {
   if (deckLoading) return
   resetPace()

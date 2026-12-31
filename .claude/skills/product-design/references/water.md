@@ -16,7 +16,7 @@
 - The solid needle, A, is the wind you feel on board. The hollow one, T, is the true wind. Both point to where the wind comes from, with the bow up. Red and green mark close-hauled on port and starboard.
 - Everything comes from the boat in `sim.js`, through `readings` in `gauges.js`. What the game doesn't know isn't shown and isn't guessed, so there is no depth.
 - Headings and bearings are true. Where the water moves, the speed shows through the water and over the ground.
-- The speed takes its own taps, so only the clock and the leg count towards blood mode.
+- The speed takes its own taps, so only the clock and the leg count towards blood mode. A tap that slips onto the speed in the middle of quick ones on the clock does nothing.
 
 ## Two sheets
 
