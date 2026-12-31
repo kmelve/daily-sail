@@ -176,6 +176,11 @@ export async function walk({ only = '', n = Infinity } = {}) {
       await press('p'); document.activeElement?.blur(); await press('Enter'); must('Enter to sail on', t.now() === 'race'); await press('r', { metaKey: true }); must('leaving Command and R alone', !t.hold(0).reef)
     }
     if ($('opt-two').checked !== two) $('opt-two').click()
+    // The lines on their cleats, with a finger: a small pull springs back, a long one stays, and a tap turns it over again.
+    t.sail('hove'); await rest(300)
+    const pull = async (el, far) => { const r = el.getBoundingClientRect(), to = (type, y) => el.dispatchEvent(new PointerEvent(type, { pointerId: 9, pointerType: 'touch', bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + 20 + y })); to('pointerdown', 0); if (far) { to('pointermove', far / 2); to('pointermove', far) } to('pointerup', far); await rest(400) }, fast = () => $('act').getAttribute('aria-pressed') === 'true'
+    await pull($('act'), 9); must('a small pull that springs back', !fast()); await pull($('act'), 70); must('a long pull on the line', fast()); await at('On the water with the jib made fast', $('hud')); await pull($('act'), 0); must('a tap that lets it go', !fast())
+    await pull($('call'), 0); must('a tap on “Ready about?”', t.hold(0).called)
     for (const [land, more] of [['an American', { code: 'Slash' }], ['a Norwegian', { code: 'Minus' }]]) { t.sail('real'); await press('?', { shiftKey: true, ...more }); must(`? on ${land} keyboard`, t.now() === 'paused' && open() === 'keys'); await at('The list of keys', $('keys')); await edge('The list of keys', $('keys')); $('keys').close() }
     t.show('learn'); document.activeElement?.blur(); for (const k of ['l', 'd', 'b', '1', 'q', 'x']) await press(k); must('leaving the other letters alone', t.now() === 'menu' && !open() && $('mode-learn').checked)
     t.sail('real'); t.state('paused'); $('opt-letters').click(); await press('p'); must('turning the letters off', t.now() === 'paused'); $('opt-letters').click(); await press('p'); must('and on again', t.now() === 'race'); t.state('menu')
