@@ -14,7 +14,8 @@ self.addEventListener('install', (e) => {
       if (kept) { now[f] = mark; return cache.put(f, kept) }
       for (const pause of [0, 2, 5, 10]) {
         if (pause) await new Promise((r) => setTimeout(r, pause * 1000))
-        const got = await fetch(new Request(f, { cache: 'reload' }))
+        // The page has just fetched most of them. no-cache asks whether they still hold, and takes them from there.
+        const got = await fetch(new Request(f, { cache: pause ? 'reload' : 'no-cache' }))
         if (got.ok && await markOf(got.clone()) === mark) { now[f] = mark; return cache.put(f, got) }
       }
       throw new Error('Not the right one yet: ' + f)
@@ -29,7 +30,7 @@ self.addEventListener('install', (e) => {
   })())
 })
 async function later(cache, f) {
-  const got = await fetch(new Request(f, { cache: 'reload' }))
+  const got = await fetch(new Request(f, { cache: 'no-cache' }))
   if (got.ok && await markOf(got.clone()) === LATER[f]) await cache.put(f, got.clone())
   return got
 }
