@@ -204,7 +204,8 @@ export async function walk({ only = '', n = Infinity } = {}) {
     for (let i = 0; i < 4; i++) { finger(spot(f.left + (g.left - f.left) * (0.2 + 0.2 * i), i % 2 ? 14 : -14)); await rest(110); must('a quick tap on the clock moved the instruments', shown() === open0) }
     finger($('speed')); must('a thumb that slips from the clock moved the instruments', shown() === open0); must('a slip onto the speed counted for blood mode', red() === was); await rest(1100)
     finger($('speed')); must('the speed doesn’t close them for a finger', shown() !== open0); await rest(60); finger($('speed')); must('the speed doesn’t open them again', shown() === open0)
-    for (let i = 0; i < 5; i++) finger($('clock')); must('five on the clock moved the instruments', shown() === open0); for (let i = 0; i < 80 && red() === was; i++) await rest(100); must('five on the clock no longer turn it', red() !== was); await at('Instruments, blood mode', stage); t.blood(false)
+    for (let i = 0; i < 5; i++) finger($('clock')); must('five on the clock moved the instruments', shown() === open0); for (let i = 0; i < 80 && red() === was; i++) await rest(100); must('five on the clock no longer turn it', red() !== was); await document.fonts.load('80px Oranienbaum'); await at('Instruments, blood mode', stage)   // with its own letters, since a stand-in is taller
+   ; t.blood(false)
     t.sail('steer'); must('the first lessons have them', !visible($('gauges'))); $('gauge').click(); must('the first lessons can open them', !visible($('gauges')))
     t.sail('daily'); must('they don’t stay as you left them', visible($('gauges'))); $('gauge').click(); must('a second press doesn’t close them', !visible($('gauges'))); t.state('menu')
   }
