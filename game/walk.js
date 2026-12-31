@@ -379,7 +379,8 @@ export async function walk({ only = '', n = Infinity } = {}) {
   if (wants('done')) {   // the same sheets and the water while the sea is blood, and with what runs shown over it
     $('opt-runs').click(); t.blood(true)
     for (const view of ['chart', 'water']) { t.sail('real'); stage.dataset.view = view; $('runs').hidden = false; $('runs').textContent = 'Chart. nalu on WebGL is ready\n60 pictures a second, 1290 × 2796\nNot Blood: this browser has WebGPU, but no graphics chip for it'; await at(`Blood, on the water, ${view}`, $('hud')) }
-    t.state('paused'); await at('Blood, paused', stage); t.done('day0', 0); await at('Blood, done', stage); await edge('Blood, done', $('done')); if (!visible($('omen'))) bad.add('Blood, done: the big time doesn’t show')
+    t.state('paused'); await at('Blood, paused', stage); t.done('day0', 0); await at('Blood, done', stage); await edge('Blood, done', $('done')); for (let i = 0; i < 20 && !visible($('omen')); i++) await rest(50)   // it fades in
+    if (!visible($('omen'))) bad.add('Blood, done: the big time doesn’t show')
     t.blood(false); $('opt-runs').click()
   }
   if (wants('done')) {   // a dare that came with a link: the start, the end, and one that can't be read
