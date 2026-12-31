@@ -2,6 +2,7 @@
 // pull request: what you can do now, in a sailor's words, never how it was built. `on` is the day it goes into the app, Pacific time.
 // Never change an id: a phone remembers the last one it has seen.
 export const NEWS = [
+  { id: 'apps', on: '2026-12-31', what: 'Let an assistant follow your crew', say: 'Connect one with the sign-in you have. It can read your crew’s log, and some can tell you when somebody finishes a sail. You find it under your crew, and you can end it there.' },
   { id: 'best-kept', on: '2026-12-31', what: 'Your fastest lap and your pennants both stay', say: 'A faster lap no longer costs you points when it’s a messy one. The day keeps your best time and your most pennants, also when you sail on two phones.' },
   { id: 'story', on: '2026-12-31', what: 'How this was built', say: 'Read who made the game, how a change gets in and what it stands on. It’s linked at the bottom of the page, beside this list.' },
   { id: 'reef-words', on: '2026-12-31', what: 'Know when to reef', say: 'To reef is to make the mainsail smaller when the wind picks up. The reef line now tells you when there’s no need yet, when to let the sheet out first, and when to go.' },
