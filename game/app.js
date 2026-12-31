@@ -1887,6 +1887,7 @@ const measure = () => {
     if (state === 'menu') {
       // The opening's words and the sheet cover the foot of the water, or its left side on a wide screen.
       const sea = $('sea').getBoundingClientRect(), says = $('hailSays').getBoundingClientRect(), card = $('menu').getBoundingClientRect(), sky = parseFloat(getComputedStyle($('hud')).paddingTop) || 12, side = 'opening' in stage.dataset ? says : card
+      if (!upright.matches && stage.clientWidth <= sea.height) { left = 0; return void (water = [sky, sea.height - Math.max(sky + 96, side.top + 4 - sea.top)]) }   // a tablet held upright
       if (!upright.matches) { left = side.right - sea.left; return void (water = [sky, Math.max(20, sea.bottom - stage.getBoundingClientRect().bottom + 20)]) }
       return void (water = [sky, sea.height - Math.max(sky + 96, Math.min(card.top + 4, risen < 0.95 ? says.top : Infinity) - sea.top)])
     }
