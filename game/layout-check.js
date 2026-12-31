@@ -72,7 +72,9 @@ function crooked(where, box) {
   if (sheet) same('the mainsheet’s right edge', sheet.right, to)
   if (task) { same('the task’s left edge', task.left, from); same('the task’s right edge', task.right, to) }
   if (tip) { same('the tip’s left edge', tip.left, from); if (Math.abs(tip.right - to) > 1) same('the tip’s right edge', tip.right, beside) }
-  for (const a of acts) { if (Math.abs(a.left - from) > 1) same('a button’s left edge', a.left, tiller.right + 10); if (Math.abs(a.right - to) > 1) same('a button’s right edge', a.right, beside) }
+  // The two lines stand side by side, as high as each other, and fill the place between the tiller and the mainsheet.
+  if (acts.length) { const a = acts[0], z = acts.at(-1); if (Math.abs(a.left - from) > 1) same('the buttons’ left edge', a.left, tiller.right + 10); if (Math.abs(z.right - to) > 1) same('the buttons’ right edge', z.right, beside) }
+  if (acts.length > 1) { same('the two buttons’ tops', call.top, act.top); same('the two buttons’ feet', call.bottom, act.bottom); same('the gap between the buttons', act.left - call.right, 8) }
   return bad
 }
 /* A sheet or a full-screen view: nothing cut off, nothing hidden that you can't scroll to, one left edge. */
