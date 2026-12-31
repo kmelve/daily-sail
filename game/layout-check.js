@@ -53,7 +53,7 @@ export function look(where = '') {
   return bad
 }
 /* Lining up. Upright, every panel starts at the bar's left edge or ends at its right edge or beside the mainsheet.
-   On a wide screen the task, the tip and the controls share one column. Sideways the tip and the buttons share a center. */
+   On a tablet held upright the task, the tip and the controls share one column. On a wide screen the controls stand in the lower corners. Sideways the tip and the buttons share a center. */
 const is = (q) => matchMedia(q).matches
 function crooked(where, box) {
   const bad = [], $ = (id) => document.getElementById(id), same = (what, a, b) => { if (Math.abs(a - b) > 1) bad.push(`${where}: ${what} is off by ${Math.round(Math.abs(a - b))}`) }
@@ -66,6 +66,15 @@ function crooked(where, box) {
     same('the tiller’s left edge', tiller.left, L)
     if (sheet) same('the mainsheet’s right edge', sheet.right, R)
     if (tip && acts.length) same('the tip and the buttons’ shared center', mid(tip), (Math.min(...acts.map((r) => r.left)) + Math.max(...acts.map((r) => r.right))) / 2)
+    return bad
+  }
+  // With room for it, the controls stand in the lower corners, and what you read shares one center.
+  if (is('(min-width: 1000px)')) {
+    same('the tiller’s left edge', tiller.left, L)
+    if (sheet) same('the mainsheet’s right edge', sheet.right, R)
+    if (acts.length) same('the buttons’ right edge', acts.at(-1).right, S)
+    for (const r of [sheet, ...acts]) if (r) same('the feet of the controls', r.bottom, tiller.bottom)
+    if (tip && task) same('the task and the tip’s shared center', mid(tip), mid(task))
     return bad
   }
   const wide = is('(min-width: 720px)'), from = wide ? tiller.left : L, to = wide ? Math.max(tiller.right, sheet?.right ?? 0, ...acts.map((r) => r.right)) : R, beside = sheet ? sheet.left - 10 : to
@@ -111,7 +120,7 @@ export function layoutCheck() {
     for (const s of list) {
       Object.assign(stage.dataset, { state: 'race', view: s.view, shows: s.shows })
       if (s.first) stage.dataset.first = ''; else delete stage.dataset.first
-      const say = { leg: s.task ? 'Step 4 of 4' : 'Mark 3 of 3', clock: '12:08', speed: '10.1 kn', how2: 'close-hauled', view: '3D view', flash: 'New record', taskText: LONG.task,
+      const say = { leg: s.task ? 'Step 4 of 4' : 'Mark 3 of 3', clock: '12:40 behind', speed: '10.1 kn', how2: 'close-hauled', view: '3D view', flash: 'New record', taskText: LONG.task,
         coach: s.words === 'coach' || s.words === 'both' ? LONG.coach : '', note: s.words === 'note' || s.words === 'both' ? LONG.note : s.words === 'error' ? LONG.error : '',
         ...(s.act ? { actWord: s.act[0], actWhy: s.act[1] } : {}) }
       for (const [id, text] of Object.entries(say)) $(id).textContent = text

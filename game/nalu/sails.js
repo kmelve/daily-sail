@@ -7,11 +7,12 @@ import { lampsOn } from '../sky.js'
 
 const white = [0.955, 0.95, 0.92, 2], blue = [0.05, 0.27, 0.55, 2]
 const metal = [0.82, 0.83, 0.84, 7], alloy = [0.8, 0.81, 0.82, 5], rope = [0.41, 0.397, 0.344, 8], teak = [0.42, 0.2, 0.08, 5], points = [0.62, 0.1, 0.07, 8]
+const oak = [0.62, 0.36, 0.16, 6]
 const pitch = [0.05, 0.035, 0.03, 8], fender = [0.1, 0.16, 0.3, 6], line = [0.86, 0.84, 0.76, 8]
 const { sin, cos, PI, exp, abs } = Math
 
 // rig: { boom, side, luff, collapsed, reef, jib, backed, tiller, torch, time }. boom and jib in degrees, positive to starboard. reef from 0, full sail, to 1.
-export function sailsFor({ boom, side, luff, collapsed = 0, backed = false, reef = 0, furled = 0, lowered = 0, moor = null, torch = 0, jib: foresail = boom * 0.8 + side * 9, tiller = 0, jibLuff = luff, time, cloth = white }) {
+export function sailsFor({ boom, side, luff, collapsed = 0, backed = false, reef = 0, furled = 0, lowered = 0, moor = null, torch = 0, jib: foresail = boom * 0.8 + side * 9, tiller = 0, jibLuff = luff, time, cloth = white, fine = false }) {   // fine: with what only the Blood view shows
   const mesh = boatMesh(), { plus, lerp, surface, tube } = mesh
   const b = boom * PI / 180
   // Slack cloth ripples from the front edge back. A little slack shows only at the front.
@@ -67,7 +68,14 @@ export function sailsFor({ boom, side, luff, collapsed = 0, backed = false, reef
   // Its sheet runs to the side the sail hangs on. Left cleated in a tack, that's the windward side.
   tube(clew, [(foresail >= 0 ? 1 : -1) * 1.02, 0.95, -1.7], 0.015, rope)
   // The tiller turns with your hand.
-  tube([0, 0.915, -3.07], [0.65 * sin(tiller * 0.6), 1.46, -3.07 + 0.36 + 0.29 * (cos(tiller * 0.6) - 1)], 0.055, teak)
+  if (fine) {
+    // As long as on a real boat, so its end is in front of you in the cockpit: laminated wood in a slow curve, thinner toward your hand.
+    const turn = tiller * 0.31, at = (t) => { const out = 1.62 * t; return [out * sin(turn), 0.93 + 0.56 * t ** 0.8 + 0.05 * sin(PI * t), -3.07 + out * cos(turn)] }
+    const rod = (from, to, wide, color, n) => surface(10, n, (u, v) => { const t = from + (to - from) * v, r = wide(t), a = 2 * PI * u, p = at(t); return [p[0] + r * cos(a) * cos(turn), p[1] + r * sin(a), p[2] - r * cos(a) * sin(turn)] }, color)
+    const wide = (t) => 0.052 - 0.022 * t
+    rod(0, 1, wide, (u) => Math.abs(sin(2 * PI * u)) > 0.5 ? oak : teak, 14); rod(0.8, 0.86, (t) => wide(t) + 0.006, rope, 2); mesh.globe(at(1), [0.04, 0.04, 0.045], oak)
+    tube([0, 0.7, -3.07], [0, 1, -3.07], 0.07, alloy, 10)
+  } else tube([0, 0.915, -3.07], [0.65 * sin(tiller * 0.6), 1.46, -3.07 + 0.36 + 0.29 * (cos(tiller * 0.6) - 1)], 0.055, teak)
   // Fenders over the side, and the lines to the dock. Always the same number of points, so with nothing to show they lie inside the hull.
   const at = moor?.side ?? 1, shown = moor?.out ?? 0, inHull = [0, 0.3, 0]
   for (const [z, x] of [[2.1, 0.98], [0, 1.36], [-2.1, 1.2]]) {

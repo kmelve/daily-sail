@@ -102,3 +102,6 @@ test("a video comes whole, or in the parts a phone asks for", async () => {
   assert.deepEqual(await ask("bytes=-3"), [206, "bytes 7-9/10", "789"]); assert.deepEqual(await ask("bytes=4-99"), [206, "bytes 4-9/10", "456789"]); assert.deepEqual(await ask("bytes=10-"), [416, "bytes */10", ""]); assert.equal((await ask("bytes=1-2,4-5"))[0], 200);
   assert.equal((await part(new Response("no", { status: 404 }), "bytes=0-1")).status, 404); assert.equal((await part(file(), "bytes=0-1")).headers.get("content-type"), "video/mp4");
 });
+test("the still picture doesn't wait for the game, and the copy for later asks only whether a file still holds", () => {
+  assert.match(readFileSync(join(web, "index.html"), "utf8"), /id="stage"[^>]*data-sky="day"/); assert.match(readFileSync(join(web, "sw.js"), "utf8"), /cache: pause \? 'reload' : 'no-cache'/);
+});
