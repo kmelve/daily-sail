@@ -116,7 +116,7 @@ html = swap(html, '<p id="soundWhy" class="small"></p></section>\n', `<p id="sou
 `)
 const made = new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 html = swap(html, '<footer>\n', `<footer>
-  <p id="version"${(branch ? branch !== 'main' : process.env.PREVIEW === 'yes') ? ' data-preview' : ''}${/^blood/.test(branch ?? '') ? ' data-blood' : ''} data-made="${[made, process.env.WORKERS_CI_COMMIT_SHA?.slice(0, 7)].filter(Boolean).join(', ')}">Version from ${made}. <button id="upNow" type="button" class="link">Check for a newer one</button> <span id="upSay" role="status"></span></p>
+  <p id="version" data-made="${[made, process.env.WORKERS_CI_COMMIT_SHA?.slice(0, 7)].filter(Boolean).join(', ')}">Version from ${made}. <button id="upNow" type="button" class="link">Check for a newer one</button> <span id="upSay" role="status"></span></p>
 `)
 html = swap(html, '<script type="module" src="app.js"></script>', '<script type="module" src="bring.js"></script>\n<script type="module" src="port.js"></script>\n<script type="module" src="app.js"></script>\n<script type="module" src="remind.js"></script>')
 writeFileSync(join(out, 'index.html'), html)

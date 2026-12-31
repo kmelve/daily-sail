@@ -271,14 +271,14 @@ priv fn View.stage(mut v: View, things: [f32], n: u64) needs { Wire } {
     Wire.floats(v.queue, v.buffers[B_THINGS], all)
 }
 
-/// which: 0 everything, 1 only the boat you sail, 2 what the water mirrors.
+/// which: 0 everything, 1 only the boat you sail, 2 everything upside down, for the water to mirror. The land too, because it stands in
+/// front of a ship behind it.
 priv fn View.each(v: View, pass: u64, things: [f32], n: u64, which: u32) needs { sgl.gpu.Driver } {
     for i in 0..std.num.min(n, THINGS / 2) {
         let slot = std.f32.max(0.0, things[i * 6]).to_u64()
         let kind = things[i * 6 + 4]
         if slot >= v.meshes.len() || v.meshes[slot].count == 0 { continue }
         if which == 1 && kind < 1.5 { continue }
-        if which == 2 && kind < 0.5 { continue }
         let row = if which == 2 { i + THINGS / 2 } else { i }
         sgl.gpu.Driver.set_group_dynamic(pass, 1, v.groups[G_THING], [(row * 256).to_u32()])
         sgl.gpu.Driver.vertex(pass, 0, v.meshes[slot].points)

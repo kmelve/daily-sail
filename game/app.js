@@ -1516,12 +1516,12 @@ $('hail3d').onclick = () => { store.set('tries3d', 0); loadWater() }
 function freshSea() { const fresh = $('sea').cloneNode(); $('sea').replaceWith(fresh) }
 /* The 3D water is made ready behind the start screen, so a lesson opens in it at once. */
 let water3d = '', scene = null
-const seas = createSeas(store, { asked: new URLSearchParams(location.search).get('view'), auto: 'blood' in ($('version')?.dataset ?? {}) })
+const seas = createSeas(store, { asked: new URLSearchParams(location.search).get('view') })
 /* What runs: which view draws, how well, and why it isn't the other one. In Settings always, and over the water when it's turned on
    there or with ?debug on the address. */
 let safe = false, other = false, drawnNow = 0, rate = 0, work = 0
 const debug = new URLSearchParams(location.search).has('debug')
-const running = () => ({ now: deck ? deck.blood ? 'blood' : 'webgl' : '', loading: deckLoading, chart: stage.dataset.view !== 'water' && state !== 'menu', able: seas.able, auto: seas.auto, pick: seas.pick, why: seas.why(), safe, chip: seas.chip, rate, work,
+const running = () => ({ now: deck ? deck.blood ? 'blood' : 'webgl' : '', loading: deckLoading, chart: stage.dataset.view !== 'water' && state !== 'menu', able: seas.able, pick: seas.pick, why: seas.why(), safe, chip: seas.chip, rate, work,
   until: seas.until() && dayWords(new Date(seas.until())), gone: water3d, stats: deck?.stats() ?? null, screen: `${innerWidth} × ${innerHeight}, ${Math.round(devicePixelRatio * 100) / 100} dots a point`, made: $('version')?.dataset.made ?? '', browser: navigator.userAgent })
 const dayWords = (d) => d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })
 function showRuns() {
@@ -1580,7 +1580,7 @@ async function loadWater(back = false) {
       return made
     }
     let made = null
-    if (seas.blood() && !odd) try { made = await soon(async () => make(await seas.open())) } catch (e) { console.warn(e); seas.drop(reason(e), !/load|fetch|import/i.test(e?.message)); freshSea() }
+    if (seas.blood() && !odd) try { made = await soon(async () => make(await seas.open())); seas.fine() } catch (e) { console.warn(e); seas.drop(reason(e), !/load|fetch|import/i.test(e?.message)); freshSea() }
     deck = made ?? await make(null); deckLoading = false; look()
     if (back) note('')
     if (back || !flat || state === 'menu') showWater()   // late, and you sail already: still the 3D view, unless you picked the chart

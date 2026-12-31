@@ -2,7 +2,7 @@
 
 ## The 3D picture
 
-- It loads when the app opens, and a still picture of it shows until then: six in `game/still`, tall and wide, by day, at dusk and at night, drawn with `tools/3d-picture.mjs` (`WHOLE=1`). Draw them again when the boat or the sea changes its looks.
+- It loads when the app opens, and a still picture of it shows until then: six in `game/still`, tall and wide, by day, at dusk and at night, drawn in Blood with `tools/blood-picture.mjs`: `WHOLE=1 SHARE=1 SMALL=0`, and for tall ones `CW=590.8 CH=844 DPR=1.7062 TOP=12 BOT=224`, for wide ones `CW=1440 CH=900 DPR=1 TOP=12 BOT=128 LEFT=476`, so that the boat stands where the moving one will. Draw them again when the boat or the sea changes its looks.
 - A wait at “Cast off” shows on the button, never as a tip, and you can start on the chart. After 12 seconds the sail starts by itself, and the 3D view comes in when it's ready, unless you picked the chart.
 - A start that never drew for a moment is counted (`tries3d`), because a page that the phone threw away can't say so. Leaving while it loads doesn't count. After three in a row the opening says so, with a button to try again.
 - Sharpness comes first. It never draws less than half of the screen's real pixels, it doesn't judge speed while it warms up, and it goes back up when there's room.
@@ -16,7 +16,7 @@
 ## Two views, one sail
 
 - A browser with WebGPU gets the view written in Blood (`game/blood`, its code in `blood/`), every other one the view on WebGL (`game/nalu`). `game/seas.js` picks. The boat, the wind, the course and the clock are the same code for both, so a time means the same on every phone.
-- For now the app itself draws with nalu unless you pick Blood in Settings, because nobody has seen the new view on a real phone yet. A branch whose name starts with `blood` picks by itself, and every other preview draws what the app would. That's `auto` in `game/seas.js`, set in `game/app.js`.
+- Blood is the default: “I want the default to be blood/webgpu and fall back on WebGL/Nalu” (Dec 31, 2026). nalu takes over where there's no WebGPU, and where Blood fails, stops, takes over 20 seconds to start twice in a row, or draws too slowly. That lasts two weeks on that phone, then Blood gets another try. The chart is the last resort. A pick in Settings always holds.
 - The new one has to earn its place on each phone: 60 frames a second at half the screen's real pixels or more. If it won't start, is too slow, stops or comes out black, the other one opens by itself, the sail goes on by the chart meanwhile, and the phone waits two weeks before it tries again.
 - Settings has the pick and says what runs and why (`game/runs.js`). There you can also show it over the water, or with `?debug` on the address. `?view=blood` and `?view=webgl` pick one for a single visit.
 - While the sea is blood it's a night of its own, whatever the hour: a low red moon to windward, red haze on the horizon, nearly black water. The lamps are torches in their own colors, so a boat still shows which side you see, and another boat's still go out where its lamp would. With less motion the flames stand still and there are no embers. Both views draw it, and the chart goes as dark.

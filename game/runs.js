@@ -4,12 +4,12 @@ export const LATE = 'took too long to start', WEARY = 'couldn’t keep up while 
 const many = (n, one, more = one + 's') => `${n} ${n === 1 ? one : more}`
 
 /** Why it isn't Blood that draws, in plain words. '' when it is, or when nothing went wrong. */
-export function whyNot({ now, able, pick, why, safe, auto = true }) {
+export function whyNot({ now, able, pick, why, safe }) {
   if (now === 'blood') return ''
   if (!able) return 'this browser has no WebGPU'
   if (pick === 'webgl') return 'you picked nalu'
   if (safe) return 'the 3D view was closed twice before it got going, so this visit plays it safe'
-  if (!why) return auto || pick ? '' : 'it’s new, so it only draws when you pick it'
+  if (!why) return ''
   if (/^No WebGPU here/.test(why)) return 'this browser has WebGPU, but no graphics chip for it'
   if (why === LATE) return 'it took too long to start'
   if (why === WEARY) return 'it couldn’t keep up while you sailed'
