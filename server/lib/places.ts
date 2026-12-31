@@ -21,19 +21,27 @@ export function placeOf(b: any): { lat: number; lon: number } | null {
   return lat === null || lon === null || Math.abs(lat) > 85 || Math.abs(lon) > 180 || !round(lat) || !round(lon) ? null : { lat: Math.round(lat * 10) / 10, lon: Math.round(lon * 10) / 10 };
 }
 const WORDS: [number, string][] = [[0, "Clear"], [2, "Partly cloudy"], [3, "Cloudy"], [48, "Fog"], [57, "Drizzle"], [67, "Rain"], [77, "Snow"], [82, "Showers"], [86, "Snow showers"], [99, "Thunderstorms"]];
-export function fromOpenMeteo(wind: any, sea: any, at: { lat: number; lon: number }, now: number): Away | null {
-  const h = wind?.hourly ?? {}, first = Math.floor(now / HOUR) * HOUR, hours: Hour[] = [];
+/** The hours with wind in them, from `first` on. */
+export function hoursOf(wind: any, at: { lat: number; lon: number }, first: number, most: number): Hour[] {
+  const h = wind?.hourly ?? {}, hours: Hour[] = [];
   (Array.isArray(h.time) ? h.time : []).forEach((s: unknown, i: number) => {
     const t = (n(s) ?? 0) * 1000, kn = n(h.wind_speed_10m?.[i]), from = n(h.wind_direction_10m?.[i]), code = n(h.weather_code?.[i]), seen = n(h.visibility?.[i]);
-    if (t < first || kn === null || from === null || hours.length > 12) return;
+    if (t < first || kn === null || from === null || hours.length >= most) return;
     hours.push({ t, kn: Math.round(kn), gust: Math.round(Math.max(kn, n(h.wind_gusts_10m?.[i]) ?? kn)), from: ((Math.round(from) % 360) + 360) % 360, miles: seen === null ? null : Math.round(seen / 160.9344) / 10, rain: n(h.precipitation_probability?.[i]), words: code === null ? "" : (WORDS.find(([most]) => code <= most)?.[1] ?? ""), dark: isDark(t + HOUR / 2, at) });
   });
-  if (!hours.length) return null;
-  const m = sea?.hourly ?? {}, times: unknown[] = Array.isArray(m.time) ? m.time : [];
-  const level = times.flatMap((s, i) => { const v = n(m.sea_level_height_msl?.[i]); return v === null ? [] : [{ t: (n(s) ?? 0) * 1000, m: Math.round(v * 100) / 100 }]; });
-  const current = times.flatMap((s, i) => { const v = n(m.ocean_current_velocity?.[i]), to = n(m.ocean_current_direction?.[i]); return v === null || to === null ? [] : [{ t: (n(s) ?? 0) * 1000, kn: Math.round(v / 1.852 * 100) / 100, to: Math.round(to) % 360 }]; });
-  const zone = typeof wind?.timezone === "string" && /^[A-Za-z0-9_+\-/]{1,60}$/.test(wind.timezone) ? wind.timezone : "UTC";
-  return { source: "Open-Meteo", at: now, hours, alerts: null, zone, level: level.length > 12 ? level : null, current: current.length > 12 ? current : null };
+  return hours;
+}
+/** The level and the current by the hour, null where the sea model has nothing. */
+export function waterOf(sea: any, from = 0, to = Infinity): Pick<Away, "level" | "current"> {
+  const m = sea?.hourly ?? {}, times: unknown[] = Array.isArray(m.time) ? m.time : [], within = (p: { t: number }) => p.t >= from && p.t <= to;
+  const level = times.flatMap((s, i) => { const v = n(m.sea_level_height_msl?.[i]); return v === null ? [] : [{ t: (n(s) ?? 0) * 1000, m: Math.round(v * 100) / 100 }]; }).filter(within);
+  const current = times.flatMap((s, i) => { const v = n(m.ocean_current_velocity?.[i]), to = n(m.ocean_current_direction?.[i]); return v === null || to === null ? [] : [{ t: (n(s) ?? 0) * 1000, kn: Math.round(v / 1.852 * 100) / 100, to: Math.round(to) % 360 }]; }).filter(within);
+  return { level: level.length > 12 ? level : null, current: current.length > 12 ? current : null };
+}
+export const zoneOf = (wind: any): string => typeof wind?.timezone === "string" && /^[A-Za-z0-9_+\-/]{1,60}$/.test(wind.timezone) ? wind.timezone : "UTC";
+export function fromOpenMeteo(wind: any, sea: any, at: { lat: number; lon: number }, now: number): Away | null {
+  const hours = hoursOf(wind, at, Math.floor(now / HOUR) * HOUR, 13);
+  return hours.length ? { source: "Open-Meteo", at: now, hours, alerts: null, zone: zoneOf(wind), ...waterOf(sea) } : null;
 }
 
 async function json(get: Fetch, url: string): Promise<any> {

@@ -2,6 +2,7 @@ import { appOrigin, isPreview, openCrews, originOf } from "./lib/config";
 import { around, older } from "./lib/boats";
 import { harborAt, harborOf, harborsNear } from "./lib/harbors";
 import { away, find, placeOf } from "./lib/places";
+import { dayOf, pastDay } from "./lib/days";
 import { countedAs, dropCodes, newCode, newInvite, noCookie, phoneCookie, phonePerson, readCode, ready, useCode } from "./lib/crew";
 import { addMember, alone, crewOf, FIRST, Full, leaveForGood, luggage, makeCrew, mayMake, MEMBERS, nameOf, namesIn, rename, told, touch, type Me } from "./lib/crews";
 import { manifest } from "../app/manifest.mjs";
@@ -161,6 +162,12 @@ export const routes: Route[] = [
     if (!ours(r)) return json({ error: "forbidden" }, 403);
     const at = placeOf(await body(r, 200)); if (!at) return json({ error: "bad_request" }, 400);
     const f = await away(store(), at); return f ? json(f) : json({ error: "busy" }, 429, { "retry-after": "1800" });
+  })),
+  // The same for a day that has been.
+  POST("/api/day", guard("place", async (r) => {
+    if (!ours(r)) return json({ error: "forbidden" }, 403);
+    const b = await body(r, 200), at = placeOf(b), day = dayOf(b?.day); if (!at || !day) return json({ error: "bad_request" }, 400);
+    const f = await pastDay(store(), at, day); return f ? json(f) : json({ error: "busy" }, 429, { "retry-after": "1800" });
   })),
   POST("/api/find", guard("place", async (r) => {
     if (!ours(r)) return json({ error: "forbidden" }, 403);
