@@ -43,7 +43,7 @@ export function createGauges(canvas, list) {
     const w = canvas.clientWidth, h = canvas.clientHeight, r = Math.min(3, devicePixelRatio || 1); if (!w) return
     if (canvas.width !== Math.round(w * r) || canvas.height !== Math.round(h * r)) { canvas.width = Math.round(w * r); canvas.height = Math.round(h * r) }
     g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); g.translate(w / 2, h / 2)
-    const k = Math.min(w, h) / 112; g.scale(k, k); g.lineCap = 'butt'; g.lineJoin = 'round'
+    const k = Math.min(w, h) / 116; g.scale(k, k); g.lineCap = 'butt'; g.lineJoin = 'round'
     const R = 53, up = -Math.PI / 2, arc = (from, to, color, wide = 5) => { g.beginPath(); g.arc(0, 0, R - 3.5, up + from * rad, up + to * rad); g.strokeStyle = color; g.lineWidth = wide; g.stroke() }
     g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fillStyle = 'rgb(4 14 24 / .5)'; g.fill(); g.strokeStyle = 'rgb(255 255 255 / .28)'; g.lineWidth = 1.2; g.stroke()
     // Close-hauled on each side: red is port and green is starboard, as on the boat's own lights.
@@ -57,6 +57,8 @@ export function createGauges(canvas, list) {
       g.strokeStyle = solid ? '#fff' : pal.wind; g.lineWidth = solid ? 1 : 2; g.stroke()
       g.translate(0, -R + 14.5); g.rotate(-off * rad); g.font = '700 9px "Barlow Semi Condensed",Barlow,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = solid ? '#1c0713' : '#fff'; g.fillText(letter, 0, 0.5); g.restore()
     }
+    // Where the next mark is, at the rim, as on the small dial.
+    if (now.mark) { const a = (now.mark.bearing - now.heading) * rad; g.beginPath(); g.arc(Math.sin(a) * R, -Math.cos(a) * R, 3.6, 0, TAU); g.fillStyle = now.mark.person ? '#ff5f57' : pal.mark; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1; g.stroke() }
     needle(now.wind.off, 'T', false); needle(now.felt.off, 'A', true)
   }
 }
