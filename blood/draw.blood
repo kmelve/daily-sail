@@ -1,0 +1,285 @@
+/// One picture, from the numbers the page sends.
+namespace sea
+
+priv fn mixed(a: f32, b: f32, k: f32) -> f32 { a + (b - a) * k }
+
+/// What's left of the sunlight when it gets here, by the height of the sun. The same air as in sea.wgsl.
+pub fn sunlight(up: f32, haze: f32) -> [f32; 3] {
+    let high = std.f32.asin(std.f32.clamp(up, -1.0, 1.0))
+    let degrees = high * 180.0 / std.f32.PI
+    let mass = 1.0 / (std.f32.max(up, 0.0) + 0.15 * std.f32.pow(std.f32.max(degrees, -1.0) + 3.885, -1.253))
+    let out: [f32; 3] = [0.0; 3]
+    let air: [f32; 3] = [0.046, 0.108, 0.265]
+    let ozone: [f32; 3] = [0.0098, 0.028, 0.0013]
+    let mie = 0.0042 * (1.0 + 9.0 * haze)
+    let shown = std.f32.smoothstep(-2.5, 0.6, degrees)
+    for c in 0..3u64 { out[c] = 21.0 * std.f32.exp(-(air[c] + ozone[c] + mie) * std.f32.min(mass, 38.0)) * shown }
+    out
+}
+
+/// Opens the lens as the sun goes down, the way an eye does.
+priv fn exposure(up: f32) -> f32 {
+    let degrees = std.f32.asin(std.f32.clamp(up, -1.0, 1.0)) * 180.0 / std.f32.PI
+    let at: [f32; 8] = [-12.0, -8.0, -4.0, 0.0, 4.0, 10.0, 22.0, 48.0]
+    let lens: [f32; 8] = [9.0, 5.6, 2.4, 0.85, 0.46, 0.31, 0.245, 0.215]
+    if degrees <= at[0] { return lens[0] }
+    for i in 1..8u64 {
+        if degrees < at[i] { return std.f32.exp(mixed(std.f32.ln(lens[i - 1]), std.f32.ln(lens[i]), (degrees - at[i - 1]) / (at[i] - at[i - 1]))) }
+    }
+    lens[7]
+}
+
+priv fn put(mut out: Vec<f32>, a: f32, b: f32, c: f32, d: f32) {
+    out.push(a)
+    out.push(b)
+    out.push(c)
+    out.push(d)
+}
+
+priv fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+}
+priv fn dot3(a: [f32; 3], b: [f32; 3]) -> f32 { a[0] * b[0] + a[1] * b[1] + a[2] * b[2] }
+
+/// The fan of water: fine where a small step is seen, wider and wider toward the horizon. Gives how many strips.
+priv fn View.fan(mut v: View, eye: f32, p: [f32], tall: f32) -> (f32, f32, u32) {
+    let pitch = p[P_PITCH]
+    let focal = p[P_FOCAL]
+    let shift = 270.0 - p[P_LEVEL]
+    let aspect = p[P_WIDE] / p[P_TALL]
+    let (sp, cp) = std.f32.sin_cos(pitch)
+    // The steepest look down, at the foot of the picture, and how far to the side the corners see.
+    let down = (-270.0 - shift) / focal
+    let y = down * cp + sp
+    let z = cp - down * sp
+    let half = 270.0 * aspect / focal
+    let near = if y < -0.02 && z > 0.02 { eye * z / -y } else if y < -0.02 { 0.0 } else { eye * 20.0 }
+    let side = if z > 0.05 { std.f32.atan(half / z) } else { std.f32.PI }
+    let top_z = cp - (270.0 - shift) / focal * sp
+    let other = if top_z > 0.05 { std.f32.atan(half / top_z) } else { std.f32.PI }
+    let wide = std.f32.min(std.f32.PI, std.f32.max(side, other) * 1.06 + 0.05 + 1.2 / std.f32.max(2.0, near))
+    v.rings.clear()
+    let r = std.f32.max(0.02, near * 0.72 - 1.5)
+    v.rings.push(r)
+    let fine: f32 = if v.few { 1.0 / 430.0 } else { 1.0 / 640.0 }
+    let grow: f32 = if v.few { 0.030 } else { 0.021 }
+    let part = 540.0 / focal * fine
+    while r < 14000.0 && v.rings.len() < 1500 {
+        let seen = (r * r + eye * eye) / std.f32.max(eye, 0.3) * part
+        r += std.f32.max(0.03, std.f32.min(seen, r * grow + 0.02))
+        v.rings.push(r)
+    }
+    (p[P_YAW] - wide, 2.0 * wide, (v.rings.len() - 1).to_u32())
+}
+
+/// things: six numbers each. Which mesh, where it is (x, z), which way it faces, whether it floats (1) or stands still (0), and
+/// whether it's the boat you sail (2). lamps: eight each, where and how strong. sparks: twelve each, as in lamps.js.
+pub fn View.draw(mut v: View, encoder: u64, page: u64, t: f64, p: [f32], things: [f32], lamps: [f32], sparks: [f32]) needs { sgl.gpu.Driver, Wire } {
+    let w = p[P_WIDE].to_u32()
+    let h = p[P_TALL].to_u32()
+    v.fit(w, h)
+    let dt = p[P_DT]
+    let q = v.queue
+    v.sea.step(t, dt)
+    for m in 0..MIPS {
+        let n = (N >> m).to_u32()
+        let size = (n * n).to_u64() * 8 * BANDS
+        sgl.gpu.Driver.write_texture_3d(q, v.textures[T_MOVED], 0, 0, 0, m.to_u32(), n, n, 3, n * 8, n, v.sea.moved16[m][..size])
+        sgl.gpu.Driver.write_texture_3d(q, v.textures[T_SLOPE], 0, 0, 0, m.to_u32(), n, n, 3, n * 8, n, v.sea.slope16[m][..size])
+    }
+    let own = p[P_OWN] > 0.5
+    let hull = Hull { x: p[P_BOAT], z: p[P_BOAT + 1], way: p[P_BOAT + 2], heel: p[P_HEEL], speed: p[P_SPEED] }
+    let trail: u32 = 0
+    if own {
+        v.pose = float(v.sea, hull, v.pose, dt)
+        v.wake.follow(hull, t)
+        trail = v.wake.draw(hull, t)
+        v.spray.fly(v.sea, hull, v.pose, dt, v.few)
+        if trail > 0 { Wire.floats(q, v.buffers[B_TRAIL], v.wake.points) }
+        if v.spray.points.len() > 0 { Wire.floats(q, v.buffers[B_SPRAY], v.spray.points) }
+    }
+    // Never under water, whatever the page asks for.
+    let eye = std.f32.max(p[P_EYE + 1], v.sea.level(p[P_EYE], p[P_EYE + 2]) + 0.35)
+    let (start, wide, strips) = v.fan(eye, p, h.to_f32())
+    Wire.floats(q, v.buffers[B_RINGS], v.rings)
+
+    let (sy, cy) = std.f32.sin_cos(p[P_YAW])
+    let (sp, cp) = std.f32.sin_cos(p[P_PITCH])
+    let sun: [f32; 3] = [p[P_SUN], p[P_SUN + 1], p[P_SUN + 2]]
+    let night = p[P_NIGHT]
+    let light = sunlight(sun[1], p[P_HAZE])
+    let across: f32 = if v.few { 150.0 } else { 220.0 }
+    // The sun sees the boat from the side, in a square of 17 metres.
+    let up0: [f32; 3] = if std.f32.abs(sun[1]) < 0.95 { [0.0, 1.0, 0.0] } else { [0.0, 0.0, 1.0] }
+    let sx = cross(up0, sun)
+    let long = std.f32.max(1.0e-4, std.f32.sqrt(dot3(sx, sx)))
+    for c in 0..3u64 { sx[c] /= long }
+    let su = cross(sun, sx)
+    let mid: [f32; 3] = [hull.x, 4.6, hull.z]
+    let s: f32 = 1.0 / 8.6
+    let deep: f32 = 1.0 / 40.0
+    let ahead_x = hull.x - 17.0 * std.f32.sin(hull.way)
+    let ahead_z = hull.z - 17.0 * std.f32.cos(hull.way)
+
+    v.uniform.clear()
+    let u = std.mem.take(mut v.uniform)
+    put(mut u, p[P_EYE], eye, p[P_EYE + 2], std.f64.rem_euclid(t, 4096.0).to_f32())
+    put(mut u, cy, 0.0, -sy, p[P_FOCAL] / 270.0 * p[P_TALL] / p[P_WIDE])
+    put(mut u, -sp * sy, cp, -sp * cy, p[P_FOCAL] / 270.0)
+    put(mut u, cp * sy, sp, cp * cy, (270.0 - p[P_LEVEL]) / 270.0)
+    put(mut u, p[P_WIDE], p[P_TALL], 1.0 / p[P_WIDE], 1.0 / p[P_TALL])
+    put(mut u, sun[0], sun[1], sun[2], p[P_COVER])
+    put(mut u, light[0], light[1], light[2], mixed(exposure(sun[1]), 0.215, night))
+    put(mut u, v.sea.bands[0].tile, v.sea.bands[1].tile, v.sea.bands[2].tile, v.sea.wind.knots)
+    put(mut u, hull.x, hull.z, hull.way, p[P_ABOARD])
+    put(mut u, v.pose.up, v.pose.trim, v.pose.list, if own { hull.speed } else { -9.0 })
+    for c in 0..3u64 { put(mut u, sx[c] * s, su[c] * s, -sun[c] * deep, 0.0) }
+    put(mut u, -dot3(sx, mid) * s, -dot3(su, mid) * s, dot3(sun, mid) * deep + 0.5, 1.0)
+    put(mut u, ahead_x, ahead_z, WAKE_HALF, night)
+    put(mut u, p[P_BLOOD], std.f32.max(0.1, v.sea.wind.height), p[P_HAZE], p[P_GLINT])
+    put(mut u, mixed(1.0, 0.50, night), mixed(1.0, 0.68, night), 1.0, p[P_BRIGHT])
+    put(mut u, start, wide, across, strips.to_f32())
+    let drift = std.f64.rem_euclid(t, 100000.0).to_f32()
+    put(mut u, drift * 1.4, drift * 5.2, p[P_CRISP], p[P_WET])
+    Wire.floats(q, v.buffers[B_FRAME], u)
+    v.uniform = move u
+    if lamps.len() > 0 { Wire.floats(q, v.buffers[B_LAMPS], lamps) }
+    if sparks.len() > 0 { Wire.floats(q, v.buffers[B_SPARKS], sparks) }
+    let n = std.num.min(things.len() / 6, THINGS)
+    v.stage(things, n)
+
+    // The air changes with the sun. The clouds drift, so the small sky that the water mirrors is made again now and then.
+    let now: [f32; 6] = [sun[0], sun[1], sun[2], p[P_HAZE], night, p[P_BRIGHT]]
+    let changed = false
+    for c in 0..6u64 { if std.f32.abs(now[c] - v.lit[c]) > 0.0004 { changed = true } }
+    let pipes = v.pipes
+    v.since += 1
+    if changed {
+        v.lit = now
+        paint(encoder, v.views[V_AIR], pipes.air, v.groups[G_AIR], 0)
+    }
+    if changed || v.since > (if v.few { 40 } else { 16 }) {
+        v.since = 0
+        paint(encoder, v.views[V_ENV_MIP], pipes.env, v.groups[G_ENV], 0)
+        for i in 1..ENV_MIPS.to_u64() { paint(encoder, v.views[V_ENV_MIP + i], pipes.small, v.groups[G_ENV_MIP + i - 1], 0) }
+    }
+
+    let above = begin(encoder, v.views[V_WAKE], 0, 0, 0)
+    if trail > 0 {
+        use_pipe(above, pipes.trail, v.groups[G_TRAIL])
+        sgl.gpu.Driver.vertex(above, 0, v.buffers[B_TRAIL])
+        sgl.gpu.Driver.draw(above, 0, trail, 1, 0)
+    }
+    sgl.gpu.Driver.end(above)
+
+    let shade = sgl.gpu.Driver.begin_render_3d(encoder, [], [], [], [], v.views[V_SHADE], [0, 1, 0], 1.0, 0, 0, NEVER, NEVER)
+    use_pipe(shade, pipes.shade, v.groups[G_SHADE])
+    v.each(shade, things, n, 1)
+    sgl.gpu.Driver.end(shade)
+
+    let below = begin(encoder, v.frame.views[F_MIRROR], v.frame.views[F_MIRROR_DEPTH], 0, 0)
+    use_pipe(below, pipes.mirror, v.groups[G_MIRROR])
+    v.each(below, things, n, 2)
+    sgl.gpu.Driver.end(below)
+
+    let main = sgl.gpu.Driver.begin(encoder, v.frame.views[F_MS], v.frame.views[F_DEPTH], v.frame.views[F_HDR], 0, 0, 0, NEVER, NEVER)
+    use_pipe(main, pipes.water, v.frame.groups[0])
+    sgl.gpu.Driver.draw(main, 0, across.to_u32() * 2 + 2, strips, 0)
+    use_pipe(main, pipes.sky, v.groups[G_SKY])
+    sgl.gpu.Driver.draw(main, 0, 3, 1, 0)
+    // After the water and the sky, because a thin wire lets some of them through.
+    use_pipe(main, pipes.solid, v.groups[G_SOLID])
+    v.each(main, things, n, 0)
+    if sparks.len() > 0 {
+        use_pipe(main, pipes.spark, v.groups[G_SPARK])
+        sgl.gpu.Driver.draw(main, 0, 4, (sparks.len() / 12).to_u32(), 0)
+    }
+    if own && v.spray.points.len() > 0 {
+        use_pipe(main, pipes.spray, v.groups[G_SPRAY])
+        sgl.gpu.Driver.draw(main, 0, 4, (v.spray.points.len() / 8).to_u32(), 0)
+    }
+    sgl.gpu.Driver.end(main)
+
+    paint(encoder, v.frame.views[F_BLOOM], pipes.bright, v.frame.groups[1], 0)
+    for i in 1..BLOOM { paint(encoder, v.frame.views[F_BLOOM + i], pipes.down, v.frame.groups[1 + i], 0) }
+    let i = BLOOM - 1
+    while i > 0 {
+        i -= 1
+        paint(encoder, v.frame.views[F_BLOOM + i], pipes.wider, v.frame.groups[1 + BLOOM + i], 1)
+    }
+    paint(encoder, page, pipes.show, v.frame.groups[2 * BLOOM], 0)
+}
+
+priv fn begin(encoder: u64, color: u64, depth: u64, resolve: u64, load: u32) -> u64 needs { sgl.gpu.Driver } {
+    sgl.gpu.Driver.begin(encoder, color, depth, resolve, load, 1, 0, NEVER, NEVER)
+}
+
+priv fn use_pipe(pass: u64, pipe: Pipe, group: u64) needs { sgl.gpu.Driver } {
+    sgl.gpu.Driver.set_pipeline(pass, pipe.handle)
+    sgl.gpu.Driver.set_group(pass, 0, group)
+}
+
+/// Fills a whole picture. load: 1 keeps what's there and adds to it.
+priv fn paint(encoder: u64, to: u64, pipe: Pipe, group: u64, load: u32) needs { sgl.gpu.Driver } {
+    let pass = begin(encoder, to, 0, 0, load)
+    use_pipe(pass, pipe, group)
+    sgl.gpu.Driver.draw(pass, 0, 3, 1, 0)
+    sgl.gpu.Driver.end(pass)
+}
+
+/// Where everything stands in this picture. Each thing has 256 bytes, the least step a graphics chip promises to take. The second
+/// half of the table is the same again, upside down in the water.
+priv fn View.stage(mut v: View, things: [f32], n: u64) needs { Wire } {
+    let all: Vec<f32> = Vec.filled(THINGS * 64, 0.0)
+    let half = THINGS / 2
+    for i in 0..std.num.min(n, half) {
+        let x = things[i * 6 + 1]
+        let z = things[i * 6 + 2]
+        let way = things[i * 6 + 3]
+        let kind = things[i * 6 + 4]
+        let own = kind > 1.5
+        let up: f32 = 0.0
+        let trim: f32 = 0.0
+        let list: f32 = 0.0
+        if own {
+            up = v.pose.up
+            trim = v.pose.trim
+            list = v.pose.list
+        } else if kind > 0.5 {
+            let (s, c) = std.f32.sin_cos(way)
+            let size = things[i * 6 + 5]
+            let bow = v.sea.level(x + s * size, z + c * size)
+            let stern = v.sea.level(x - s * size, z - c * size)
+            up = (bow + stern) * 0.5
+            trim = std.f32.atan((bow - stern) / (2.0 * size)) * 0.8
+        }
+        for m in 0..2u64 {
+            let at = (i + m * half) * 64
+            all[at] = x
+            all[at + 1] = z
+            all[at + 2] = way
+            all[at + 4] = up
+            all[at + 5] = trim
+            all[at + 6] = list
+            all[at + 7] = if own { 1.0 } else { 0.0 }
+            all[at + 8] = m.to_f32()
+        }
+    }
+    Wire.floats(v.queue, v.buffers[B_THINGS], all)
+}
+
+/// which: 0 everything, 1 only the boat you sail, 2 what the water mirrors.
+priv fn View.each(v: View, pass: u64, things: [f32], n: u64, which: u32) needs { sgl.gpu.Driver } {
+    for i in 0..std.num.min(n, THINGS / 2) {
+        let slot = std.f32.max(0.0, things[i * 6]).to_u64()
+        let kind = things[i * 6 + 4]
+        if slot >= v.meshes.len() || v.meshes[slot].count == 0 { continue }
+        if which == 1 && kind < 1.5 { continue }
+        if which == 2 && kind < 0.5 { continue }
+        let row = if which == 2 { i + THINGS / 2 } else { i }
+        sgl.gpu.Driver.set_group_dynamic(pass, 1, v.groups[G_THING], [(row * 256).to_u32()])
+        sgl.gpu.Driver.vertex(pass, 0, v.meshes[slot].points)
+        sgl.gpu.Driver.index(pass, v.meshes[slot].order)
+        sgl.gpu.Driver.draw(pass, 1, v.meshes[slot].count, 1, 0)
+    }
+}

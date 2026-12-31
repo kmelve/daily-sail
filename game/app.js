@@ -15,6 +15,7 @@ import * as T from './traffic.js'
 import { stretch, lengthOf, milesOf, better } from './routes.js'
 import { cleanHarbor, openHarbor, makeHarbor, pilot, SAY, helpFor, takeHelp } from './harbor.js'
 import { createSound } from './sound.js'
+import { createSeas } from './seas.js'
 import { createKeys, HOLD, LIST, plain, PRESS } from './keys.js'
 import * as P from './points.js'
 import * as Rk from './ranks.js'
@@ -1317,32 +1318,45 @@ function setView() {
 tight.addEventListener?.('change', () => setView())
 function showChart() { stage.dataset.view = 'chart'; look(); setView() }
 function dropDeck(why) {
+  const blood = !!deck?.blood, wasOn = stage.dataset.view === 'water'
   try { deck?.dispose() } catch { /* already gone */ }
-  deck = null; showChart(); if (state !== 'menu') note(why, 15)
+  deck = null; showChart(); freshSea()
+  // The new view stopped: the other one is made ready while you sail on by the chart, and opens by itself.
+  if (blood) { seas.drop(why); if (state !== 'menu') note('The 3D view stopped, so another one is on its way. Sail on by the chart.', 15); return loadWater(wasOn) }
+  if (state !== 'menu') note(why, 15)
   water3d = why; cast(true)
-  // A canvas keeps its first context for good, so give a later try a new one.
-  const fresh = $('sea').cloneNode(); $('sea').replaceWith(fresh)
 }
+// A canvas keeps its first context for good, so give a later try a new one.
+function freshSea() { const fresh = $('sea').cloneNode(); $('sea').replaceWith(fresh) }
 /* The 3D water is made ready behind the start screen, so a lesson opens in it at once. */
 let water3d = '', scene = null
+const seas = createSeas(store, { asked: new URLSearchParams(location.search).get('view') })
 const wants3d = () => store.get('opens', '3d') === '3d' && store.get('tries3d', 0) < 3
 function showWater() {
   if (deck) { stage.dataset.view = 'water'; deck.settle(); setView(); return }
   loadWater()
 }
-async function loadWater() {
+async function loadWater(back = false) {
   if (deck || deckLoading) return
   deckLoading = true; water3d = ''; setView()
-  store.set('tries3d', store.get('tries3d', 0) + 1)   // back to nought once it has sailed a while
+  const tried = store.get('tries3d', 0), odd = tried >= 2   // twice it never got to sail: then not the new view
+  store.set('tries3d', tried + 1)   // back to nought once it has sailed a while
   try {
     const { createDeck } = asks?.includes('water') ? await import('/bench-deck.js') : await import('./deck.js')
     await new Promise((r) => setTimeout(r, 30))
-    const sea = $('sea'), made = await createDeck(sea, { small, kept: store.get('sharp', null), keep: (s) => store.set('sharp', s) })
-    sea.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (deck) dropDeck('The 3D view stopped, so you’re back on the chart.') })
-    while (!scene || document.hidden) await new Promise((r) => setTimeout(r, 200))
-    await made.tune(() => scene, [innerWidth, innerHeight])
-    deck = made; deckLoading = false; look()
-    if (wants3d() && (live?.t < 0 || (state !== 'race' && state !== 'paused'))) showWater()
+    const make = async (blood) => {
+      const mine = blood ? 'sharpBlood' : 'sharp', sea = $('sea'), made = await createDeck(sea, { small, blood, kept: store.get(mine, null), keep: (s) => store.set(mine, s) })
+      try {
+        sea.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (deck) dropDeck('The 3D view stopped, so you’re back on the chart.') })
+        while (!scene || document.hidden) await new Promise((r) => setTimeout(r, 200))
+        await made.tune(() => scene, [innerWidth, innerHeight])
+      } catch (e) { made.dispose(); throw e }
+      return made
+    }
+    let made = null
+    if (seas.blood() && !odd) try { made = await make(await seas.open()) } catch (e) { console.warn(e); seas.drop(reason(e), !/load|fetch|import/i.test(e?.message)); freshSea() }
+    deck = made ?? await make(null); deckLoading = false; look()
+    if (back || wants3d() && (live?.t < 0 || (state !== 'race' && state !== 'paused'))) showWater()
     showSeat(); cast(true)
   } catch (e) {
     console.error(e); deckLoading = false

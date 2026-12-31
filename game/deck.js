@@ -1,5 +1,5 @@
-// The view from behind the boat, on nalu.js water. Loaded only when asked for,
-// and dropped again if the device can't keep up.
+// The view from behind the boat, on nalu.js water, or on the one written in Blood where the browser has WebGPU (view.js in blood/).
+// Loaded only when asked for, and dropped again if the device can't keep up.
 import { clamp, norm, PACE, jibAngle, jibAback } from './sim.js'
 import { createLamps } from './lamps.js'
 import { berthOf } from './dock.js'
@@ -42,11 +42,11 @@ const MAST = 10.6, SIDE = 0.75   // the top of the mast in metres, and how far r
 const PACES = { 60: 13, 30: 25 }   // milliseconds of work a frame may take, with room to spare
 
 // kept: what worked on this device last time, { share, fps }. share is lines drawn, as a part of the screen's own.
-export async function createDeck(canvas, { small, kept = null, keep = () => {} }) {
+export async function createDeck(canvas, { small, kept = null, keep = () => {}, blood = null }) {
   const born = performance.now()
   const { landMesh } = await import('./nalu/land.js')
   const { createOcean, createScene, places } = await import('./nalu/nalu.js')
-  const ocean = await createOcean(canvas, { wakeSize: small ? 512 : 1024, thrift: small })
+  const ocean = blood ? await blood(canvas, { few: small }) : await createOcean(canvas, { wakeSize: small ? 512 : 1024, thrift: small })
   const scene = createScene('boats')
   Object.assign(scene, {
     capeDory: true, motorBoat: false, followBoat: false, course: null,
@@ -140,7 +140,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {} }
   }
 
   return {
-    helm: false, whole: false, look,
+    helm: false, whole: false, look, blood: !!blood,
     restart() { trail = []; yaw = null; close = 0 },
     draw({ boat: b, course, clock, dt, insetTop = 0, insetBottom = 0, insetLeft = 0 }) {
       scene.aboard = this.helm
@@ -149,7 +149,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {} }
       if (skyOf !== (course.sky ?? null)) light(course.sky ?? null)
       if (seaOf !== course) {
         seaOf = course
-        Object.assign(scene, seaScene(course.sea, course.wind.speed))
+        Object.assign(scene, seaScene(course.sea, course.wind.speed), { sea: course.sea, knots: course.wind.speed })
       }
       const last = trail.at(-1)
       if (last && Math.hypot(b.x - last.x, b.z - last.z) > 12) trail = []   // put back for another try
@@ -186,14 +186,15 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {} }
     async tune(view, screen) {
       full = screen
       const rest = () => new Promise((r) => setTimeout(r, 0)), one = new Uint8Array(4), { gl } = ocean
+      const done = ocean.finish ?? (() => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one))
       const time = async (s) => {
         share = inside(s); this.draw({ ...view(), dt: 0.02 }); await rest(); this.draw({ ...view(), dt: 0.02 })
         const took = []
         for (let i = 0; i < 4; i++) {
-          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one)
+          await done()
           const t = performance.now()
           this.draw({ ...view(), dt: 0.02 })
-          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one)
+          await done()
           took.push(performance.now() - t); await rest()
         }
         return took.sort((a, b) => a - b)[1]
@@ -202,6 +203,8 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {} }
       try { low = await time(0.34); high = await time(0.62) } finally { full = null }
       const slope = Math.max(0.5, (high - low) / (0.62 ** 2 - 0.34 ** 2)), flat = Math.max(0, low - slope * 0.34 ** 2)
       const holds = (ms) => Math.sqrt(Math.max(0, ms - flat) / slope)
+      // The new view has to be smooth and sharp enough here. If it isn't, the other one gets its turn.
+      if (blood && !blood.any && holds(PACES[60]) < 0.4) throw Error('too slow here')
       fps = holds(PACES[60]) >= 0.5 ? 60 : 30
       share = Math.min(0.85, holds(PACES[fps]))
       if (kept?.share) share = clamp(share, kept.share * 0.85, kept.share * 1.25)   // last time was a longer test than this one
@@ -237,8 +240,9 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {} }
     // Why nothing can be seen, or ''. Ask right after drawing.
     blank() {
       const { gl } = ocean, css = getComputedStyle(canvas)
-      if (gl.isContextLost()) return 'the phone took the drawing memory back'
+      if (gl?.isContextLost()) return 'the phone took the drawing memory back'
       if (!canvas.clientWidth || !canvas.clientHeight || css.visibility !== 'visible') return 'the picture has no room on the page'
+      if (ocean.blank) return ocean.blank()
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, row = new Uint8Array(w * 4)
       for (const at of [0.25, 0.5, 0.75]) {

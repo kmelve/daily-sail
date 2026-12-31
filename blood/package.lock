@@ -1,0 +1,13 @@
+Lock {
+  deps: [
+    LockedDep {
+      name: "sgl.gpu"
+      url: "https://github.com/stevepryde/sgl-blood.git"
+      version: "0.1.0"
+      commit: "cc0df0a7305591f0e4c7dc42cb688107208d14a7"
+      hash: "blake3:32b0861efd4413d689cc57a83636b4d69c9bcc6316bb57d650e678bef46ae81d"
+      path: "pkg/gpu"
+      allow_ffi: true
+    }
+  ]
+}

@@ -1,0 +1,391 @@
+/// The picture. Everything the graphics chip is asked to do, in order, through SGL's WebGPU driver. sea.wgsl holds how it looks.
+namespace sea
+
+priv const HDR: u32 = 5
+priv const NEVER: u32 = 0xffffffff
+priv const SHADE: u32 = 1536
+priv const WAKE: u32 = 512
+priv const WAKE_HALF: f32 = 32.0
+priv const THINGS: u64 = 96
+priv const ENV_W: u32 = 512
+priv const ENV_H: u32 = 256
+priv const ENV_MIPS: u32 = 7
+priv const BLOOM: u64 = 5
+pub const LAMPS: u64 = 8
+
+/// SGL's driver takes bytes. These two take numbers as they lie, so nothing has to be copied first (view.js answers them).
+pub extern service Wire {
+    fn floats(queue: u64, buffer: u64, data: [f32]) = "sea_floats"
+    fn words(queue: u64, buffer: u64, data: [u32]) = "sea_words"
+}
+
+/// How the page's numbers are laid out. view.js fills them in the same order.
+pub const P_DT: u64 = 0
+pub const P_WIDE: u64 = 1
+pub const P_TALL: u64 = 2
+pub const P_EYE: u64 = 3
+pub const P_YAW: u64 = 6
+pub const P_PITCH: u64 = 7
+pub const P_FOCAL: u64 = 8
+pub const P_LEVEL: u64 = 9
+pub const P_SUN: u64 = 10
+pub const P_COVER: u64 = 13
+pub const P_BRIGHT: u64 = 14
+pub const P_NIGHT: u64 = 15
+pub const P_HAZE: u64 = 16
+pub const P_BOAT: u64 = 17
+pub const P_HEEL: u64 = 20
+pub const P_SPEED: u64 = 21
+pub const P_ABOARD: u64 = 22
+pub const P_OWN: u64 = 23
+pub const P_BLOOD: u64 = 24
+pub const P_CRISP: u64 = 25
+pub const P_WET: u64 = 26
+pub const P_GLINT: u64 = 27
+pub const P_COUNT: u64 = 28
+
+priv struct Mesh {
+    points: u64 = 0
+    order: u64 = 0
+    count: u32 = 0
+    size: u64 = 0
+}
+
+@derive(Copy)
+priv struct Pipe { handle: u64, layout: u64 }
+
+priv struct Pipes {
+    air: Pipe
+    env: Pipe
+    small: Pipe
+    shade: Pipe
+    mirror: Pipe
+    solid: Pipe
+    water: Pipe
+    sky: Pipe
+    trail: Pipe
+    spray: Pipe
+    spark: Pipe
+    bright: Pipe
+    down: Pipe
+    wider: Pipe
+    show: Pipe
+}
+
+/// What changes with the size of the picture.
+priv struct Frame {
+    w: u32 = 0
+    h: u32 = 0
+    textures: Vec<u64> = []
+    views: Vec<u64> = []
+    groups: Vec<u64> = []
+}
+
+pub linear struct View {
+    device: u64
+    queue: u64
+    few: bool
+    pub sea: Sea
+    pub pose: Pose
+    pub wake: Wake
+    pub spray: Spray
+    priv pipes: Pipes
+    priv thing: u64
+    priv meshes: Vec<Mesh>
+    priv buffers: Vec<u64>
+    priv textures: Vec<u64>
+    priv views: Vec<u64>
+    priv samplers: Vec<u64>
+    priv groups: Vec<u64>
+    priv frame: Frame
+    priv lit: [f32; 6]
+    priv since: u32
+    priv rings: Vec<f32>
+    priv uniform: Vec<f32>
+}
+
+// The buffers, in the order they are made.
+priv const B_FRAME: u64 = 0
+priv const B_THINGS: u64 = 1
+priv const B_RINGS: u64 = 2
+priv const B_SPRAY: u64 = 3
+priv const B_SPARKS: u64 = 4
+priv const B_LAMPS: u64 = 5
+priv const B_TRAIL: u64 = 6
+// The pictures that never change size.
+priv const V_NOISE: u64 = 0
+priv const V_AIR: u64 = 1
+priv const V_ENV: u64 = 2
+priv const V_MOVED: u64 = 3
+priv const V_SLOPE: u64 = 4
+priv const V_WAKE: u64 = 5
+priv const V_SHADE: u64 = 6
+priv const V_SHADE_IN: u64 = 7
+priv const V_ENV_MIP: u64 = 8
+priv const T_MOVED: u64 = 3
+priv const T_SLOPE: u64 = 4
+// And the ones that do.
+priv const F_MS: u64 = 0
+priv const F_DEPTH: u64 = 1
+priv const F_HDR: u64 = 2
+priv const F_MIRROR: u64 = 3
+priv const F_MIRROR_DEPTH: u64 = 4
+priv const F_BLOOM: u64 = 5
+// Groups that stay.
+priv const G_AIR: u64 = 0
+priv const G_ENV: u64 = 1
+priv const G_SHADE: u64 = 2
+priv const G_TRAIL: u64 = 3
+priv const G_SPRAY: u64 = 4
+priv const G_SPARK: u64 = 5
+priv const G_SKY: u64 = 6
+priv const G_MIRROR: u64 = 7
+priv const G_SOLID: u64 = 8
+priv const G_THING: u64 = 9
+priv const G_ENV_MIP: u64 = 10
+
+priv const MESH_ATTRS: [u32; 24] = [
+    0, 44, 0, 0, 0, 2,
+    0, 44, 0, 1, 12, 2,
+    0, 44, 0, 2, 24, 3,
+    0, 44, 0, 3, 40, 5,
+]
+priv const TRAIL_ATTRS: [u32; 12] = [
+    0, 24, 0, 0, 0, 1,
+    0, 24, 0, 1, 8, 3,
+]
+
+priv fn layout_of(device: u64, bindings: [u32]) -> u64 needs { sgl.gpu.Driver } {
+    let words: Vec<u32> = []
+    for b in bindings {
+        words.push(b)
+        words.push(if b == 9 || b == 10 { 2 } else { 3 })
+        words.push(match b {
+            0 => 1, 1 | 2 => 3, 5 | 6 => 6, 9 => 7, 10 => 4, 11 | 12 | 13 => 2, _ => 5,
+        })
+    }
+    sgl.gpu.Driver.layout(device, words)
+}
+
+@derive(Copy)
+priv struct Maker { device: u64, shader: u64, thing: u64 }
+
+/// blend: 0 none, 1 see-through, 2 added, 3 see-through with the color already thinned. depth: 0 none, 1 looks, 2 looks and writes.
+priv fn Maker.pipe(m: Maker, vs: str, fs: str, format: u32, samples: u32, depth: u32, blend: u32, bindings: [u32], kind: u32) -> Pipe needs { sgl.gpu.Driver } {
+    let layout = layout_of(m.device, bindings)
+    let second: u64 = if kind == 1 { m.thing } else { 0 }
+    let handle = if kind == 1 {
+        sgl.gpu.Driver.pipeline_ex(m.device, m.shader, layout, second, vs, fs, [format, blend, 0], samples, depth, "", MESH_ATTRS)
+    } else if kind == 2 {
+        sgl.gpu.Driver.pipeline_ex(m.device, m.shader, layout, second, vs, fs, [format, blend, 0], samples, depth, "", TRAIL_ATTRS)
+    } else if kind == 3 {
+        // Four corners make a square, so two triangles in a strip.
+        sgl.gpu.Driver.pipeline_3d(m.device, m.shader, [layout], vs, fs, [format, blend, 15], [samples, 1, 0, 0, if depth > 0 { 6 } else { 0 }, 0, if depth > 0 { 1 } else { 0 }, 0, 0, 0], "", [])
+    } else if kind == 4 {
+        sgl.gpu.Driver.pipeline_3d(m.device, m.shader, [layout], vs, fs, [format, 0, 15], [samples, 1, 0, 0, 6, 1, 1, 0, 0, 0], "", [])
+    } else {
+        sgl.gpu.Driver.pipeline_ex(m.device, m.shader, layout, second, vs, fs, [format, blend, 0], samples, depth, "", [])
+    }
+    Pipe { handle, layout }
+}
+
+priv fn Maker.shadow(m: Maker) -> Pipe needs { sgl.gpu.Driver } {
+    let layout = layout_of(m.device, [0])
+    let steep = std.f32.to_bits(1.6)
+    let handle = sgl.gpu.Driver.pipeline_3d(m.device, m.shader, [layout, m.thing], "caster", "", [], [1, 0, 0, 0, 6, 1, 1, 2, steep, 0], "", MESH_ATTRS)
+    Pipe { handle, layout }
+}
+
+priv fn bind(device: u64, layout: u64, items: [(u32, u32, u64)]) -> u64 needs { sgl.gpu.Driver } {
+    let words: Vec<u64> = []
+    for it in items {
+        words.push(it.0.to_u64())
+        words.push(it.1.to_u64())
+        words.push(it.2)
+    }
+    sgl.gpu.Driver.group(device, layout, words)
+}
+
+/// Everything that takes time: the programs for the graphics chip. The page runs this inside SGL's compilePipelines, so they are
+/// made side by side while the start screen shows. canvas: the format of the picture on the page.
+pub fn View.new(device: u64, queue: u64, canvas: u32, few: bool) -> View needs { sgl.gpu.Driver } {
+    let shader = sgl.gpu.Driver.shader(device, sgl.gpu.shader_asset("sea"))
+    let thing = sgl.gpu.Driver.layout_ex(device, [0, 3, 28, 0])
+    let m = Maker { device, shader, thing }
+    let pipes = Pipes {
+        air: m.pipe("screen", "airMap", HDR, 1, 0, 0, [0], 0)
+        env: m.pipe("screen", "envMap", HDR, 1, 0, 0, [0, 1, 2, 3, 14], 0)
+        small: m.pipe("screen", "smaller", HDR, 1, 0, 0, [2, 15], 0)
+        shade: m.shadow()
+        mirror: m.pipe("solid", "mirrored", HDR, 1, 2, 3, [0, 1, 2, 3, 4, 9, 10], 1)
+        solid: m.pipe("solid", "shape", HDR, 4, 2, 1, [0, 1, 2, 3, 4, 9, 10], 1)
+        water: m.pipe("water", "sea", HDR, 4, 2, 0, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13], 4)
+        sky: m.pipe("beyond", "sky", HDR, 4, 1, 0, [0, 1, 2, 3, 14], 0)
+        trail: m.pipe("trail", "foamy", HDR, 1, 0, 2, [0, 1, 3], 2)
+        spray: m.pipe("spray", "mist", HDR, 4, 1, 1, [0, 1, 4, 12], 3)
+        spark: m.pipe("sparkAt", "spark", HDR, 4, 1, 2, [0, 1, 3, 12], 3)
+        bright: m.pipe("screen", "bright", HDR, 1, 0, 0, [0, 2, 15], 0)
+        down: m.pipe("screen", "smaller", HDR, 1, 0, 0, [2, 15], 0)
+        wider: m.pipe("screen", "wider", HDR, 1, 0, 2, [2, 15], 0)
+        show: m.pipe("screen", "show", canvas, 1, 0, 0, [0, 2, 15, 16], 0)
+    }
+    sgl.gpu.Driver.release(sgl.gpu.SHADER, shader)
+    let v = View {
+        device, queue, few, sea: Sea.new(Wind { height: 0.3, length: 6.0, knots: 10.0, caps: 0.0 }), pose: Pose {}, wake: Wake {}, spray: Spray {}
+        pipes: move pipes, thing, meshes: [], buffers: [], textures: [], views: [], samplers: [], groups: [], frame: Frame {}
+        lit: [-9.0; 6], since: 1000, rings: [], uniform: []
+    }
+    for i in 0..24u64 { v.meshes.push(Mesh {}) }
+    v
+}
+
+priv fn View.picture(mut v: View, w: u32, h: u32, layers: u32, mips: u32, format: u32, usage: u32) -> u64 needs { sgl.gpu.Driver } {
+    let t = sgl.gpu.Driver.texture_ex(v.device, w, h, layers, mips, format, 1, usage)
+    v.textures.push(t)
+    t
+}
+
+/// The things that stay whatever the size of the picture.
+pub fn View.furnish(mut v: View) needs { sgl.gpu.Driver } {
+    let d = v.device
+    let sampled = sgl.gpu.TEX_SAMPLED
+    let drawn = sgl.gpu.TEX_SAMPLED | sgl.gpu.TEX_RENDER_ATTACHMENT
+    let filled = sgl.gpu.TEX_SAMPLED | sgl.gpu.TEX_COPY_DST
+    let store = sgl.gpu.BUF_STORAGE | sgl.gpu.BUF_COPY_DST
+    let uniform = sgl.gpu.BUF_UNIFORM | sgl.gpu.BUF_COPY_DST
+    let sizes: [(u64, u32); 7] = [
+        (512, uniform), (THINGS * 256, uniform), (4096 * 4, store), (MOST * 32, store), (512 * 48, store), (LAMPS * 32, store)
+        (140 * 6 * 24, sgl.gpu.BUF_VERTEX | sgl.gpu.BUF_COPY_DST)
+    ]
+    for s in sizes { v.buffers.push(sgl.gpu.Driver.buffer(d, s.0, s.1)) }
+    v.samplers.push(sgl.gpu.Driver.sampler(d, 0, 1, if v.few { 2 } else { 4 }))
+    v.samplers.push(sgl.gpu.Driver.sampler_ex(d, 1, 1, 0, 0, 0, 0, 1))
+    v.samplers.push(sgl.gpu.Driver.sampler(d, 1, 0, 1))
+
+    let noise = v.picture(NOISE.to_u32(), NOISE.to_u32(), 1, 9, 1, filled)
+    let all = noises()
+    for i in 0..all.len() {
+        let n = (NOISE >> i).to_u32()
+        sgl.gpu.Driver.write_texture_3d(v.queue, noise, 0, 0, 0, i.to_u32(), n, n, 1, n * 4, n, all[i])
+    }
+    let air = v.picture(256, 128, 1, 1, HDR, drawn)
+    let env = v.picture(ENV_W, ENV_H, 1, ENV_MIPS, HDR, drawn)
+    let moved = v.picture(N.to_u32(), N.to_u32(), 3, MIPS.to_u32(), HDR, filled)
+    let slope = v.picture(N.to_u32(), N.to_u32(), 3, MIPS.to_u32(), HDR, filled)
+    let wakes = v.picture(WAKE, WAKE, 1, 1, HDR, drawn)
+    let shade = v.picture(SHADE, SHADE, 1, 1, 6, sampled | sgl.gpu.TEX_RENDER_ATTACHMENT)
+    v.views.push(sgl.gpu.Driver.view_mip(noise, 0, 1, 0, 9, 0))
+    v.views.push(sgl.gpu.Driver.view(air, 0, 1))
+    v.views.push(sgl.gpu.Driver.view_mip(env, 0, 1, 0, ENV_MIPS, 0))
+    v.views.push(sgl.gpu.Driver.view_mip(moved, 0, 3, 0, MIPS.to_u32(), 0))
+    v.views.push(sgl.gpu.Driver.view_mip(slope, 0, 3, 0, MIPS.to_u32(), 0))
+    v.views.push(sgl.gpu.Driver.view(wakes, 0, 1))
+    v.views.push(sgl.gpu.Driver.view(shade, 0, 1))
+    v.views.push(sgl.gpu.Driver.view(shade, 0, 0))
+    for i in 0..ENV_MIPS { v.views.push(sgl.gpu.Driver.view_mip(env, 0, 1, i, 1, 0)) }
+
+    let p = v.pipes
+    let f = v.buffers[B_FRAME]
+    let sm = v.samplers[0]
+    let ed = v.samplers[1]
+    let sh = v.samplers[2]
+    let n = v.views[V_NOISE]
+    let a = v.views[V_AIR]
+    let e = v.views[V_ENV]
+    let si = v.views[V_SHADE_IN]
+    v.groups.push(bind(d, p.air.layout, [(0, 1, f)]))
+    v.groups.push(bind(d, p.env.layout, [(0, 1, f), (1, 2, sm), (2, 2, ed), (3, 3, n), (14, 3, a)]))
+    v.groups.push(bind(d, p.shade.layout, [(0, 1, f)]))
+    v.groups.push(bind(d, p.trail.layout, [(0, 1, f), (1, 2, sm), (3, 3, n)]))
+    v.groups.push(bind(d, p.spray.layout, [(0, 1, f), (1, 2, sm), (4, 3, e), (12, 1, v.buffers[B_SPRAY])]))
+    v.groups.push(bind(d, p.spark.layout, [(0, 1, f), (1, 2, sm), (3, 3, n), (12, 1, v.buffers[B_SPARKS])]))
+    v.groups.push(bind(d, p.sky.layout, [(0, 1, f), (1, 2, sm), (2, 2, ed), (3, 3, n), (14, 3, a)]))
+    v.groups.push(bind(d, p.mirror.layout, [(0, 1, f), (1, 2, sm), (2, 2, ed), (3, 3, n), (4, 3, e), (9, 3, si), (10, 2, sh)]))
+    v.groups.push(bind(d, p.solid.layout, [(0, 1, f), (1, 2, sm), (2, 2, ed), (3, 3, n), (4, 3, e), (9, 3, si), (10, 2, sh)]))
+    v.groups.push(sgl.gpu.Driver.group_ex(d, v.thing, [0, 1, v.buffers[B_THINGS], 0, 48]))
+    for i in 0..(ENV_MIPS - 1).to_u64() { v.groups.push(bind(d, p.small.layout, [(2, 2, ed), (15, 3, v.views[V_ENV_MIP + i])])) }
+}
+
+priv fn Frame.release(mut f: Frame) needs { sgl.gpu.Driver } {
+    for g in f.groups { sgl.gpu.Driver.release(sgl.gpu.GROUP, g) }
+    for w in f.views { sgl.gpu.Driver.release(sgl.gpu.VIEW, w) }
+    for t in f.textures { sgl.gpu.Driver.release(sgl.gpu.TEXTURE, t) }
+    f.groups.clear()
+    f.views.clear()
+    f.textures.clear()
+    f.w = 0
+}
+
+pub fn View.fit(mut v: View, w: u32, h: u32) needs { sgl.gpu.Driver } {
+    if v.frame.w == w && v.frame.h == h { return }
+    v.frame.release()
+    let d = v.device
+    let drawn = sgl.gpu.TEX_SAMPLED | sgl.gpu.TEX_RENDER_ATTACHMENT
+    let only = sgl.gpu.TEX_RENDER_ATTACHMENT
+    let half_w = std.num.max(2, w / 2)
+    let half_h = std.num.max(2, h / 2)
+    let f = Frame { w, h }
+    f.textures.push(sgl.gpu.Driver.texture(d, w, h, 1, HDR, 4, only))
+    f.textures.push(sgl.gpu.Driver.texture(d, w, h, 1, 6, 4, only))
+    f.textures.push(sgl.gpu.Driver.texture(d, w, h, 1, HDR, 1, drawn))
+    f.textures.push(sgl.gpu.Driver.texture(d, half_w, half_h, 1, HDR, 1, drawn))
+    f.textures.push(sgl.gpu.Driver.texture(d, half_w, half_h, 1, 6, 1, only))
+    for i in 0..BLOOM.to_u32() {
+        f.textures.push(sgl.gpu.Driver.texture(d, std.num.max(2, half_w >> i), std.num.max(2, half_h >> i), 1, HDR, 1, drawn))
+    }
+    for t in f.textures { f.views.push(sgl.gpu.Driver.view(t, 0, 1)) }
+    let p = v.pipes
+    let b = v.buffers[B_FRAME]
+    let sm = v.samplers[0]
+    let ed = v.samplers[1]
+    // The water, then the bright parts, each step down, each step up, and last what goes on the page.
+    f.groups.push(bind(d, p.water.layout, [
+        (0, 1, b), (1, 2, sm), (2, 2, ed), (3, 3, v.views[V_NOISE]), (4, 3, v.views[V_ENV]), (5, 3, v.views[V_MOVED]), (6, 3, v.views[V_SLOPE])
+        (7, 3, v.views[V_WAKE]), (8, 3, f.views[F_MIRROR]), (9, 3, v.views[V_SHADE_IN]), (10, 2, v.samplers[2]), (11, 1, v.buffers[B_RINGS])
+        (13, 1, v.buffers[B_LAMPS])
+    ]))
+    f.groups.push(bind(d, p.bright.layout, [(0, 1, b), (2, 2, ed), (15, 3, f.views[F_HDR])]))
+    for i in 0..BLOOM - 1 { f.groups.push(bind(d, p.down.layout, [(2, 2, ed), (15, 3, f.views[F_BLOOM + i])])) }
+    for i in 0..BLOOM - 1 { f.groups.push(bind(d, p.wider.layout, [(2, 2, ed), (15, 3, f.views[F_BLOOM + i + 1])])) }
+    f.groups.push(bind(d, p.show.layout, [(0, 1, b), (2, 2, ed), (15, 3, f.views[F_HDR]), (16, 3, f.views[F_BLOOM])]))
+    v.frame = move f
+}
+
+/// A boat, a shore or a buoy: eleven numbers a point (where, which way it faces, its paint, and how thick a wire is).
+pub fn View.mesh(mut v: View, slot: u64, points: [f32], order: [u32]) needs { sgl.gpu.Driver, Wire } {
+    if slot >= v.meshes.len() { return }
+    if v.meshes[slot].size != points.len() || order.len() > 0 {
+        if v.meshes[slot].points != 0 { sgl.gpu.Driver.release(sgl.gpu.BUFFER, v.meshes[slot].points) }
+        if v.meshes[slot].order != 0 { sgl.gpu.Driver.release(sgl.gpu.BUFFER, v.meshes[slot].order) }
+        v.meshes[slot] = Mesh {}
+        if points.len() == 0 || order.len() == 0 { return }
+        v.meshes[slot] = Mesh {
+            points: sgl.gpu.Driver.buffer(v.device, points.len() * 4, sgl.gpu.BUF_VERTEX | sgl.gpu.BUF_COPY_DST)
+            order: sgl.gpu.Driver.buffer(v.device, order.len() * 4, sgl.gpu.BUF_INDEX | sgl.gpu.BUF_COPY_DST)
+            count: order.len().to_u32(), size: points.len()
+        }
+        Wire.words(v.queue, v.meshes[slot].order, order)
+    }
+    Wire.floats(v.queue, v.meshes[slot].points, points)
+}
+
+pub fn View.release(move v: View) needs { sgl.gpu.Driver } {
+    let View { frame, pipes, thing, meshes, buffers, textures, views, samplers, groups, .. } = move v
+    frame.release()
+    for g in groups { sgl.gpu.Driver.release(sgl.gpu.GROUP, g) }
+    for w in views { sgl.gpu.Driver.release(sgl.gpu.VIEW, w) }
+    for t in textures { sgl.gpu.Driver.release(sgl.gpu.TEXTURE, t) }
+    for b in buffers { sgl.gpu.Driver.release(sgl.gpu.BUFFER, b) }
+    for s in samplers { sgl.gpu.Driver.release(sgl.gpu.SAMPLER, s) }
+    for m in meshes {
+        if m.points != 0 { sgl.gpu.Driver.release(sgl.gpu.BUFFER, m.points) }
+        if m.order != 0 { sgl.gpu.Driver.release(sgl.gpu.BUFFER, m.order) }
+    }
+    let every: [Pipe; 15] = [pipes.air, pipes.env, pipes.small, pipes.shade, pipes.mirror, pipes.solid, pipes.water, pipes.sky, pipes.trail,
+        pipes.spray, pipes.spark, pipes.bright, pipes.down, pipes.wider, pipes.show]
+    for p in every {
+        sgl.gpu.Driver.release(sgl.gpu.PIPELINE, p.handle)
+        sgl.gpu.Driver.release(sgl.gpu.LAYOUT, p.layout)
+    }
+    sgl.gpu.Driver.release(sgl.gpu.LAYOUT, thing)
+}

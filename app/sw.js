@@ -1,13 +1,14 @@
 // Keeps the whole game on the phone, so it opens and sails with no signal. Built by scripts/build-web.mjs.
-const VERSION = '__VERSION__', FILES = __FILES__, LIST = '/files.json', SHORES = 'shores'
+const VERSION = '__VERSION__', FILES = __FILES__, LATER = __LATER__, LIST = '/files.json', SHORES = 'shores'
+// LATER is only for the phones that use it, so it's kept once it has been asked for.
 const markOf = async (r) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await r.arrayBuffer()))].slice(0, 6).map((b) => b.toString(16).padStart(2, '0')).join('')
 self.addEventListener('install', (e) => {
   // An update takes what hasn't changed from the version already on the phone, and downloads only the rest. Right after a new version
   // went up, the server can still send an old file for a moment. So each one has to be the one this version was built with: it asks
   // again a few times, and otherwise the version you have stays, and the app tries again later.
   e.waitUntil((async () => {
-    const cache = await caches.open(VERSION), had = {}, now = {}
-    for (const k of await caches.keys()) if (k !== VERSION && k !== SHORES) { const c = await caches.open(k), list = await (await c.match(LIST))?.json().catch(() => ({})) ?? {}; for (const f in list) had[f + list[f]] = c }
+    const cache = await caches.open(VERSION), had = {}, now = {}, olds = []
+    for (const k of await caches.keys()) if (k !== VERSION && k !== SHORES) { const c = await caches.open(k); olds.push(c); const list = await (await c.match(LIST))?.json().catch(() => ({})) ?? {}; for (const f in list) had[f + list[f]] = c }
     await Promise.all(Object.entries(FILES).map(async ([f, mark]) => {
       const kept = await had[f + mark]?.match(f)
       if (kept) { now[f] = mark; return cache.put(f, kept) }
@@ -18,9 +19,20 @@ self.addEventListener('install', (e) => {
       }
       throw new Error('Not the right one yet: ' + f)
     }))
-    await cache.put(LIST, new Response(JSON.stringify(now)))
+    // What this phone took later on comes along too, or anew where it changed. If that fails now, it's fetched when it's needed.
+    await Promise.all(Object.entries(LATER).map(async ([f, mark]) => {
+      const kept = await had[f + mark]?.match(f)
+      if (kept) return cache.put(f, kept)
+      for (const c of olds) if (await c.match(f)) return later(cache, f).catch(() => {})
+    }))
+    await cache.put(LIST, new Response(JSON.stringify({ ...now, ...LATER })))
   })())
 })
+async function later(cache, f) {
+  const got = await fetch(new Request(f, { cache: 'reload' }))
+  if (got.ok && await markOf(got.clone()) === LATER[f]) await cache.put(f, got.clone())
+  return got
+}
 // A new version waits until no one is sailing, so an open game never gets files from two versions. port.js says when.
 self.addEventListener('message', (e) => { if (e.data === 'take over') self.skipWaiting() })
 self.addEventListener('activate', (e) => {
@@ -33,7 +45,7 @@ self.addEventListener('fetch', (e) => {
   e.respondWith((async () => {
     if (u.pathname.startsWith('/shore/')) return shore(u.pathname)
     const cache = await caches.open(VERSION), path = u.pathname === '/index.html' ? '/' : u.pathname
-    return await cache.match(path) ?? fetch(e.request)
+    return await cache.match(path) ?? (path in LATER ? later(cache, path) : fetch(e.request))
   })())
 })
 
