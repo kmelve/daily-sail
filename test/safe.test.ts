@@ -6,7 +6,7 @@ import { before, test } from "node:test";
 import vm from "node:vm";
 import { hashCode } from "../server/lib/config";
 import { forOther, newCode, newInvite, phoneCookie, phonePerson, readCode, renewed, useCode } from "../server/lib/crew";
-import { addMember, crewOf, isNew, MADE, makeCrew, mayMake, sweep, touch, UNUSED } from "../server/lib/crews";
+import { addMember, crewOf, isNew, MADE, makeCrew, mayMake, sweep, touch, UNUSED, type Me } from "../server/lib/crews";
 import { known } from "../server/lib/known";
 import { entries, since, write, type Entry } from "../server/lib/log";
 import { brief, stats } from "../server/lib/stats";
@@ -56,6 +56,12 @@ test("empty crews go after a week, and only those", async () => {
   await write(s, [E("lap", sailed.who, { ms: 9e4 })], sailed); await addMember(s, two.crew, "Ed", t0); await touch(s, opened.crew, t0 + 5 * DAY); assert.equal(UNUSED, 7);
   assert.equal(await sweep(s, t0 + 7 * DAY), 0, "seven days on, all are there"); assert.equal(await sweep(s, t0 + 8 * DAY), 1); assert.equal(await crewOf(s, empty.crew), null); for (const c of [sailed, two, opened]) assert.ok(await crewOf(s, c.crew)); assert.equal(await sweep(s, t0 + 200 * DAY), 1, "the opened one, much later"); for (const c of [sailed, two]) assert.ok(await crewOf(s, c.crew), "a log or a friend keeps it");
   assert.ok(MADE.day * (UNUSED + 2) < MADE.all, "all that a script can make in a week leaves room");
+});
+test("the weekly clean-up leaves a crew alone when anything about it isn't sure", async () => {
+  const s = fresh(), t0 = Date.UTC(2026, 11, 28, 12), late = t0 + 60 * DAY, make = async (name: string) => (await makeCrew(s, name, name, t0))!, index = (edit: (d: any) => void) => s.change("crews/index", { seen: {} } as any, edit), names = ["gone", "logged", "deleted", "goal", "unknown", "odd", "used", "nouse", "two"], all: Record<string, Me> = {}; for (const n of names) all[n] = await make("Ana").then((m) => m ?? make(n)).catch(() => make(n));
+  await write(s, [E("lap", all.logged.who, { ms: 9e4 })], all.logged); await write(s, [E("rope", all.deleted.who)], all.deleted); await write(s, [{ id: `${D}-rope-${all.deleted.who}`, entry: null }], all.deleted); await write(s, [E("goal", all.goal.who, { points: 15 })], all.goal); await addMember(s, all.two.crew, "Bo", t0);
+  await index((d) => { delete d.seen[all.unknown.crew]; d.seen[all.odd.crew] = ""; }); await s.change(`crews/${all.used.crew}/crew`, {} as any, (c) => { c.used = new Date(late - 2 * DAY).toISOString().slice(0, 10); }); await s.change(`crews/${all.nouse.crew}/crew`, {} as any, (c) => { delete c.used; });
+  assert.equal(await sweep(s, late), 1); for (const n of names) assert.equal(!!(await crewOf(s, all[n].crew)), n !== "gone", n); assert.equal((await entries(s, all.logged.crew)).length, 1);
 });
 test("one network can't take all the new crews of a day, and new crews can't take the room of older ones", async () => {
   const s = fresh(), t0 = Date.UTC(2026, 11, 28, 12); let n = 0; for (let i = 0; i < 40; i++) if (await makeCrew(s, "Ana", `2001:db8:1:${i.toString(16)}::`, t0)) n++; assert.equal(n, MADE.near); assert.equal(await mayMake(s, "2001:db8:1:ff::", t0), false); assert.ok(await makeCrew(s, "Bo", "2001:db8:2:1::", t0)); assert.ok(await makeCrew(s, "Bo", "203.0.113.4", t0));

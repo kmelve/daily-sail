@@ -101,13 +101,19 @@ async function erase(s: Store, id: string) {
  *  goes after a week: a single person who never logged a thing and never came back. So a script can't use up the room for new crews. Never the first crew. */
 export async function sweep(s: Store, now = Date.now()) {
   const day = dayOf(now); if ((await s.read(INDEX, index())).swept === day) return 0;
+  const old = (seen: unknown, n: number) => typeof seen === "string" && /^\d{4}-\d\d-\d\d$/.test(seen) && Number.isFinite(Date.parse(seen)) && later(seen, n) < day;
   const over = await s.change(INDEX, index(), (d) => {
     d.swept = day; if (d.made && d.made.day !== day) delete d.made;
-    for (const [id, seen] of Object.entries(d.seen)) if (later(seen, IDLE) < day) d.ending[id] ??= later(day, NOTICE);
-    return Object.keys(d.ending).filter((id) => d.ending[id] < day && later(d.seen[id] ?? "2000-01-01", IDLE) < day);
+    for (const [id, seen] of Object.entries(d.seen)) if (old(seen, IDLE)) d.ending[id] ??= later(day, NOTICE);
+    return Object.keys(d.ending).filter((id) => d.ending[id] < day && old(d.seen[id], IDLE));
   });
-  const quiet = Object.entries((await s.read(INDEX, index())).seen).filter(([, seen]) => later(seen, UNUSED) < day).map(([id]) => id);
-  for (const id of quiet) if (Object.keys((await s.read(crewFile(id), none())).members).length < 2 && !Object.values((await s.read(logFile(id), EMPTY)).rows).some((r) => r.entry)) over.push(id);
+  // This can't be undone, so all of it has to be so: one person, not a line in the log, not even a deleted one, and a week since the last opening
+  // in both places it's written down. A crew without such a day isn't old, it's unknown, and stays.
+  for (const [id, seen] of Object.entries((await s.read(INDEX, index())).seen)) {
+    if (id === FIRST || !old(seen, UNUSED)) continue;
+    const c = await s.read(crewFile(id), none()), n = Object.keys(c.members).length; if (n > 1 || Object.keys((await s.read(logFile(id), EMPTY)).rows).length) continue;
+    if (n === 1 ? old(c.used, UNUSED) : old(seen, 30)) over.push(id);   // with nobody in it, it was never finished
+  }
   for (const id of new Set(over)) await erase(s, id);
   return new Set(over).size;
 }
