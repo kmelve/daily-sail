@@ -13,7 +13,7 @@ export const GAMES = [
   { key: 'spot', name: 'Spot the knot', line: 'Which knot is it, and which one do you need?' },
   { key: 'rules', name: 'Who gives way?', line: 'Two boats, one patch of water. Make the call.' },
   { key: 'quiz', name: 'Quick quiz', line: 'Six questions from the whole course.' },
-  { key: 'radio', name: 'On the radio', line: 'Call a boat, answer a ship, and say mayday.' },
+  { key: 'radio', name: 'On the radio', line: 'When to call, what to say, and when to keep quiet.' },
 ]
 export const TIES = ['eight', 'bowline', 'cleat', 'round', 'clove', 'square']
 /** A question by the name the log knows it by, such as "quiz:1ab2c", or null when there's no such question any more. */
@@ -334,13 +334,13 @@ export function createGames(api) {
     keys.firstChild.classList.add('one')
   }
 
-  /* On the radio: four short lessons. The next one is on top, and the rest stand beside it. */
+  /* On the radio: four short lessons. When you use it at all comes first, and then the next one is on top, and the rest stand beside it. */
   const linked = (list) => list.flatMap(([text, href], i) => [i ? i === list.length - 1 ? ' and ' : ', ' : '', el('a', { href, target: '_blank', rel: 'noopener', textContent: text })])
   $('realRadioRules').append(...COUNTRIES.map(([name, what, href]) => el('section', {}, el('h3', { textContent: name }), el('p', {}, `${what} `, el('a', { href, target: '_blank', rel: 'noopener', textContent: `The rules in ${name === 'Norway' ? '' : 'the '}${name}` })))), el('p', { textContent: 'Anywhere else, ask before you go. In real danger, call for help with whatever you have.' }))
   $('realRadioFrom').append(el('h3', { textContent: 'Learn it for real' }), el('p', {}, 'A game is a start. ', ...linked(COURSES), ' have courses.'), el('h3', { textContent: 'Where this comes from' }), el('p', {}, 'The lessons follow ', ...linked(SOURCES), '. Checked on December 31, 2026.'))
   $('realRadioClose').onclick = () => $('realRadio').close()
   function tuneIn() {
-    const next = RADIO[(dayNumber(api.today()) + (round.radio ?? 0)) % RADIO.length], some = (l) => button(l === next ? 'Start' : l.title, () => open('radio', l.key), l === next ? 'main' : '')
+    const fresh = !Object.keys(skills()).some((k) => k.startsWith('radio:')), next = fresh ? RADIO[0] : RADIO[(dayNumber(api.today()) + (round.radio ?? 0)) % RADIO.length], some = (l) => button(l === next ? 'Start' : l.title, () => open('radio', l.key), l === next ? 'main' : '')
     count.textContent = ''; along(1, 1); ask.textContent = next.title
     art.append(el('div', { className: 'sum' }, el('p', { textContent: next.idea }), el('p', { className: 'small', textContent: 'This is practice. Nothing here is sent on a real radio.' })))
     keys.append(some(next), el('div', { className: 'pickgame pair' }, ...RADIO.filter((l) => l !== next).map(some), button('Using a real radio', () => $('realRadio').showModal())))

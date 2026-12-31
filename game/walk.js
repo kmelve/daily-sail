@@ -333,11 +333,11 @@ export async function walk({ only = '', n = Infinity } = {}) {
     // Everything at once: the instruments open, while something goes wrong or a boat calls.
     t.gauges(true)
     for (const say of t.mistakes()) { stage.dataset.view = 'chart'; say.go(); await at(`Instruments open, ${say.name}`, $('hud')) }
-    for (const view of ['chart', 'water']) for (const a of t.airs.filter((a) => ['ferry', 'cargo', 'sloop'].includes(a.kind))) { stage.dataset.view = view; t.air(a); if (view === 'water') t.see(); const where = `Instruments open and the radio, ${view}, ${a.kind}, ${a.who} ${a.answer}`; if (!visible($('air'))) bad.add(`${where}: nobody calls`); await at(where, $('hud')) }
+    for (const view of ['chart', 'water']) for (const a of t.airs) { stage.dataset.view = view; t.air(a); if (view === 'water') t.see(); const where = `Instruments open and the radio, ${view}, ${a.kind}, ${a.answer}`; if (!visible($('air'))) bad.add(`${where}: nobody calls`); await at(where, $('hud')) }
     for (const view of ['chart', 'water']) for (const line of t.boats(true).slice(0, 3)) { stage.dataset.view = view; if (view === 'water') t.see(); $('note').textContent = ''; $('coach').className = ''; $('coach').textContent = line; await at(`Instruments open, other boats, ${view}, ${line.slice(0, 60)}`, $('hud')) }
     t.gauges(false)
     for (const real of [false, true]) {
-      if (real) for (const view of ['chart', 'water']) for (const a of t.airs) { stage.dataset.view = view; t.air(a); const where = `The radio, ${view}, ${a.kind}, ${a.who} ${a.answer}`; if (!visible($('air'))) bad.add(`${where}: nobody calls`); await at(where, $('hud')) }
+      if (real) for (const view of ['chart', 'water']) for (const a of t.airs) { stage.dataset.view = view; t.air(a); const where = `The radio, ${view}, ${a.kind}, ${a.answer}`; if (!visible($('air'))) bad.add(`${where}: nobody calls`); await at(where, $('hud')) }
       for (const view of ['chart', 'water']) for (const line of t.boats(real)) { stage.dataset.view = view; if (view === 'water') t.see(); $('note').textContent = ''; $('coach').className = ''; $('coach').textContent = line; await at(`On the water, other boats, ${view}, ${line.slice(0, 60)}`, $('hud')) }
       t.state('paused'); await openAll(`Paused with ${real ? 'real' : 'made-up'} boats`, $('paused')); t.show('real'); await openAll(`Realistic with ${real ? 'real' : 'made-up'} boats`, $('menu'))
     }

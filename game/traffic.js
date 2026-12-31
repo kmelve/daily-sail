@@ -56,9 +56,10 @@ export function makeTraffic(course, date, real = []) {
     others.push({ kind, ...at, h: Math.atan2(to.x - at.x, to.z - at.z) / rad, v: 0, to, tack: roll() < 0.5 ? 1 : -1, held: 0, skill: pick(0.85, 1), seed: Math.floor(pick(0, 1e6)) })
   }
   // A big one far off, straight past the lap, where there's water for it. Another kind on another day, and the small ones come closer.
-  const big = ['ship', 'tanker', 'liner'][Math.floor(pick(0, 3))], small = ['ferry', 'fishing', 'tug'][Math.floor(pick(0, 3))]
+  // One day in three it comes right by the marks, as when you sail across a channel. Then you have to look out for it.
+  const big = ['ship', 'tanker', 'liner'][Math.floor(pick(0, 3))], small = ['ferry', 'fishing', 'tug'][Math.floor(pick(0, 3))], across = seeded(date + 'channel')() < 1 / 3
   if (!real.some((o) => o.v > 0.5)) for (let i = 0; i < 24; i++) {
-    const kind = i < 12 ? big : small, slow = FLEET[kind].pace < 8, h = pick(0, 360), off = (roll() < 0.5 ? -1 : 1) * (slow ? pick(230, 420) : pick(420, 800)), long = slow ? 420 : 800, s = Math.sin(h * rad), c = Math.cos(h * rad), at = (d) => [off * c + s * d, -off * s + c * d]
+    const kind = i < 12 ? big : small, slow = FLEET[kind].pace < 8, h = pick(0, 360), off = (roll() < 0.5 ? -1 : 1) * (across ? pick(60, 200) : slow ? pick(230, 420) : pick(420, 800)), long = slow ? 420 : 800, s = Math.sin(h * rad), c = Math.cos(h * rad), at = (d) => [off * c + s * d, -off * s + c * d]
     if (![-1, -0.6, -0.2, 0.2, 0.6, 1, 1.6, 2.2].every((k) => free(...at(k * long), isHuge(kind) ? 220 : 90))) continue
     const [x, z] = at(-long); others.push({ kind, x, z, h, v: FLEET[kind].pace, straight: true }); break
   }
@@ -155,7 +156,7 @@ function meetings(b, me, T) {
     T.tip = [worst.n.who === 'you' ? 'giveway' : 'standon', `${wordOf(worst.o)} ${where}. ${worst.n.why}`]
     T.near = worst.o
   }
-  onAir(b, me, T, worst)
+  onAir(b, me, T, (o) => passing(me, o))
 }
 /* Two hulls never lie in each other. The first touch decides who sails a circle for it: whoever had to keep clear. */
 const FRESH = 6   // seconds: whoever has just turned in front of somebody hasn't given them time to keep clear
@@ -195,4 +196,4 @@ export function kindsOf(list, most = 4) {
 }
 /** For the end of a sail. */
 const times = (n) => n === 1 ? 'once' : `${n} times`
-export const summary = (T) => !T ? '' : [T.asked ? `You gave way ${T.gave} of ${T.asked} ${T.asked === 1 ? 'time' : 'times'}.` : '', T.mine ? `You ran into another boat ${times(T.mine)}.` : '', T.theirs ? `Another boat ran into you ${times(T.theirs)}.` : '', T.answered ? `You gave the right answer on the radio ${T.replies} of ${T.answered} ${T.answered === 1 ? 'time' : 'times'}.` : ''].filter(Boolean).join(' ')
+export const summary = (T) => !T ? '' : [T.asked ? `You gave way ${T.gave} of ${T.asked} ${T.asked === 1 ? 'time' : 'times'}.` : '', T.mine ? `You ran into another boat ${times(T.mine)}.` : '', T.theirs ? `Another boat ran into you ${times(T.theirs)}.` : ''].filter(Boolean).join(' ')
