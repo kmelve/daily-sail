@@ -13,15 +13,17 @@
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test test/unit.test.ts test/store.test.ts test/offline.test.ts test/port.test.ts test/remind.test.ts test/limit.test.ts test/sailing.test.ts test/sound.test.ts test/drawn.test.ts test/arrows.test.ts test/parts.test.ts test/gaze.test.ts test/lines.test.ts test/gauges.test.ts test/screens.test.ts test/design.test.ts test/phone.test.ts test/keys.test.ts test/mistakes.test.ts test/night.test.ts test/past.test.ts test/places.test.ts test/ashore.test.ts test/points.test.ts test/again.test.ts test/ranks.test.ts test/pelican.test.ts test/ask.test.ts test/boats.test.ts test/fleet.test.ts test/radio.test.ts test/dock.test.ts test/harbor.test.ts test/harbor3d.test.ts test/routes.test.ts test/crews.test.ts test/people.test.ts test/qr.test.ts test/bring.test.ts test/race.test.ts test/seas.test.ts test/runs.test.ts test/turning.test.ts test/dare.test.ts test/contact.test.ts test/news.test.ts test/beat.test.ts test/lapcard.test.ts test/safe.test.ts test/days.test.ts test/gap.test.ts test/clear.test.ts",
-    "test:live": "node --import tsx --test test/live.test.ts test/outside.test.ts test/room.test.ts test/strangers.test.ts",
+    "test:live": "node --import tsx --test test/live.test.ts test/outside.test.ts test/room.test.ts test/strangers.test.ts test/events.test.ts",
     "walk": "node tools/walk.mjs",
     "local": "pnpm build && wrangler dev --port 3000 --var APP_ORIGIN:http://localhost:3000"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/server": "^2.6.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@types/node": "^24.0.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",

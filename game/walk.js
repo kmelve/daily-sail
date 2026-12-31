@@ -332,9 +332,10 @@ export async function walk({ only = '', n = Infinity } = {}) {
       const scan = '<svg class="scan" viewBox="0 0 45 45"><path d="M4 4h37v37h-37z"/></svg>'
       $('inviteNew').innerHTML = `<p>Next to each other? Let them scan this with their camera. Otherwise, send the link.</p>${scan}<button class="main">Copy the link</button><p>https://daily-sail.knutmelvaer.workers.dev/crew#join=ABCD-EFGH-JKLM</p><p>It lets one person in, once, within 3 days. The letters, if they need them:</p><strong class="code">ABCD-EFGH-JKLM</strong>`
       $('phoneNew').innerHTML = `${scan}<p>It works once, within 10 minutes, and signs in as ${long}. Keep it to yourself. Without a camera, open Daily sail there and type:</p><strong class="code">ABCD-EFGH</strong>`
-      $('claudeNew').innerHTML = '<p>In Claude’s settings, add a custom connector with this address: https://daily-sail.knutmelvaer.workers.dev/mcp</p><p>Then connect it, and enter this code. It works once, within 10 minutes.</p><strong class="code">ABCD-EFGH</strong>'
-      await show('In a crew', 'crewIs', { crewTitle: 'You and your crew', nameNew: 'A first name, up to 16 letters.', keySay: 'You have a passkey, so you can get back in on any phone of yours. Open Daily sail there and tap “Use my passkey”.', dataSay: 'That didn’t go through. Try again in a minute.', crewBack: 'Nobody had sailed with this crew for a year, so its log was going to be deleted on September 28, 2028. You’re back, so it stays.' }, ['crewBack', 'keyAdd', 'crewOther'])
-      $('crewData').open = false; for (const id of ['inviteNew', 'phoneNew', 'claudeNew', 'crewAll']) $(id).replaceChildren()
+      $('crewClaude').click(); $('claudeNew').querySelector('details').open = true; $('claudeCode').innerHTML = '<p>Type this on that page. It works once, within 10 minutes.</p><strong class="code">ABCD-EFGH</strong>'
+      $('appsAll').innerHTML = ['Claude', 'An assistant with quite a long name'].map((n) => `<li><span><b>${n}</b><small>This computer, since September 28, 2026</small></span><button>Disconnect</button></li>`).join('')
+      await show('In a crew', 'crewIs', { crewTitle: 'You and your crew', nameNew: 'A first name, up to 16 letters.', keySay: 'You have a passkey, so you can get back in on any phone of yours. Open Daily sail there and tap “Use my passkey”.', dataSay: 'That didn’t go through. Try again in a minute.', appsSay: 'We couldn’t check which apps are connected. Open this screen again in a moment.', crewBack: 'Nobody had sailed with this crew for a year, so its log was going to be deleted on September 28, 2028. You’re back, so it stays.' }, ['crewBack', 'keyAdd', 'crewOther'])
+      $('crewData').open = false; for (const id of ['inviteNew', 'phoneNew', 'claudeNew', 'appsAll', 'crewAll']) $(id).replaceChildren()
       for (const [e, hidden, words] of were) { e.hidden = hidden; if (words !== null) e.textContent = words }
       box.close()
     }
@@ -378,7 +379,8 @@ export async function walk({ only = '', n = Infinity } = {}) {
   if (wants('done')) {   // the same sheets and the water while the sea is blood, and with what runs shown over it
     $('opt-runs').click(); t.blood(true)
     for (const view of ['chart', 'water']) { t.sail('real'); stage.dataset.view = view; $('runs').hidden = false; $('runs').textContent = 'Chart. nalu on WebGL is ready\n60 pictures a second, 1290 × 2796\nNot Blood: this browser has WebGPU, but no graphics chip for it'; await at(`Blood, on the water, ${view}`, $('hud')) }
-    t.state('paused'); await at('Blood, paused', stage); t.done('day0', 0); await at('Blood, done', stage); await edge('Blood, done', $('done')); if (!visible($('omen'))) bad.add('Blood, done: the big time doesn’t show')
+    t.state('paused'); await at('Blood, paused', stage); t.done('day0', 0); await at('Blood, done', stage); await edge('Blood, done', $('done')); for (let i = 0; i < 20 && !visible($('omen')); i++) await rest(50)   // it fades in
+    if (!visible($('omen'))) bad.add('Blood, done: the big time doesn’t show')
     t.blood(false); $('opt-runs').click()
   }
   if (wants('done')) {   // a dare that came with a link: the start, the end, and one that can't be read

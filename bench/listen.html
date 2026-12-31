@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>An app that listens</title>
+<style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:20px;display:grid;gap:12px}h1,h2{line-height:1.2;margin:0}h1{font-size:26px}h2{font-size:18px}p{margin:0}button{font:inherit;min-height:44px;padding:0 14px}ol{margin:0;padding-inline-start:1.6em;overflow-wrap:anywhere}pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}.row{display:flex;flex-wrap:wrap;gap:8px}</style>
+<h1>An app that listens</h1>
+<p>This page plays the part of Claude Code: it connects to this preview with the official MCP client, and hears what happens. Everything here is made up. Only previews have it.</p>
+<div class="row"><button id="connect">Connect</button><button id="forget">Forget the connection</button></div>
+<p id="is" role="status">Not connected.</p>
+<div class="row"><button id="bo">Sail a lap as Bo</button><button id="ada">Sail a lap as Ada</button><button id="tool">Read the stats</button><button id="end">Disconnect, as the app does</button></div>
+<p>A lap signs this browser in as whoever sails it. In the app, <a href="/" target="_blank">under your crew</a>, the button for this is beside the app’s name. It works for whoever connected.</p>
+<h2>What it heard</h2><ol id="heard" reversed></ol><h2>What it was told when it asked</h2><pre id="told"></pre>
+<script type="module" src="listen.js"></script></html>

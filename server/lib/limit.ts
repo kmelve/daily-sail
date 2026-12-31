@@ -10,6 +10,7 @@ export const LIMITS = {
   crew: 6,        // making a crew: three a day get through (crews.ts)
   claude: 60,     // Claude signing in: its page, its registration and its tokens
   mcp: 300,       // Claude reading: it calls from a few addresses that many people share
+  hook: 8, hookHost: 60,   // asking an address whether it wants our webhooks: for one person, and for one address
   save: 240, read: 400, remind: 60, wind: 60, look: 200, place: 60,
   race: 240,      // a new line to the race room, after each loss of signal, and asking how it went without one
 } as const;

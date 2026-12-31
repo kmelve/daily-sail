@@ -3,6 +3,7 @@
 // Never change an id: a phone remembers the last one it has seen.
 export const NEWS = [
   { id: 'each-day', on: '2027-01-04', what: 'A daily course that changes', say: 'The wind now runs from light air to fresh, and most days have a twist: puffs, a current, shifts or a longer lap. Everybody gets the same one.' },
+  { id: 'apps', on: '2026-12-31', what: 'Let an assistant follow your crew', say: 'Connect one with the sign-in you have. It can read your crew’s log, and some can tell you when somebody finishes a sail. You find it under your crew, and you can end it there.' },
   { id: 'clear-start', on: '2026-12-31', what: 'A clear start', say: 'On Thursdays the last buoy stood right under the bow as you started. Now there’s open water around you.' },
   { id: 'more-sea', on: '2026-12-31', what: 'More sea on a computer', say: 'The controls now stand in the two lower corners, so the boat has nearly the whole height. A tablet on its side gets the same.' },
   { id: 'unstuck', on: '2026-12-31', what: 'Getting going again in lesson 1', say: 'Point straight at the wind and you stop. Now the crew helps push the bow round, so you’re soon sailing again.' },
