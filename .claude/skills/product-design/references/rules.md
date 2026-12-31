@@ -23,7 +23,7 @@ These hold for every screen. Each one comes from something Knut said about this 
 ## R3. What there is to do stands in the open
 
 - **Applies to:** the first screen above all, and any choice.
-- **Said:** “i think we took the progressive disclosure a bit too far - the first screen needs to be clear and easy for a newcomer to orient, but we don’t literally need to hide everything” (Dec 30, 2026). The other end of it: “It's a bit crowded now.” (Dec 28, 2026)
+- **Said:** “i think we took the progressive disclosure a bit too far - the first screen needs to be clear and easy for a newcomer to orient, but we don’t literally need to hide everything” (Dec 30, 2026). The other end of it: “It's a bit crowded now.” (Dec 28, 2026) and “Looks a bit crammed?” (Dec 31, 2026)
 - **Why:** a newcomer has to find their way.
 - **Good:** fold away only what is long and seldom needed: the full list of ideas, the explanations, the tide by the hour. One clear place to start comes from one main button and a line that says so.
 - **Bad:** “Show me everything”. It hid the rest, and left people wondering what the app holds.
@@ -145,6 +145,15 @@ These hold for every screen. Each one comes from something Knut said about this 
 - **Good:** the next lesson is offered, and the whole list is one tap away.
 - **Bad:** a lock, or “finish this first”.
 - **Caught by:** `test/design.test.ts`: every lesson in the list can be pressed.
+
+## R17. The 3D view shows, always
+
+- **Applies to:** the first screen, every way to sail, and every sail.
+- **Said:** “I always want the 3d view to show since it’s more appealing” and “Let the 3d fill the whole screen and then you can choose “start sailing” that take you down to the 4 modes and “start / join crew”” (Dec 31, 2026)
+- **Why:** the sea is what makes somebody want to sail.
+- **Good:** 3D opens by itself every time the app opens. While it loads, a still picture of it stands in (`game/still`). The chart is for whoever presses “Chart”, and only until the app is opened again. A phone that can't draw 3D keeps the still picture ashore, and a line there says that you sail on the chart.
+- **Bad:** a phone that shows the chart for good after three short visits, and never says why.
+- **Caught by:** `game/walk.js` (“The opening”).
 
 ## Said once
 

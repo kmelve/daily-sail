@@ -72,11 +72,14 @@ Every panel uses the one glass style: `--glass`, a 1 px `--edge` line and the sa
 
 ## The start screen
 
-- One picture on top, one headline, one main button, and Start stays in reach. Beside it stand the other ways in, and below it what else there is to do.
-- The very first time, a line says what this is and where to start, and the four ways to sail say in a few words what they are. The page below shows as it does for everybody. Points come after the first sail. Hiding the rest behind “Show me everything” was tried, and it left people wondering what the app holds.
-- Realistic: a north-up map with one bold arrow for the wind and small ones for the current, and three big numbers. The tide through the day is under “Tide, current and another hour”. You pick the hour on the curve, with a finger, the arrow keys or VoiceOver. `game/start.js` draws both in the screen's own points.
-- Lessons and Daily course: the 3D picture shows the whole boat from the side, from the top of the mast to the wake, in whatever room the panel leaves. `fromShore` in `game/deck.js` works out the view from that room.
+- It opens on the sea: the 3D view fills the window, under the browser's bars too, with the name, one line on what this is, and two buttons, “Start sailing” and “Start or join a crew” (“Your crew” once you're in one). The words stand at the foot, in white on a shade that is only at the foot. Never a fade at the top.
+- “Start sailing” leads down to the ways to sail. On an upright phone the sheet slides up over the sea, by the button or by hand, and a strip of sea with the whole boat stays on top (`--pic`). On a wide screen, or sideways, the card takes the place of the words. `rise()` and `toSheet()` in `game/app.js` do both.
+- The opening comes once, when the app opens. Back from a sail, after picking a lesson, a place or a day, or with a dare in the link, you're at the sheet. Someone at the start of a live race shows on the opening too.
+- On the sheet: the four ways to sail, two by two on a phone, one headline, and one main button that stays in reach. “All lessons” stands beside the lesson's number. Below the sheet is what else there is to do.
+- The very first time, the ways to sail say in a few words what they are, and a line says to start with lesson 1. The page below shows as it does for everybody. Points come after the first sail. Hiding the rest behind “Show me everything” was tried, and it left people wondering what the app holds.
+- The water is the 3D view for every way to sail, Realistic too. The boat shows whole, from the top of the mast to the wake, in whatever room the words and the sheet leave: `measure()` in `game/app.js` and `fromShore` in `game/deck.js`.
+- Realistic says wind, gusts and waves in three big numbers. Its map, north up, with one bold arrow for the wind and small ones for the current, is under “Map, tide and another hour”, with the tide through the day. You pick the hour on the curve, with a finger, the arrow keys or VoiceOver. `game/start.js` draws both.
 - Realistic is one way in: “Where to?” is a short, medium or long way round, or a harbor. Whatever you pick, the button says “Cast off”.
-- The question “Would you go out in this?” comes right before the button. The sentences and the buttons for the wind are under “Tide, current and another hour”, unless the wind is a guess.
+- The question “Would you go out in this?” comes right before the button. The sentences and the buttons for the wind are under “Map, tide and another hour”, unless the wind is a guess.
 - “Not for navigation” and where the wind comes from are always in sight.
 - Signing in has a screen of its own.

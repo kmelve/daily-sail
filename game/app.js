@@ -647,7 +647,7 @@ const isNew = () => newHere === 'test' || newHere && who === 'me' && !entries().
 $('more').addEventListener('toggle', () => { if ($('more').open && modeNow() === 'real') { renderReal(); renderScene() } })   // the curve and the map need their width
 function renderMenu() {
   if (state !== 'menu') return
-  const fresh = isNew(); $('hello').hidden = !fresh || !!dared(); if (fresh) document.body.dataset.new = ''; else delete document.body.dataset.new
+  const fresh = isNew(); $('hello').hidden = !fresh || modeNow() !== 'learn'; if (fresh) document.body.dataset.new = ''; else delete document.body.dataset.new
   $('ready').hidden = false
   const what = modeNow(), done = doneLessons()
   $('toRace').hidden = !canRace(); $('mode-' + what).checked = true; if (!casting) $('start').disabled = false

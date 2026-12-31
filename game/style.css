@@ -234,7 +234,7 @@ grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini gauges dial sh
 #stage[data-state=done] :is(canvas#chart,canvas#sea){height:calc(var(--pic) + 22px)}
 #stage:is([data-state=menu],[data-state=done]) .sheet{position:relative;align-content:start;margin-top:var(--pic);max-height:none;overflow:visible;border-radius:20px 20px 0 0;min-height:calc(100svh - var(--pic))}
 /* The opening is a window full of sea. It stays where it is while the sheet slides up over it, until --pic of it is left. */
-#stage[data-state=menu]{--pic:calc(clamp(132px,100svh - 500px,30svh) + var(--st))}
+#stage[data-state=menu]{--pic:calc(clamp(108px,100svh - 540px,30svh) + var(--st))}
 #stage[data-state=menu] :is(#still,canvas#sea,canvas#chart){position:sticky;top:0;bottom:auto;height:100vh;height:100lvh;margin-bottom:-100vh;margin-bottom:-100lvh}
 #stage[data-state=menu]:not([data-opening]) #still{height:calc(var(--pic) + 22px);margin-bottom:calc(-22px - var(--pic))}
 #stage[data-state=menu] #hail{inset:0 0 auto;height:100vh;height:100svh}#stage[data-state=menu] #hail::before{bottom:calc(100svh - 100lvh)}
@@ -255,7 +255,7 @@ grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini gauges dial sh
 #hand{display:flex;gap:10px;align-items:center;flex-wrap:wrap}#hand:not([hidden]){margin-top:10px}#hand label{font-weight:600}#askWind:not(:has(>:not([hidden]))){display:none}
 /* THE START SCREEN. A picture on top, one headline, one main button. The rest is under a tap. */
 .unseen{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-#drill{display:grid;gap:4px}#kicker{font-size:15px;color:var(--soft);font-weight:600}#idea:empty{display:none}#idea{margin-top:4px}
+#drill{display:grid;gap:4px;align-content:start}#kicker{font-size:15px;color:var(--soft);font-weight:600}#idea:empty{display:none}#idea{margin-top:4px}
 /* The opening. White words on the water, and the shade behind them is at the foot only: never a fade at the top. */
 #still{display:none}#stage[data-state=menu] #still{display:block;position:absolute;inset:0;width:100%;background:var(--water) center/cover;background-image:var(--still)}
 #stage[data-sky=day]{--still:url(still/wide-day.webp)}#stage[data-sky=dusk]{--still:url(still/wide-dusk.webp)}#stage[data-sky=night]{--still:url(still/wide-night.webp)}
@@ -437,7 +437,7 @@ dialog[data-frame]{--gap:20px}dialog[data-frame][open]{padding-bottom:max(10px,v
 .desk{display:none!important}@media(hover:hover) and (pointer:fine){.desk{display:flex!important}}#allKeys{justify-self:start;align-items:center}
 /* A row of choices has no room for a key beside the word, so it sits on the corner. */
 /* Somewhere else than Richmond. */
-#drill{grid-template-columns:minmax(0,1fr) auto;align-items:baseline;column-gap:12px}#drill>:not(#title,#whereGo,#kicker,#openBook){grid-column:1/-1}:is(#title,#kicker):has(+[hidden]){grid-column:1/-1}#openBook{font-size:15px;margin:-10px 0;padding-inline:0}#whereGo{font-size:15px;margin:0;padding-inline:0}
+#drill{grid-template-columns:minmax(0,1fr) auto;align-items:baseline;column-gap:12px}#drill>:not(#title,#whereGo,#kicker,#openBook){grid-column:1/-1}:is(#title,#kicker):has(+[hidden]){grid-column:1/-1}#openBook{font-size:15px;margin:-10px 0;padding-inline:0}#drill>#whereGo{margin-block:-10px}#whereGo{font-size:15px;margin:0;padding-inline:0}
 #whereForm{display:grid;gap:6px}#whereForm label{font-weight:600}#whereForm .row{flex-wrap:nowrap}#whereName{flex:1;min-width:0;font:500 17px/1 Barlow,Arial,sans-serif;padding:12px;border-radius:8px;border:1.5px solid var(--landsoft);background:var(--panel);color:var(--ink)}
 #whereList,#havenList,#sailList{display:grid}:is(#whereList,#havenList,#sailList) button{border:0;border-top:1px solid color-mix(in srgb,var(--soft) 40%,transparent);border-radius:0;width:100%;text-align:start;display:flex;align-items:baseline;gap:8px;padding:12px 0;font-weight:600}:is(#whereList,#havenList,#sailList) small{font-weight:400;font-size:15px;color:var(--soft);flex:1 1 auto}#whereSay:empty{display:none}#whereSay{font-weight:600}
 #title{min-width:0;overflow-wrap:anywhere}:is(#whereList,#havenList,#sailList) button{flex-wrap:wrap}:is(#whereList,#havenList,#sailList) strong,:is(#whereList,#havenList,#sailList) small{min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
