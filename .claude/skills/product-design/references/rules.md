@@ -45,6 +45,7 @@ These hold for every screen. Each one comes from something Knut said about this 
 - **Why:** a key for everything is overdone.
 - **Good:** keys for sailing: steer, trim the main, trim the jib, both sheets with Shift, “Ready about?”, reef, look to the side, pause and the view. Besides those there's Enter for the main button, Esc for the way back, digits for the answers in a quiz, and `?` for the list. `game/keys.js` has all of them.
 - **Bad:** a letter for a button you'd never press while you sail. Tab and Enter reach it.
+- **Shown:** on a computer each key stands beside its control: A and D at the ends of the tiller's arc, Q and E at the edges of the 3D water. Never on a phone, and gone once you've used it in four sails. A key does its job before anything is counted, and no field or screen left behind may take it.
 - **Caught by:** `test/keys.test.ts`, and the Keys part of `game/walk.js`.
 
 ## R6. Written for anyone

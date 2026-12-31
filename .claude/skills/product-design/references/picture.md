@@ -10,7 +10,9 @@
 - A lesson never runs on an empty view. `deck.blank()` looks at what was really drawn, and the game goes to the chart and says why.
 - Look at a before and an after at a phone's real size (`tools/3d-picture.mjs`) before a 3D change goes out.
 - **3D in harbors.** Before a change to the land, the docks, the boat or the camera is merged, look at the three real harbors in `test/harbors` with `tools/harbors.mjs`: chase and cockpit, sailing in, beside a breakwater and tied up. `test/harbor3d.test.ts` checks what a machine can: land lies on land and stays low by the water, and a docked boat stands upright with her sails down.
-- Land abroad comes from the shore line alone (`game/nalu/ground.js`): how high it stands depends on how far it is from the water, and a bank is never deeper than half the land behind it. Never draw a shore as a strip of a fixed depth: in a narrow marina it reaches over the water on the other side.
+- Land, Richmond's too, comes from the shore line alone (`game/nalu/ground.js`): how high it stands depends on how far it is from the water, and a bank is never deeper than half the land behind it. Never draw a shore as a strip of a fixed depth: in a narrow marina it reaches over the water on the other side.
+- Richmond has four hills on top (`HILLS` in `geo.js`), and they stay inside the shore. `test/boats.test.ts` looks for land over the water.
+- A real ship is put where it floats (`afloat` in `traffic.js`), and it has a tag only while you can see it over the land.
 - A moving mesh keeps the same number of points whatever the sails do. Hide a part by folding it up, not by leaving it out, or the picture stands still without a word.
 
 ## Two views, one sail
