@@ -16,6 +16,7 @@
 - The solid needle, A, is the wind you feel on board. The hollow one, T, is the true wind. Both point to where the wind comes from, with the bow up. Red and green mark close-hauled on port and starboard.
 - Everything comes from the boat in `sim.js`, through `readings` in `gauges.js`. What the game doesn't know isn't shown and isn't guessed, so there is no depth.
 - Headings and bearings are true. Where the water moves, the speed shows through the water and over the ground.
+- At each mark the clock gives its place to the gap to the time to beat for three seconds: “4 s ahead”, “12 s behind” or “Even” (`game/gap.js`). It's one number, it takes no new room, and it never stands there while you sail between marks. The time to beat is the steady helmsman's, or your friend's in a dare. It's never somebody in your crew. Lessons, harbors and a live race have none.
 - The speed takes its own taps, so only the clock and the leg count towards blood mode. A tap that slips onto the speed in the middle of quick ones on the clock does nothing.
 
 ## Two sheets

@@ -120,7 +120,7 @@ export function layoutCheck() {
     for (const s of list) {
       Object.assign(stage.dataset, { state: 'race', view: s.view, shows: s.shows })
       if (s.first) stage.dataset.first = ''; else delete stage.dataset.first
-      const say = { leg: s.task ? 'Step 4 of 4' : 'Mark 3 of 3', clock: '12:08', speed: '10.1 kn', how2: 'close-hauled', view: '3D view', flash: 'New record', taskText: LONG.task,
+      const say = { leg: s.task ? 'Step 4 of 4' : 'Mark 3 of 3', clock: '12:40 behind', speed: '10.1 kn', how2: 'close-hauled', view: '3D view', flash: 'New record', taskText: LONG.task,
         coach: s.words === 'coach' || s.words === 'both' ? LONG.coach : '', note: s.words === 'note' || s.words === 'both' ? LONG.note : s.words === 'error' ? LONG.error : '',
         ...(s.act ? { actWord: s.act[0], actWhy: s.act[1] } : {}) }
       for (const [id, text] of Object.entries(say)) $(id).textContent = text

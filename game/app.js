@@ -38,6 +38,7 @@ import { QUIZ } from './quiz.js'
 import * as Ask from './ask.js'
 import { createGaze } from './gaze.js'
 import { createGauges } from './gauges.js'
+import { gapWord, lapSplits, parSplits, SHOWN } from './gap.js'
 import { createLines } from './lines.js'
 import * as Past from './past.js'
 import * as L from './live.js'
@@ -1044,9 +1045,13 @@ function start() {
   window.getSelection?.()?.removeAllRanges(); fingers.clear(); held = false; steerTo = 0
   if (!course.steps && (live ? live.risk : options.risk !== false)) boat.risk = S.risks(course.date ?? today)
   putBoats(); if (live) putLive()
+  splits = live ? [] : dared() ? lapSplits(course, dare.track, dare.step) : parSplits(course, par); gapSaid = ''; gapTill = 0
   showGauges(); setState('race')
   if (!live) flash(course.start.stopped ? 'In irons' : course.lesson ? course.title : 'Cast off')
 }
+// The gap to the time to beat: at each mark it takes the clock's place for a moment.
+let splits = [], gapSaid = '', gapTill = 0
+function sayGap() { const at = splits[boat.next - 1]; if (at == null) return; gapSaid = gapWord(boat.t, at); gapTill = boat.t + SHOWN }
 function refreshDay(date) { today = date; setCourse(); renderLog(); renderPicks() }
 
 // Touch the page only when the words change. Rewriting them 60 times a second costs battery.
@@ -1098,7 +1103,8 @@ const answerAir = (i) => { const said = reply(boat, i); if (said) { look(); hud(
 function hud() {
   put('leg', boat.risk?.rescue ? 'Overboard' : boat.owes ? 'One circle' : course.steps ? `Step ${Math.min(boat.stage + 1, course.steps.length)} of ${course.steps.length}` : course.berth && boat.next === course.marks.length - 1 ? berthLeft() : markLeft())
   renderTask()
-  put('clock', live && live.t < 0 ? `−0:${pad(Math.ceil(-live.t))}` : clockText(boat.t))
+  put('clock', live && live.t < 0 ? `−0:${pad(Math.ceil(-live.t))}` : gapSaid && boat.t < gapTill ? gapSaid : clockText(boat.t))
+  $('clock').toggleAttribute('data-gap', !!gapSaid && boat.t < gapTill)
   put('speed', `${Math.max(0, boat.v).toFixed(1)} kn`)
   put('how2', course.strong ? `heel ${Math.round(Math.abs(boat.heel))}°` : S.pointOfSail(boat.a).toLowerCase())
   let [key, line] = S.coach(boat, course)
@@ -1878,7 +1884,7 @@ function advance(dt) {
   if (trail.length > 260) trail.shift()
   if (!helm && boat.events.some((e) => e === 'hail' || e === 'told')) { sound.play('radio'); buzz(18) }
   for (const e of boat.events.splice(0)) if (!helm && (EVENTS[e] || e === 'finish')) {
-    if (live && (e === 'mark' || e === 'finish')) atLiveMark(e === 'finish')
+    if (live && (e === 'mark' || e === 'finish')) atLiveMark(e === 'finish'); else if (e === 'mark') sayGap()
     if (!EVENTS[e]) continue
     flash(EVENTS[e]); if (HEARD[e]) sound.play(HEARD[e]); buzz(['aground', 'crash-jibe', 'overboard', 'round-up', 'knockdown', 'bump', 'knock'].includes(e) ? [40, 60, 40] : 18); if (!['mark', 'step', 'rail'].includes(e)) resetCall()
     if (NOTED.includes(e) || (e === 'knock' && course.berth)) { scold = boat.t + 6; coached = '' }
@@ -2174,6 +2180,7 @@ if (walks) {
     havens(list, say) { if (!$('havens').open) $('havens').showModal(); $('havenSay').textContent = say ?? ''; $('havenList').replaceChildren(...list.map(havenRow)) },
     been(list = ['Llanfairpwllgwyngyll', 'Oslo', 'Bilbao', 'Sydney'].map((name) => ({ name, where: 'Somewhere by the sea', country: 'NO', lat: 0, lon: 0 }))) { been4 = list },
     where(list) { openWhere(); if (list) $('whereList').replaceChildren(...list.map(placeRow)) }, home() { goHome(); set('real') },
+    gap(t = 12.4, at = 0) { splits = [boat.t - +t, 0, 0]; boat.next = 1; sayGap(); gapTill = Infinity; hud() },
     done(key, n) { go(key); setCourse(); stageCourse = course; place0(); boat.t = 252; boat.tacks = 3; record = Array.from({ length: 1515 }, (_, i) => i % 360); asked = n; finish() },
     /** Somebody's dare, as the link brings it: with the longest name, or without one, and one that came apart on the way. */
     dare(name = 'Maximiliane Ros', days = 0) { setState('menu'); dare = name === null ? null : { date: shift(today, -days), ms: 252000, name, two: false, step: 2, track: Array.from({ length: 381 }, (_, i) => i % 360) }; dareNote = dare ? '' : 'That dare couldn’t be read. Part of the link may be missing, so ask for it again.'; set('daily') }, noDare() { dare = null; dareNote = '' },
