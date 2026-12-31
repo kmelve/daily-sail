@@ -32,6 +32,8 @@ Two people in one crew sail today's course at the same moment, each on their own
 - After Daily course, “Dare a friend” sends a link with your lap in it (`game/dare.js`). Whoever opens it sails the same course, that day's or an older one, with your boat beside them in blue. No account, no name asked, and nothing on a server: the lap stands after the # in the address.
 - It carries the first name you gave the game, if you gave one, and nothing else about you. What comes out of a link is checked before it's shown: a name is letters only, and a lap that came apart says so.
 - A dare is always in daylight, whenever it's opened, because it's the first many see of the game. A lap on another day's course counts for the dare and not for today's log.
+- What a message shows with a link is made in `scripts/build-web.mjs`, one card for each kind: the game at `/`, a dare at `/race`, an invite at `/crew`. “the default OG image is about “joining the race” or something, that’s only relevant when it’s a crew code?” (Dec 31, 2026). The path is all a chat app sees. The lap or the invite stays after the #, so a card never says whose it is.
+- The video on it is six silent seconds that come round without a seam, drawn by the game: `MOVIE=6` with `tools/blood-picture.mjs`. Its first picture is the card's picture. No words in either, because they're shown at any size.
 - The message is theirs to send. The game only opens the phone's own share sheet, or copies the link.
 
 ## Points

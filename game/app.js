@@ -633,7 +633,7 @@ const dared = () => dare && !live && (who ? modeNow() : 'daily') === 'daily' ? d
 const dayWord = (date) => new Date(date + 'T12:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' })
 function takeDare() {
   const text = /^#dare=([\w-]+)$/.exec(location.hash)?.[1]; if (!text) return false
-  history.replaceState(null, '', location.pathname + location.search)
+  history.replaceState(null, '', location.pathname.replace(/^\/race$/, '/') + location.search)
   dare = Dare.unpack(text, today); mode = 'daily'
   dareNote = dare ? '' : 'That dare couldn’t be read. Part of the link may be missing, so ask for it again.'
   return true
@@ -1283,7 +1283,7 @@ function ask() {
 // Your lap goes into the link itself, so the friend who opens it needs no account and no server knows about it.
 function showDare(other, gap, ms) {
   const link = live || !app ? null : Dare.pack({ date: course.date, ms, track: record, name: calledMe() ?? '', two: allTwo })
-  dareLink = link ? `${location.origin}/#dare=${link}` : ''; dareTime = clockText(boat.t)
+  dareLink = link ? `${location.origin}/race#dare=${link}` : ''; dareTime = clockText(boat.t)
   $('dare').hidden = !link; $('dare').textContent = !other ? 'Dare a friend' : gap < 0 ? 'Dare them back' : 'Dare someone else'
 }
 $('dare').onclick = () => {
