@@ -1,0 +1,77 @@
+// What every screen says when a service is slow, fails, has nothing to give or gave its answer hours ago.
+// Opened with /bench?states=1 on a preview, and by GitHub on every pull request (tools/walk.mjs). The app runs in a frame, and
+// its server is played by the answers here. The rule and the known gaps: .claude/skills/product-design/references/states.md.
+const wait = (ms) => new Promise((r) => setTimeout(r, ms)), HOUR = 36e5, NEVER = () => new Promise(() => {}), FAILS = () => { throw 0 }
+const windOf = (hoursOld = 0, source = 'NWS') => ({ source, at: Date.now() - hoursOld * HOUR, alerts: [], hours: Array.from({ length: 12 }, (_, i) => ({ t: (Math.floor(Date.now() / HOUR) + i) * HOUR, kn: 11, gust: 15, from: 290, miles: 9, rain: 0, words: '', dark: false })) })
+const KIEL = { name: 'Kiel', where: 'Germany', country: 'DE', lat: 54.42, lon: 10.2 }, crew = { crew: 's1234567', names: { s1234567: 'Ada', s2345678: 'Bo' } }
+
+// A phone in a frame: what it remembers, what its server says, and whether it has a signal.
+async function phone({ kept = {}, answers = {}, offline = false }) {
+  localStorage.clear(); for (const [k, v] of Object.entries(kept)) localStorage.setItem('daily-sail-' + k, JSON.stringify(v))
+  const f = document.createElement('iframe'); f.inert = true; f.style.cssText = 'width:402px;height:874px'; f.src = '/'
+  const box = document.createElement('div'); box.attachShadow({ mode: 'closed' }).append(f); document.getElementById('w').replaceChildren(box); await new Promise((r) => { f.onload = r })
+  const W = f.contentWindow, D = f.contentDocument, real = W.fetch.bind(W)
+  if (offline) Object.defineProperty(W.navigator, 'onLine', { get: () => false })
+  W.WebSocket = class { constructor() { if (!answers.race) setTimeout(() => this.onclose?.({ code: 1006 })) } send() {} close() {} }
+  W.fetch = async (url, o) => {
+    const path = new URL(url, W.location.href).pathname, key = path.startsWith('/api/') ? path.slice(5) : path.startsWith('/shore/') ? 'shore' : null, body = o?.body ? JSON.parse(o.body) : {}
+    if (!key || (key === 'shore' && !answers.shore)) return real(url, o)
+    if (offline) throw new TypeError('no signal')
+    let is; try { is = await (answers[key] ?? FAILS)(body) } catch (e) { return new W.Response(JSON.stringify({ error: e || 'unavailable' }), { status: 503 }) }
+    return new W.Response(JSON.stringify(is), { status: 200 })
+  }
+  const $ = (s) => D.querySelector(s), read = (s) => ($(s)?.textContent ?? '').replace(/\s+/g, ' ').trim()
+  const p = { $, read, tap: (s) => $(s).click(), type: (s, v) => { $(s).value = v },
+    async says(s, words, ms = 5000) { for (const end = Date.now() + ms; Date.now() < end; await wait(60)) if (words.test(read(s))) return true; return false } }
+  for (let i = 0; i < 100 && !$('#mode-real'); i++) await wait(50)
+  await wait(300); return p
+}
+const real = (p) => p.tap('#mode-real'), where = async (p) => { real(p); p.tap('#whereGo'); p.type('#whereName', 'Kiel'); p.$('#whereForm').requestSubmit() }, harbor = async (p) => { real(p); await wait(200); p.tap('#toHarbor input') }
+const wind = { wind: () => windOf() }, boats = { ...wind, boats: () => ({ boats: [], from: [] }) }
+
+// [what it is, the phone, what a person does, where the words stand, what they have to say, and for a known gap its name in states.md]
+const STATES = [
+  ['wind, loading', { answers: { wind: NEVER } }, real, '#source', /^Getting today’s wind/],
+  ['wind, loading: the numbers look like a guess', { answers: { wind: NEVER } }, real, '#water', /A guess:/],
+  ['wind, failed', {}, real, '#source', /didn’t answer\. These numbers are a guess/],
+  ['wind, failed: a way to try again', {}, real, '#askWind', /Try again.*Enter the wind yourself/],
+  ['wind, no signal', { offline: true }, real, '#source', /^No signal right now.*a guess/],
+  ['wind, answered', { answers: wind }, real, '#source', /^National Weather Service, \d/],
+  ['wind, too old to use', { kept: { forecast: windOf(9) } }, real, '#source', /a guess/],
+  ['wind, hours old and a newer one failed', { kept: { forecast: windOf(5) } }, async (p) => { real(p); await wait(1200) }, '#source', /didn’t answer|couldn’t|hours old|hours ago/, 'old-wind'],
+  ['wind, hours old and no signal', { kept: { forecast: windOf(5) }, offline: true }, async (p) => { real(p); await wait(1200) }, '#source', /signal|couldn’t|hours old|hours ago/, 'old-wind'],
+  ['search, loading', { answers: { find: NEVER } }, where, '#whereSay', /^Searching/],
+  ['search, failed', {}, where, '#whereSay', /didn’t answer\. Try again/],
+  ['search, no signal', { offline: true }, where, '#whereSay', /^You need a signal to search/],
+  ['search, nothing found', { answers: { find: () => ({ places: [] }) } }, where, '#whereSay', /^Nothing found for “Kiel”/],
+  ['search, too many', { answers: { find: () => { throw 'slow_down' } } }, where, '#whereSay', /a lot of searches/],
+  ['shore, failed', { answers: { find: () => ({ places: [KIEL] }), shore: FAILS } }, async (p) => { await where(p); for (let i = 0; i < 60 && !/Kiel/.test(p.read('#whereList button')); i++) await wait(50); p.tap('#whereList button') }, '#source', /shore couldn’t load/],
+  ['harbors, loading', { answers: { ...wind, harbors: NEVER } }, harbor, '#havenSay', /^Looking for harbors/],
+  ['harbors, failed', { answers: wind }, harbor, '#havenSay', /map didn’t answer/],
+  ['harbors, no signal', { offline: true }, harbor, '#havenSay', /^You need a signal the first time/],
+  ['harbors, none here', { answers: { ...wind, harbors: () => ({ harbors: [] }) } }, harbor, '#havenSay', /no harbor with a name near here/],
+  ['real boats, loading', { answers: { ...wind, boats: NEVER } }, real, '#water', /Looking for real ones/],
+  ['real boats, failed', { answers: wind }, real, '#water', /can’t be reached right now/],
+  ['real boats, none near', { answers: boats }, real, '#water', /No boat near you sends a signal/],
+  ['real boats, no signal', { offline: true }, async (p) => { real(p); await wait(800) }, '#water', /can’t be reached right now|need a signal/, 'boats-offline'],
+  ['log, loading', { kept: crew, answers: { log: NEVER } }, () => {}, '#saving', /^Connecting to your shared log/],
+  ['log, failed', { kept: crew }, () => {}, '#saving', /^No connection right now.*wait on this device/],
+  ['log, nothing in it yet', {}, () => {}, '#streak', /^Day one is waiting/],
+  ['invite, loading', { answers: { join: NEVER } }, (p) => { p.tap('#crewOpen'); p.type('#crewCode', 'ABCD-EFGH-JKLM'); p.$('#crew').requestSubmit() }, '#askWhy', /^Looking at your invite/],
+  ['invite, failed', {}, (p) => { p.tap('#crewOpen'); p.type('#crewCode', 'ABCD-EFGH-JKLM'); p.$('#crew').requestSubmit() }, '#askWhy', /didn’t go through\. Try again/],
+  ['passkey, failed: we don’t know if there is one', { kept: crew }, async (p) => { p.tap('#crewOpen'); await wait(600) }, '#keySay', /couldn’t|can’t|connection/, 'passkey-unknown'],
+  ['live race, no signal', { kept: crew, offline: true }, (p) => p.tap('#mode-race'), '#liveSay', /^You need a signal/],
+  ['live race, loading', { kept: crew, answers: { race: NEVER } }, (p) => p.tap('#mode-race'), '#liveSay', /^Looking who’s here/],
+]
+export async function states(say) {
+  const bad = [], gaps = new Set()
+  for (const [name, set, run, at, words, gap] of STATES) {
+    let ok = false, said = ''
+    try { const p = await phone(set); await run(p); ok = await p.says(at, words, gap ? 1500 : 6000); said = p.read(at).slice(0, 160) } catch (e) { said = String(e?.message ?? e) }
+    if (gap && ok) bad.push(`${name}: this gap is closed. Take “${gap}” off the list in states.md, and its name here`)
+    else if (gap) { gaps.add(gap); say(`   known gap (${gap}): ${name}: “${said}”`) }
+    else if (!ok) bad.push(`${name}: ${at} says “${said}”`)
+  }
+  localStorage.clear(); document.getElementById('w').replaceChildren()
+  say(`${STATES.length} states looked at, ${gaps.size} known gaps, ${bad.length} failures`); for (const b of bad) say('   ' + b)
+}
