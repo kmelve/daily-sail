@@ -12,6 +12,7 @@
 - On an iPhone in Safari, the Home Screen comes first and the invite goes along (`app/manifest.mjs`). The letters are shown too, in case it doesn’t.
 - An app that connects opens a page of ours (`server/lib/oauth.ts`). It says which app asks, what it can read and that it can’t change anything, and takes the sign-in you have: one tap where you’re signed in, else your passkey, and a code as the last way. Each connection stands in the crew screen, with the way to end it beside it.
 - One job, one button: invite someone, add a phone of yours, connect an app. A code for one is never explained as a code for another.
+- A lost phone is signed out from another one, and every connected app with it, on a screen of its own that says first what will happen. It takes a passkey: that keeps out whoever found the phone, and nobody can shut themselves out. The phone it's done on stays in. Laps that wait on a phone that was signed out aren't lost, and the first screen there says how many wait.
 - The square is made on the phone (`app/qr.js`), dark on white, also at night.
 
 ## The live race

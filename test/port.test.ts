@@ -5,13 +5,13 @@ import { join } from "node:path";
 import { test } from "node:test";
 import vm from "node:vm";
 
-function phone(kept: Record<string, unknown> = {}, hash = "", nav: Record<string, unknown> = {}, answer = (path: string, body: any): any => ({ rev: 1, changes: [], refused: [] })) {
+function phone(kept: Record<string, unknown> = {}, hash = "", nav: Record<string, unknown> = {}, answer = (path: string, body: any): any => ({ rev: 1, changes: [], refused: [] }), has: Record<string, unknown> = {}) {
   let address = ""; const shown: number[] = [];
   const ls = new Map(Object.entries(kept).map(([k, v]) => ["daily-sail-" + k, JSON.stringify(v)])), sent: any[][] = [], server = { answer, signals: [] as unknown[] };
   const part = (): any => new Proxy(Object.assign(function () {}, { replaceChildren() {}, showModal() { shown.push(1); }, close() {}, focus() {} }) as any, { get: (t, k) => (k in t ? t[k] : k === "dataset" ? { state: "menu" } : ""), set: (t, k, v) => ((t[k] = v), true) }), parts = new Map<string, any>();
-  const window: any = {}, on: Record<string, (() => void)[]> = {};
+  const window: any = { ...has }, on: Record<string, (() => void)[]> = {};
   vm.runInNewContext(readFileSync(join(import.meta.dirname, "../app/port.js"), "utf8"), {
-    window, navigator: { onLine: true, ...nav }, location: { reload() {}, hash, pathname: "/", search: "", origin: "https://sail.test", hostname: "sail.test" }, history: { replaceState: (_: any, __: string, u: string) => void (address = u) }, Event, dispatchEvent: (ev: Event) => void (on[ev.type] ?? []).forEach((f) => f()), console, TextEncoder, setInterval() {}, AbortSignal, addEventListener: (k: string, f: () => void) => (on[k] ??= []).push(f),
+    window, navigator: { onLine: true, ...nav }, location: { reload() {}, hash, pathname: "/", search: "", origin: "https://sail.test", hostname: "sail.test" }, history: { replaceState: (_: any, __: string, u: string) => void (address = u) }, Event, dispatchEvent: (ev: Event) => void (on[ev.type] ?? []).forEach((f) => f()), console, TextEncoder, atob, btoa, PublicKeyCredential: has.PublicKeyCredential, setInterval() {}, AbortSignal, addEventListener: (k: string, f: () => void) => (on[k] ??= []).push(f),
     localStorage: { getItem: (k: string) => ls.get(k) ?? null, setItem: (k: string, v: string) => void ls.set(k, v) },
     document: { hidden: false, addEventListener() {}, createElement: part, getElementById: (id: string) => parts.get(id) ?? parts.set(id, part()).get(id) },
     fetch: async (path: string, o: any = {}) => { const body = o.body && JSON.parse(o.body); if (body?.changes) sent.push(body.changes); server.signals.push([path, !!o.signal]); const r = server.answer(path, body); return { ok: !r.error, status: r.status ?? (r.error ? 400 : 200), json: async () => r }; },
@@ -79,6 +79,26 @@ test("new names and new people reach the game, and a phone from before keeps wor
 
 test("a phone that lost its storage but not its sign-in finds itself again", async () => {
   const p = phone(); p.server.answer = (path) => path === "/api/me" ? { who: "knut", names: { knut: "Knut" }, open: false } : {}; p.el("crewOpen").onclick(); await new Promise((r) => setTimeout(r, 5)); assert.equal(p.sail.me, "knut");
+});
+
+test("a phone that was signed out from another one keeps what it hadn't sent, says so, and sends it when you're back", async () => {
+  const day = "2026-12-20", waits = [[day + "-lap-ana", { date: day, who: "ana", kind: "lap", ms: 91_000 }], [day + "-rope-ana", { date: day, who: "ana", kind: "rope", idea: "bowline" }]], sent = [["2026-12-19-lap-ana", { date: "2026-12-19", who: "ana", kind: "lap", ms: 95_000 }]];
+  const p = phone({ crew: "ana", rev: 7, queue: waits, log: [...sent, ...waits], remind: { hour: 18, at: 5e12 } }); p.server.answer = () => ({ error: "join", status: 401 }); await assert.rejects((await p.sail.use("db")).doc("log/x").set({}), { code: "join" }); assert.equal(p.sail.me, null);
+  assert.match(p.sail.saving.device, /^This phone was signed out\. 2 things you logged aren’t in your log yet, and wait here\./); assert.equal(p.ls("queue").length, 2);
+  p.server.answer = (_, b) => b.look ? { is: "code", name: "Ana" } : { who: "ana", names: { ana: "Ana" } }; p.el("crewCode").value = "ABCD-EFGH"; await p.el("crew").onsubmit({ preventDefault() {} }); await p.el("crewAsk").onsubmit({ preventDefault() {} });
+  assert.deepEqual(p.ls("queue").map(([id]: string[]) => id).sort(), waits.map(([id]) => id).sort(), "also a lap whose track is gone, and not the one that was saved before"); assert.equal(p.ls("remind").at, 0, "and the reminder signs up again");
+});
+
+test("while this phone gets its new sign-in, a no to the old one doesn't sign it out", async () => {
+  const creds = { create() {}, get: async () => ({ rawId: new Uint8Array([1]), response: { authenticatorData: new Uint8Array([1]), clientDataJSON: new Uint8Array([1]), signature: new Uint8Array([1]) } }) }; let have: string[] = ["AQ"], during: any = null;
+  const answer = (path: string, b: any): any => path === "/api/passkey" ? b.do !== "out" ? { challenge: "q" } : b.id ? (during = p.sail.wind().catch((e: any) => e.code), { who: "ana", names: { ana: "Ana", bo: "Bo" }, passkeys: 1 }) : { challenge: "q", have } : path === "/api/wind" ? { error: "join", status: 401 } : { rev: 1, changes: [], refused: [], who: "ana", names: { ana: "Ana", bo: "Bo" }, passkeys: 1 };
+  const p = phone({ crew: "ana", names: { ana: "Ana", bo: "Bo" } }, "", { credentials: creds }, answer, { PublicKeyCredential: {} }), rest = () => new Promise((r) => setTimeout(r, 5)); await rest();
+  p.el("crewOutAll").onclick(); assert.equal(p.el("crewLost").hidden, false); assert.equal(p.el("crewIs").hidden, true); assert.match(p.el("lostSay").textContent, /^Checking/); assert.equal(p.el("lostGo").disabled, true); await rest(); assert.equal(p.el("lostGo").textContent, "Sign out my other phones");
+  await p.el("lostGo").onclick(); assert.equal(await during, "unavailable"); assert.equal(p.sail.me, "ana"); assert.equal(p.el("lostDone").hidden, false); assert.equal(p.el("lostRow").hidden, true); p.el("lostOk").onclick(); assert.equal(p.el("crewIs").hidden, false);
+  // No to the phone's question changes nothing, and without a passkey it asks for one first.
+  creds.get = async () => { throw Object.assign(new Error(), { name: "NotAllowedError" }); }; p.el("crewOutAll").onclick(); await rest(); await p.el("lostGo").onclick(); assert.match(p.el("lostSay").textContent, /nothing changed/); assert.notEqual(p.el("lostDone").hidden, false);
+  have = []; p.el("crewOutAll").onclick(); await rest(); assert.match(p.el("lostKey").textContent, /^Save a passkey first/); assert.equal(p.el("lostGo").textContent, "Save a passkey");
+  const none = phone({ crew: "ana", names: { ana: "Ana" } }); none.el("crewOutAll").onclick(); assert.equal(none.el("lostGo").hidden, true); assert.match(none.el("lostKey").textContent, /this browser can’t keep one/);
 });
 
 test("no two things on the page share a name", () => {

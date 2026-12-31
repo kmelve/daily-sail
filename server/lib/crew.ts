@@ -26,10 +26,11 @@ export function open(kind: Kind, token: unknown, now = Date.now()): Claims | nul
     return c.kind === kind && typeof c.exp === "number" && c.exp > now / 1000 ? c : null;
   } catch { return null; }
 }
-/** What a person's sign-ins carry. For somebody from the settings it changes with their first code, so a new first code signs out every phone made with the old one. */
+/** What a person's sign-ins carry. For somebody from the settings it changes with their first code, so a new first code signs out every phone made with the old one, also after they signed out everywhere themselves. */
 export async function mark(s: Store, me: Me): Promise<string | null> {
   const m = (await crewOf(s, me.crew))?.members[me.who]; if (!m) return null;
-  return m.ep ?? (me.crew === FIRST ? firsts().find((f) => f.id === me.who)?.hash.slice(0, 12) : null) ?? null;
+  const first = me.crew === FIRST ? firsts().find((f) => f.id === me.who)?.hash.slice(0, 12) : null;
+  return m.ep && first ? `${m.ep}.${first}` : m.ep ?? first ?? null;
 }
 /** What goes into a token for this person. */
 export const claimsFor = async (s: Store, me: Me) => { const m = await mark(s, me); if (!m) throw new Error("Nobody by that name."); return { crew: me.crew, sub: me.who, mark: m }; };

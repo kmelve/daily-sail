@@ -36,7 +36,7 @@ A new address or service gets a row here and its states in `bench/states.js`, in
 | `/race#dare=` in the address | a friend's lap | `#rival`, also when the link came apart |
 | `/api/log` | the shared log | `#saving` |
 | `/api/race` | the live race | `#liveSay` at the start, one line on the water |
-| `/api/me`, `/api/passkey` | who you are, a way back in, and which apps are connected | `#keySay`, `#keyNo`, `#appsSay` |
+| `/api/me`, `/api/passkey` | who you are, a way back in, which apps are connected, and signing out everywhere else | `#keySay`, `#keyNo`, `#appsSay`, `#lostSay` |
 | `/api/unlink` | ending a connection | `#appsSay` |
 | `/api/me`, `/api/passkey` on the page an app opens | who says yes | `#look`, `#why`, `#keyNo` in `server/lib/oauth.ts` |
 | `/api/join`, `/api/crew` | getting into a crew | `#askWhy`, `#askSay`, `#crewSay`, `#startSay` (also when too many were started today) |

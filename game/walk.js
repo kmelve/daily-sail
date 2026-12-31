@@ -313,7 +313,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     const box = $('crewBox')
     if (box) {
       const all = [...box.querySelectorAll('[id]')], were = all.map((e) => [e, e.hidden, e.firstElementChild || e.matches('input') ? null : e.textContent]), long = t.names[2]
-      const show = async (where, panel, set, open = []) => { for (const b of ['install', 'crewOut', 'crewMake', 'crewAsk', 'crewIn', 'crewIs']) $(b).hidden = b !== panel; for (const id of open) $(id).hidden = false; for (const [id, words] of Object.entries(set)) $(id).textContent = words; saw.panels++; await at(where, box); await edge(where, box) }
+      const show = async (where, panel, set, open = []) => { for (const b of ['install', 'crewOut', 'crewMake', 'crewAsk', 'crewIn', 'crewIs', 'crewLost']) $(b).hidden = b !== panel; for (const id of open) $(id).hidden = false; for (const [id, words] of Object.entries(set)) $(id).textContent = words; saw.panels++; await at(where, box); await edge(where, box) }
       const tag = $('crewOpen').lastElementChild, said = tag.textContent; for (const words of ['Start or join a crew', 'You’re invited', long]) { tag.textContent = words; await at('The first screen, with the crew button') } tag.textContent = said
       $('crewOpen').click(); await at('You and your crew', box)
       await show('Put it on the Home Screen, with an invite', 'install', { crewTitle: 'Your invite goes in the app', installWhy: 'Put Daily sail on your Home Screen and open it there. Your invite comes along.', installCode: 'If the app asks for your invite, it’s ABCD-EFGH-JKLM' }, ['installCode'])
@@ -336,6 +336,9 @@ export async function walk({ only = '', n = Infinity } = {}) {
       $('appsAll').innerHTML = ['Claude', 'An assistant with quite a long name'].map((n) => `<li><span><b>${n}</b><small>This computer, since September 28, 2026</small></span><button>Disconnect</button></li>`).join('')
       await show('In a crew', 'crewIs', { crewTitle: 'You and your crew', nameNew: 'A first name, up to 16 letters.', keySay: 'You have a passkey, so you can get back in on any phone of yours. Open Daily sail there and tap “Use my passkey”.', dataSay: 'That didn’t go through. Try again in a minute.', appsSay: 'We couldn’t check which apps are connected. Open this screen again in a moment.', crewBack: 'Nobody had sailed with this crew for a year, so its log was going to be deleted on September 28, 2028. You’re back, so it stays.' }, ['crewBack', 'keyAdd', 'crewOther'])
       $('crewData').open = false; for (const id of ['inviteNew', 'phoneNew', 'claudeNew', 'appsAll', 'crewAll']) $(id).replaceChildren()
+      const lost = 'This takes a passkey, and this browser can’t keep one. Open Daily sail in another browser or on another phone of yours, and do it there.'
+      await show('Sign out everywhere else', 'crewLost', { crewTitle: 'Sign out everywhere else', lostKey: lost, lostSay: 'No passkey was used, so nothing changed. If yours isn’t on this phone, save another one first, on the screen before this.' }, ['lostWhat', 'lostRow']); $('lostWhat').hidden = $('lostRow').hidden = true
+      await show('Signed out everywhere else', 'crewLost', { crewTitle: 'Signed out everywhere else', lostSay: '' }, ['lostDone'])
       for (const [e, hidden, words] of were) { e.hidden = hidden; if (words !== null) e.textContent = words }
       box.close()
     }

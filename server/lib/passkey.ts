@@ -8,7 +8,7 @@ import { spendOnce, type Store } from "./store";
 const KEYS = 6, bytes = (v: unknown, most: number) => { if (typeof v !== "string" || v.length > most * 1.4 || !/^[\w-]+$/.test(v)) return null; return Buffer.from(v, "base64url"); };
 const sha = (v: Buffer | string) => createHash("sha256").update(v).digest(), rp = (origin: string) => new URL(origin).hostname;
 /** What the phone has to sign. It's a token of ours, good for five minutes and once. */
-export const ask = (origin: string, me: Me | null) => sign("pass", { for: me ? "add" : "use", at: origin, ...(me ? { crew: me.crew, sub: me.who } : {}) }, 300);
+export const ask = (origin: string, me: Me | null, what = me ? "add" : "use") => sign("pass", { for: what, at: origin, ...(me ? { crew: me.crew, sub: me.who } : {}) }, 300);
 /** The question for somebody who starts a crew. The crew and the person get their ids here, so the passkey is made before anything else is. */
 export function askStart(origin: string) { const me = newIds(); return { challenge: sign("pass", { for: "start", at: origin, crew: me.crew, sub: me.who }, 300), user: `${me.crew}.${me.who}` }; }
 /** Reads what the browser says it signed, and checks that it was our question, on our page. */
@@ -35,7 +35,8 @@ export async function addKey(s: Store, me: Me, b: any, origin: string, now = Dat
   const key = keyOf(b, origin, now); if (!key || !(await answered(s, bytes(b.client, 3000), "webauthn.create", origin, me))) return false;
   return s.change(crewFile(me.crew), { made: "", used: "", members: {} } as Crew, (c) => {
     const m = c.members[me.who]; if (!m) return false;
-    m.keys = [...(m.keys ?? []).filter((k) => k.id !== b.id), key].slice(-KEYS); return true;
+    // The first one always stays, so nobody can push somebody's own way in out of the list by saving more.
+    const had = (m.keys ?? []).filter((k) => k.id !== b.id); m.keys = had.length < KEYS ? [...had, key] : [had[0], ...had.slice(2 - KEYS), key]; return true;
   });
 }
 /** The passkey of somebody who starts a crew, and the ids it was made for. Null when it isn't an answer to our own question. */
@@ -43,14 +44,14 @@ export async function startKey(s: Store, b: any, origin: string, now = Date.now(
   const key = keyOf(b, origin, now), me = key && (await answered(s, bytes(b.client, 3000), "webauthn.create", origin, null, "start"));
   return me ? { me, key } : null;
 }
-/** Who this passkey belongs to, or null. */
-export async function useKey(s: Store, b: any, origin: string): Promise<Me | null> {
-  const auth = bytes(b?.auth, 3000), client = bytes(b?.client, 3000), sig = bytes(b?.sig, 1200), h = head(auth, origin), [crew, who] = (bytes(b?.user, 64)?.toString() ?? "").split(".");
+/** Who this passkey belongs to, or null. With `me` it has to be theirs, and an answer to the question for signing out everywhere else. */
+export async function useKey(s: Store, b: any, origin: string, me: Me | null = null): Promise<Me | null> {
+  const auth = bytes(b?.auth, 3000), client = bytes(b?.client, 3000), sig = bytes(b?.sig, 1200), h = head(auth, origin), [crew, who] = me ? [me.crew, me.who] : (bytes(b?.user, 64)?.toString() ?? "").split(".");
   if (!h || !client || !sig || !isCrew(crew) || !isWho(who) || typeof b.id !== "string") return null;
   const k = (await crewOf(s, crew))?.members[who]?.keys?.find((x) => x.id === b.id); if (!k) return null;
   try { if (!verify("sha256", Buffer.concat([auth!, sha(client)]), createPublicKey({ key: Buffer.from(k.key, "base64url"), format: "der", type: "spki" }), sig)) return null; } catch { return null; }
   if (h.n && h.n <= k.n) return null;                          // a copy of a key that counts
-  if (!(await answered(s, client, "webauthn.get", origin, null))) return null;
+  if (!(await answered(s, client, "webauthn.get", origin, me, me ? "out" : "use"))) return null;
   if (h.n) await s.change(crewFile(crew), { made: "", used: "", members: {} } as Crew, (c) => { const x = c.members[who]?.keys?.find((y) => y.id === b.id); if (x) x.n = Math.max(x.n, h.n); });
   return { crew, who };
 }

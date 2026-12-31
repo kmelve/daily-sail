@@ -5,7 +5,7 @@ import { firsts, settings } from "./config";
 import type { Store } from "./store";
 
 export interface Passkey { id: string; key: string; alg: number; n: number; day: string }
-/** `ep` changes when a person's sign-ins should stop working. Someone from the settings has none, because their first code does that. */
+/** `ep` changes when a person's sign-ins should stop working. Someone from the settings starts without one, because their first code does that too. */
 export interface Member { name: string; since: string; ep?: string; keys?: Passkey[] }
 export interface Crew { made: string; used: string; members: Record<string, Member>; back?: string }
 /** Somebody in a crew. */
@@ -125,6 +125,9 @@ export async function leaveForGood(s: Store, me: Me) {
   if (left || me.crew === FIRST) await s.change(logFile(me.crew), EMPTY, clear); else await erase(s, me.crew);
   return left;
 }
+/** Ends every sign-in of one person at once: phones, codes for the next phone and connected apps all carry the old mark (`mark` in crew.ts). `key` is the passkey
+ *  they just used. Ones saved after it go too: whoever found the phone may have saved their own, and theirs can't put out one that was there first. */
+export const newMark = (s: Store, me: Me, key: string) => { const ep = random(12); return change(s, me.crew, (c) => { const m = c.members[me.who]; if (!m) return false; m.ep = ep; const n = m.keys?.findIndex((k) => k.id === key) ?? -1; if (n >= 0) m.keys = m.keys!.slice(0, n + 1); return true; }); };
 export const rename = (s: Store, me: Me, name: string) => change(s, me.crew, (c) => { const m = c.members[me.who]; if (m) m.name = name; return !!m; });
 
 /** Somebody who's alone in a crew, and could go to another one without leaving anybody. Never in the first crew. */
