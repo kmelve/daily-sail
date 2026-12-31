@@ -33,6 +33,7 @@ export async function phone({ kept = {}, answers = {}, offline = false, mute = f
 }
 const real = (p) => p.tap('#mode-real'), where = async (p) => { real(p); p.tap('#whereGo'); p.type('#whereName', 'Kiel'); p.$('#whereForm').requestSubmit() }, harbor = async (p) => { real(p); await wait(200); p.tap('#toHarbor input') }
 const wind = { wind: () => windOf() }, boats = { ...wind, boats: () => ({ boats: [], from: [] }) }
+const old = async (p) => { real(p); await wait(100); p.tap('#whenGo'); p.type('#dayIs', '1953-01-31'); p.$('#dayForm').requestSubmit() }, thatDay = () => ({ ...windOf(), source: 'Open-Meteo', zone: 'Europe/Berlin', alerts: null, level: null, current: null, hours: Array.from({ length: 24 }, (_, i) => ({ ...windOf().hours[0], t: Date.UTC(1953, 0, 31, i) })) })
 
 // [what it is, the phone, what a person does, where the words stand, what they have to say, and for a known gap its name in gaps.md]
 const STATES = [
@@ -54,6 +55,14 @@ const STATES = [
   ['warnings, failed', { answers: { wind: () => ({ ...windOf(), alerts: null }) } }, real, '#source', /Weather warnings couldn’t be loaded/],
   ['warnings, failed: before you go', { answers: { wind: () => ({ ...windOf(), alerts: null, hours: windOf().hours.map((h) => ({ ...h, kn: 9, gust: 11 })) }) } }, async (p) => { real(p); await p.says('#source', /couldn’t be loaded/); p.tap('#wouldGo') }, '#verdict', /Look for weather warnings first|stay in/i],
   ['warnings, elsewhere', { kept: { there: { ...KIEL, zone: 'Europe/Berlin', f: null } }, answers: { place: () => ({ ...windOf(), source: 'Open-Meteo', zone: 'Europe/Berlin', level: null, current: null }) } }, real, '#source', /^Open-Meteo.*Weather warnings only cover Richmond/],
+  ['another day, loading', { answers: { ...wind, day: NEVER } }, old, '#daySay', /^Getting that day’s wind…/],
+  ['another day, failed', { answers: wind }, old, '#daySay', /archive didn’t answer\. Try again/],
+  ['another day, no signal', { offline: true }, old, '#daySay', /^You need a signal for another day\. Your own sails below/],
+  ['another day, too many', { answers: { ...wind, day: () => { throw 'slow_down' } } }, old, '#daySay', /Try again in a while/],
+  ['another day, here', { answers: { ...wind, day: thatDay } }, old, '#source', /^Open-Meteo’s wind for that day.*worked out for that hour/],
+  ['another day, elsewhere and before the tide data', { kept: { there: { ...KIEL, zone: 'Europe/Berlin', f: null } }, answers: { day: thatDay, place: () => windOf() } }, old, '#source', /There’s no tide or current for this day.*January 2022/],
+  ['another day, isn’t “right now”', { answers: { ...wind, day: thatDay } }, async (p) => { await old(p); await p.says('#source', /^Open-Meteo/) }, '#title', /^Richmond, Jan 3[01], 1953,/],
+  ['your sails, none yet', { answers: wind }, async (p) => { real(p); await wait(100); p.tap('#whenGo') }, '#sailsNone', /^Finish a Realistic sail/],
   ['search, loading', { answers: { find: NEVER } }, where, '#whereSay', /^Searching/],
   ['search, failed', {}, where, '#whereSay', /didn’t answer\. Try again/],
   ['search, no signal', { offline: true }, where, '#whereSay', /^You need a signal to search/],
