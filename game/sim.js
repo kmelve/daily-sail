@@ -509,8 +509,8 @@ export function stars(b, par) {
 /** What the reef line says: whether it's the time for it, and what comes first. now is one of later, sheet, go, in, out and undo. */
 export function reefWord(b) {
   const empty = !(b.drive > EMPTY)
-  if (b.reef) return b.fresh ? { now: 'in', word: 'Reefed', why: 'Right for this wind' } : empty ? { now: 'out', word: 'Reefed', why: 'Tap for full sail' } : { now: 'undo', word: 'Reefed', why: 'Ease the sheet to undo' }
-  return !b.fresh ? { now: 'later', word: 'Reef', why: 'No need yet' } : empty ? { now: 'go', word: 'Reef now', why: 'Haul it down' } : { now: 'sheet', word: 'Reef', why: 'Ease the sheet first' }
+  if (b.reef) return b.fresh ? { now: 'in', word: 'Reefed', why: 'Suits the wind' } : empty ? { now: 'out', word: 'Reefed', why: 'Tap for full sail' } : { now: 'undo', word: 'Reefed', why: 'Let out to undo' }
+  return !b.fresh ? { now: 'later', word: 'Reef', why: 'No need yet' } : empty ? { now: 'go', word: 'Reef now', why: 'Haul it down' } : { now: 'sheet', word: 'Reef', why: 'Let out first' }
 }
 export function coach(b, course) {
   if (b.risk?.rescue) return rescueTip(b)

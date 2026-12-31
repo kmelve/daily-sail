@@ -287,7 +287,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
       t.noRace(); t.call(['bo']); await at('Someone is at the start', stage); await edge('Someone is at the start', $('menu')); if (!visible($('calling'))) bad.add('Someone is at the start: nothing says so'); t.call(); t.crew({})
     }
     // Another boat close beside you on the chart: nothing the picture does then may push the words about.
-    for (const now of t.reefs) { t.reefing(now); await rest(60); if ($('act').dataset.on !== now) bad.add(`The reef line says ${$('act').dataset.on} instead of ${now}`); await at(`The reef line, ${now}`, $('hud')) }
+    for (const now of t.reefs) { t.reefing(now); if ($('act').dataset.on !== now) bad.add(`The reef line says ${$('act').dataset.on} instead of ${now}`); await at(`The reef line, ${now}`, $('hud')) }
     for (const kind of [...t.kinds, ...(window.dailySail?.race ? ['live'] : [])]) for (const cm of [400, 0]) { t.beside(kind, cm); await rest(60); await at(`Beside another boat, ${kind}, ${cm ? 'close' : 'touching'}`, $('hud')) }
     t.state('menu'); if (window.dailySail?.race) t.noRace()
     // Alone, two and a full crew, with the longest names there can be.
