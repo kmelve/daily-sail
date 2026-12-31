@@ -39,12 +39,4 @@ A new address or service gets a row here and its states in `bench/states.js`, in
 | `/api/name`, `/api/export`, `/api/leave`, `/api/forget` | your own data | `#nameNew`, `#dataSay` |
 | `/api/remind` | the daily reminder | `#remindSay` |
 
-## Not there yet
-
-Found by going through every screen on December 30, 2026. A visitor would notice the fix, so each one waits for Knut. Take it off here, and in `bench/states.js` where it has a name, once it's fixed.
-
-- **`old-wind`**: a forecast stays in use for up to 8 hours. While a newer one loads, fails or has no signal, the screen says “right now” and only a small clock time tells its age.
-- **`boats-offline`**: with no signal the page says “No boat near you sends a signal right now”. We didn't look.
-- **`passkey-unknown`**: until the server has answered, “You and your crew” offers to save a passkey, also to someone who has one.
-- **Weather warnings**: when the warnings for Richmond can't be fetched, the forecast comes without them and nothing says so (`askNws` in `server/lib/wind.ts`). Elsewhere we have no warnings at all, and “You could go” doesn't mention it.
-- **“Ask them to come”**: where the browser can't copy, the button does nothing (`game/app.js`, `liveToo`).
+What isn't right yet is in `gaps.md`.
