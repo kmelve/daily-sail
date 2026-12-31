@@ -27,6 +27,8 @@
 
 - Only in Realistic. A lesson shows only the boats it is about, so its course is never `real`. Made-up boats (`traffic.js`) are always there, also offline. They keep the rules of the road, stay off land and look out for each other, and the same day gives everyone the same ones.
 - What you hear is the rule and what to do about it, for the boat that matters most. Everyone has to avoid a collision, also the one with right of way.
+- Two hulls never lie in each other (`contact.js`). Touching one takes most of your speed, and whoever had to keep clear sails a full circle: one tack and one jibe, the same way round. Until it's done no mark counts. Made-up boats do it too when it was their job. Racers turn twice ([rule 44](https://www.ussailing.org/wp-content/uploads/2024/12/44.1.pdf)), and the end of a sail says so.
+- Turning right in front of somebody makes it yours, whatever the rule was before. With “Mistakes have consequences” off a touch only costs speed. A ship doesn't move for you, and a real boat never does anything here.
 - Real boats show for right now only. The phone asks our own server, for a place rounded like the weather. The server asks Open Waters at most once in two minutes for one area, keeps the answer in memory and writes nothing down.
 - A real boat is a kind, a place to the nearest 50 meters, a way and a speed. Never a name, a number, a time or a track. Navy, police, rescue and boats that say nothing about themselves stay out.
 - Only sources whose terms let an app show their boats are used (`sourceOf` in `server/lib/boats.ts`), each with its credit under Pause and on the water. A new source stays out until somebody has read its terms.

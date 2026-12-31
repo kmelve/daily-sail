@@ -23,7 +23,7 @@ test("made-up boats stay off land and out of each other's way, for thirty laps",
       T.think(b, c, 1 / 30); S.step(b, c, helm(b, c, 1 / 30), 1 / 30); b.events.length = 0; if (i % 10) continue;
       b.others.forEach((o: any, p: number) => { if (blocked(c.spot, o.x, o.z)) land++; b.others.forEach((q: any, r: number) => { if (r > p && Math.hypot(o.x - q.x, o.z - q.z) < 9) hit.add(`${p}-${r}`); }); });
     }
-    close += hit.size; bumps += b.traffic.close; done += +b.done;
+    close += hit.size; bumps += b.traffic.mine + b.traffic.theirs; done += +b.done;
   }
   assert.equal(done, 30); assert.equal(land, 0); assert.ok(close <= 1, `${close} times two of them came within a boat's length`);
   assert.ok(bumps <= 6, `our own helmsman, who never looks, touched ${bumps}`);

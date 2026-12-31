@@ -12,6 +12,7 @@ import { createMini } from './mini.js'
 import { createGames, GAMES, gameOfDay, knotOfDay, question, TIES } from './games.js'
 import { KNOTS } from './knots.js'
 import * as T from './traffic.js'
+import { CIRCLE, owe } from './contact.js'
 import { stretch, lengthOf, milesOf, better } from './routes.js'
 import { cleanHarbor, openHarbor, makeHarbor, pilot, SAY, helpFor, takeHelp } from './harbor.js'
 import { createSound } from './sound.js'
@@ -886,7 +887,7 @@ const EVENTS = {
   tack: 'Tacked', 'called-tack': 'Helm’s a-lee! Clean tack', jibe: 'Jibe-ho! Under control', 'crash-jibe': 'Duck! Haul in before you jibe', mark: 'Mark rounded', aground: 'Aground! Five seconds lost', step: 'Good', again: 'Once more',
   scramble: 'Nobody was ready!', overboard: 'Man overboard!', rescued: 'Got them', 'picked-up': 'They’re safe', rail: 'Rail in the water', 'round-up': 'The rudder let go', knockdown: 'Knocked flat',
   knock: 'Bump!', shove: 'The crew pushes you off', lines: 'Line ashore!', docked: 'You’re docked', missed: 'Past it', furl: 'Jib rolled up',
-  bump: 'You touched!', 'gave-way': 'Passed well clear', forced: 'They had to turn',
+  bump: 'You touched!', circle: 'All the way round', 'gave-way': 'Passed well clear', forced: 'They had to turn',
 }
 // In the first lesson there is only one thing to think about: where the mark is.
 function lookout() {
@@ -901,8 +902,8 @@ let coached = '', coachAt = 0, scold = 0
 const RESCUE = { say: 'Man overboard! Shout, throw something that floats, and come back to stop beside them, under 1 knot.' }
 // A lesson says one thing at a time, with a bar for the ones you have to hold.
 function renderTask() {
-  const step = boat.risk?.rescue ? RESCUE : live ? { say: live.line } : course.steps?.[boat.stage]
-  $('task').hidden = !step; $('taskText').ariaLive = live ? 'off' : 'polite'
+  const step = boat.risk?.rescue ? RESCUE : boat.owes ? { say: CIRCLE } : live ? { say: live.line } : course.steps?.[boat.stage]
+  $('task').hidden = !step; $('taskText').ariaLive = live && !boat.owes ? 'off' : 'polite'
   if (step) stage.dataset.task = ''; else delete stage.dataset.task
   if (step) put('taskText', step.say)
   $('taskBar').style.setProperty('--done', `${Math.round((boat.progress ?? 0) * 100)}%`)
@@ -911,7 +912,7 @@ const berthLeft = () => { const d = Math.hypot(course.berth.x - boat.x, course.b
 // On a longer way round the next mark can be out of sight, so it says how far there's left.
 const markLeft = () => { const i = Math.min(boat.next, course.marks.length - 1), m = course.marks[i], d = Math.hypot(m.x - boat.x, m.z - boat.z); return !course.far || course.far === 'short' ? `Mark ${i + 1} of ${course.marks.length}` : `${i + 1} of ${course.marks.length}, ${metric() ? `${Math.max(10, Math.round(d / 10) * 10)} m` : `${Math.max(50, Math.round(d / 0.3048 / 50) * 50)} ft`}` }
 function hud() {
-  put('leg', boat.risk?.rescue ? 'Overboard' : course.steps ? `Step ${Math.min(boat.stage + 1, course.steps.length)} of ${course.steps.length}` : course.berth && boat.next === course.marks.length - 1 ? berthLeft() : markLeft())
+  put('leg', boat.risk?.rescue ? 'Overboard' : boat.owes ? 'One circle' : course.steps ? `Step ${Math.min(boat.stage + 1, course.steps.length)} of ${course.steps.length}` : course.berth && boat.next === course.marks.length - 1 ? berthLeft() : markLeft())
   renderTask()
   put('clock', live && live.t < 0 ? `−0:${pad(Math.ceil(-live.t))}` : clockText(boat.t))
   put('speed', `${Math.max(0, boat.v).toFixed(1)} kn`)
@@ -1003,7 +1004,7 @@ function finish() {
   sound.play('done')
   const n = starsNow(), trim = S.trimScore(boat), ms = Math.round(boat.t * 1000)
   hadThen = Rk.badges(entries(), who)
-  brack({ lesson: !!course.lesson, mobs: boat.risk?.mobs, broaches: boat.risk?.broaches, crashes: boat.crashes, aground: boat.aground, port: !!course.port, knocks: boat.knocks, tows: boat.tows, tight: boat.tight > boat.loose, looked: boat.looked, tacks: boat.tacks, called: boat.called, trim, pennants: n, t: boat.t, par, kn: course.hour?.kn ?? course.wind.speed, flow: course.hour ? Math.abs(course.water.v) : 0, night: (course.sky?.height ?? 90) < -6 })
+  brack({ lesson: !!course.lesson, mobs: boat.risk?.mobs, broaches: boat.risk?.broaches, crashes: boat.crashes, aground: boat.aground, touched: boat.circles, port: !!course.port, knocks: boat.knocks, tows: boat.tows, tight: boat.tight > boat.loose, looked: boat.looked, tacks: boat.tacks, called: boat.called, trim, pennants: n, t: boat.t, par, kn: course.hour?.kn ?? course.wind.speed, flow: course.hour ? Math.abs(course.water.v) : 0, night: (course.sky?.height ?? 90) < -6 })
   if (!course.lesson) {   // what this sail showed goes on the day's own line, since a lap that's beaten is replaced
     const id = `${today}-feat-${who}`, did = Rk.shown(boat, { trim, two: allTwo, pennants: n, beat: !!par && boat.t <= par, dark: (course.sky?.height ?? 90) < -6, ...(course.real ? { knots: course.hour.kn, flow: Math.abs(course.water.v) } : {}) }), old = log.get(id)?.did ?? []
     if (did.some((d) => !old.includes(d))) save(id, { date: today, kind: 'feat', who, did: [...new Set([...old, ...did])] })
@@ -1033,6 +1034,7 @@ function finish() {
   if (boat.risk?.mobs) bits.push(boat.risk.mobs === 1 ? 'Someone went in the water, and you got them back.' : `${boat.risk.mobs} times someone went in the water. You got them all back.`)
   if (boat.risk?.broaches) bits.push(`The boat turned into the wind by herself ${boat.risk.broaches === 1 ? 'once' : boat.risk.broaches + ' times'}. Ease or reef sooner.`)
   if (boat.traffic) bits.push(T.summary(boat.traffic))
+  if (boat.circles) bits.push(`${boat.circles === 1 ? 'One circle' : `${boat.circles} circles`} for a touch. Racers turn twice.`)
   if (course.port) bits.push(boat.knocks ? `${boat.knocks === 1 ? 'One bump' : `${boat.knocks} bumps`}, and ten seconds for ${boat.knocks === 1 ? 'it' : 'each'}.` : 'Not a scratch.')
   if (course.port && boat.tows) bits.push('The harbor launch gave you a tow. In that wind, most people start the engine.')
   if (course.port && boat.tries) bits.push(`${boat.tries === 1 ? 'Once' : `${boat.tries} times`} you came round and landed again. That’s what good sailors do.`)
@@ -1121,7 +1123,7 @@ function applyOptions() {
   // The daily course and Realistic only. Lessons stay gentle.
   options.brack = $('opt-brack').checked
   options.risk = $('opt-risk').checked; store.set('options', options)
-  if (boat && state !== 'menu' && !course.steps && !live) { if (!options.risk) { boat.others = boat.others.filter((o) => o !== S.swimmer(boat)); boat.risk = null } else boat.risk ??= S.risks(today) }
+  if (boat && state !== 'menu' && !course.steps && !live) { if (!options.risk) { boat.others = boat.others.filter((o) => o !== S.swimmer(boat)); boat.risk = null; if (boat.owes) { boat.owes = null; boat.progress = 0 } } else boat.risk ??= S.risks(today) }
   // Turned on or off in the middle of a sail: the jib goes on from where it was.
   if (input && state !== 'menu') { input.jib = shows('both') ? input.jib ?? input.sheet : null; if (!shows('both')) hold('main') }
   $('helmName').textContent = options.wheel ? 'Wheel' : 'Tiller'
@@ -1224,7 +1226,7 @@ for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'])
 const playing = (e) => (state === 'race' && stage.contains(e.target)) || !!e.target.closest?.('.knot.tie')
 for (const type of ['touchstart', 'touchmove', 'touchend', 'selectstart', 'contextmenu', 'dragstart', 'gesturestart', 'dblclick'])
   document.addEventListener(type, (e) => { if (playing(e) && e.cancelable) e.preventDefault() }, { passive: false })
-const HEARD = { tack: 'swing', 'called-tack': 'swing', jibe: 'swing', 'crash-jibe': 'slam', mark: 'mark', aground: 'ground', step: 'step', again: 'wrong', scramble: 'slam', overboard: 'splash', rescued: 'done', 'picked-up': 'mark', rail: 'rail', 'round-up': 'letgo', knockdown: 'letgo', bump: 'slam', knock: 'slam', shove: 'step', lines: 'step', docked: 'mark', missed: 'wrong', furl: 'reef', 'gave-way': 'step', forced: 'wrong' }
+const HEARD = { tack: 'swing', 'called-tack': 'swing', jibe: 'swing', 'crash-jibe': 'slam', mark: 'mark', aground: 'ground', step: 'step', again: 'wrong', scramble: 'slam', overboard: 'splash', rescued: 'done', 'picked-up': 'mark', rail: 'rail', 'round-up': 'letgo', knockdown: 'letgo', bump: 'slam', circle: 'step', knock: 'slam', shove: 'step', lines: 'step', docked: 'mark', missed: 'wrong', furl: 'reef', 'gave-way': 'step', forced: 'wrong' }
 const NOTED = ['scramble', 'overboard', 'rescued', 'picked-up', 'round-up', 'knockdown', 'bump', 'gave-way', 'forced']
 const buzz = (ms) => { try { if (small && !calm) navigator.vibrate?.(ms) } catch { /* not here */ } }
 // How often each key was used, so that its label can go once you know it.
@@ -1415,6 +1417,7 @@ const ON = {
   line(on) { lined = on; if (on && live) sayWhere(true); else if (on && willing) ready(true); if (state === 'menu') renderStart() },
   elsewhere() { elsewhere = true; lined = false; if (state === 'menu') renderStart() },
   at(m) { if (live && m.id === live.id && m.who === live.other) live.rival.hear(m.p) },
+  touch(m) { if (live && m.id === live.id && !live.done) touchLive(m) },
   room(m) { heardRoom(m) },
 }
 function heardRoom(m) {
@@ -1479,9 +1482,15 @@ function sayRound() {
 }
 function drawLive(dt) {
   live.t = (now3() - live.start) / 1000; if (state === 'paused') sayWhere(); const r = live.rival.at(live.t, dt); Object.assign(live.boat, r); sayRound()
+  if (live.risk && live.t - (live.told ?? -9) > 0.7 && L.touches(boat, r, live.t)) { live.told = live.t; wire?.tell({ t: 'touch', id: live.id, at: Math.round(live.t * 1000), p: L.report(boat) }) }
   if (live.t < 0 || Math.abs(live.t - live.lined) < 0.7) return
   live.lined = live.t; if (live.done) return void (live.end[live.other] === undefined && renderLive())
   live.line = L.line(live.course, boat, { ...live.boat }, { name: live.name, done: live.end[live.other], out: live.out.includes(live.other), online: walks || lined })
+}
+/** Both phones saw the two boats touch, and the room says who had to keep clear. A word that comes too late costs nothing. */
+function touchLive(m) {
+  const mine = m.owes === myId(); if (mine && live.t - m.at / 1000 > L.HEARD) return
+  if (mine) owe(boat); boat.note = mine ? L.TOUCHED.mine(live.name) : L.TOUCHED.theirs(live.name); scold = boat.t + 6; coached = ''; flash(EVENTS.bump); sound.play('slam'); buzz([40, 60, 40])
 }
 function finishLive(ms) { live.done = ms; owed = { id: live.id, ms }; store.set('race', null); live.end = { ...live.end, [myId()]: ms }; pay() }
 function renderLive() {
@@ -1720,7 +1729,7 @@ if (walks) {
       crowd = { me: 'ana' }; room = { names: { ana: 'Ana', bo: name }, here: [], race: null }; mode = 'race'; setState('menu')
       sailLive({ id: 'x', date: today, risk: true, start: Date.now() - 1000, who: ['ana', 'bo'], end: {}, out: [] }); live.boat.x += 12; hud()
       const o = { x: 0, z: 0, next: 0 }, me = { x: 0, z: 0, next: 0 }, far = { ...o, z: -400 }, on = { name, online: true }
-      return [[me, o, on], [me, far, on], [far, o, on], [me, o, { ...on, done: 754321 }], [me, o, { ...on, out: true }], [me, o, { name }], [me, { ...o, waits: true }, on], [me, { ...o, faint: true }, on]].map((x) => L.line(live.course, ...x)).concat(`${name} starts beside you`)
+      return [[me, o, on], [me, far, on], [far, o, on], [me, o, { ...on, done: 754321 }], [me, o, { ...on, out: true }], [me, o, { name }], [me, { ...o, waits: true }, on], [me, { ...o, faint: true }, on], [me, { ...o, owes: true }, on]].map((x) => L.line(live.course, ...x)).concat(`${name} starts beside you`)
     },
     word(text) { live.line = text; live.lined = 1e9; renderTask(); note(L.atMark(2, 754, 700, live.name), 0) },
     /** The end of one: waiting, won, and without a result. */
@@ -1734,9 +1743,9 @@ if (walks) {
     },
     /** Every note, tip and button that goes with a mistake, one at a time. */
     mistakes() {
-      const on = (note, tip, more = {}) => () => { this.sail('real'); boat.risk = S.risks(today); const { someone, warn } = more; if (someone) { boat.others = [{ kind: 'person', x: 20, z: 20, h: 0, v: 0 }]; boat.risk.rescue = { t: 0, far: 0 } } boat.risk.warn = !!warn; renderTask(); hud(); $('note').textContent = ''; $('coach').className = ''; $('coach').textContent = note || tip }
+      const on = (note, tip, more = {}) => () => { this.sail('real'); boat.risk = S.risks(today); const { someone, warn, owes } = more; if (owes) { boat.owes = { sum: 120, at: 0 }; boat.progress = 0.34 } if (someone) { boat.others = [{ kind: 'person', x: 20, z: 20, h: 0, v: 0 }]; boat.risk.rescue = { t: 0, far: 0 } } boat.risk.warn = !!warn; renderTask(); hud(); $('note').textContent = ''; $('coach').className = ''; $('coach').textContent = note || tip }
       const long = [...Object.values(S.MISHAPS), 'Head up to a close reach and stop beside them. 100 meters.', 'Let the sheet right out. She’ll come back up.']
-      return [{ name: 'nobody warned', go: on('', S.coach({ risk: { warn: true } }, course)[1], { warn: true }) }, ...long.map((text, i) => ({ name: `a mistake, ${i + 1}`, go: on(text, '', { someone: i % 2 }) }))]
+      return [{ name: 'nobody warned', go: on('', S.coach({ risk: { warn: true } }, course)[1], { warn: true }) }, ...[T.TOUCH.tacked, T.TOUCH.theirs, T.TOUCH.yours('A ferry can’t turn or stop for you. '), L.TOUCHED.mine('Maximilian-Alexa'), L.TOUCHED.theirs('Maximilian-Alexa'), 'Turn away from the wind first, to pick up speed, and keep the tiller there.'].map((text, i) => ({ name: `a circle, ${i + 1}`, go: on(text, '', { owes: true }) })), ...long.map((text, i) => ({ name: `a mistake, ${i + 1}`, go: on(text, '', { someone: i % 2 }) }))]
     },
     /** Places to look at without asking anyone: a tide, no tide, a long name, and what the search says when it fails. */
     async there(name, sea) {
@@ -1753,7 +1762,7 @@ if (walks) {
       this.sail('real'); const w = waterAt()
       around = real ? { key: `${w.lat},${w.lon}`, at: Date.now(), origin: [0, 0], from: Object.keys(CREDIT), boats: [{ kind: 'ship', word: 'Passenger ship', e: 900, n: 700, h: 90, v: 11 }, { kind: 'ferry', word: 'Fishing boat', e: -700, n: 500, h: 20, v: 6 }] } : { key: '', at: 0, boats: [], from: [], failed: true }
       putBoats(); const me = { kind: 'sloop', x: 0, z: 0, h: 45, v: 5 }, at = (o) => ({ kind: 'sloop', x: 60, z: 60, h: -45, v: 5, ...o }), long = 'Passenger ship behind you. '
-      return [T.duty(me, at({})), T.duty({ ...me, h: -45 }, at({ h: 45, x: -60 })), T.duty(me, at({ kind: 'motor', h: -90 })), T.duty(me, at({ kind: 'ferry' })), T.duty(me, at({ real: true })), T.duty({ ...me, v: 7 }, at({ kind: 'motor', x: 40, z: 40, h: 45, v: 3 })), T.duty(me, at({ x: 60, z: 10, h: 45 })), T.duty(me, at({ x: -60, z: -10, h: 45 }))].map(([, why]) => long + why).concat(T.BUMP, 'You had to give way there. Turn early, and so much that they can see it.')
+      return [T.duty(me, at({})), T.duty({ ...me, h: -45 }, at({ h: 45, x: -60 })), T.duty(me, at({ kind: 'motor', h: -90 })), T.duty(me, at({ kind: 'ferry' })), T.duty(me, at({ real: true })), T.duty({ ...me, v: 7 }, at({ kind: 'motor', x: 40, z: 40, h: 45, v: 3 })), T.duty(me, at({ x: 60, z: 10, h: 45 })), T.duty(me, at({ x: -60, z: -10, h: 45 }))].map(([, why]) => long + why).concat(T.TOUCH.tacked, T.TOUCH.theirs, T.TOUCH.soft, T.TOUCH.yours(T.duty(me, at({ real: true }))[1]), CIRCLE, 'You had to give way there. Turn early, and so much that they can see it.')
     },
     /** Everything the pelican says, one at a time. */
     lines: Object.entries(Pel.LINES).flatMap(([k, l]) => l.say.map((_, i) => [k, i])), says([k, i]) { const l = Pel.LINES[k]; options.brack = true; brack({ kn: 22 }, { id: `${k}:${i}`, mood: l.mood, text: l.say[i].replace('{kn}', 22) }) },
