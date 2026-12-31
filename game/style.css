@@ -178,7 +178,7 @@ grid-template-areas:"runs runs runs" "bar bar bar" "task task task" "gauges gaug
 /* Two lines need more room than one, and the tiller can spare it. */
 @media(max-width:719px) and (max-aspect-ratio:1/1){#stage:is([data-shows~=reef],[data-shows~=jib],[data-shows~=again]) #hud{grid-template-columns:minmax(96px,112px) minmax(100px,1fr) 84px}}
 @media(max-width:374px){#rose{width:92px;height:92px}#gauges{gap:var(--s2);padding-inline-end:var(--s1)}#readings b{font-size:17px}#hud{grid-template-areas:"runs runs runs" "bar bar bar" "task task task" "gauges gauges gauges" "mini open dial" "tip tip tip" "call call sheet" "tiller acts sheet"}#stage{--t2:14px;--t1:12px}#facts{column-gap:var(--s2);padding-inline-start:10px}#gauge{padding-inline-start:var(--s2)}#bar{gap:0}#tools button{padding-inline:var(--s2)}#acts button{padding-inline:0;font-size:14px}}
-/* On a wide screen the task, the tips and the controls share one column in the middle. */
+/* On a tablet held upright the task, the tips and the controls share one column in the middle. */
 @media(min-width:720px) and (min-height:561px){
 #hud{grid-template-columns:var(--dialsize) minmax(0,1fr) 170px 180px 110px minmax(0,1fr) var(--dialsize);
 grid-template-areas:"runs runs runs runs runs runs runs" "bar bar bar bar bar bar bar" ". . task task task . ." "gauges gauges gauges gauges gauges gauges gauges" "mini open open open open open dial" ". . tip tip tip . ." ". . call call call . ." ". . tiller acts sheet . ."}
@@ -187,6 +187,14 @@ grid-template-areas:"runs runs runs runs runs runs runs" "bar bar bar bar bar ba
 #gauges{justify-self:start;width:min(100%,476px)}   /* under the speed it opens from */
 }
 @media(min-width:860px) and (min-height:561px){#stage{--dialsize:132px}}
+/* With room for it, the controls stand in the two lower corners and only the tip lies in the middle, so the boat has nearly the whole height. */
+@media(min-width:1000px) and (min-height:561px){
+#hud{grid-template-columns:300px minmax(0,1fr) minmax(0,460px) minmax(0,1fr) 180px 110px;grid-template-rows:auto auto auto auto minmax(calc(var(--dialsize) + var(--s2)),1fr) auto;
+grid-template-areas:"runs runs runs runs runs runs" "bar bar bar bar bar bar" ". . task . . ." "gauges gauges gauges gauges gauges gauges" "mini open open open dial dial" ". . tip . . ."}
+#stage #hud #tiller{grid-area:5/1/-1/2;width:190px}#stage #hud #ropes{grid-area:5/6/-1/7;height:calc(var(--rope) + 10px)}#stage #hud #acts{grid-area:5/5/-1/6}
+#stage:not([data-shows~=sheet]) #hud #acts{grid-column:5/-1}#stage[data-state=race] #hud #tip{grid-column:3}
+}
+@media(min-width:1000px) and (min-height:561px) and (max-height:700px){#stage{--dialsize:84px}}
 @media(max-height:560px) and (min-aspect-ratio:1/1){
 #stage{--dialsize:76px;--ctl:108px;--rope:150px;height:max(300px,97svh)}#stage[data-state=race]{height:auto}
 #hud{padding-block:calc(6px + var(--st)) calc(var(--s2) + var(--sb));grid-template-columns:minmax(110px,160px) minmax(0,1fr) var(--dialsize) 88px;grid-template-rows:auto auto minmax(calc(var(--dialsize) + var(--s2)),auto) minmax(0,1fr) auto auto;
@@ -232,14 +240,16 @@ grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini gauges dial sh
 .go{position:sticky;bottom:0;z-index:2;background:var(--panel);padding:10px 4px max(10px,var(--sb));margin:-4px -4px}.go::before{content:"";position:absolute;inset:-14px 0 100%;background:linear-gradient(transparent,var(--panel));pointer-events:none}
 /* More below: the sign that something goes on past the edge. It sits on the buttons, or at the foot of a window. */
 .cue{display:none;position:absolute;left:50%;bottom:100%;transform:translateX(-50%);min-height:44px;padding:0 4px;border:0;background:none;z-index:1}.cue span{display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:14px;font-weight:600;line-height:1;padding:8px 14px;border-radius:999px;background:var(--ink);color:var(--panel);box-shadow:0 2px 10px rgb(8 20 30/.3)}.cue span::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
-[data-more]>.cue{display:grid;place-items:center}.go[data-more]::before{inset:-56px 0 100%}.foot{position:sticky;bottom:0;height:0;margin-top:-10px;grid-column:1/-1;flex:none;z-index:2}.foot[data-more]::before{content:"";position:absolute;inset:-56px -16px 0;background:linear-gradient(transparent,var(--panel));pointer-events:none}
+[data-more]>.cue{display:grid;place-items:center}.go[data-more]::before{inset:-76px 0 100%;background:linear-gradient(transparent,var(--panel) 34px)}.foot{position:sticky;bottom:0;height:0;margin-top:-10px;grid-column:1/-1;flex:none;z-index:2}.foot[data-more]::before{content:"";position:absolute;inset:-76px -16px 0;background:linear-gradient(transparent,var(--panel) 34px);pointer-events:none}
 @media(min-width:720px) and (min-height:561px){.go{bottom:-14px}}
 /* Upright phones: the picture on top, then the sheet as part of the page. It grows with what's in it, and the
    main button stays under your thumb. */
 @media(max-width:719px) and (max-aspect-ratio:1/1){
 #stage:is([data-state=menu],[data-state=done]){height:auto;display:flow-root;--pic:calc(max(190px,30svh) + var(--st))}
-#stage[data-state=done] :is(canvas#chart,canvas#sea){height:calc(var(--pic) + 22px)}
 #stage:is([data-state=menu],[data-state=done]) .sheet{position:relative;align-content:start;margin-top:var(--pic);max-height:none;overflow:visible;border-radius:20px 20px 0 0;min-height:calc(100svh - var(--pic))}
+/* After a sail the sheet is as high as its words and stands at the foot. The sea has the rest: never less than --pic, and no blank half. */
+#stage[data-state=done]{display:flex;flex-direction:column;min-height:100svh;--pic:calc(110px + var(--st))}#stage[data-state=done] .sheet{margin-top:auto;min-height:0}#stage[data-state=done]::before{content:"";flex:none;height:var(--pic)}
+#stage[data-state=done] :is(canvas#chart,canvas#sea){height:76svh}
 /* The opening is a window full of sea. It stays where it is while the sheet slides up over it, until --pic of it is left. */
 #stage[data-state=menu]{--pic:calc(clamp(108px,100svh - 540px,30svh) + var(--st))}
 #stage[data-state=menu] :is(#still,canvas#sea,canvas#chart){position:sticky;top:0;bottom:auto;height:100vh;height:100lvh;margin-bottom:-100vh;margin-bottom:-100lvh}

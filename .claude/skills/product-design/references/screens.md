@@ -15,7 +15,7 @@ Everything on the water sits in `#hud`, a grid with named slots. A slot pushes i
 | `call` / `acts` | Ready about?, reef, jib: two lines on their cleats, side by side (`water.md`) | takes no room |
 | `tiller`, `sheet` | the two controls | the sheet leaves when the crew has it |
 
-Upright, sideways and wide screens only change `grid-template-areas`. The parts stay the same.
+Upright, sideways and wide screens only change `grid-template-areas`. The parts stay the same. From 1000 px wide the controls stand in the two lower corners and only the tip lies between them, so the boat has nearly the whole height.
 
 ## Rules for the grid
 
