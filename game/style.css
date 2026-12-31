@@ -407,7 +407,7 @@ dialog[data-frame=page][open]{display:flex;flex-direction:column}dialog[data-fra
 .f-art{position:relative;min-height:min(150px,22dvh);display:grid;place-items:center}.f-art:empty{min-height:0}.f-art:has(.sum){min-height:auto}.f-art:has(.pictures){min-height:min(33dvh,250px)}.f-art>:is(svg,.knot,.pictures){position:absolute;inset:0;width:100%;height:100%}.f-art svg{display:block;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .f-say{margin:10px 0;min-height:clamp(28px,12dvh - 20px,84px);font-size:17px;line-height:1.4;align-self:start;max-width:60ch;scroll-margin-block:72px 8px}.f-say :is(.yes,.no){font-weight:600}.f-say .yes{color:var(--good)}.f-say .no,.f-say.no{color:var(--wind)}
 .f-keys{display:grid;gap:8px;align-content:end}.f-keys>:is(.main,.link){order:9;min-height:54px;width:100%;font-size:18px}.f-keys>.link{text-decoration:none;border:1.5px solid var(--soft);border-radius:10px;font-weight:600;text-align:center}.f-keys>.row>button{flex:1 1 auto}
-#play .f-keys:has(.choices):not(:has(>.main))::after{content:"";height:54px;order:9}   /* room for the button that comes, so nothing jumps */
+#play:not(:has(.talk)) .f-keys:has(.choices):not(:has(>.main))::after{content:"";height:54px;order:9}   /* room for the button that comes, so nothing jumps */
 @media(max-height:660px) and (max-aspect-ratio:1/1){#play:has(.f-keys>.main):not(:has(.sum),:has(.f-art:empty)) .f-ask{display:none}}   /* answered on a short phone: the reason and the way on need the room */
 /* Nothing to look at but the question: then the question takes the room. */
 [data-frame=task]:has(.f-art:empty) .f-art{display:none}[data-frame=task][open]:has(.f-art:empty){grid-template-rows:auto minmax(auto,1fr) 0 min-content auto}[data-frame=task]:has(.f-art:empty) .f-ask{align-self:center;font-size:clamp(27px,7.6vw,46px)}
@@ -447,6 +447,7 @@ dialog[data-frame]{--gap:20px}dialog[data-frame][open]{padding-bottom:max(10px,v
 [data-frame=form] .f-keys{margin-top:0}[data-frame=form] .row{flex-wrap:nowrap}.pictures.two{grid-template:minmax(0,1fr)/repeat(2,minmax(0,1fr))}.pictures button{padding:3px}
 }
 @media(max-height:340px) and (min-aspect-ratio:1/1){#play .f-say{font-size:14.5px;line-height:1.28;margin-block:2px 6px}}
+#lapPic{display:block;height:clamp(150px,100dvh - 400px,480px);width:auto;aspect-ratio:4/5;border-radius:14px;justify-self:center}#lapBox:has(#lapSay:not(:empty)) #lapPic{height:clamp(110px,100dvh - 540px,480px)}#lapSay:empty{display:none}#lapSay{margin:0}#lapBox .row .main{min-height:54px}@media(max-height:560px) and (min-aspect-ratio:1/1){#lapPic{height:58dvh}#lapBox .row .main{min-height:46px}}
 #nameBox .row .main{flex:1 1 100%;min-height:54px}@media(max-height:560px) and (min-aspect-ratio:1/1){#nameBox .row .main{flex:1;min-height:46px}}
 .boat path,.boat rect,.boat circle{fill:none;stroke:var(--ink);stroke-linejoin:round;stroke-linecap:round}
 .boat .water{fill:var(--water);stroke:none}.boat .hull{fill:var(--hull);stroke-width:2.5}.boat .fin{fill:var(--steel);stroke-width:2}.boat .cabin{fill:var(--hull);stroke-width:2}.boat .dark{fill:var(--soft);stroke-width:1.5}
@@ -513,7 +514,7 @@ dialog[data-frame]{--gap:20px}dialog[data-frame][open]{padding-bottom:max(10px,v
 #veil{position:absolute;inset:0;background:#060001;opacity:0;pointer-events:none;transition:opacity .26s}#stage[data-turn] #veil{opacity:1}
 #omen{position:absolute;margin:0;container-type:size;display:grid;place-content:center;justify-items:center;gap:8px;pointer-events:none;color:#ff4530;background:linear-gradient(transparent,rgb(8 0 1/.68) 32% 68%,transparent);opacity:0}#omen[data-on]{opacity:1}#stage[data-state=race] #omen,#omen[data-on]{transition:opacity .6s}
 #omen small{font:600 clamp(11px,3.2cqw,16px)/1.4 Barlow,sans-serif;letter-spacing:.34em;margin-inline-end:-.34em;text-transform:uppercase;text-shadow:0 0 10px rgb(255 60 30/.8),0 1px 6px #000}
-#omen b{position:relative;font:400 min(21cqw,29cqh,170px)/.9 Oranienbaum,"Bodoni 72",Didot,serif;white-space:nowrap;font-variant-numeric:lining-nums;margin-bottom:.62em;text-shadow:0 0 .05em rgb(255 90 60/.9),0 0 .3em rgb(255 30 10/.75),0 0 .9em rgb(200 10 0/.6)}
+#omen b{position:relative;-webkit-text-size-adjust:none;text-size-adjust:none;font:400 min(21cqw,29cqh,max(90px,16cqw),170px)/.9 Oranienbaum,"Bodoni 72",Didot,serif;white-space:nowrap;font-variant-numeric:lining-nums;margin:.07em 0 .62em;text-shadow:0 0 .05em rgb(255 90 60/.9),0 0 .3em rgb(255 30 10/.75),0 0 .9em rgb(200 10 0/.6)}
 #omen b::before{content:"";position:absolute;left:50%;bottom:-.02em;width:100cqw;height:1.5px;transform:translateX(-50%);background:linear-gradient(90deg,transparent,#ff3a24 22% 78%,transparent);box-shadow:0 0 14px 1px rgb(255 40 20/.7)}
 #omen b::after{content:attr(data-again);position:absolute;left:0;top:100%;transform:scaleY(-.72);transform-origin:50% 50%;margin-top:-.12em;opacity:.42;-webkit-mask:linear-gradient(transparent 25%,#000);mask:linear-gradient(transparent 25%,#000)}
 @property --glass{syntax:"<color>";inherits:true;initial-value:#081a29a3}

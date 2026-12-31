@@ -15,7 +15,7 @@
 </head>
 <body>
 <div id="lid" aria-hidden="true"></div>
-<section id="stage" data-state="menu" data-view="chart" data-opening aria-label="Sailing game">
+<section id="stage" data-state="menu" data-view="chart" data-sky="day" data-opening aria-label="Sailing game">
   <i id="still" aria-hidden="true"></i>
   <canvas id="sea"></canvas>
   <canvas id="chart"></canvas>
@@ -144,7 +144,7 @@
     </div>
     <div id="quiz" class="step" hidden><h2 tabindex="-1">One quick question</h2><p id="ask"></p><div id="answers"></div><p id="why" role="status"></p></div>
     <div id="how" class="step" hidden><h2 tabindex="-1">How it went</h2><ul id="detail"></ul><button id="copy" type="button">Copy result</button></div>
-    <div class="row go"><button id="next" data-press="Enter" type="button" class="main"></button><button id="again" data-press="Enter" type="button">Sail it again</button><button id="book2" type="button">All lessons</button><button id="dare" type="button" hidden>Dare a friend</button><button id="ashore" data-press="Escape" type="button">Back to the dock</button><button id="back" data-press="Enter Escape" type="button" hidden>Back to the result</button></div>
+    <div class="row go"><button id="next" data-press="Enter" type="button" class="main"></button><button id="dare" type="button" class="main" hidden>Send your lap</button><button id="again" data-press="Enter" type="button">Sail it again</button><button id="book2" type="button">All lessons</button><button id="ashore" data-press="Escape" type="button">Back to the dock</button><button id="back" data-press="Enter Escape" type="button" hidden>Back to the result</button></div>
   </div>
 </section>
 
@@ -283,6 +283,12 @@
   <h2 id="nameTitle" class="f-ask">What’s your first name?</h2>
   <p id="nameWhy" class="f-say"></p>
   <form id="named" class="f-keys"><label for="nameIs">Your first name</label><input id="nameIs" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" spellcheck="false" maxlength="16"><p id="nameSay" role="alert"></p><div class="row"><button type="submit" class="main">Save</button><button id="nameSkip" type="button" class="link">Skip this</button></div></form>
+</dialog>
+<dialog id="lapBox" data-frame="form" tabindex="-1" aria-labelledby="lapTitle">
+  <header><strong>Daily sail</strong><button id="lapClose" type="button"></button></header>
+  <h2 id="lapTitle" class="f-ask">Send your lap</h2>
+  <p class="f-say">Whoever opens the link sails the same course, with your boat beside theirs.</p>
+  <div class="f-keys"><img id="lapPic" alt="" width="1080" height="1350"><p id="lapSay" role="status"></p><div class="row"><button id="lapLink" type="button" class="main">Copy the link</button><button id="lapCopy" type="button">Copy the picture</button></div></div>
 </dialog>
 <dialog id="points" data-frame="page" tabindex="-1" aria-labelledby="pointsTitle">
   <header><strong id="pointsTitle">Points and badges</strong><button id="pointsClose" type="button"></button></header>

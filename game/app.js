@@ -22,6 +22,7 @@ import { createSeas } from './seas.js'
 import { DARK, TAKES } from './turning.js'
 import * as Runs from './runs.js'
 import * as Dare from './dare.js'
+import { lapFile } from './lapcard.js'
 import { createKeys, HOLD, LIST, plain, PRESS } from './keys.js'
 import * as P from './points.js'
 import * as Rk from './ranks.js'
@@ -633,7 +634,7 @@ for (const [id, go] of [['wouldGo', true], ['wouldStay', false]]) $(id).onclick 
 
 /* The menu */
 /* A dare: somebody's lap came with the link that opened the page. It stays until you sail something else. */
-let dare = null, dareNote = '', dareSide = 1, dareLink = '', dareTime = ''
+let dare = null, dareNote = '', dareSide = 1, dareLink = '', dareTime = '', lapPic = null
 const dared = () => dare && !live && (who ? modeNow() : 'daily') === 'daily' ? dare : null
 const dayWord = (date) => new Date(date + 'T12:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' })
 function takeDare() {
@@ -1215,7 +1216,7 @@ function finish() {
     if (did.some((d) => !old.includes(d))) save(id, { date: today, kind: 'feat', who, did: [...new Set([...old, ...did])] })
   }
   $('brackWho').textContent = calledMe() ? `${Pel.NAME}, to ${calledMe()}` : Pel.NAME
-  pokes = 0; dareLink = ''; setState('done'); showStep('got')
+  pokes = 0; dareLink = ''; lapPic = null; setState('done'); showStep('got')
   const lesson = course.lesson
   $('toHow').hidden = !!lesson
   $('again').className = lesson ? '' : 'main'
@@ -1309,13 +1310,29 @@ function ask() {
 function showDare(other, gap, ms) {
   const link = live || !app ? null : Dare.pack({ date: course.date, ms, track: record, name: calledMe() ?? '', two: allTwo })
   dareLink = link ? `${location.origin}/race#dare=${link}` : ''; dareTime = clockText(boat.t)
-  $('dare').hidden = !link; $('dare').textContent = !other ? 'Dare a friend' : gap < 0 ? 'Dare them back' : 'Dare someone else'
+  $('dare').hidden = !link; $('copy').hidden = !!link; $('dare').textContent = !other ? 'Send your lap' : gap < 0 ? 'Dare them back' : 'Send your lap'
+  if (!link) return
+  $('again').className = ''
+  // Drawn now, because a phone only opens its share sheet right at the tap.
+  const mine = dareLink; lapPic = null
+  lapFile({ track: record, marks: course.marks, title: course.title, time: dareTime, wind: C.count(course.wind.speed, 'knot'), place: location.host, red: bled }).then((f) => { if (mine === dareLink) lapPic = f }, () => {})
 }
+// A phone sends the picture and the link through its own share sheet. On a computer you get both to copy.
+const dareText = () => `I sailed this in ${dareTime} on Daily sail. Can you beat that? My boat sails beside yours. ${dareLink}`
 $('dare').onclick = () => {
-  const text = `I sailed this in ${dareTime} on Daily sail. Can you beat that? My boat sails beside yours.`, say = (t) => { $('dare').textContent = t }
-  const copy = () => navigator.clipboard.writeText(`${text} ${dareLink}`).then(() => say('Link copied'), () => say('Couldn’t copy it'))
-  if (navigator.share && small) navigator.share({ text, url: dareLink }).catch((e) => { if (e?.name !== 'AbortError') copy() }); else copy()
+  const text = dareText(), files = lapPic && [lapPic], sent = (e) => { if (e?.name !== 'AbortError') showLap() }
+  if (small && files && navigator.canShare?.({ files, text })) navigator.share({ files, text }).catch(sent)
+  else if (small && navigator.share) navigator.share({ text }).catch(sent)
+  else showLap()
 }
+let lapUrl = ''
+function showLap() {
+  URL.revokeObjectURL(lapUrl); lapUrl = lapPic ? URL.createObjectURL(lapPic) : ''; $('lapPic').hidden = $('lapCopy').hidden = !lapPic; if (lapPic) $('lapPic').src = lapUrl
+  $('lapPic').alt = `Your lap on the chart, ${dareTime}, and “Can you beat it?”`; $('lapSay').textContent = ''; $('lapLink').textContent = 'Copy the link'; $('lapCopy').textContent = 'Copy the picture'; $('lapBox').showModal()
+}
+$('lapLink').onclick = () => navigator.clipboard.writeText(dareText()).then(() => { $('lapLink').textContent = 'Link copied' }, () => { $('lapSay').textContent = 'This browser can’t copy it.' })
+$('lapCopy').onclick = () => navigator.clipboard.write([new ClipboardItem({ 'image/png': lapPic })]).then(() => { $('lapCopy').textContent = 'Picture copied' }, () => { $('lapSay').textContent = 'This browser can’t copy a picture. Press it with the right button to save it.' })
+$('lapClose').onclick = () => $('lapBox').close()
 $('copy').onclick = () => {
   const text = `Daily sail, ${course.title.toLowerCase()}: ${clockText(boat.t)} in ${C.count(course.wind.speed, 'knot')}, sail in trim ${S.trimScore(boat)}%. Your turn.`
   navigator.clipboard.writeText(text).then(() => { $('copy').textContent = 'Copied' }, () => { $('copy').textContent = 'Couldn’t copy' })
@@ -1331,8 +1348,8 @@ $('ashore').onclick = () => { dock(); if (app && !app.me && !walks && store.get(
 $('landAgain').onclick = landAgain
 press('pause', () => { if (state === 'race') { setState('paused'); $('resume').focus({ preventScroll: true }) } })
 $('resume').onclick = () => { applyOptions(); setState('race') }
-document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'race') setState('paused'); else if (!document.hidden) { since = performance.now(); resetPace(); wire?.fresh() } tend() })
-for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { since = performance.now() }, true)
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'race') setState('paused'); else if (!document.hidden) { since = returned = performance.now(); resetPace(); wire?.fresh() } tend() })
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => look(), true)
 
 /* Controls: two pointers at once, or the keyboard */
 function applyOptions() {
@@ -1549,11 +1566,14 @@ function setView() {
 }
 tight.addEventListener?.('change', () => setView())
 function showChart() { stage.dataset.view = 'chart'; look(); setView() }
-function dropDeck(why) {
-  const blood = !!deck?.blood, wasOn = stage.dataset.view === 'water'
+// taken: the phone took the drawing memory back. That mostly happens while you're in another app, and says nothing about the phone.
+let returned = -9e9, comeback = 0
+function dropDeck(why, taken = false) {
+  const blood = !!deck?.blood, wasOn = stage.dataset.view === 'water'; taken &&= blood ? performance.now() - returned < 5000 && seas.away() : ++comeback < 4
   try { deck?.dispose() } catch { /* already gone */ }
   deck = null; showChart(); freshSea()
   // The new view stopped: the other one is made ready while you sail on by the chart, and opens by itself.
+  if (taken) { if (state !== 'menu') note('The phone took the 3D view back, so it’s starting again. Sail on by the chart.', 15); const back = () => { document.hidden ? setTimeout(back, 500) : loadWater(wasOn) }; return void setTimeout(back, 500) }
   if (blood) { seas.drop(why); if (state !== 'menu') note('The 3D view stopped, so another one is on its way. Sail on by the chart.', 15); return loadWater(wasOn) }
   if (state !== 'menu') note(why, 15)
   water3d = no3d = why; cast(true); hailWhy()
@@ -1627,13 +1647,14 @@ async function loadWater(back = false) {
     const make = async (blood) => {
       const mine = blood ? 'sharpBlood' : 'sharp', sea = $('sea'), made = await createDeck(sea, { small, blood, kept: store.get(mine, null), keep: (s) => store.set(mine, s) })
       try {
-        sea.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (deck) dropDeck('The 3D view stopped, so you’re back on the chart.') })
+        sea.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (deck && sea === $('sea')) dropDeck('The 3D view stopped, so you’re back on the chart.', true) })
         while (!scene || document.hidden) await new Promise((r) => setTimeout(r, 200))
         await made.tune(() => scene, [innerWidth, innerHeight])
       } catch (e) { made.dispose(); throw e }
       return made
     }
     let made = null
+    if (odd && seas.blood()) seas.drop(Runs.CLOSED)
     if (seas.blood() && !odd) try { made = await soon(async () => make(await seas.open())); seas.fine() } catch (e) { console.warn(e); seas.drop(reason(e), !/load|fetch|import/i.test(e?.message)); freshSea() }
     deck = made ?? await make(null); deckLoading = false; look()
     if (back) note('')
@@ -1905,7 +1926,7 @@ function hear(dt) {
   sheetWas = rope()
 }
 let plotted = 0, shown = 0, smooth = 0, looked = 0, seen = true, drew = 0, since = 0
-const look = () => { since = performance.now() }   // something changed, so draw it, also when nobody touched the phone
+const look = () => { since = performance.now(); wake() }   // something changed, so draw it, also when nobody touched the phone
 const resetPace = () => { drew = 0; deck?.settle() }
 // A ring round the button only for people who use a keyboard.
 addEventListener('keydown', (e) => { if (['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) document.documentElement.dataset.keys = '' }, true)
@@ -1960,13 +1981,16 @@ const measure = () => {
   else if (o.offsetHeight) water = [o.offsetTop, Math.max(0, stage.clientHeight - o.offsetTop - o.offsetHeight)]
 }
 if (typeof ResizeObserver === 'function') { const watch = new ResizeObserver(() => { look(); measure(); if (state === 'menu' && who && modeNow() === 'real') { renderTide(); renderScene() } }); for (const box of [stage, $('open'), $('bar'), $('acts'), $('task'), $('menu'), $('paused'), $('done')]) watch.observe(box) }
+// While nothing moves it looks four times a second whether something does, and not at every beat of the screen. A touch wakes it at once.
+let nap = 0
+const wake = () => { if (nap) { clearTimeout(nap); nap = 0; requestAnimationFrame(frame) } }
 function frame(now) {
-  requestAnimationFrame(frame)   // first, so one bad picture never stops the game
+  const next = requestAnimationFrame(frame)   // first, so one bad picture never stops the game
   const ms = last ? now - last : 16
   last = now
   // Nothing moves where nobody looks: scrolled away, behind a small game, or ashore once nobody has touched it for a while.
   const race = state === 'race', idle = !race && now - since > 25000 && (state !== 'menu' || calm || boat.luff < 0.1)   // never in the middle of a tack
-  if ((!seen && state === 'menu') || (!race && (idle || document.querySelector('dialog[open]')))) return
+  if ((!seen && state === 'menu') || (!race && (idle || document.querySelector('dialog[open]')))) { cancelAnimationFrame(next); nap = setTimeout(wake, 250); return }
   const dt = Math.min(0.25, ms / 1000)
   if (state !== 'paused' && state !== 'done' && !(calm && state === 'menu' && shown > 2)) advance(dt)
   if (state === 'done' && boat.done && (boat.lowered ?? 1) < 1) { S.settle(boat, calm ? 9 : dt); clock += dt }   // tied up, the sails come down and she stands up
@@ -1993,7 +2017,7 @@ function frame(now) {
       if (++smooth === 45) tried(0)
       if (race && drew && !deck.pace(now - drew)) dropDeck('The 3D view is running too slowly here, so you’re back on the chart.')
       drew = now
-    } catch (e) { console.error(e); dropDeck(`The 3D view stopped: ${reason(e)} You’re back on the chart.`) }
+    } catch (e) { console.error(e); dropDeck(`The 3D view stopped: ${reason(e)} You’re back on the chart.`, /^WebGPU stopped|drawing memory back/.test(e?.message)) }
     if (state === 'race') dial({ ...scene, pal: glass })
   }
   if (state === 'race') mini.draw({ ...scene, pal: glass }, miniMode)
@@ -2182,6 +2206,8 @@ if (walks) {
     where(list) { openWhere(); if (list) $('whereList').replaceChildren(...list.map(placeRow)) }, home() { goHome(); set('real') },
     gap(t = 12.4, at = 0) { splits = [boat.t - +t, 0, 0]; boat.next = 1; sayGap(); gapTill = Infinity; hud() },
     done(key, n) { go(key); setCourse(); stageCourse = course; place0(); boat.t = 252; boat.tacks = 3; record = Array.from({ length: 1515 }, (_, i) => i % 360); asked = n; finish() },
+    /** The window with your lap in it, once the picture is there. */
+    sends() { if (!lapPic) return false; showLap(); return $('lapPic').decode().then(() => true) },
     /** Somebody's dare, as the link brings it: with the longest name, or without one, and one that came apart on the way. */
     dare(name = 'Maximiliane Ros', days = 0) { setState('menu'); dare = name === null ? null : { date: shift(today, -days), ms: 252000, name, two: false, step: 2, track: Array.from({ length: 381 }, (_, i) => i % 360) }; dareNote = dare ? '' : 'That dare couldn’t be read. Part of the link may be missing, so ask for it again.'; set('daily') }, noDare() { dare = null; dareNote = '' },
     ...games.tour(),
