@@ -72,3 +72,10 @@ test("each sail turns the boat its own way, and a tight jib makes the mainsail f
   assert.ok(up(loose) > up(right) + 1, "the mainsail alone turns the bow into the wind"); assert.ok(up(alone) < up(right) - 1, "the jib alone turns it away");
   assert.ok(right.luff < 0.1 && tight.luff > 0.3, "nobody touched the mainsheet"); assert.ok(right.v > loose.v && right.v > tight.v && right.v > alone.v);
 });
+
+test("in the Blood view the tiller reaches into the cockpit and follows your hand", () => {
+  const mesh = (tiller: number, fine: boolean) => sailsFor({ ...rigOf({ ...settle(newBoat(lesson("trim"))), tiller }, 7), fine } as any).verts, end = (v: number[]) => { let far = -9, x = 0; for (let i = 0; i < v.length; i += 10) if (v[i + 1] > 1.3 && v[i + 1] < 1.7 && Math.abs(v[i]) < 0.7 && v[i + 2] < -1.3 && v[i + 2] > far) { far = v[i + 2]; x = v[i]; } return { x, z: far }; };
+  const [port, middle, starboard] = [-1, 0, 1].map((t) => mesh(t, true)); assert.equal(port.length, starboard.length, "always the same number of points");
+  assert.ok(end(middle).z > -1.5, "in front of whoever steers"); assert.ok(end(port).x < -0.4 && end(starboard).x > 0.4); assert.ok(Math.abs(end(middle).x) < 0.1);
+  assert.notEqual(mesh(0, false).length, middle.length, "the view on WebGL keeps the one it had");
+});

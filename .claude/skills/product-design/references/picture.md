@@ -24,7 +24,8 @@
 - While the sea is blood it's a night of its own, whatever the hour: a low red moon to windward, red haze on the horizon, nearly black water. The lamps are torches in their own colors, so a boat still shows which side you see, and another boat's still go out where its lamp would. With less motion the flames stand still and there are no embers. Both views draw it, and the chart goes as dark.
 - The sea turns in one move from 0 to 1 (`game/turning.js`): blood runs from the hull to the horizon, the daylight drains, the lamps go out, the other sky takes over where it's darkest, the torches catch from near to far and the moon comes up. Turning back is the same move backwards. The sail goes on all the while. Light goes down once and comes up once, so nothing flashes, and with less motion the water only fades to dark and back.
 - A phone that doesn't draw with it never downloads anything under `blood/`. One that does keeps it, so the game still opens with no signal.
-- Whatever `deck.js` puts in the scene has to show in both views. Look at both before a change to the 3D goes out: `tools/blood-picture.mjs` draws the new one without a browser, also in the three harbors (`HARBOR=marina`).
+- New things to look at go into Blood only: “Blood only” (Dec 31, 2026). The view on WebGL stays as it is, for browsers without WebGPU, and gets bug fixes. `fine` in `game/nalu/sails.js` marks what only Blood shows, like the long tiller you see from the cockpit.
+- What you need to sail shows in both: your sails and your course, other boats, marks, land, docks and lights. Look at both before a change to those goes out: `tools/blood-picture.mjs` draws the new one without a browser, also in the three harbors (`HARBOR=marina`).
 
 ## The light of the hour
 
