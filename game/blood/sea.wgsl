@@ -332,7 +332,7 @@ fn shaded(p: vec3f, soft: f32) -> f32 {
   let sun = F.sun.xyz; let sunny = F.light.rgb * F.tint.rgb * F.tint.w;
   let day = skyIn(vec3f(0.0, 1.0, 0.0), 6.0);
   let red = F.mood.x;
-  let deep = mix(vec3f(0.0045, 0.030, 0.040), vec3f(0.060, 0.0012, 0.0018), red);
+  let deep = mix(vec3f(0.0045, 0.034, 0.052), vec3f(0.060, 0.0012, 0.0018), red);
   let thin = mix(vec3f(0.010, 0.115, 0.095), vec3f(0.30, 0.006, 0.006), red);
   let lift = clamp(v.p.y / max(0.25, F.mood.y) * 0.5 + 0.5, 0.0, 1.4);
   let into = pow(max(dot(view, -normalize(vec3f(sun.x, 0.15, sun.z))), 0.0), 3.0);

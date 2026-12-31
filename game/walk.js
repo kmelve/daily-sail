@@ -295,6 +295,10 @@ export async function walk({ only = '', n = Infinity } = {}) {
     press(good); if (!good.classList.contains('right')) bad.add(`${where}: the right answer doesn’t count`)
     there(where + ', right', $('why'), done); await edge(where + ', right', done); await at(where + ', right', stage)
   }
+  if (wants('done')) {   // a dare that came with a link: the start, the end, and one that can't be read
+    for (const [name, days] of [['Maximiliane Ros', 0], ['', 40], [null, 0]]) { const where = `A dare, ${name === null ? 'broken' : name || 'no name'}`; t.dare(name, days); await at(where, stage); await edge(where, $('menu')); if (!visible($('rival'))) bad.add(`${where}: nothing says so`) }
+    t.dare('Maximiliane Ros'); t.done('day0', 0); await at('Done, a dare', stage); await edge('Done, a dare', $('done')); if (window.dailySail && !visible($('dare'))) bad.add('Done, a dare: no way to send one back'); $('dare').textContent = 'Couldn’t copy it'; await at('Done, a dare that wasn’t copied', stage); t.noDare()
+  }
   if (wants('done')) { t.done('day0', 0); for (let i = 0; i < t.badges; i += 2) { t.win(i, i + 2); await at(`Done, new badges ${i + 1}`, stage) } await edge('Done, new badges', $('done')); t.win(0, 1); await at('Done, a first badge', stage) }
   if (wants('done') && $('nameBox')) { t.state('menu'); t.named(); await at('What to call you', $('nameBox')); await edge('What to call you', $('nameBox')); $('nameSay').textContent = 'A first name, up to 16 letters.'; await at('Not a name', $('nameBox')); $('nameBox').close() }
   if (wants('done')) { t.done('day0', 0); for (const line of t.lines) { t.says(line); await at(`Done, the pelican, ${line.join(' ')}`, stage) } }

@@ -26,6 +26,13 @@ Two people in one crew sail today's course at the same moment, each on their own
 - The end compares times in one sentence, and Brack grumbles about the wind and the fish, never about who was faster. A race counts in the log like a daily course, for both.
 - Nothing calls you to a race. “Ask them to come” opens the phone's own share sheet with words you can change.
 
+## A dare
+
+- After Daily course, “Dare a friend” sends a link with your lap in it (`game/dare.js`). Whoever opens it sails the same course, that day's or an older one, with your boat beside them in blue. No account, no name asked, and nothing on a server: the lap stands after the # in the address.
+- It carries the first name you gave the game, if you gave one, and nothing else about you. What comes out of a link is checked before it's shown: a name is letters only, and a lap that came apart says so.
+- A dare is always in daylight, whenever it's opened, because it's the first many see of the game. A lap on another day's course counts for the dare and not for today's log.
+- The message is theirs to send. The game only opens the phone's own share sheet, or copies the link.
+
 ## Points
 
 - Points say what you did today. They never judge: no lives, no guilt, no nagging, nothing to buy, and nothing is locked.
@@ -45,6 +52,8 @@ Two people in one crew sail today's course at the same moment, each on their own
 - Names and the number of people come from the log.
 
 ## The pelican
+
+- Tapping it gives another line. Five taps in a row turn the water red, and five more turn it back. That's a joke for those who find it: nothing in the game may mention it, and it changes only how the water looks, never wind, boats or time.
 
 - What it says has to be true of this sail and of how it ended. Each subject in `about()` rests on something the sail measured, and in a harbor the landing gets the last word. A line that names a cause (a gust, a call, a flutter) needs a fact for that cause.
 - It's ours: drawn in `pelican.js` in the app's own line and colors, and not a likeness of any known pelican. Its name stands in one place.

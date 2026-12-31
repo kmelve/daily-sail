@@ -93,4 +93,4 @@ Until December 30, 2026 the app ran at daily-sail.vercel.app. The crews' logs ca
 
 ## Licenses
 
-The water is [nalu.js](https://github.com/kylemcdonald/nalu.js) by Kyle McDonald, MIT, changed for this game: see `game/nalu/LICENSE.txt` and `game/nalu/CHANGES.md`. The Barlow fonts are under the SIL Open Font License: see `app/fonts/OFL.txt`. The shoreline on the small map is simplified from GSHHG by Wessel and Smith, under the LGPL.
+The water is [nalu.js](https://github.com/kylemcdonald/nalu.js) by Kyle McDonald, MIT, changed for this game: see `game/nalu/LICENSE.txt` and `game/nalu/CHANGES.md`. The view for browsers with WebGPU is written in [Blood](https://github.com/anomalyco/blood) with the WebGPU driver from [SGL](https://github.com/stevepryde/sgl-blood), both MIT: see `blood/README.md` and `game/blood/LICENSE.txt`. The Barlow fonts are under the SIL Open Font License: see `app/fonts/OFL.txt`. The shoreline on the small map is simplified from GSHHG by Wessel and Smith, under the LGPL.

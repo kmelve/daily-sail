@@ -23,8 +23,14 @@ test("where it stopped, the other view stays for two weeks, and then it gets ano
 });
 
 test("a file that didn't load counts only until the page is opened again", async () => {
-  const store = phone(), s = createSeas(store, { able: true, open: async () => { throw Error("Failed to fetch"); } });
+  const store = phone(), s = createSeas(store, { able: true, chip: async () => ({}), open: async () => { throw Error("Failed to fetch"); } });
   await assert.rejects(s.open()); assert.equal(s.blood(), false); s.drop("Failed to fetch", false); assert.deepEqual(store.kept, {}); assert.equal(createSeas(store, { able: true }).blood(), true);
+});
+
+test("WebGPU without a graphics chip fetches nothing", async () => {
+  let asked = 0; const open = async () => { asked++; return {}; };
+  for (const chip of [async () => null, async () => ({ info: { isFallbackAdapter: true } })]) await assert.rejects(createSeas(phone(), { able: true, chip, open }).open(), /No WebGPU/);
+  assert.equal(asked, 0);
 });
 
 test("trying one out from the address is never remembered", () => {

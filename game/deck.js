@@ -33,7 +33,8 @@ export function moored(b, slot) {
 // A clear afternoon on the Bay: brighter and warmer than the footage nalu's boat scene was matched to,
 // with the green-blue of the Bay's water and the small wake of a sailboat at five knots.
 const SKY = { exposure: -4.2, colour: 1, warmth: -0.1, lowCover: 0.55, haze: 0.1, sunAzimuth: -20, sunElevation: 48 }
-const WATER = { bodyColor: [0.002, 0.022, 0.043], glint: 0.1, foam: 0.42, foamLifetime: 1.7, wakeTurbulence: 0.15, wakeWidth: 0.6, wakeHeight: 0.5 }
+const BLUE = [0.002, 0.022, 0.043], RED = [0.058, 0.0012, 0.0022]   // the light that comes up from below. Red is Brack's doing: see pelican.js
+const WATER = { bodyColor: BLUE, glint: 0.1, foam: 0.42, foamLifetime: 1.7, wakeTurbulence: 0.15, wakeWidth: 0.6, wakeHeight: 0.5 }
 // After dusk a camera would show next to nothing, and you have to see to sail. So the night is lit like one with a moon: the
 // light of day, much weaker and bluer. It comes from where the moon really is, and leaves its path on the water. With no moon
 // up, it's darker and there's no path.
@@ -75,7 +76,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
     Object.assign(scene.sim, { place: 'here', day, exposure: noon.exposure - 0.7 * clamp((9 - Math.abs(sky.height - 2)) / 9, 0, 1), hour: at.getUTCHours() + at.getUTCMinutes() / 60, north: sky.north + scene.simHeading, sunElevation: sky.height, sunAzimuth: sky.bearing + scene.simHeading })
   }
   const lamps = createLamps()
-  let shoreOf = null, seaOf = null, trail = [], yaw = null, close = 0
+  let ruddy = 0, shoreOf = null, seaOf = null, trail = [], yaw = null, close = 0
   // How many lines to draw. Measured before the first sail, then watched while you sail.
   // full stands in for the canvas's own size while measuring, because the picture ashore is smaller.
   let full = null
@@ -140,9 +141,9 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
   }
 
   return {
-    helm: false, whole: false, look, blood: !!blood,
+    helm: false, whole: false, red: false, look, blood: !!blood,
     restart() { trail = []; yaw = null; close = 0 },
-    draw({ boat: b, course, clock, dt, insetTop = 0, insetBottom = 0, insetLeft = 0 }) {
+    draw({ boat: b, course, clock, dt, ghost = null, insetTop = 0, insetBottom = 0, insetLeft = 0 }) {
       scene.aboard = this.helm
       const slot = berthOf(course), shore = slot ? course.marks : course.spot
       if (shoreOf !== shore) { shoreOf = shore; scene.land = course.spot ? landMesh(course.spot, course.green, slot) : null }
@@ -172,10 +173,12 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
       if (this.whole && !this.helm) fromShore(b, h, insetTop, insetBottom)
       if (insetLeft) scene.camera.yaw -= Math.atan(270 * insetLeft / h / scene.focal)   // the menu stands on the left, so the boat goes right
       if (this.helm) fromHelm(b, aspect, dt)
+      ruddy = clamp(ruddy + (this.red ? 1 : -1) * dt / 1.4, 0, 1); scene.blood = ruddy; scene.bodyColor = BLUE.map((v, i) => v + (RED[i] - v) * ruddy)
       scene.heel = b.heel ?? 0
       scene.rig = { ...rigOf(b, clock), moor: slot && moored(b, slot) }
       scene.marks = (course.quiet ? [] : course.marks).map((m, i) => ({ x: m.show?.[0] ?? m.x, z: m.show?.[1] ?? m.z, lit: i === b.next, off: m.show === false || Array.isArray(m.show) })).filter((m, i) => i >= b.next && !m.off)
       scene.others = (b.others ?? []).map((o) => ({ ...o, side: norm(-o.h) >= 0 ? -1 : 1 }))
+      if (ghost?.dare) scene.others.push({ x: ghost.x, z: ghost.z, h: ghost.h, kind: 'sloop', live: true, side: norm(-ghost.h) >= 0 ? -1 : 1 })
       lamps(scene, b, course, fps === 30 && (falls > 0 || share < 0.45))
       const height = Math.max(2, Math.round(share * sharp())), width = Math.max(2, Math.round(height * aspect))
       const up = Math.min(sharp(), height * 2.2) / height
@@ -204,7 +207,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
       const slope = Math.max(0.5, (high - low) / (0.62 ** 2 - 0.34 ** 2)), flat = Math.max(0, low - slope * 0.34 ** 2)
       const holds = (ms) => Math.sqrt(Math.max(0, ms - flat) / slope)
       // The new view has to be smooth and sharp enough here. If it isn't, the other one gets its turn.
-      if (blood && !blood.any && holds(PACES[60]) < 0.4) throw Error('too slow here')
+      if (blood && !blood.any && holds(PACES[60]) < 0.5) throw Error('too slow here')
       fps = holds(PACES[60]) >= 0.5 ? 60 : 30
       share = Math.min(0.85, holds(PACES[fps]))
       if (kept?.share) share = clamp(share, kept.share * 0.85, kept.share * 1.25)   // last time was a longer test than this one
