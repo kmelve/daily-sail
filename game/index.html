@@ -225,7 +225,7 @@
       <p>What a script can’t see is whether it looks good or feels right in your hand. That takes a person with a phone.</p></section>
     <section><h3>What broke</h3>
       <p>On December 28 the 3D view was gone from the app, and you could sail a lesson on an empty view. Now the game notices when nothing was drawn and shows the chart instead.</p>
-      <p>On December 30 the app moved to a new server, and the wind, the other places and the real boats all stopped. The tests stayed green, because their stand-ins for those services always answered. Now they’re also slow, fail, have nothing to say or give an old answer.</p></section>
+      <p>On December 30 the app moved to a new server, and the wind, the other places and the real boats all stopped. Every test was still green, because the tests ran on another engine than the server does. Now everything the app asks for from outside is tested on the server’s own.</p></section>
     <section id="builtFrom"><h3>What it stands on</h3>
       <ul>
         <li><b>Water:</b> <a href="https://github.com/kylemcdonald/nalu.js" target="_blank" rel="noopener">nalu.js</a>, © 2026 Kyle McDonald, <a href="nalu/LICENSE.txt" target="_blank">MIT License</a>, changed for this game. The boat’s hull comes from it too.</li>
