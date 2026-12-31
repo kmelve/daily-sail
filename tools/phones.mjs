@@ -1,5 +1,5 @@
-// Three phones in a real Chrome, against the real server: one starts a crew and saves a passkey, one comes in by an
-// invite link, and a new one gets back in with only the passkey. Chrome's own stand-in for Face ID says yes.
+// Five phones in a real Chrome, against the real server: one starts a crew with a passkey, one comes in by an invite link and
+// adds a tablet, a new one gets back in with only the passkey, and one starts a crew by mistake and moves on to the real one. Chrome's own stand-in for Face ID says yes.
 // GitHub runs it on every pull request.     pnpm build && node tools/phones.mjs
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
@@ -51,7 +51,7 @@ try {
   await later.tap('crewOpen'); await wait(800); await later.tap('crewKey'); await later.says('back in', 'window.dailySail?.me'); assert.equal(await later.me(), id); assert.equal(await later.names(), 'Ada,Bo'); console.log('Ada got back in with the passkey alone')
 
   // Somebody starts a crew by mistake, and then opens the way into the one they have: no empty crew is left, and what they sailed comes along.
-  await ada.tap('crewPhone'); const mine = await ada.says('a code for another phone', `document.querySelector('#phoneNew .code')?.textContent`), oops = await phone('Ada, by mistake'); await oops.js(`localStorage.setItem('daily-sail-log', JSON.stringify([['2026-12-29-lap-me', { date: '2026-12-29', who: 'me', kind: 'lap', ms: 90000 }]]))`)
+  await ada.tap('crewPhone'); const mine = await ada.says('a code for another phone', `document.querySelector('#phoneNew .code')?.textContent`), oops = await phone('Ada, by mistake'); await oops.js(`localStorage.setItem('daily-sail-log', JSON.stringify([['2026-12-29-lap-me', { date: '2026-12-29', who: 'me', kind: 'lap', ms: 90000, track: [0, 0, 0] }]]))`)
   await oops.tap('crewOpen'); await oops.tap('crewNew'); await wait(800); await oops.put('makeName', 'Ada'); await oops.tap('makeGo'); await oops.says('a crew of one', 'window.dailySail?.me'); await opens(oops); await oops.tap('inGo'); const wrong = await oops.me(); assert.notEqual(wrong, id)
   await oops.says('the lap is saved there', `JSON.parse(localStorage.getItem('daily-sail-shared') ?? '[]').some(([k]) => k === '2026-12-29-lap-${wrong}')`)
   await oops.tell('Page.navigate', { url: O + '/?again#join=' + mine }); await oops.says('it asks, and says what happens to the empty one', `document.getElementById('crewTitle')?.textContent === 'Is this you, Ada?' && /only you in it, so it closes/.test(document.getElementById('askWhy').textContent)`); await oops.tap('askGo'); await oops.says('in the real crew', `window.dailySail?.me === ${JSON.stringify(id)}`); await opens(oops)
