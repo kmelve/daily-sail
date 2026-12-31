@@ -30,7 +30,7 @@ import { aName, everyone, nameOf, NOT_A_NAME, setNames, todayLine } from './peop
 import * as Pel from './pelican.js'
 import { createEdges } from './edges.js'
 import { createScreens } from './screens.js'
-import { NEWS, byDay, catchUp, headline } from './news.js'
+import { byDay, catchUp, due, headline } from './news.js'
 import * as A from './again.js'
 import { ideasFor, IDEAS, KINDS, LONGER, QUESTIONS } from './ideas.js'
 import { GOOD } from './places.js'
@@ -70,7 +70,9 @@ const clockText = (t) => `${Math.floor(t / 60)}:${pad(Math.floor(t % 60))}`
 
 // Nobody is asked who they are. A phone that's signed in knows, and any other one keeps a log of its own, as "me".
 let who = store.get('who', null) ?? 'me', place = store.get('place', null), course, par, stageCourse = null
-let today = dayOf(new Date())
+let pretend = null   // on a preview another day can be tried, see bench/days.html
+const dayNow = () => pretend ?? dayOf(new Date())
+let today = dayNow()
 let mode = store.get('mode', null), lessonKey = null, forecast = store.get('forecast', null), hourAt = 0, call = null, getting = false, windNote = '', mcp = null
 /* What to sail: a lesson, today's course, or today's real wind and water. */
 const people = () => who === 'me' ? ['me'] : ['both', ...everyone(entries(), who)]
@@ -116,7 +118,7 @@ function skyOf(c) {
   return skyFor(c.real && (hourAt || past) ? c.hour.t : Date.now(), c.real ? herePlace() : HOME, c.from)
 }
 function showControls() {
-  stage.dataset.shows = (course.shows ?? ['call', 'sheet', ...(course.real && course.wind.speed + (course.wind.puff?.add ?? 0) > 12 ? ['reef'] : []), ...(options.two ? ['both'] : [])]).join(' ')
+  stage.dataset.shows = (course.shows ?? ['call', 'sheet', ...(course.real && course.wind.speed + (course.wind.puff?.add ?? 0) > 12 || course.twist && course.strong ? ['reef'] : []), ...(options.two ? ['both'] : [])]).join(' ')
 }
 const options = { wheel: false, two: false, risk: true, daylight: false, brack: true, far: 'medium', sound: true, silent: false, ...store.get('options', {}) }
 for (const gone of ['spot', 'mini', 'boats']) delete options[gone]   // switches from before: the green mark, the small map and other boats are always there now
@@ -646,9 +648,10 @@ const lap = (name) => log.get(lapId(name))
 let newHere = !walks
 const isNew = () => newHere === 'test' || newHere && who === 'me' && !entries().length
 /* What's new waits to be opened: one line on the page ashore, never on the opening, on the sheet or on the water. It comes a few times and goes by itself. */
-let caught = catchUp(store.get('news', null), isNew()); store.set('news', caught.keep)
-$('newsList').replaceChildren(...byDay().map(({ on, list }) => el('section', {}, el('h3', { textContent: dayWord(on) }), ...list.map((n) => el('p', {}, el('b', { textContent: n.what }), el('span', { textContent: n.say }))))))
-function openNews() { caught = catchUp(null, true); store.set('news', caught.keep); $('news').showModal(); $('fresh').hidden = true }
+const news = due(today)
+let caught = catchUp(store.get('news', null), isNew(), news); store.set('news', caught.keep)
+$('newsList').replaceChildren(...byDay(news).map(({ on, list }) => el('section', {}, el('h3', { textContent: dayWord(on) }), ...list.map((n) => el('p', {}, el('b', { textContent: n.what }), el('span', { textContent: n.say }))))))
+function openNews() { caught = catchUp(null, true, news); store.set('news', caught.keep); $('news').showModal(); $('fresh').hidden = true }
 $('freshGo').onclick = openNews; $('newsClose').onclick = () => $('news').close(); $('builtClose').onclick = () => $('built').close()
 // Both have an address of their own, to send to somebody. Pressed here, they open in place.
 $('newsGo').onclick = (e) => { e.preventDefault(); openNews() }; $('builtGo').onclick = (e) => { e.preventDefault(); $('built').showModal() }
@@ -662,7 +665,7 @@ function renderMenu() {
   $('ready').hidden = false
   const what = modeNow(), done = doneLessons()
   $('toRace').hidden = !canRace(); $('mode-' + what).checked = true; if (!casting) $('start').disabled = false
-  $('kicker').textContent = course.lesson ? `Lesson ${course.lesson} of ${LESSONS.length}${dueLessons().includes(course.key) ? ', worth sailing again' : ''}` : what === 'real' ? '' : what === 'race' ? 'Today’s course, at the same moment' : dared() ? dare.date === today ? 'A dare, on today’s course' : `A dare, on the course of ${dayWord(dare.date)}` : 'Today’s course'
+  $('kicker').textContent = course.lesson ? `Lesson ${course.lesson} of ${LESSONS.length}${dueLessons().includes(course.key) ? ', worth sailing again' : ''}` : what === 'real' ? '' : what === 'race' ? 'Today’s course, at the same moment' : dared() ? dare.date === today ? 'A dare, on today’s course' : `A dare, on the course of ${dayWord(dare.date)}` : course.twist ? `Today’s course. ${S.airWord(course.wind.speed)}, ${C.count(course.wind.speed, 'knot')}` : 'Today’s course'
   if (what !== 'real') $('title').textContent = course.title
   $('idea').textContent = course.lesson ? `${course.idea} ${course.how}` : what === 'real' ? '' : course.goal
   $('water').hidden = $('moreWind').hidden = $('when').hidden = what !== 'real'
@@ -859,7 +862,7 @@ async function pickSail(s) {
 }
 function openDays() {
   const list = sails(), row = (s) => { const w = Past.sailWord(s, HOME.zone), b = el('button', { type: 'button' }, el('strong', { textContent: w.name }), el('small', { textContent: w.more })); b.onclick = () => pickSail(s); return b }
-  $('daySay').textContent = ''; $('dayForm').hidden = !app?.day; $('dayIs').max = dayOf(new Date()); if (!$('dayIs').value) $('dayIs').value = past && !past.sail ? past.day : shift(today, -365)
+  $('daySay').textContent = ''; $('dayForm').hidden = !app?.day; $('dayIs').max = dayNow(); if (!$('dayIs').value) $('dayIs').value = past && !past.sail ? past.day : shift(today, -365)
   $('sailList').replaceChildren(...list.map(row)); $('sailsNone').hidden = !!list.length; $('sailsGone').hidden = !list.length
   $('otherDay').showModal()
 }
@@ -869,7 +872,7 @@ $('otherClose').onclick = () => $('otherDay').close()
 $('sailsGone').onclick = () => { if (!sails4) store.set('sails', []); else sails4 = []; $('otherDay').close(); openDays() }
 $('dayForm').onsubmit = async (e) => {
   e.preventDefault(); const day = $('dayIs').value, mine = ++seeking, asked = there, at = there?.world.here ?? HOME
-  if (!/^\d{4}-/.test(day) || day < Past.FIRST_DAY || day > dayOf(new Date())) return void ($('daySay').textContent = 'Pick a day from January 2, 1940 up to today.')
+  if (!/^\d{4}-/.test(day) || day < Past.FIRST_DAY || day > dayNow()) return void ($('daySay').textContent = 'Pick a day from January 2, 1940 up to today.')
   $('daySay').textContent = 'Getting that day’s wind…'
   try {
     const f = cleanAway(await app.day(roughly(at.lat), roughly(at.lon), day), 25); if (mine !== seeking || asked !== there) return
@@ -1001,7 +1004,7 @@ function demo() {
   course = keep
 }
 function dock() {
-  endLive(); const now = dayOf(new Date()); if (now !== today) refreshDay(now)
+  endLive(); const now = dayNow(); if (now !== today) refreshDay(now)
   setState('menu'); if (course.lesson) lessonKey = doneLessons().has(course.key) ? nextLesson(course.key) : course.key; setCourse(); demo(); renderMenu(); $('note').textContent = ''
 }
 
@@ -1014,7 +1017,7 @@ let outings = 0   // sails since the page opened
 function start() {
   if (!who) return
   outings++
-  const now = live?.date ?? dayOf(new Date())
+  const now = live?.date ?? dayNow()
   if (now !== today) refreshDay(now)
   applyOptions(); setCourse(); if (live) { live.course = course; live.from = L.startAt(course, -live.side); course.start = L.startAt(course, live.side) } stageCourse = course; repaint(); place0(); helm = null; stick = 0
   if (shows('both')) input.jib = input.sheet
@@ -1474,6 +1477,8 @@ function openKeys() {
 $('allKeys').onclick = openKeys
 $('keysClose').onclick = () => $('keys').close()
 $('opt-letters').onchange = () => { options.letters = $('opt-letters').checked; store.set('options', options); label() }
+// On a preview you can sail the course of any day: ?day=2027-01-12. The app itself has no such file, so it stays on today.
+{ const day = new URLSearchParams(location.search).get('day'); if (day) import('/bench-day.js').then((m) => { pretend = m.day(day); if (pretend && state === 'menu') { refreshDay(pretend); demo(); renderMenu() } }, () => {}) }
 // On a preview a robot can take the helm, so two of them can race each other there (bench/two.html). The app itself has no such file.
 let robot = null
 if (asks?.includes('robot')) import('/bench-robot.js').then((m) => { robot = m.robot(S, () => ({ boat, live, state, room })) }, () => {})
@@ -1812,7 +1817,7 @@ function renderStart() {
 }
 /** Says you're ready, or not any more, and again after a lost signal. The room starts the two who are. */
 let willing = false
-function ready(on) { willing = on; wire?.tell({ t: 'ready', on, date: dayOf(new Date()), risk: options.risk !== false }) }
+function ready(on) { willing = on; wire?.tell({ t: 'ready', on, date: dayNow(), risk: options.risk !== false }) }
 function atStart() {
   if (!app?.me || Object.keys(room?.names ?? app.names).length < 2) return $('crewOpen').click()
   if (elsewhere) { wanted = false; return tend() }
@@ -2001,7 +2006,7 @@ async function checkLayout() {
 }
 setTimeout(checkLayout, 4000)
 addEventListener('resize', () => { if (state === 'done') omen(); clearTimeout(sized); sized = setTimeout(checkLayout, 1200) })
-document.addEventListener('visibilitychange', () => { if (!document.hidden && state === 'menu') { const now = dayOf(new Date()); if (now !== today) { refreshDay(now); demo(); renderMenu() } else if (modeNow() === 'real') { setCourse(); demo(); renderMenu() } windNow() } })
+document.addEventListener('visibilitychange', () => { if (!document.hidden && state === 'menu') { const now = dayNow(); if (now !== today) { refreshDay(now); demo(); renderMenu() } else if (modeNow() === 'real') { setCourse(); demo(); renderMenu() } windNow() } })
 // After three starts in a row that never drew anything it waits for a press.
 if (wants3d()) loadWater(); else hailWhy()
 // ?check on the address: measure this window now, open every view, and write what was found on the page. ?check=open only lets the bench open a game.
@@ -2028,7 +2033,7 @@ if (walks) {
     /** The opening again, as when the app opens. */
     opening() { setState('menu'); stage.setAttribute('data-opening', ''); scrollTo({ top: 0, behavior: 'instant' }); rise(); measure() },
     /** Somebody who comes back, and last saw this entry of what's new. */
-    news(id) { newHere = false; caught = catchUp({ id }, false); renderMenu() },
+    news(id) { newHere = false; caught = catchUp({ id }, false, news); renderMenu() },
     fresh() { newHere = 'test'; setState('menu'); lessonKey = 'steer'; set('learn') },
     who(name) { who = name; setState('menu'); setCourse(); renderMenu() },
     show(what) { setState('menu'); set(what) }, state: setState, now: () => state, keys: openKeys,

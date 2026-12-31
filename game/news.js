@@ -2,6 +2,7 @@
 // pull request: what you can do now, in a sailor's words, never how it was built. `on` is the day it goes into the app, Pacific time.
 // Never change an id: a phone remembers the last one it has seen.
 export const NEWS = [
+  { id: 'each-day', on: '2027-01-04', what: 'A daily course that changes', say: 'The wind now runs from light air to fresh, and most days have a twist: puffs, a current, shifts or a longer lap. Everybody gets the same one.' },
   { id: 'unstuck', on: '2026-12-31', what: 'Getting going again in lesson 1', say: 'Point straight at the wind and you stop. Now the crew helps push the bow round, so you’re soon sailing again.' },
   { id: 'story', on: '2026-12-31', what: 'How this was built', say: 'Read who made the game, how a change gets in and what it stands on. It’s linked at the bottom of the page, beside this list.' },
   { id: 'reef-words', on: '2026-12-31', what: 'Know when to reef', say: 'To reef is to make the mainsail smaller when the wind picks up. The reef line now tells you when there’s no need yet, when to let the sheet out first, and when to go.' },
@@ -20,6 +21,8 @@ export const NEWS = [
   { id: 'harbors', on: '2026-12-28', what: 'Real harbors, anywhere by the sea', say: 'Pick a town on the coast, sail in the wind it has right now, and tie up at a real dock.' },
   { id: 'first', on: '2026-12-28', what: 'The first version', say: 'Lessons, a course that’s new each day, today’s wind, and a rope to practice knots with.' },
 ]
+/** An entry can stand ready before its day, and nobody sees it until then. */
+export const due = (day) => NEWS.filter((n) => n.on <= day)
 export const TIMES = 3   // how often the line on the page comes back for somebody who leaves it alone
 
 /** What to tell somebody who opens the app. was: what the phone kept from last time, or null. first: nobody has sailed on it yet.
