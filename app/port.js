@@ -96,7 +96,7 @@ window.dailySail = {
   async use(name) { return name === 'user' ? { can: async () => true } : name === 'db' && me ? log : null },
   wind: () => call('/api/wind'),
   place: (lat, lon) => call('/api/place', { lat, lon }), find: async (name) => (await call('/api/find', { name })).places,
-  boats: (lat, lon) => call('/api/boats', { lat, lon }),
+  boats: (lat, lon) => call('/api/boats', { lat, lon, kinds: 2 }),
   harbors: async (lat, lon) => (await call('/api/harbors', { lat, lon })).harbors, harbor: (lat, lon) => call('/api/harbors', { lat, lon, close: true }),
   // The live race: who in your crew is at the start, and the line to them (wire.js).
   get waiting() { return waiting }, get canRace() { return canRace },

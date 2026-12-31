@@ -41,6 +41,8 @@ const c = E.HARBOR ? await harbor(E.HARBOR) : E.LESSON ? L.makeLesson(E.LESSON, 
 if (E.HOUR) c.sky = (await g('sky.js')).skyFor(Date.UTC(2026, 11, 28, 20) + +E.HOUR * 36e5, { lat: 37.9, lon: -122.36 }, from)
 const b = S.newBoat(c), a = E.HARBOR ? await import('../bench/harbor-robot.js').then((m) => { const r = m.robot(c, S); return (b, c, dt) => r(b, dt) }) : S.autopilot(); let clock = 100
 const view = { insetTop: +(E.TOP || 160), insetBottom: +(E.BOT || 210), insetLeft: +(E.LEFT || 0) }
+// BOATS=kind,ahead,right,way;…: other boats, metres from yours and degrees off your own course. OWES=1: you owe a circle, OWES=them: they do
+const fleet = (b) => (E.BOATS ?? '').split(';').filter(Boolean).map((s) => { const [kind, ...v] = s.split(','), [f, r, way = 0] = v.map(Number), a = b.h * Math.PI / 180; return { kind, x: b.x + Math.sin(a) * f + Math.cos(a) * r, z: b.z + Math.cos(a) * f - Math.sin(a) * r, h: S.norm(b.h + way), v: 0, owes: E.OWES === 'them' ? 300 : 0 } })
 // RIVAL=ahead,right: a friend's blue boat, that many metres away
 const rival = (b) => { const [f, r] = E.RIVAL.split(',').map(Number), a = b.h * Math.PI / 180; return { x: b.x + Math.sin(a) * f + Math.cos(a) * r, z: b.z + Math.cos(a) * f - Math.sin(a) * r, h: b.h + 3, dare: true } }
 if (E.HARBOR) {
@@ -51,6 +53,7 @@ const n = Math.round(secs * 30), tail = Math.min(n, 90)
 for (let i = 0; i < n; i++) {
   if (b.done) S.settle(b, 1 / 30); else S.step(b, c, a(b, c, 1 / 30), 1 / 30)
   clock += 1 / 30
+  if (E.BOATS) b.others = fleet(b); if (E.OWES === '1') b.owes = { sum: 0, at: 0 }
   if (i >= n - tail) { const end = i === n - 1; d.lines = end ? CH * devicePixelRatio * share : 60; d.draw({ boat: b, course: c, clock, dt: 1 / 30, ghost: E.RIVAL ? rival(b) : null, ...view }); if (i % 10 === 0) await device.queue.onSubmittedWorkDone() }
 }
 const w = last.width, h = last.height, row = Math.ceil(w * 4 / 256) * 256, copy = device.createBuffer({ size: row * h, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }), encoder = device.createCommandEncoder()

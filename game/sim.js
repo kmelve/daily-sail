@@ -4,6 +4,7 @@
 
 import { seaFor, waveAt } from './sea.js'
 import { touch, blown, tie } from './dock.js'
+import { circleTip, share, turned } from './contact.js'
 
 export const PACE = 1.7            // the world runs a little faster than real life
 export const KN = 0.514444
@@ -218,6 +219,7 @@ export function step(b, course, { tiller = 0, sheet = 0.4, jib = null }, dt) {
   if (b.risk?.broach) rate = Math.sign(b.twa || 1) * 30   // the rudder has let go, and she turns up into the wind by herself
   b.turn += (rate - b.turn) * Math.min(1, dt * 5)
   b.h = norm(b.h + b.turn * dt)
+  if (b.owes) { turned(b, dt); b.progress = share(b) }   // a circle for touching another boat
 
   // Speed heads for what this angle and trim can give, with momentum.
   const best = interp(POLAR, b.a) * f
@@ -257,7 +259,7 @@ export function step(b, course, { tiller = 0, sheet = 0.4, jib = null }, dt) {
         b.side = lee
         if (b.t - b.lastTurn > 2.5) {
           b.tacks++
-          const called = b.t < b.calledUntil
+          const called = b.t < b.calledUntil || !!b.owes   // everyone knows she's going round
           if (called) { b.called++; b.v = Math.max(b.v, 0) * 1.12 }
           b.events.push(called ? 'called-tack' : 'tack')
           if (!called && b.risk) unready(b)
@@ -269,7 +271,7 @@ export function step(b, course, { tiller = 0, sheet = 0.4, jib = null }, dt) {
       const slam = Math.abs(b.boom) > 42 && b.wind.speed > 5 && !(course.shows && !course.shows.includes('sheet'))   // where the crew has the sheet, they haul in
       b.side = lee
       b.jibes++
-      if (slam) { b.crashes++; b.v *= 0.4; b.events.push('crash-jibe'); if (b.risk) unready(b, true) } else b.events.push('jibe')
+      if (slam) { b.crashes++; b.v *= 0.4; b.events.push('crash-jibe'); if (b.risk && !b.owes) unready(b, true) } else b.events.push('jibe')
       b.lastTurn = b.t
     }
   }
@@ -292,7 +294,7 @@ export function step(b, course, { tiller = 0, sheet = 0.4, jib = null }, dt) {
     if (b.drive > 0.9) b.trimmed += dt; else if (b.luff > 0.12) b.loose += dt; else b.tight += dt   // fluttering, or hauled in too far
   }
   if (course.steps) return walk(b, course, dt, { tiller, sheet })
-  const mark = b.risk?.rescue ? null : course.marks[b.next]   // someone in the water comes before any mark
+  const mark = b.risk?.rescue || b.owes ? null : course.marks[b.next]   // someone in the water comes before any mark, and so does a circle you owe
   // The last one in a harbor is a berth: you're there when you lie alongside.
   const there = mark && Math.hypot(mark.x - b.x, mark.z - b.z) < (course.berth && b.next === course.marks.length - 1 ? 24 : mark.r ?? ROUND)
   if (there && (!course.berth || b.next < course.marks.length - 1 || b.along > 0.8)) {
@@ -456,7 +458,7 @@ export const bearingTo = (b, m) => Math.atan2(m.x - b.x, m.z - b.z) / rad
 
 // A steady helmsman. It sails the boat behind the menu and sets the time to beat.
 export function autopilot() {
-  let tack = 0, since = 0, sheet = 0.5
+  let tack = 0, since = 0, sheet = 0.5, round = 0
   return (b, course, dt) => {
     const mark = course.marks[b.next]
     if (!mark) return { tiller: 0, sheet }
@@ -471,9 +473,11 @@ export function autopilot() {
     } else { want = rel; tack = Math.sign(rel) }
     const here = norm(b.h - b.wind.from)
     let turn = norm(want - here)
-    if (inIrons(b)) turn = want - here
+    // A circle it owes, the way that starts with bearing away.
+    if (b.owes) turn = 90 * (round ||= -Math.sign(b.twa) || 1); else round = 0
+    if (inIrons(b) && !b.owes) turn = want - here
     const tiller = clamp(-turn / 16, -1, 1) * (b.v < 0 ? -1 : 1)
-    const jibing = 180 - b.a < 28 && Math.sign(want) !== Math.sign(here)
+    const jibing = b.owes ? b.a > 110 && b.turn * b.twa < 0 : 180 - b.a < 28 && Math.sign(want) !== Math.sign(here)
     const boom = jibing ? 28 : idealBoom(b.a)
     const ease = course.strong ? Math.max(0, Math.abs(b.heel ?? 0) - 17) * 1.6 : 0   // spill wind in the puffs
     const goal = sheetFor(inIrons(b) ? 86 : boom + ease)
@@ -494,7 +498,7 @@ export const parFor = (course) => { const b = sailBot(course); return b.done ? M
 export function stars(b, par) {
   if (!b.done) return 0
   par ||= Infinity
-  return 1 + (b.t <= par ? 1 : 0) + (b.t <= par && trimScore(b) >= 75 && !b.crashes && !b.risk?.mobs && !b.risk?.broaches && !b.traffic?.close ? 1 : 0)
+  return 1 + (b.t <= par ? 1 : 0) + (b.t <= par && trimScore(b) >= 75 && !b.crashes && !b.risk?.mobs && !b.risk?.broaches && !b.circles ? 1 : 0)
 }
 
 // One line of advice, for whatever matters most at this moment.
@@ -503,6 +507,7 @@ export function coach(b, course) {
   if (b.risk?.broach) return ['broach', 'Let the sheet right out. She’ll come back up.']
   if (b.risk?.warn) return ['warn', 'Nobody knows you’re turning. Tap “Ready about?” now.']
   const mark = course.marks[b.next]
+  if (b.owes && !inIrons(b)) return circleTip(b)
   if (inIrons(b)) return b.limit < 55
     ? ['irons', 'You’re in irons. Let the sheet right out first.']
     : ['irons', 'Tiller hard over to one side and hold it. Drift back until the wind is on your side, then haul in.']

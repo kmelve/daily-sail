@@ -3,6 +3,7 @@
 // light her rails. While the sea is blood, the lamps are torches: a flame each, by day too, in the lamp's own color, so a boat still shows
 // which side you see. No page code in here.
 import { lampsOn, lightsOf, lit, starsAt } from './sky.js'
+import { FLEET, isBig, isHuge } from './fleet.js'
 import { caught, turning } from './turning.js'
 export const MOST = 460   // squares at a time, the size of the table on the graphics side
 const rad = Math.PI / 180, { sin, cos, hypot, min, max, abs, floor } = Math
@@ -10,10 +11,9 @@ const light = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 
 const COLOR = { '#ff3b30': light('#ff2a20'), '#24e06a': light('#12f07a'), '#fff3d6': light('#ffe9bd'), buoy: light('#ffc23d'), warm: light('#ffc27a'), cold: light('#dfe9ff') }
 // A torch burns in the color of the lamp it stands for. Copper in the pitch makes a green one, strontium a red one.
 const FIRE = { '#ff3b30': [1, 0.15, 0.06], '#24e06a': [0.05, 0.74, 0.22], '#fff3d6': [1, 0.45, 0.07], buoy: [1, 0.58, 0.1] }
-const TALL = { sloop: 1.3, motor: 1.3, ferry: 2.8, ship: 7 }   // metres
+// Whoever owes a circle for a touch is on fire until it's sailed (contact.js). Only while the sea is blood, and nobody is hurt by it.
+const BLAZE = [[0, 1.1, 2.1, 2.2], [-0.7, 1.0, 0.5, 2.6], [0.7, 1.0, -0.7, 2.4], [0, 1.2, -2.2, 2.8], [0, 3.6, 0.9, 1.7]], EMBERS = [1, 0.36, 0.05]
 const linear = (c) => c.map((v) => v ** 2.2)
-// How strong each light is. A ship's have to be seen from 3 miles away, a small boat's from 1 or 2.
-const POWER = { sloop: 1, motor: 1.2, ferry: 4, ship: 9 }
 
 function shoreLights(spot) {
   const out = []; let r = 11; const next = () => (r = (r * 16807) % 2147483647) / 2147483647
@@ -30,7 +30,17 @@ function shoreLights(spot) {
   if (!spot.world) for (let i = 0; i < 46; i++) { const k = next() * 3, [a, b] = [[[4000, 9000], [6500, 4000], [8300, -1500], [9800, -7000]][Math.floor(k)], [[6500, 4000], [8300, -1500], [9800, -7000], [11500, -13000]][Math.floor(k)]], q = k % 1, up = next(), [x, z] = spot.turn([a[0] + (b[0] - a[0]) * q - 1900 + 1500 * up, a[1] + (b[1] - a[1]) * q]); out.push([x, 20 + 230 * up, z, 3 + 9 * next(), COLOR.warm, next()]) }
   return out
 }
-const WINDOWS = [[-79.6, -1], [-66.3, 1]].flatMap(([z, s]) => [16, 20, 24].flatMap((y) => [-8, -3, 4, 9].filter((x) => (x * 7 + y) % 5 !== 0).map((x) => [x, y, z, s])))
+/* Windows with somebody in: [x, y, z] and which way they look, 1 to starboard, -1 to port, 2 ahead, -2 astern. Not every one, because some people sleep.
+   ends: rows across the front and the back of a house. sides: rows along it. The places come from nalu/fleet.js. */
+const some = (list) => list.filter((_, i) => (i * 7 + 3) % 5 > 1)
+const ends = (z0, z1, ys, xs) => some([[z1 + 0.4, 2], [z0 - 0.4, -2]].flatMap(([z, to]) => ys.flatMap((y) => xs.map((x) => [x, y, z, to]))))
+const sides = (x, ys, z0, z1, many) => some([1, -1].flatMap((to) => ys.flatMap((y) => Array.from({ length: many }, (_, i) => [to * (x + 0.4), y, z0 + (z1 - z0) * (i + 0.5) / many, to]))))
+const WINDOWS = {
+  motor: sides(1.3, [1.95], -1.8, 0.7, 3), fishing: [...sides(1.75, [2.5], 0, 3.2, 3), ...ends(0, 3.7, [5.1], [-1, 1])], tug: [...sides(3.6, [3.5], -4, 6.6, 5), ...sides(2.8, [5.9], -0.8, 5, 3)],
+  ferry: [...sides(4.65, [4.1], -14.8, 11, 11), ...sides(4.1, [6.5], -7.4, 8.4, 7), ...ends(-15.5, 13, [4.1], [-3, 0, 3])], coaster: [...ends(-40, -30, [6.6, 9.2], [-4, -1.5, 1.5, 4]), ...sides(5.8, [6.6, 9.2], -39, -31, 3)],
+  ship: [...ends(-78, -62, [12.5, 15.4, 18.3, 21.2, 24.1], [-9, -4.5, 0, 4.5, 9]), ...sides(12, [12.5, 15.4, 18.3, 21.2, 24.1], -77, -63, 3)], tanker: [...ends(-78, -61, [9.4, 12.2, 15, 17.7, 20.5], [-9, -4.5, 0, 4.5, 9]), ...sides(12.5, [9.4, 12.2, 15, 17.7, 20.5], -77, -62, 3)],
+  liner: [...sides(15.3, [18, 20.9, 23.8, 26.7, 29.6, 32.5], -96, 68, 17), ...sides(16, [6.4, 9.4], -108, 60, 10)],
+}
 
 export function createLamps() {
   const data = new Float32Array(MOST * 12), lampAt = new Float32Array(32), lampLight = new Float32Array(24), spillAt = new Float32Array(16), spillLight = new Float32Array(12)
@@ -58,25 +68,36 @@ export function createLamps() {
     }
     if (on) {
       const show = (o, kind, y, heel) => {
-        const toward = Math.atan2(cx - o.x, cz - o.z) / rad, power = POWER[kind] ?? 1
+        const toward = Math.atan2(cx - o.x, cz - o.z) / rad, is = FLEET[kind], power = is?.far ?? 1
         for (const l of lightsOf(kind, o.h, toward)) {
           const p = at(o, y, heel, l.at)
-          lamp(p, COLOR[l.color], l.strength, power, kind === 'ship' ? 0.5 : kind === 'ferry' ? 0.2 : 0.055, true)
-          if (o !== b) flame(p, FIRE[l.color], TALL[kind] ?? 1, l.strength)
+          lamp(p, COLOR[l.color], l.strength, power, isHuge(kind) ? 0.5 : isBig(kind) ? 0.2 : 0.055, true)
+          if (o !== b) flame(p, FIRE[l.color], is?.torch ?? 1, l.strength)
         }
-        if (kind === 'ship') for (const [x, up, z, face] of WINDOWS) if (cos((toward - o.h) * rad) * face > 0.05) put(...at(o, 0, 0, [x, up, z]), 0, COLOR.warm, dark * 0.75 * (own ? burns([o.x, 0, o.z]) : 1), 0.5, 0.12, 0.2, 0.5)
       }
-      for (const o of b.others ?? []) show(o, o.kind, 0, 0)
+      for (const o of b.others ?? []) {
+        show(o, o.kind, 0, 0)
+        if (own && (o.owes > 0 || o.owes === true)) BLAZE.forEach(([x, y, z, tall]) => flame(at(o, 0, 0, [x, y, z]), EMBERS, tall))
+      }
       show(b, 'sloop', 0, (b.heel ?? 0) * rad)
+      // Lit windows, on the nearest boats first and never so many that the stars or the shore go out.
+      let left = 90
+      const by = (o) => hypot(o.x - cx, o.z - cz), homes = (b.others ?? []).filter((o) => WINDOWS[o.kind]).sort((p, q) => by(p) - by(q))
+      for (const o of homes) {
+        const side = Math.atan2(cx - o.x, cz - o.z) - o.h * rad, glow = dark * 0.75 * (own ? burns([o.x, 0, o.z]) : 1), huge = isHuge(o.kind)
+        for (const [x, up, z, face] of WINDOWS[o.kind]) if (left > 0 && (abs(face) > 1 ? cos(side) : sin(side)) * face > 0.05) { left--; put(...at(o, 0, 0, [x, up, z]), 0, COLOR.warm, glow, huge ? 0.5 : 0.3, huge ? 0.12 : 0.05, 0.2, 0.5) }
+      }
       // The mark you sail for flashes yellow once every 2.5 seconds, as special buoys do.
       // Her own torches burn on all sides, because you stand among them.
       const [up, trim, list] = pose ?? [0, 0, (b.heel ?? 0) * rad], mine = ([x, y, z]) => {
         const s = sin(b.h * rad), c = cos(b.h * rad), side = x * cos(list) + y * sin(list), high = y * cos(list) - x * sin(list), long = z * cos(trim) - high * sin(trim)
         return [b.x + side * c + long * s, up + high * cos(trim) + z * sin(trim), b.z - side * s + long * c]
       }
+      // It goes down as she comes round.
+      if (own && b.owes) BLAZE.forEach(([x, y, z, tall], i) => { const p = mine([x, y, z]), k = 1 - 0.75 * min(1, abs(b.owes.sum) / 350); flame(p, EMBERS, tall * k); if (i < 2) wet.push({ p, color: EMBERS, power: 5 * k * flicker(i), e: 0.08 }) })
       if (own) for (const [nth, l] of lampsOn('sloop').entries()) {
         const [x, y, z] = l.at, fire = caught(turned.at, nth), p = mine([x + Math.sign(x) * 0.06, y + 0.4, z]), way = (b.v ?? 0) * 0.514
-        flame(p, FIRE[l.color], TALL.sloop, 1, blow(-way * sin(b.h * rad), wind - way * cos(b.h * rad)), nth)
+        flame(p, FIRE[l.color], FLEET.sloop.torch, 1, blow(-way * sin(b.h * rad), wind - way * cos(b.h * rad)), nth)
         if (fire) wet.push({ p, color: FIRE[l.color], power: 2.6 * fire * flicker(z), e: 0.05 })
         // Embers: they come off the flame, go with the wind and burn out.
         if (fire > 0.5 && !still) for (let i = 0; i < (few ? 4 : 9); i++) {

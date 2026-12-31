@@ -19,6 +19,8 @@ The first lessons have one sheet, and the jib follows the mainsail. “Trim two 
 - A lesson talks only about what's on the screen. Where the crew has the sail, they haul in for a jibe, and no message or pelican blames you for it.
 - Only in Daily course and Realistic, and only while "Mistakes have consequences" is on. Lessons stay gentle. `risks()`, `unready()` and `trouble()` in `sim.js` hold all of it.
 - Always a sign first, in words, sound and color. Turning without a call lights up "Ready about?" while there's still time. The first missed call is a warning. Heel puts the rail in the water, with foam and noise, at least 3 seconds before the rudder lets go.
+- After a touch the tip says how to get round: away from the wind first, because she's slow. Nobody has to call that turn, and nobody goes overboard in it.
+- While the sea is blood, a boat that owes a circle burns until it's sailed, and the fire goes down as she comes round. Nobody is hurt and nothing breaks.
 - Always a way back. Someone in the water becomes the recovery from the lesson, and after two and a half minutes another boat picks them up. A keelboat always comes up again.
 - The date throws the dice, so both sailors face the same luck on the same day.
 - Serious, never graphic. The person floats and waves. Nobody is shown hurt.

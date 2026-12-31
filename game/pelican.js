@@ -46,6 +46,7 @@ export const LINES = {
   broach: { mood: 'steady', say: ['She leaned too far and rounded up. Let the sheet out first, then steer.', 'That was more wind than the sail wanted. Let some of it go before she leans.', 'When she leans that far the rudder lets go. Ease the main and she comes back.', 'The wind won that one. Ease early, and it’s only noise.'] },
   crash: { mood: 'steady', say: ['The boom came over by itself. Haul the sheet in before you turn, and it comes over slowly.', 'That boom was moving fast. Sheet in, turn, then let it run out.', 'Say “Jibing” out loud and haul in first. Heads stay where they were.', 'Mind the boom. Center the mainsail before the stern crosses the wind.'] },
   aground: { mood: 'suspicious', say: ['I know that mud. Good worms, bad parking.', 'Herons stand there. That’s usually a hint about the depth.', 'The shore hasn’t moved in years. The tide has.', 'The bottom is closer than it looks from up here.', 'That bit is mine at low tide. I don’t share it with keels.', 'Soft mud, slow stop. The crabs have asked for a word.'] },
+  touched: { mood: 'suspicious', say: ['I heard that from here. So did the paint.', 'Boats have a whole sea, and those two wanted the same bit.', 'One circle, paid in full. The other boat has stopped muttering.', 'Fiberglass on fiberglass. Not a sound anybody orders.', 'Look under the sail now and then. That’s where the other boats live.'] },
   silent: { mood: 'suspicious', say: ['Somebody has to say “Ready about?”. I’m a pelican. I’m not doing it.', 'The boat turned and nobody said a word. The winches were startled.', 'Two words, “Ready about?”, and the coffee stays in the cups.', 'A quiet tack. The jib sheet found out last.', 'Tacks work better with an announcement. So do fish deliveries.', 'I heard the boom before I heard the call. There was no call.'] },
   flutter: { mood: 'unimpressed', say: ['That sail flapped a lot. I flap for a living. It’s tiring.', 'The front edge fluttered. The anchovies took it for applause.', 'Haul in until the flutter stops. Then stop hauling. That’s the whole trick.', 'The mainsail was talking the whole way round. It wanted the sheet in.', 'All that flapping, and nothing took off.', 'The telltales were pointing everywhere except back.', 'A sail makes less noise when it’s working. So do gulls.'] },
   tight: { mood: 'unimpressed', say: ['That sheet was in so tight the sail forgot what wind is.', 'A full sail isn’t always a fast one. Ease until the edge flutters, then take a little back.', 'When in doubt, let it out. The rope won’t mind.', 'The sail looked lovely and pulled like a wet towel. Ease it.', 'Somebody hauled in as if there was a herring on the end.'] },
@@ -67,7 +68,7 @@ export const LINES = {
   round: { mood: 'unimpressed', say: ['Round the marks and back. The anchovies are still missing.', 'The wind changed its mind out there. I counted.', 'I’ve been on this piling since breakfast. There was no breakfast.', 'Somebody painted the buoys orange. I wasn’t consulted.', 'Salt in everything. That’s what you get for a sea.', 'My last piling had a view of the fuel dock. I don’t talk about it.', 'The wind’s from the same old place. No imagination.', 'A fine lap. The lunch situation is unchanged.', 'The buoy stayed put. More than you can say for the herring.', 'Everything floated. I’d call that a result.', 'A sheet is a rope and a sheet isn’t a sail. Whoever named these was cold.', 'Seagulls have opinions about that course. Ignore them. I do.'] },
 }
 /** What this sail gave it to talk about, the most telling thing first. */
-export function about({ lesson = false, mobs = 0, broaches = 0, crashes = 0, aground = 0, tacks = 0, called = 0, trim = 80, pennants = 1, t = 0, par = 0, kn = 10, flow = 0, night = false, tight = false, looked = 0, port = false, knocks = 0, tows = 0 } = {}) {
+export function about({ lesson = false, mobs = 0, broaches = 0, crashes = 0, aground = 0, touched = 0, tacks = 0, called = 0, trim = 80, pennants = 1, t = 0, par = 0, kn = 10, flow = 0, night = false, tight = false, looked = 0, port = false, knocks = 0, tows = 0 } = {}) {
   if (mobs) return ['rescue']
   // A tidy landing in a harbor can follow a wild moment outside it. Then it's the landing that gets the last word.
   if (port && pennants >= 3 && (broaches || crashes)) return ['recovered']
@@ -75,6 +76,7 @@ export function about({ lesson = false, mobs = 0, broaches = 0, crashes = 0, agr
   if (crashes) return ['crash']
   if (port) return [...tows ? ['helped'] : knocks ? ['bumped'] : aground ? ['aground'] : pennants >= 3 ? ['shipshape'] : [], ...kn >= 15 ? ['strong'] : [], ...night ? ['night'] : [], 'docked'].filter((k, i, all) => k !== 'docked' || !tows && !knocks || all.length === 1)
   const out = []
+  if (touched) out.push('touched')
   if (aground) out.push('aground')
   if (lesson) return [...out, 'lesson']
   if (tacks >= 2 && called < tacks / 2) out.push('silent')

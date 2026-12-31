@@ -1,5 +1,6 @@
 // The small map in the corner, north up: the whole central Bay, or the water around the boat.
 import { BAY } from './bay.js'
+import { isHuge } from './fleet.js'
 import { MAINLAND, BROOKS, FLATS, WALL, PIER, CHANNEL } from './geo.js'
 const rad = Math.PI / 180, TAU = Math.PI * 2
 const TOWNS = [['Richmond', 3900, 3300], ['San Francisco', -2300, -14300], ['Angel Island', -5000, -7400], ['Berkeley', 9300, -4300], ['Marin', -10400, -1500], ['Golden Gate', -9200, -10250, 'water']]
@@ -74,7 +75,7 @@ export function createMini(canvas) {
       // The others: a dot, and a short line the way they go.
       for (const o of boat.others ?? []) {
         if (o.kind === 'person') continue
-        const [e, n] = spot.back(o.x, o.z), x = X(e), y = Y(n), a = (o.h + spot.windFrom) * rad, r = o.kind === 'ship' ? 3.2 : 2.3; if (x < 0 || y < 0 || x > size || y > size) continue
+        const [e, n] = spot.back(o.x, o.z), x = X(e), y = Y(n), a = (o.h + spot.windFrom) * rad, r = isHuge(o.kind) ? 3.2 : 2.3; if (x < 0 || y < 0 || x > size || y > size) continue
         g.strokeStyle = pal.ink; g.lineWidth = 1.4; g.beginPath(); g.moveTo(x, y); if (o.v > 0.5) g.lineTo(x + Math.sin(a) * 8, y - Math.cos(a) * 8); g.stroke()
         g.beginPath(); g.arc(x, y, r, 0, TAU); g.fillStyle = o.live ? pal.boatblue : o.real ? pal.ink : pal.sail; g.fill(); g.stroke()
       }

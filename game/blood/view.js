@@ -2,12 +2,14 @@
 // with SGL's WebGPU driver. It answers to the same calls as nalu's ocean, so deck.js can use either. Loaded only where WebGPU is.
 import { webGPU } from './sgl-gpu.js'
 import { capeDory } from '../nalu/dory.js'
-import { sailsFor, otherSails, swimmer, cargoShip, ferryBoat, markBuoy } from '../nalu/sails.js'
+import { sailsFor, otherSloop, swimmer, markBuoy } from '../nalu/sails.js'
+import { SHAPES } from '../nalu/fleet.js'
+import { FLEET } from '../fleet.js'
 const rad = Math.PI / 180
 const FORMATS = { rgba8unorm: 1, bgra8unorm: 3 }
 // Which mesh is which.
-const M = { hull: 0, sails: 1, land: 2, lit: 3, buoy: 4, sloop: 5, racer: 7, person: 9, ferry: 10, ship: 11 }
-const HALF = { sloop: 3, motor: 3, ferry: 14, ship: 70, person: 0.6 }   // metres from the middle to where the waves lift each end
+const M = { hull: 0, sails: 1, land: 2, lit: 3, buoy: 4, sloop: 5, racer: 7, person: 9, motor: 10, fishing: 11, tug: 12, ferry: 13, ship: 14, tanker: 15, liner: 16, coaster: 17 }
+const half = (kind) => FLEET[kind] ? FLEET[kind].long * 0.38 : 0.6   // metres from the middle to where the waves lift each end
 const THINGS = 48, SPARKS = 460, PARAMS = 30
 
 // Eleven numbers a point: where, which way it faces, its paint, and how thick a wire is. Wires come last, because they are see-through.
@@ -46,8 +48,8 @@ export async function createSea(device, { code, looks, format, few = false }) {
   mesh(M.hull, packed(capeDory({ sails: false, canopy: false })))
   mesh(M.lit, packed(markBuoy(true))); mesh(M.buoy, packed(markBuoy(false)))
   const extra = {   // made the first time one comes along
-    [M.sloop]: () => otherSails(-1), [M.sloop + 1]: () => otherSails(1), [M.racer]: () => otherSails(-1, true), [M.racer + 1]: () => otherSails(1, true),
-    [M.person]: swimmer, [M.ferry]: ferryBoat, [M.ship]: cargoShip,
+    [M.sloop]: () => otherSloop(-1), [M.sloop + 1]: () => otherSloop(1), [M.racer]: () => otherSloop(-1, true), [M.racer + 1]: () => otherSloop(1, true),
+    [M.person]: swimmer, ...Object.fromEntries(Object.entries(SHAPES).map(([kind, make]) => [M[kind], make])),
   }
   let land = null, sails = 0, was = null
   const pose = [0, 0, 0, 0]
@@ -65,12 +67,9 @@ export async function createSea(device, { code, looks, format, few = false }) {
       thing(M.hull, x, z, way, 2); thing(M.sails, x, z, way, 2)
       if (land) thing(M.land, 0, 0, 0, 0)
       for (const m of scene.marks ?? []) thing(m.lit ? M.lit : M.buoy, m.x, m.z, 0, 1)
-      for (const o of scene.others ?? []) {
-        const a = o.h * rad, half = HALF[o.kind] ?? HALF.person
-        if (o.kind === 'sloop' || o.kind === 'motor') thing(M.hull, o.x, o.z, a, 1, half)
-        if (o.kind === 'sloop') thing((o.live ? M.racer : M.sloop) + (o.side > 0 ? 1 : 0), o.x, o.z, a, 1, half)
-        else if (o.kind !== 'motor') thing(M[o.kind] ?? M.person, o.x, o.z, a, 1, half)
-      }
+      // The nearest first, in case there are ever more than there's room for.
+      const near = (o) => Math.hypot(o.x - x, o.z - z)
+      for (const o of [...scene.others ?? []].sort((a, b) => near(a) - near(b))) thing(o.kind === 'sloop' ? (o.live ? M.racer : M.sloop) + (o.side > 0 ? 1 : 0) : M[o.kind] ?? M.person, o.x, o.z, o.h * rad, 1, half(o.kind))
       const { sea, knots = 10 } = scene
       wasm.sea_wind(view, Math.max(0.02, sea?.H ?? 0.3), Math.max(1.2, sea?.L ?? 6), knots, sea?.caps ?? 0)
 

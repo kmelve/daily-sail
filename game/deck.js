@@ -264,6 +264,13 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
     },
     set lines(n) { share = n / sharp() },
     /** Had it to step down while you sailed? For the Blood view that's a reason to try the other one, unless you picked it. */
+    /** Where a point over the water stands on the picture, in points from the top left, and how large a metre is there. Null when it's behind you. */
+    spot(x, z, up) {
+      const [w, h] = size(), { pos: [cx, cz], yaw: a, pitch: p, height } = scene.camera, dx = x - cx, dz = z - cz, unit = h / 540
+      const side = dx * Math.cos(a) - dz * Math.sin(a), on = dx * Math.sin(a) + dz * Math.cos(a), high = up - height, far = on * Math.cos(p) + high * Math.sin(p)
+      if (far < 1) return null
+      const k = scene.focal / far; return { x: w / 2 + side * k * unit, y: h / 2 - ((high * Math.cos(p) - on * Math.sin(p)) * k + 270 - scene.level) * unit, metre: k * unit }
+    },
     get weary() { return weary && !!blood && !blood.any },
     stats: () => ({ wide: Math.round(share * sharp() * size()[0] / Math.max(1, size()[1])), lines: Math.round(share * sharp()), screen: Math.round(sharp()), fps, mean, tuned, steps }),
     dispose() { ocean.dispose() },

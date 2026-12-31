@@ -1,6 +1,7 @@
 // Written for Daily sail. The mainsail, jib and boom rebuilt each frame from the sheet
 // and the wind, in the same metres and axes as dory.js: +z forward, +x starboard.
 import { boatMesh } from './boat-mesh.js'
+import { capeDory } from './dory.js'
 import { REEF } from '../sim.js'
 import { lampsOn } from '../sky.js'
 
@@ -134,8 +135,11 @@ export function liveMesh(gl, gpu) {
   return live
 }
 
-// Another sloop's sails, set for its own course. Side is where the boom is.
-export const otherSails = (side, live = false) => sailsFor({ boom: side * 32, side, luff: 0, time: 0, cloth: live ? blue : white })   // blue for the one you race
+// Another sloop with her sails set, all in one. Side is where the boom is.
+export const otherSloop = (side, live = false) => joined(capeDory({ sails: false, canopy: false }), sailsFor({ boom: side * 32, side, luff: 0, time: 0, cloth: live ? blue : white }))   // blue for the one you race
+function joined(a, b) {
+  const n = a.radii.length; return { verts: [...a.verts, ...b.verts], radii: [...a.radii, ...b.radii], indices: [...a.indices, ...b.indices.map((i) => i + n)] }
+}
 
 // Someone in the water, in an orange lifejacket, waving.
 export function swimmer() {
@@ -148,33 +152,5 @@ export function swimmer() {
   tube([1.6, -0.3, 0], [1.6, 4.4, 0], 0.05, metal)
   globe([1.6, 0.15, 0], [0.3, 0.26, 0.3], jacket)
   globe([1.6, 4.5, 0], [0.24, 0.24, 0.24], jacket)
-  return mesh
-}
-// A ferry, 38 metres long: a low hull, two rows of windows and a wheelhouse. Tugs and other working boats borrow it. Bow towards +z.
-export function ferryBoat() {
-  const mesh = boatMesh(), { surface } = mesh, hullPaint = [0.86, 0.88, 0.87, 7], band = [0.1, 0.28, 0.42, 7], deck = [0.5, 0.52, 0.52, 7], glass = [0.06, 0.09, 0.12, 6], house = [0.94, 0.94, 0.92, 7]
-  const half = (t) => t > 0.62 ? 4.4 * Math.sqrt(Math.max(0, 1 - ((t - 0.62) / 0.38) ** 2)) : 4.4
-  for (const s of [-1, 1]) surface(18, 2, (u, v) => { const t = s > 0 ? u : 1 - u; return [s * half(t) * (0.82 + 0.18 * v), -1 + 3.6 * v, -19 + 38 * t] }, band)
-  surface(18, 2, (u, v) => [half(u) * (2 * v - 1), 2.5, -19 + 38 * u], deck)
-  const box = (x, y0, y1, z0, z1, colour) => mesh.box([0, (y0 + y1) / 2, (z0 + z1) / 2], [2 * x, y1 - y0, z1 - z0], colour)
-  box(4.3, -1, 2.5, -19.1, -18.9, band)
-  box(3.9, 2.5, 5, -17, 8, hullPaint); box(3.95, 3.3, 4.3, -16, 7.2, glass)
-  box(3.5, 5, 7.3, -14, 5, house); box(3.55, 5.7, 6.7, -13, 4.2, glass)
-  box(2.2, 7.3, 9.3, 0, 4.4, house); box(2.26, 8, 8.9, 0.6, 4.5, glass)
-  mesh.tube([0, 9.3, 2.5], [0, 13, 2.5], 0.12, metal)
-  return mesh
-}
-// A cargo ship, 180 metres long. Bow towards +z.
-export function cargoShip() {
-  const mesh = boatMesh(), { surface } = mesh, hullPaint = [0.12, 0.17, 0.24, 7], deck = [0.42, 0.2, 0.15, 7], house = [0.9, 0.9, 0.87, 7]
-  const half = (t) => t > 0.8 ? 14 * Math.sqrt(Math.max(0, 1 - ((t - 0.8) / 0.2) ** 2)) : 14
-  for (const s of [-1, 1]) surface(24, 2, (u, v) => { const t = s > 0 ? u : 1 - u; return [s * half(t) * (0.86 + 0.14 * v), -2 + 13 * v, -90 + 180 * t] }, hullPaint)
-  surface(24, 2, (u, v) => [half(u) * (2 * v - 1), 10.4, -90 + 180 * u], deck)
-  const box = (x0, x1, y0, y1, z0, z1, colour) => mesh.box([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [x1 - x0, y1 - y0, z1 - z0], colour)
-  box(-14, 14, -2, 10.4, -90.5, -89.9, hullPaint)
-  box(-12, 12, 10.4, 30, -80, -66, house)
-  mesh.tube([0, 10, 76], [0, 24, 76], 0.35, metal); mesh.tube([0, 30, -70], [0, 36, -70], 0.35, metal)
-  const paint = [[0.62, 0.22, 0.14, 6], [0.2, 0.34, 0.5, 6], [0.7, 0.66, 0.55, 6], [0.25, 0.42, 0.33, 6]]
-  for (let i = 0; i < 7; i++) box(-12, 12, 10.4, 16 + 5 * ((i * 5) % 3), -60 + i * 18, -45 + i * 18, paint[i % 4])
   return mesh
 }
