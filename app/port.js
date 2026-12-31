@@ -260,7 +260,7 @@ $('crewClaude').onclick = () => {
     try { const { code: letters, minutes } = await call('/api/code', { for: 'claude' }); code.replaceChildren(line('p', `Type this on that page. It works once, within ${minutes} minutes.`), strong(letters)) } catch (e) { code.replaceChildren(line('p', WRONG[e.code] ?? FAILED())) }
     get.disabled = false
   }); get.className = 'link'
-  const more = document.createElement('details'); more.append(line('summary', 'Hear when somebody sails'), line('p', 'This is new, and not every app can do it yet. Claude’s own apps can’t. Claude Code can, in a terminal:'), line('pre', `claude mcp add --transport http daily-sail ${address}\nCLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1 claude`), line('p', 'There, type /mcp to sign in. Then ask: “Tell me when somebody in my crew finishes a sail, or when the game gets something new.” It listens until you close it.'))
+  const more = document.createElement('details'); more.append(line('summary', 'Hear when somebody sails'), line('p', 'This is new, and not every app can do it yet. Claude’s own apps can’t. Claude Code can, in a terminal:'), line('pre', `claude mcp add --transport http daily-sail ${address}`), line('pre', 'CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1 claude'), line('p', 'There, type /mcp to sign in. Then ask: “Tell me when somebody in my crew finishes a sail, or when the game gets something new.” It listens until you close it.'))
   $('claudeNew').replaceChildren(steps, copy, said, line('p', 'Not signed in on that page, and no passkey there? Then use a code.'), get, code, more)
 }
 function renderApps() {
@@ -269,7 +269,7 @@ function renderApps() {
       off.disabled = true
       try { setApps((await call('/api/unlink', { id: a.id })).links); $('appsSay').textContent = `${a.app} is disconnected. It can’t read or hear anything more.` } catch { off.disabled = false; $('appsSay').textContent = FAILED() }
     }); off.ariaLabel = `Disconnect ${a.app}`
-    is.append(line('b', a.app), line('small', `${a.host ? `${a.host[0].toUpperCase()}${a.host.slice(1)}, since` : 'Since'} ${new Date(a.since + 'T12:00:00').toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })}`)); li.append(is, off); return li
+    is.append(line('b', a.app), line('small', `${a.host === 'a computer' ? 'On a computer, since' : a.host ? `${a.host}, since` : 'Since'} ${new Date(a.since + 'T12:00:00').toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })}`)); li.append(is, off); return li
   }))
 }
 function setApps(list) { apps = list ?? null; renderApps(); $('appsSay').textContent = apps === null ? '' : apps.length ? '' : 'Nothing is connected.' }

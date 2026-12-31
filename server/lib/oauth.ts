@@ -20,7 +20,7 @@ export function allowedRedirect(uri: unknown): uri is string {
 const testPage = (uri: unknown, origin: string) => isPreview() && uri === `${origin}/listen`;
 /** Who's asking. An app says its own name, so that one counts only where the answer stays on this computer, and then the page says that too. */
 const nameFor = (redirect: string, own: string) => HOSTED[redirect] ?? (redirect.startsWith("https://chatgpt.com/") ? "ChatGPT" : own);
-const hostFor = (redirect: string) => { const u = new URL(redirect); return u.protocol === "http:" ? "this computer" : u.host; };
+const hostFor = (redirect: string) => { const u = new URL(redirect); return u.protocol === "http:" ? "a computer" : u.host; };
 const sameRedirect = (a: string, b: string) => { if (a === b) return true; const x = new URL(a), y = new URL(b); return x.protocol === "http:" && y.protocol === "http:" && x.hostname === y.hostname && x.pathname === y.pathname; };
 
 const json = (body: unknown, status = 200, extra: Record<string, string> = {}) => Response.json(body, { status, headers: { "cache-control": "no-store", ...extra } });
