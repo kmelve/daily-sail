@@ -128,7 +128,7 @@ let glass   // the colors on the dark instruments
 // After dusk the chart turns dark, whatever the phone's own theme is. Buttons and words keep the theme.
 const dusky = () => (stageCourse?.sky?.height ?? 90) < -4, night = () => bled || dusky()
 let pals   // the chart's own colors, and those of the blood: while the sea turns it shows some of both
-const repaint = () => { stage.toggleAttribute('data-night', night()); pals = [palette($('chart'), dusky()), { ...palette($('chart'), true), ...BLOOD }]; pal = pals[+bled]; glass = { ...palette($('open')), dark: true, hull: '#fffaf0', chartland: '#a89d7e', line: '#12303f', shoal: '#1a4760', deep: '#113248', flats: '#5d7467' }; if (bled) { Object.assign(glass, BLOOD, { water: '#0b0102' }) } }
+const repaint = () => { stage.toggleAttribute('data-night', night()); { const h = stageCourse?.sky?.height ?? 90; stage.dataset.sky = h > 6 ? 'day' : h > -9 ? 'dusk' : 'night' } pals = [palette($('chart'), dusky()), { ...palette($('chart'), true), ...BLOOD }]; pal = pals[+bled]; glass = { ...palette($('open')), dark: true, hull: '#fffaf0', chartland: '#a89d7e', line: '#12303f', shoal: '#1a4760', deep: '#113248', flats: '#5d7467' }; if (bled) { Object.assign(glass, BLOOD, { water: '#0b0102' }) } }
 /* While the sea is blood it's a night of its own (deck.js). The chart and the small map go as dark, on water that's nearly black. */
 let red = false, bled = false, turn = 0   // what was asked for, which of the two shows, and how far the sea has turned, 0 to 1 (turning.js)
 const BLOOD = { water: '#1c0406', shoal: '#3a0a0e', deep: '#0b0102', flats: '#3a2016', chartland: '#2b1712', line: '#7c3a2c', blood: 1 }
@@ -610,14 +610,13 @@ $('hour').oninput = () => pickHour(+$('hour').value, true)
 /* The map behind the Realistic start screen. */
 function renderScene() {
   const on = state === 'menu' && !!who && modeNow() === 'real' && !!course.real
-  if (on) stage.dataset.scene = 'map'; else delete stage.dataset.scene
-  if (!on) return
-  const w = course.water, box = $('scene').getBoundingClientRect(), sheet = $('menu').getBoundingClientRect(), beside = sheet.width < box.width * 0.7
+  $('bay').hidden = !on; if (!on) return
+  const w = course.water, box = $('scene').getBoundingClientRect(); if (!box.width) return   // folded away
   $('flowWord').textContent = w.known === false ? 'Current unknown' : w.slack ? 'Current slack' : `Current ${Math.abs(w.v).toFixed(1)} knots`
   // The two words stand where the wind arrow isn't.
   $('legend').dataset.at = Math.cos(course.from * Math.PI / 180) < 0.1 ? 'top' : 'foot'
-  const st = parseFloat(getComputedStyle($('hud')).paddingTop) || 8, key = $('legend').getBoundingClientRect()
-  drawWater($('scene'), { width: box.width, height: box.height, course, keep: [[key.left - box.left - 4, key.top - box.top - 4, key.right - box.left + 4, key.bottom - box.top + 4]], room: { left: beside ? sheet.right - box.left : 0, right: box.width, top: Math.max(0, st - 8), bottom: beside ? box.height : Math.min(box.height, sheet.top - box.top) } })
+  const key = $('legend').getBoundingClientRect()
+  drawWater($('scene'), { width: box.width, height: box.height, course, keep: [[key.left - box.left - 4, key.top - box.top - 4, key.right - box.left + 4, key.bottom - box.top + 4]], room: { left: 0, right: box.width, top: 0, bottom: box.height } })
 }
 $('getWind').onclick = () => getWind()
 $('byHand').onclick = () => { $('hand').hidden = !$('hand').hidden; if (!$('hand').hidden) $('handKn').focus() }
@@ -639,16 +638,16 @@ function takeDare() {
   return true
 }
 $('dareNot').onclick = () => { dare = null; setCourse(); demo(); renderMenu(); $('start').focus({ preventScroll: true }) }
-addEventListener('hashchange', () => { if (state === 'menu' && takeDare()) { setCourse(); demo(); renderMenu() } })
+addEventListener('hashchange', () => { if (state === 'menu' && takeDare()) { setCourse(); demo(); renderMenu(); toSheet() } })
 const lapId = (name) => `${today}-lap-${name}`
 const lap = (name) => log.get(lapId(name))
 // Nobody has sailed here yet: a line says what this is and where to start. Nothing is kept from you.
 let newHere = !walks
 const isNew = () => newHere === 'test' || newHere && who === 'me' && !entries().length
-$('more').addEventListener('toggle', () => { if ($('more').open && modeNow() === 'real') renderReal() })   // the curve needs its width
+$('more').addEventListener('toggle', () => { if ($('more').open && modeNow() === 'real') { renderReal(); renderScene() } })   // the curve and the map need their width
 function renderMenu() {
   if (state !== 'menu') return
-  const fresh = isNew(); $('hello').hidden = !fresh || !!dared(); if (fresh) document.body.dataset.new = ''; else delete document.body.dataset.new
+  const fresh = isNew(); $('hello').hidden = !fresh || modeNow() !== 'learn'; if (fresh) document.body.dataset.new = ''; else delete document.body.dataset.new
   $('ready').hidden = false
   const what = modeNow(), done = doneLessons()
   $('toRace').hidden = !canRace(); $('mode-' + what).checked = true; if (!casting) $('start').disabled = false
@@ -657,7 +656,7 @@ function renderMenu() {
   $('idea').textContent = course.lesson ? `${course.idea} ${course.how}` : what === 'real' ? '' : course.goal
   $('water').hidden = $('moreWind').hidden = $('when').hidden = what !== 'real'
   $('map').hidden = $('target').hidden = what === 'real'
-  $('moreWord').textContent = what === 'real' ? 'Tide, current and another hour' : 'Where you’re sailing'
+  $('moreWord').textContent = what === 'real' ? 'Map, tide and another hour' : 'Where you’re sailing'
   // Out in real wind before you can turn round? Nobody stops you, but it says what helps.
   const missing = (course.needs ?? (course.lesson || entries().some((e) => e.who === who && ['lap', 'real'].includes(e.kind)) ? [] : ['trim', 'tack'])).filter((k) => !done.has(k))
   $('whereGo').hidden = what !== 'real' || !app?.place
@@ -782,7 +781,7 @@ async function goThere(p) {
   return ''
 }
 function goHome() { there = haven = past = null; hourAt = 0; call = null; windNote = ''; keepThere() }
-const settle = () => { $('where').close(); show('real'); windNow(); scrollTo(0, 0); $('start').focus({ preventScroll: true }) }
+const settle = () => { $('where').close(); show('real'); windNow(); toSheet(); $('start').focus({ preventScroll: true }) }
 let seeking = 0
 async function pickPlace(p) {
   const mine = ++seeking; $('whereSay').textContent = 'Looking for water…'
@@ -837,7 +836,7 @@ function keepSail(ms) {
 }
 function sailDay(day, f, sail = null) {
   past = { day, f, sail }; haven = null; call = null; windNote = ''; hourAt = sail ? 0 : Past.afternoon(f.hours, there?.zone ?? HOME.zone)
-  $('otherDay').close(); show('real'); scrollTo(0, 0); $('start').focus({ preventScroll: true })
+  $('otherDay').close(); show('real'); toSheet(); $('start').focus({ preventScroll: true })
 }
 async function pickSail(s) {
   const mine = ++seeking; $('daySay').textContent = 'Getting it ready…'; await new Promise((r) => setTimeout(r, 30))
@@ -894,7 +893,7 @@ async function pickHaven(h) {
   const good = cleanHarbor(data), open = good && openHarbor(h, bytes, good), was = haven; haven = open
   if (!open || !makeHarbor(hours()[0], today, there, open)) { haven = was; $('havenSay').textContent = `${h.name} has no way in that’s wide enough to sail, or no dock on the map. Try another one.`; return }
   try { store.set('havens', [{ name: h.name, lat: h.lat, lon: h.lon, data }, ...havens().filter((k) => havenKey(k) !== havenKey(h))].slice(0, 5)) } catch { /* then it asks again next time */ }
-  $('havens').close(); show('real'); scrollTo(0, 0); $('start').focus({ preventScroll: true })
+  $('havens').close(); show('real'); toSheet(); $('start').focus({ preventScroll: true })
 }
 $('havenClose').onclick = () => $('havens').close()
 $('havens').addEventListener('close', () => { if (modeNow() === 'real') renderFar() })   // closed without a harbor: back to what it was
@@ -905,7 +904,7 @@ function harborWord() {
 
 /* All the lessons, open in any order */
 let picked = false
-function pickLesson(key) { lessonKey = key; picked = true; if (state !== 'menu') setState('menu'); show('learn'); scrollTo(0, 0); $('start').focus({ preventScroll: true }) }
+function pickLesson(key) { lessonKey = key; picked = true; if (state !== 'menu') setState('menu'); show('learn'); toSheet(); $('start').focus({ preventScroll: true }) }
 // A chart with a buoy for each lesson. The one that's next has your boat beside it, and all of them are open.
 const BUOY = { flag: '<path class="p" d="M20 13V-1"/><path class="f" d="M20 -1v9l10-4.5Z"/>', done: '<path class="b" d="M10 34 14 13h12l4 21Z"/><path class="t" d="M16.5 24.5l3 3 5-6.5"/><path class="w" d="M4 36q4-3 8 0t8 0 8 0 8 0"/>', next: '<path class="b" d="M10 34 14 13h12l4 21Z"/><path class="p" d="M20 13V6"/><circle class="l" cx="20" cy="5" r="3"/><path class="w" d="M4 36q4-3 8 0t8 0 8 0 8 0"/>' }
 function openBook() {
@@ -944,7 +943,7 @@ $('bookClose').onclick = () => $('book').close()
 
 /* Sailing */
 function setState(next) {
-  state = next; free = null; since = performance.now(); resetPace(); if (next !== 'done') omen()
+  const was = state; state = next; free = null; since = performance.now(); resetPace(); if (next !== 'done') omen()
   stage.dataset.state = next; label()
   $('menu').hidden = next !== 'menu'
   $('paused').hidden = next !== 'paused'; $('pausedSay').hidden = !live; $('quit').textContent = live ? 'Leave the race' : 'Back to the dock'; if (next === 'paused' && live) { keepLive(); sayWhere(true) }
@@ -956,9 +955,13 @@ function setState(next) {
   if (next === 'menu') {
     note(''); dispatchEvent(new Event('ashore'))
     if (deck?.weary) { seas.drop(Runs.WEARY); otherSea() }
-    if (!deck && !deckLoading && wants3d() && shown) loadWater()
+    // Ashore the sea is always the 3D one. The chart is for the sail you picked it for.
+    if (flat === 'sail') flat = ''
+    if (deck) { if (stage.dataset.view !== 'water') showWater() } else if (!deckLoading && wants3d() && shown) loadWater()
   }
+  if (next === 'race' && was === 'menu' && flat) showChart()
   document.documentElement.style.overflow = next === 'race' || next === 'paused' ? 'hidden' : ''
+  if (next === 'menu' && was !== 'menu') toSheet()   // back from the water you go on where you were, not through the opening again
   stayAwake()
 }
 // The screen stays on while you sail, also when your thumbs are still. Ashore the phone does as it always does.
@@ -1499,13 +1502,21 @@ function dropDeck(why) {
   // The new view stopped: the other one is made ready while you sail on by the chart, and opens by itself.
   if (blood) { seas.drop(why); if (state !== 'menu') note('The 3D view stopped, so another one is on its way. Sail on by the chart.', 15); return loadWater(wasOn) }
   if (state !== 'menu') note(why, 15)
-  water3d = why; cast(true)
+  water3d = no3d = why; cast(true); hailWhy()
 }
+/* Ashore a still picture of the 3D view stands in until the water moves. Where it never will, the opening says so. */
+let no3d = ''
+function hailWhy() {
+  const tired = !deck && !deckLoading && !wants3d()
+  $('hailWhy').textContent = deck || deckLoading ? '' : tired ? 'The 3D view didn’t start the last few times, so you sail on the chart.' : !no3d ? '' : /can’t draw/.test(no3d) ? 'This phone or browser can’t draw the 3D water, so you sail on the chart.' : 'The 3D view stopped, so you sail on the chart for now.'
+  $('hail3d').hidden = !tired
+}
+$('hail3d').onclick = () => { store.set('tries3d', 0); loadWater() }
 // A canvas keeps its first context for good, so give a later try a new one.
 function freshSea() { const fresh = $('sea').cloneNode(); $('sea').replaceWith(fresh) }
 /* The 3D water is made ready behind the start screen, so a lesson opens in it at once. */
 let water3d = '', scene = null
-const seas = createSeas(store, { asked: new URLSearchParams(location.search).get('view'), auto: 'preview' in ($('version')?.dataset ?? {}) })
+const seas = createSeas(store, { asked: new URLSearchParams(location.search).get('view'), auto: 'blood' in ($('version')?.dataset ?? {}) })
 /* What runs: which view draws, how well, and why it isn't the other one. In Settings always, and over the water when it's turned on
    there or with ?debug on the address. */
 let safe = false, other = false, drawnNow = 0, rate = 0, work = 0
@@ -1534,7 +1545,13 @@ $('runsCopy').onclick = async () => {
   const text = Runs.details(running()), say = (t) => { $('runsCopy').textContent = t; setTimeout(() => { $('runsCopy').textContent = 'Copy the details' }, 2500) }
   try { await navigator.clipboard.writeText(text); say('Copied') } catch { say('Couldn’t copy it') }
 }
-const wants3d = () => store.get('opens', '3d') === '3d' && store.get('tries3d', 0) < 3
+const wants3d = () => store.get('tries3d', 0) < 3
+/* Everything opens in 3D. The chart is for whoever presses it: 'visit' until the app is opened again, 'sail' for this sail only. */
+let flat = ''
+/* A start that never got to draw is counted, since a page the phone threw away can't say so itself. Leaving while it loads isn't one. */
+let trying = 0
+const tried = (n) => { trying = n; store.set('tries3d', n) }
+for (const [on, what] of [[document, 'visibilitychange'], [window, 'pagehide']]) on.addEventListener(what, (e) => { if (trying) store.set('tries3d', trying - +(document.hidden || e.type === 'pagehide')) })
 function showWater() {
   if (deck) { stage.dataset.view = 'water'; deck.settle(); setView(); return }
   loadWater()
@@ -1548,8 +1565,8 @@ async function soon(start, most = 20000) {
 async function loadWater(back = false) {
   if (deck || deckLoading) return
   deckLoading = true; water3d = ''; setView()
-  const tried = store.get('tries3d', 0), odd = safe = tried >= 2   // twice it never got to sail: then not the new view
-  store.set('tries3d', tried + 1)   // back to nought once it has sailed a while
+  const before = store.get('tries3d', 0), odd = safe = before >= 2   // twice it never got to draw: then not the new view
+  tried(before + 1); smooth = 0; no3d = ''; hailWhy()   // back to nought once it has drawn for a moment
   try {
     const { createDeck } = asks?.includes('water') ? await import('/bench-deck.js') : await import('./deck.js')
     await new Promise((r) => setTimeout(r, 30))
@@ -1566,10 +1583,10 @@ async function loadWater(back = false) {
     if (seas.blood() && !odd) try { made = await soon(async () => make(await seas.open())) } catch (e) { console.warn(e); seas.drop(reason(e), !/load|fetch|import/i.test(e?.message)); freshSea() }
     deck = made ?? await make(null); deckLoading = false; look()
     if (back) note('')
-    if (back || wants3d() && (live?.t < 0 || (state !== 'race' && state !== 'paused'))) showWater()
-    showSeat(); cast(true)
+    if (back || !flat || state === 'menu') showWater()   // late, and you sail already: still the 3D view, unless you picked the chart
+    showSeat(); cast(true); hailWhy()
   } catch (e) {
-    console.error(e); deckLoading = false
+    console.error(e); deckLoading = false; trying = 0; store.set('tries3d', before)   // it said so itself, so the next visit may try again
     dropDeck(/WebGL 2/.test(e?.message) ? 'This browser can’t draw the 3D water, so you’re on the chart.' : `The 3D view didn’t start: ${reason(e)} You’re on the chart.`)
   }
   setView(); showRuns()
@@ -1580,7 +1597,7 @@ let casting = 0
 function cast(now = false) {
   if (now && !casting) return
   clearTimeout(casting); casting = 0
-  const wait = !now && deckLoading && wants3d()
+  const wait = !now && deckLoading && !flat
   if (wait) casting = setTimeout(() => cast(true), 12000)
   for (const id of ['start', 'again']) {
     $(id).disabled = wait
@@ -1590,7 +1607,7 @@ function cast(now = false) {
   $('onChart').hidden = !wait
   if (!wait) { start(); if (water3d && state === 'race') { note(water3d, 8); water3d = '' } }
 }
-$('onChart').onclick = () => cast(true)
+$('onChart').onclick = () => { flat ||= 'sail'; cast(true) }
 function calmCast() { if (casting) { clearTimeout(casting); casting = 0; delete $('start').dataset.word; $('start').disabled = false; $('onChart').hidden = true } }
 /* The small map: a wide view, or close up. */
 let atHelm = store.get('helm', false) === true   // looking from the helm in 3D, or from behind the boat
@@ -1622,7 +1639,7 @@ press('gauge', () => { if ('first' in stage.dataset || slipped()) return; option
 function switchView() {
   if (deckLoading) return
   resetPace()
-  if (stage.dataset.view === 'water') { showChart(); store.set('opens', 'chart') } else { store.set('opens', '3d'); store.set('tries3d', 0); note(''); showWater() }
+  if (stage.dataset.view === 'water') { showChart(); flat = 'visit' } else { flat = ''; store.set('tries3d', 0); note(''); showWater() }
 }
 press('view', () => {
   if (!tight.matches) return switchView()
@@ -1745,7 +1762,7 @@ function endLive() { if (!live) return; if (!live.done) { owed = { id: live.id }
 const list = (a) => a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : a[0] ?? ''
 function renderStart() {
   const others = canRace() && !crowd ? (app.waiting ?? []).map(nameOf) : [], on = modeNow() === 'race'
-  $('calling').hidden = on || !others.length; $('calling').textContent = `${list(others)} ${others.length > 1 ? 'are' : 'is'} at the start of a live race. Join in`
+  $('calling').hidden = on || !others.length; $('hailCall').hidden = !others.length; $('calling').textContent = $('hailCall').textContent = `${list(others)} ${others.length > 1 ? 'are' : 'is'} at the start of a live race. Join in`
   $('live').hidden = !on; if (!on || state !== 'menu') return
   const me = myId(), here = room?.here ?? [], mates = here.filter((h) => h.who !== me), mine = here.find((h) => h.who === me)?.ready, set = mates.filter((h) => h.ready), r = room?.race, back = !owed && alive(myRace()) ? myRace() : null
   const alone = !!me && Object.keys(room?.names ?? app?.names ?? {}).length < 2, busy = r && !r.who.includes(me) && r.who.every((w) => !(w in r.end) && !r.out.includes(w) && here.some((h) => h.who === w)) ? r.who.map(called) : null
@@ -1782,7 +1799,7 @@ $('liveToo').onclick = () => {
   const copy = async () => { try { await navigator.clipboard.writeText(text); done() } catch { $('liveNote').textContent = `This browser can’t send or copy it. Tell them yourself: “${text}”`; $('liveNote').hidden = false; $('liveNote').scrollIntoView({ block: 'nearest' }) } }
   if (navigator.share) navigator.share({ text }).catch((e) => { if (e?.name !== 'AbortError') copy() }); else copy()
 }
-$('calling').onclick = () => { show('race'); scrollTo(0, 0); $('start').focus({ preventScroll: true }) }
+$('calling').onclick = $('hailCall').onclick = () => { show('race'); toSheet(); $('start').focus({ preventScroll: true }) }
 
 /* One loop for everything */
 function ghostNow() {
@@ -1836,19 +1853,46 @@ const resetPace = () => { drew = 0; deck?.settle() }
 // A ring round the button only for people who use a keyboard.
 addEventListener('keydown', (e) => { if (['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) document.documentElement.dataset.keys = '' }, true)
 addEventListener('pointerdown', () => { delete document.documentElement.dataset.keys }, true)
-addEventListener('scroll', () => { document.documentElement.toggleAttribute('data-down', scrollY > 40) }, { passive: true })
+addEventListener('scroll', () => { document.documentElement.toggleAttribute('data-down', state === 'menu' && upright.matches ? $('menu').getBoundingClientRect().top < 40 : scrollY > 40); if (state === 'menu') { since = performance.now(); rise(); measure() } }, { passive: true })
 // No drawing while the game is scrolled out of sight.
 if (typeof IntersectionObserver === 'function') new IntersectionObserver((list) => { seen = list.at(-1).isIntersecting; look() }).observe(stage)
 // The layout says where the open water is. Nothing here guesses at the size of the instruments.
 let left = 0
 const sideways = matchMedia('(max-height: 560px) and (min-aspect-ratio: 1/1)')
 let busy = []   // where the instruments lie, so no tag ends up half behind one
+/* THE OPENING. On an upright phone the page starts with a window full of sea, and the sheet slides up over it, by hand or from the
+   button. On a wide screen the button puts the card beside the boat. */
+const upright = matchMedia('(max-width: 719px) and (max-aspect-ratio: 1/1)')
+let risen = 0   // how far the sheet has come up, 0 to 1
+function rise() {
+  if (!upright.matches) { risen = 0; $('hail').style.opacity = ''; $('hail').style.visibility = ''; return }
+  const card = $('menu'), way = card.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(card).scrollMarginTop)
+  risen = way > 0 ? Math.min(1, scrollY / way) : 0
+  const clear = Math.max(0, Math.min(1, (0.97 - risen) / 0.3)); $('hail').style.opacity = clear; $('hail').style.visibility = clear ? '' : 'hidden'
+  stage.toggleAttribute('data-opening', risen < 0.6)
+}
+function toSheet(slowly = false) {
+  if (upright.matches) { $('menu').scrollIntoView({ block: 'start', behavior: slowly && !calm ? 'smooth' : 'instant' }); if (!slowly) rise() }
+  else { stage.removeAttribute('data-opening'); if (!slowly) scrollTo({ top: 0, behavior: 'instant' }) }
+  free = slowly ? free : null; since = performance.now(); measure()
+}
+$('begin').onclick = () => { toSheet(true); document.querySelector('#modes :checked')?.focus({ preventScroll: true }) }
+upright.addEventListener?.('change', () => { if (state !== 'menu') return; const on = 'opening' in stage.dataset; if (on) scrollTo({ top: 0, behavior: 'instant' }); else toSheet(); rise(); measure() })
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual'   // opening the app again starts at the opening
+addEventListener('sheet', () => toSheet())
 const measure = () => {
   const o = $('open'), bar = $('bar'), at = stage.getBoundingClientRect()
   busy = state !== 'race' ? [] : ['bar', 'task', 'mini', 'dial', 'tip', 'tiller', 'acts', 'ropes'].map((id) => $(id).getBoundingClientRect()).filter((r) => r.width && r.height).map((r) => [r.left - at.left, r.top - at.top, r.width, r.height])
   if (state !== 'race') {
-    // Ashore the sheet covers one side: the bottom, or the left on a wide screen.
-    const sheet = [$('menu'), $('paused'), $('done')].find((s) => s.offsetHeight), tools = $('tools').offsetHeight ? 62 : parseFloat(getComputedStyle($('hud')).paddingTop) || 12
+    if (state === 'menu') {
+      // The opening's words and the sheet cover the foot of the water, or its left side on a wide screen.
+      const sea = $('sea').getBoundingClientRect(), says = $('hailSays').getBoundingClientRect(), card = $('menu').getBoundingClientRect(), sky = parseFloat(getComputedStyle($('hud')).paddingTop) || 12, side = 'opening' in stage.dataset ? says : card
+      if (!upright.matches && stage.clientWidth <= sea.height) { left = 0; return void (water = [sky, sea.height - Math.max(sky + 96, side.top + 4 - sea.top)]) }   // a tablet held upright
+      if (!upright.matches) { left = side.right - sea.left; return void (water = [sky, Math.max(20, sea.bottom - stage.getBoundingClientRect().bottom + 20)]) }
+      return void (water = [sky, sea.height - Math.max(sky + 96, Math.min(card.top + 4, risen < 0.95 ? says.top : Infinity) - sea.top)])
+    }
+    // On the way out the sheet covers one side: the bottom, or the left on a wide screen.
+    const sheet = [$('paused'), $('done')].find((s) => s.offsetHeight), tools = $('tools').offsetHeight ? 62 : parseFloat(getComputedStyle($('hud')).paddingTop) || 12
     const tall = $('chart').clientHeight, beside = sheet && sheet.offsetWidth < stage.clientWidth * 0.7 && stage.clientWidth > stage.clientHeight
     left = beside ? sheet.offsetLeft + sheet.offsetWidth : 0
     return void (water = [Math.min(tools, tall * 0.4), sheet && !beside ? Math.max(8, Math.min(tall * 0.75, tall - sheet.offsetTop + 4)) : 20])
@@ -1878,8 +1922,7 @@ function frame(now) {
   free = free && dt < 0.2 ? [free[0] + (top - free[0]) * Math.min(1, dt * 5), free[1] + (bottom - free[1]) * Math.min(1, dt * 5)] : [top, bottom]
   scene = { boat, course: stageCourse, still: calm, trail, ghost: state === 'race' ? ghostNow() : null, clock, pal, dt, dial: state === 'race' || wide >= 720,
     insetTop: free[0], insetBottom: free[1], insetLeft: left, busy }
-  const covered = stage.dataset.scene === 'map' && state === 'menu'   // the map lies over it
-  if (stage.dataset.view === 'water' && deck && !covered) {
+  if (stage.dataset.view === 'water' && deck) {
     // Ashore half the frames are enough, and a picture nobody has touched for a while stands still.
     if (deck.due(now, race ? 60 : 30)) try {
       deck.helm = atHelm && (race || state === 'paused')
@@ -1890,7 +1933,7 @@ function frame(now) {
       if (race) tagBoats(top, bottom)
       // Never sail on an empty view: look at what was really drawn, now and again.
       if (++looked === 3 || looked === 90 || looked % 1800 === 0) { const why = deck.blank(); if (why) throw Error(why) }
-      if (++smooth === 240) store.set('tries3d', 0)
+      if (++smooth === 45) tried(0)
       if (race && drew && !deck.pace(now - drew)) dropDeck('The 3D view is running too slowly here, so you’re back on the chart.')
       drew = now
     } catch (e) { console.error(e); dropDeck(`The 3D view stopped: ${reason(e)} You’re back on the chart.`) }
@@ -1898,12 +1941,12 @@ function frame(now) {
   }
   if (state === 'race') mini.draw({ ...scene, pal: glass }, miniMode)
   plotted += dt
-  if (stage.dataset.view === 'chart' && !covered && (race || plotted > 0.028)) { chart.draw({ ...scene, dt: plotted, turning: turn > 0 && turn < 1 ? { at: turn, pals } : null }); plotted = 0; drawnNow++ }
+  if (stage.dataset.view === 'chart' && state !== 'menu' && (race || plotted > 0.028)) { chart.draw({ ...scene, dt: plotted, turning: turn > 0 && turn < 1 ? { at: turn, pals } : null }); plotted = 0; drawnNow++ }
   if (state === 'race') { hud(); showInput(); if (!$('gauges').hidden) gauges(boat, stageCourse, { dt, pal: glass, metric: metric() }); lines.draw(dt) }
 }
 
 if (!walks) takeDare()
-setCourse(); renderIdeas(); renderPicks(); renderLog(); setState('menu'); demo(); renderMenu()
+setCourse(); renderIdeas(); renderPicks(); renderLog(); setState('menu'); demo(); renderMenu(); if (dared() || dareNote) toSheet(); else rise()
 if (!walks) connect()
 if (!app) window.claude?.use?.('mcp').then((m) => { mcp = m; if (state === 'menu') renderMenu(); windNow() }, () => {})
 else {
@@ -1932,8 +1975,8 @@ async function checkLayout() {
 setTimeout(checkLayout, 4000)
 addEventListener('resize', () => { if (state === 'done') omen(); clearTimeout(sized); sized = setTimeout(checkLayout, 1200) })
 document.addEventListener('visibilitychange', () => { if (!document.hidden && state === 'menu') { const now = dayOf(new Date()); if (now !== today) { refreshDay(now); demo(); renderMenu() } else if (modeNow() === 'real') { setCourse(); demo(); renderMenu() } windNow() } })
-// Everything opens in 3D until you pick the chart. After three failed starts in a row it waits for a press.
-if (wants3d()) loadWater()
+// After three starts in a row that never drew anything it waits for a press.
+if (wants3d()) loadWater(); else hailWhy()
 // ?check on the address: measure this window now, open every view, and write what was found on the page. ?check=open only lets the bench open a game.
 if (asks !== null) window.openGame = (...what) => games.open(...what)
 if (asks !== null && !/open|water|walk|robot/.test(asks)) setTimeout(async () => {
@@ -1954,6 +1997,8 @@ if (walks) {
     full(n = 8) { const ids = ['ana', 'bo', 'cy', 'di', 'ed', 'flo', 'gus', 'hal']; this.crew(Object.fromEntries(ids.slice(0, n).map((id, i) => [id, this.names[i]]))); this.who('ana'); this.points(ids.slice(0, Math.max(2, n))) },
     crew(names) { setNames(names); renderPicks(); renderIdeas(); renderLog(); renderMenu() }, named: askName, step: showStep,
     /** Somebody who opens the app for the first time. */
+    /** The opening again, as when the app opens. */
+    opening() { setState('menu'); stage.setAttribute('data-opening', ''); scrollTo({ top: 0, behavior: 'instant' }); rise(); measure() },
     fresh() { newHere = 'test'; setState('menu'); lessonKey = 'steer'; set('learn') },
     who(name) { who = name; setState('menu'); setCourse(); renderMenu() },
     show(what) { setState('menu'); set(what) }, state: setState, now: () => state, keys: openKeys,

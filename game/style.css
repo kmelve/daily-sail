@@ -56,11 +56,11 @@ html:has(#stage[data-state=race]),html:has(#stage[data-state=paused]){overscroll
 #hud{position:absolute;inset:0;pointer-events:none;display:grid;padding:var(--top) calc(10px + var(--sr)) calc(var(--s3) + var(--sb)) calc(10px + var(--sl));
 grid-template-columns:minmax(96px,150px) minmax(100px,1fr) 84px;column-gap:10px;grid-template-rows:auto auto auto auto minmax(calc(var(--dialsize) + var(--s2)),1fr) auto auto auto;
 grid-template-areas:"runs runs runs" "bar bar bar" "task task task" "gauges gauges gauges" "mini open dial" "tip tip sheet" "call call sheet" "tiller acts sheet"}
-#stage[data-state=race] #hud,#open{color-scheme:dark}#stage[data-night] :is(#chart,#scene){color-scheme:dark}
+#stage[data-state=race] #hud,#open{color-scheme:dark}#stage[data-night] #chart{color-scheme:dark}
 #stage[data-state=race] #hud{color:var(--text)}
 /* The panel style. Every instrument has it. */
 #stage[data-state=race] #bar,#runs,#task,#tiller,#sheet,#which,#acts button,#coach,#note,#dial,#mini,#gauges{background:var(--glass);border:1px solid var(--edge);-webkit-backdrop-filter:blur(14px) saturate(1.25);backdrop-filter:blur(14px) saturate(1.25)}
-#stage:not([data-state=race]) :is(#runs,#facts,#task,#gauges,#mini,#dial,#coach,#controls,#flash,#pause,#look),#stage:is([data-state=paused],[data-state=done]) #tools{display:none}
+#stage:not([data-state=race]) :is(#runs,#facts,#task,#gauges,#mini,#dial,#coach,#controls,#flash,#pause,#look),#stage:not([data-state=race]) #tools{display:none}
 
 #bar{grid-area:bar;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--s2);min-height:50px;border-radius:var(--r2)}
 #facts{pointer-events:auto;flex:0 0 auto;max-width:100%;overflow:hidden;display:grid;grid-template-columns:auto auto;column-gap:var(--s3);padding-inline-start:var(--s3);font-variant-numeric:tabular-nums;line-height:1.2;white-space:nowrap;font-size:var(--t2)}
@@ -72,7 +72,6 @@ grid-template-areas:"runs runs runs" "bar bar bar" "task task task" "gauges gaug
 #clock,#how2{font-size:var(--t1);color:var(--dim)}
 #tools{flex:none;display:flex;margin-inline-start:auto;pointer-events:auto}
 #tools button{border-color:transparent;min-width:var(--tap);min-height:var(--tap);padding:var(--s2) var(--s3);font-size:var(--t2);white-space:nowrap}
-#stage:not([data-state=race]) #tools button{background:var(--panel);color:var(--ink)}
 #stage:not([data-view=water]) #look{display:none}
 #pause{width:var(--tap);font-size:0!important;position:relative}
 #pause::before{content:"";position:absolute;inset:14px 15px;border:solid currentColor;border-width:0 4px;border-radius:1px}
@@ -171,7 +170,7 @@ grid-template-areas:"runs runs runs" "bar bar bar" "task task task" "gauges gaug
 /* Lining up: every panel fills its place in the grid, so its edges are the bar's edges or the edge beside the mainsheet. */
 #stage[data-first] #tiller{grid-column:1/3}#stage[data-first] #acts{grid-area:call}
 #stage:not([data-shows~=sheet]) :is(#tiller,#tip){grid-column:1/-1}#stage:not([data-shows~=sheet])[data-first] #acts{grid-column:1/-1}
-@media(max-width:719px),(max-height:560px) and (min-aspect-ratio:1/1){#stage #look,#stage:not([data-state=race]) #tools{display:none}#stage:not([data-state=race]) #tip{max-width:100%}}
+@media(max-width:719px),(max-height:560px) and (min-aspect-ratio:1/1){#stage #look{display:none}#stage:not([data-state=race]) #tip{max-width:100%}}
 /* Two lines need more room than one, and the tiller can spare it. */
 @media(max-width:719px) and (max-aspect-ratio:1/1){#stage:is([data-shows~=reef],[data-shows~=jib],[data-shows~=again]) #hud{grid-template-columns:minmax(96px,112px) minmax(100px,1fr) 84px}}
 @media(max-width:374px){#rose{width:92px;height:92px}#gauges{gap:var(--s2);padding-inline-end:var(--s1)}#readings b{font-size:17px}#hud{grid-template-areas:"runs runs runs" "bar bar bar" "task task task" "gauges gauges gauges" "mini open dial" "tip tip tip" "call call sheet" "tiller acts sheet"}#stage{--t2:14px;--t1:12px}#facts{column-gap:var(--s2);padding-inline-start:10px}#gauge{padding-inline-start:var(--s2)}#bar{gap:0}#tools button{padding-inline:var(--s2)}#acts button{padding-inline:0;font-size:14px}}
@@ -232,32 +231,57 @@ grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini gauges dial sh
    main button stays under your thumb. */
 @media(max-width:719px) and (max-aspect-ratio:1/1){
 #stage:is([data-state=menu],[data-state=done]){height:auto;display:flow-root;--pic:calc(max(190px,30svh) + var(--st))}
-#stage:is([data-state=menu],[data-state=done]) :is(canvas#chart,canvas#sea){height:calc(var(--pic) + 22px)}
+#stage[data-state=done] :is(canvas#chart,canvas#sea){height:calc(var(--pic) + 22px)}
 #stage:is([data-state=menu],[data-state=done]) .sheet{position:relative;align-content:start;margin-top:var(--pic);max-height:none;overflow:visible;border-radius:20px 20px 0 0;min-height:calc(100svh - var(--pic))}
+/* The opening is a window full of sea. It stays where it is while the sheet slides up over it, until --pic of it is left. */
+#stage[data-state=menu]{--pic:calc(clamp(108px,100svh - 540px,30svh) + var(--st))}
+#stage[data-state=menu] :is(#still,canvas#sea,canvas#chart){position:sticky;top:0;bottom:auto;height:100vh;height:100lvh;margin-bottom:-100vh;margin-bottom:-100lvh}
+#stage[data-state=menu]:not([data-opening]) #still{height:calc(var(--pic) + 22px);margin-bottom:calc(-22px - var(--pic))}
+#stage[data-state=menu] #hail{inset:0 0 auto;height:100vh;height:100svh}#stage[data-state=menu] #hail::before{bottom:calc(100svh - 100lvh)}
+#stage[data-state=menu] #menu{margin-top:100vh;margin-top:100lvh;scroll-margin-top:var(--pic)}
 /* The next heading shows at the foot of the first screen, so you can tell that the page goes on. */
 #stage[data-state=menu] .sheet{min-height:calc(100svh - var(--pic) - 112px - var(--sb))}
 .go .main{flex:1 1 100%;min-height:54px;font-size:18px}
-/* Once you're known, the name of the game gives its room to what you came for. */
-#menu:has(#ready:not([hidden])) h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* While the sheet lies below the window, its main button has nothing to say yet. */
+#stage[data-opening] #menu .cue{visibility:hidden}#stage[data-opening] #menu .go::before{visibility:hidden}
+/* Four ways to sail stand two by two, so no name wraps. */
+#modes:has(#toRace:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-.sheet:has(#ready:not([hidden])) h1{font-size:27px}#stage[data-scene=map] #title{font-size:28px}
 #modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#modes legend{grid-column:1/-1}#modes span{text-align:center;line-height:1.15;padding-inline:2px}@media(max-width:400px),(max-height:560px) and (max-width:860px){#modes{gap:6px}#modes span{font-size:14.5px}}
 #lengths{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}@media(max-width:400px),(max-height:560px) and (max-width:860px){#lengths{gap:6px}#lengths label span{font-size:14.5px}}#havenGo{padding:0;min-height:32px;font:inherit;font-weight:600;text-align:start;overflow-wrap:anywhere}#when{display:grid;gap:12px;padding-bottom:8px}#lengths legend{grid-column:1/-1}#lengths label span{text-align:center;line-height:1.15;padding-inline:2px}#lengths #farSay{display:inline;border:0;padding:0;min-height:0;font-weight:400;font-size:15px}
 /* The start of a live race: who's there, and what happens next. */
 #live{display:grid;gap:10px;justify-items:start}#live[hidden]{display:none}#liveWho{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}#liveWho[hidden]{display:none}#liveWho li{padding:6px 12px;border-radius:18px;background:color-mix(in srgb,var(--soft) 18%,transparent);overflow-wrap:anywhere}#liveWho li.on{background:var(--good);color:var(--panel)}#calling{border-color:var(--good);width:100%;font-weight:600;overflow-wrap:anywhere}
 /* Who's at the start matters more than what the course is about: on a low screen it comes first, in view without scrolling. */
 @media(max-height:720px){#ready:has(#live:not([hidden])) #idea{display:none}}@media(max-height:560px) and (min-aspect-ratio:1/1){#ready:has(#live:not([hidden])) :is(#tally,#kicker){display:none}}
-#modes:has(#toRace:not([hidden])){grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:719px) and (max-aspect-ratio:1/1){#modes:has(#toRace:not([hidden])){gap:6px}#modes:has(#toRace:not([hidden])) span{font-size:14.5px}}@media(max-width:359px){#modes:has(#toRace:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:720px),(min-aspect-ratio:1/1){#modes:has(#toRace:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}}
 #hand{display:flex;gap:10px;align-items:center;flex-wrap:wrap}#hand:not([hidden]){margin-top:10px}#hand label{font-weight:600}#askWind:not(:has(>:not([hidden]))){display:none}
 /* THE START SCREEN. A picture on top, one headline, one main button. The rest is under a tap. */
 .unseen{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-#drill{display:grid;gap:4px}#kicker{font-size:15px;color:var(--soft);font-weight:600}#idea:empty{display:none}#idea{margin-top:4px}
-#scene,#legend{display:none}
-/* The very first time: what this is, the three ways to sail in a few words each, and where to start. Points come once there are some. */
+#drill{display:grid;gap:4px;align-content:start}#kicker{font-size:15px;color:var(--soft);font-weight:600}#idea:empty{display:none}#idea{margin-top:4px}
+/* The opening. White words on the water, and the shade behind them is at the foot only: never a fade at the top. */
+#still{display:none}#stage[data-state=menu] #still{display:block;position:absolute;inset:0;width:100%;background:var(--water) center/cover;background-image:var(--still)}
+#stage[data-sky=day]{--still:url(still/wide-day.webp)}#stage[data-sky=dusk]{--still:url(still/wide-dusk.webp)}#stage[data-sky=night]{--still:url(still/wide-night.webp)}
+@media(max-aspect-ratio:1/1){#stage[data-opening][data-sky=day]{--still:url(still/tall-day.webp)}#stage[data-opening][data-sky=dusk]{--still:url(still/tall-dusk.webp)}#stage[data-opening][data-sky=night]{--still:url(still/tall-night.webp)}}
+#stage[data-state=menu] #chart{visibility:hidden}#stage[data-state=menu] #sea{opacity:0;transition:opacity .7s}#stage[data-state=menu][data-view=water] #sea{opacity:1}
+#hail{display:none;position:absolute;inset:0;z-index:2;pointer-events:none;color-scheme:dark;color:#fff}#stage[data-state=menu] #hail{display:flex}
+#hail::before{content:"";position:absolute;z-index:-1;inset:auto 0 0;height:min(70%,480px);background:linear-gradient(transparent,rgb(5 20 33/.72) 70%)}
+#hailSays{align-self:flex-end;box-sizing:border-box;width:100%;max-width:520px;margin-inline:auto;display:grid;gap:12px;padding:0 max(20px,5vw,var(--sr)) calc(20px + var(--sb)) max(20px,5vw,var(--sl));text-shadow:0 1px 14px rgb(5 20 33/.55)}
+#hailSays p:empty{display:none}#hailSays>p{font-size:19px;line-height:1.35;margin-top:-6px}#hailSays>#hailWhy{font-size:16px;margin:0}
+#hailSays button{pointer-events:auto;width:100%;min-height:54px;padding:8px 18px;border-radius:14px;font-size:19px;text-shadow:none;border:1px solid rgb(255 255 255/.38);background-color:rgb(8 26 41/.55);color:#fff;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+#hailSays #begin{margin-top:4px;background-color:#fffdf6;border-color:#fffdf6;color:#0e2231}#hailSays #hail3d{min-height:44px;font-size:16px;width:auto;justify-self:start}#hailSays #hailCall{border-color:#7ed6a5}
+@media(prefers-contrast:more){#hail::before{background:linear-gradient(transparent,rgb(5 20 33/.95) 40%)!important}#hailSays button{border-color:#fff;background-color:#081a29}}
+/* Wide, and sideways: the words stand where the card will, and the card takes their place. */
+@media(min-width:720px),(min-aspect-ratio:1/1){
+#stage[data-opening] #menu{display:none}#stage[data-state=menu]{transition:height .4s cubic-bezier(.3,.7,.2,1)}#stage[data-state=menu][data-opening]{height:100vh;height:100svh}#stage[data-state=menu] :is(#still,canvas#sea,canvas#chart){bottom:auto;height:max(100%,100vh);height:max(100%,100svh)}
+#stage[data-state=menu] #hail::before{inset:auto auto 0 0;height:min(56%,460px);width:min(90%,980px);background:radial-gradient(ellipse at 0 100%,rgb(5 20 33/.86),rgb(5 20 33/.6) 40%,transparent 70%)}#stage[data-state=menu] #still{right:auto;width:116%;background-position:50% 40%}#hailSays{width:476px;margin:0;padding:0 28px 48px calc(56px + var(--sl))}
+#stage[data-state=menu]:not([data-opening]) #hail::before,#stage:not([data-opening]) #hailSays>:not(#crewOpen){display:none}#stage:not([data-opening]) #hailSays{position:absolute;inset:calc(10px + var(--st)) calc(12px + var(--sr)) auto auto;width:auto;padding:0}
+}
+@media(max-height:560px) and (min-aspect-ratio:1/1){#hailSays{width:min(400px,54%);padding:0 0 18px calc(26px + var(--sl));gap:8px}#hailSays h1{font-size:34px}#hailSays>p{font-size:17px}#hailSays button{min-height:46px;font-size:17px}}
+@media(prefers-reduced-motion:reduce){#stage[data-state=menu],#stage[data-state=menu] #sea{transition:none}}
+/* The very first time: the ways to sail in a few words each, and where to start. Points come once there are some. */
 body[data-new] #tally,body:not([data-new]) #modes small{display:none}#modes small{font-weight:400;font-size:13px;line-height:1.2}#modes span{height:100%;box-sizing:border-box}
-@media(max-width:719px) and (max-aspect-ratio:1/1){body[data-new] #menu:has(#ready:not([hidden])) h1{position:static;width:auto;height:auto;clip-path:none;overflow:visible}}
-#stage[data-state=menu][data-scene=map] #scene{display:block;position:absolute;inset:0;width:100%;height:100%;background:var(--shoal)}
-#stage[data-state=menu][data-scene=map] :is(canvas#chart,canvas#sea,#tools){visibility:hidden}
+/* Realistic's map, north up, with the wind and the current on it. */
+#bay{position:relative;margin:0 0 14px;height:230px;border-radius:10px;overflow:hidden}#stage[data-night] #bay{color-scheme:dark}#scene{display:block;width:100%;height:100%;background:var(--shoal)}
 #scene path{fill:none;stroke-linejoin:round;stroke-linecap:round}#scene .deep{stroke:var(--deep)}#scene .flats{fill:var(--flats)}#scene .land{fill:var(--chartland);stroke:var(--line);stroke-width:1}
 #scene .wall{stroke:var(--soft);stroke-width:2;stroke-dasharray:5 4}#scene .pier{stroke:var(--soft);stroke-width:2.5}
 #scene .place{font:600 13px Barlow,sans-serif;fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:color-mix(in srgb,var(--panel) 70%,transparent);stroke-width:3px}
@@ -266,10 +290,10 @@ body[data-new] #tally,body:not([data-new]) #modes small{display:none}#modes smal
 #scene .rocks{fill:none;stroke:var(--soft);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}#scene .docks{fill:none;stroke:var(--ink);stroke-width:1.8}#scene .route{fill:none;stroke:var(--mark);stroke-width:2.6;stroke-dasharray:2 7;stroke-linecap:round}#scene .berth{fill:var(--mark);stroke:var(--panel);stroke-width:2}
 #scene .wind{stroke:var(--wind);stroke-width:7;fill:var(--wind)}#scene .windback{stroke:var(--panel);stroke-width:12;fill:var(--panel)}
 #scene .you{fill:var(--hull);stroke:#0b1a26;stroke-width:2.2}#scene .north{fill:var(--ink)}
-#stage[data-state=menu][data-scene=map] #legend{display:flex;gap:6px;position:absolute;right:12px;bottom:12px;z-index:1;font-weight:600;font-size:14px;line-height:1.2}
+#legend{display:flex;gap:6px;position:absolute;right:8px;bottom:8px;z-index:1;font-weight:600;font-size:14px;line-height:1.2}
 #legend span{background:var(--panel);border-radius:999px;padding:5px 11px 5px 9px;display:flex;align-items:center;gap:7px}#legend span::before{content:"";width:14px;height:5px;border-radius:3px;background:var(--wind)}#legend .c::before{background:var(--flow);height:3px}
-@media(max-width:719px) and (max-aspect-ratio:1/1){#stage[data-state=menu][data-scene=map]{--pic:calc(max(146px,min(27svh,100svh - 590px)) + var(--st))}#stage[data-state=menu][data-scene=map] #legend{bottom:auto;top:calc(var(--pic) - 40px)}#stage[data-state=menu][data-scene=map] #legend[data-at=top]{top:var(--top);right:auto;left:12px}#stage[data-state=menu][data-scene=map] #scene{height:calc(var(--pic) + 22px);bottom:auto}}
-@media(max-height:560px) and (min-aspect-ratio:1/1){#stage[data-state=menu][data-scene=map] #legend{flex-wrap:wrap;justify-content:flex-end;max-width:calc(46% - 70px);right:calc(12px + var(--sr))}#stage[data-state=menu][data-scene=map] #legend[data-at=top]{bottom:auto;top:10px;right:calc(44px + var(--sr))}.go{padding-block:8px;bottom:-8px}#done .go:has(#dare:not([hidden])){flex-wrap:nowrap;gap:6px}#done .go:has(#dare:not([hidden])) button{flex:1 1 0;min-width:0;padding:4px 6px;font-size:14px;line-height:1.15}}
+#legend[data-at=top]{bottom:auto;right:auto;top:8px;left:8px}
+@media(max-height:560px) and (min-aspect-ratio:1/1){.go{padding-block:8px;bottom:-8px}#done .go:has(#dare:not([hidden])){flex-wrap:nowrap;gap:6px}#done .go:has(#dare:not([hidden])) button{flex:1 1 0;min-width:0;padding:4px 6px;font-size:14px;line-height:1.15}}
 #tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}#tiles div{padding:0 10px;border-inline-start:1px solid color-mix(in srgb,var(--soft) 40%,transparent)}#tiles div:first-child{padding-inline-start:0;border:0}
 #tiles dt{font-size:14px;font-weight:600;color:var(--soft)}#tiles dd{margin:0;font-size:15px}#tiles b{font:700 38px/1 "Barlow Semi Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums}#tiles small{display:block;font-size:14px;line-height:1.3}
 #tiles.guess b{color:var(--soft)}
@@ -415,7 +439,7 @@ dialog[data-frame]{--gap:20px}dialog[data-frame][open]{padding-bottom:max(10px,v
 .desk{display:none!important}@media(hover:hover) and (pointer:fine){.desk{display:flex!important}}#allKeys{justify-self:start;align-items:center}
 /* A row of choices has no room for a key beside the word, so it sits on the corner. */
 /* Somewhere else than Richmond. */
-#drill{grid-template-columns:minmax(0,1fr) auto;align-items:baseline;column-gap:12px}#drill>:not(#title,#whereGo){grid-column:1/-1}#title:has(+[hidden]){grid-column:1/-1}#whereGo{font-size:15px;margin:0;padding-inline:0}
+#drill{grid-template-columns:minmax(0,1fr) auto;align-items:baseline;column-gap:12px}#drill>:not(#title,#whereGo,#kicker,#openBook){grid-column:1/-1}:is(#title,#kicker):has(+[hidden]){grid-column:1/-1}#openBook{font-size:15px;margin:-10px 0;padding-inline:0}#drill>#whereGo{margin-block:-10px}#whereGo{font-size:15px;margin:0;padding-inline:0}
 #whereForm{display:grid;gap:6px}#whereForm label{font-weight:600}#whereForm .row{flex-wrap:nowrap}#whereName{flex:1;min-width:0;font:500 17px/1 Barlow,Arial,sans-serif;padding:12px;border-radius:8px;border:1.5px solid var(--landsoft);background:var(--panel);color:var(--ink)}
 #whereList,#havenList,#sailList{display:grid}:is(#whereList,#havenList,#sailList) button{border:0;border-top:1px solid color-mix(in srgb,var(--soft) 40%,transparent);border-radius:0;width:100%;text-align:start;display:flex;align-items:baseline;gap:8px;padding:12px 0;font-weight:600}:is(#whereList,#havenList,#sailList) small{font-weight:400;font-size:15px;color:var(--soft);flex:1 1 auto}#whereSay:empty{display:none}#whereSay{font-weight:600}
 #title{min-width:0;overflow-wrap:anywhere}:is(#whereList,#havenList,#sailList) button{flex-wrap:wrap}:is(#whereList,#havenList,#sailList) strong,:is(#whereList,#havenList,#sailList) small{min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}

@@ -76,7 +76,7 @@ async function check() {
 document.addEventListener('visibilitychange', check); check()
 
 // A tap on the reminder opens today's course, unless someone is in the middle of something.
-const daily = () => { if ($('stage').dataset.state !== 'menu' || $('ready').hidden) return; $('mode-daily').checked = true; $('mode-daily').onchange(); scrollTo(0, 0) }
+const daily = () => { if ($('stage').dataset.state !== 'menu' || $('ready').hidden) return; $('mode-daily').checked = true; $('mode-daily').onchange(); dispatchEvent(new Event('sheet')) }
 navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data === 'daily') daily() })
 if (new URLSearchParams(location.search).has('daily')) { history.replaceState(null, '', '/'); daily() }
 

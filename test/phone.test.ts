@@ -35,7 +35,8 @@ test("E2: a press shows at once", () => {
 });
 
 test("E3: no height that forgets the browser's bars, except for old browsers", () => {
-  for (const r of every) for (const m of r.body.matchAll(/([\w-]*height|--\w+):([^;]*\d)vh\b([^;]*)/g)) assert.match(r.body.slice(m.index + m[0].length), new RegExp(`(^|;)${m[1]}:[^;]*\\d(svh|dvh)`), `${r.pick}: ${m[0]}`);
+  // The sea behind the opening is the one thing that goes on under the bars, so no strip of page shows when they shrink. Its words don't.
+  for (const r of every) for (const m of r.body.matchAll(/([\w-]*height|--\w+):([^;]*\d)vh\b([^;]*)/g)) if (r.pick.includes(":is(#still,") && /;height:100lvh/.test(r.body)) continue; else assert.match(r.body.slice(m.index + m[0].length), new RegExp(`(^|;)${m[1]}:[^;]*\\d(svh|dvh)`), `${r.pick}: ${m[0]}`);
 });
 
 test("E4: a field doesn't zoom the page, and people still can", () => {

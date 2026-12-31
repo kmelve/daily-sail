@@ -103,8 +103,8 @@ html = swap(html, '<dialog id="book"', `<dialog id="crewBox" data-frame="page" t
   </div>
 </dialog>
 <dialog id="book"`)
-html = swap(html, '  <div id="menu" class="sheet">\n', `  <button id="crewOpen" type="button"><i aria-hidden="true"></i><span></span></button>
-  <div id="menu" class="sheet">
+html = swap(html, 'class="main">Start sailing</button>\n', `class="main">Start sailing</button>
+    <button id="crewOpen" type="button"><i aria-hidden="true"></i><span></span></button>
 `)
 // The daily reminder needs the app's server, so the page in Claude doesn't have it.
 html = swap(html, '<p id="soundWhy" class="small"></p></section>\n', `<p id="soundWhy" class="small"></p></section>
@@ -116,7 +116,7 @@ html = swap(html, '<p id="soundWhy" class="small"></p></section>\n', `<p id="sou
 `)
 const made = new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 html = swap(html, '<footer>\n', `<footer>
-  <p id="version"${(branch ? branch !== 'main' : process.env.PREVIEW === 'yes') ? ' data-preview' : ''} data-made="${[made, process.env.WORKERS_CI_COMMIT_SHA?.slice(0, 7)].filter(Boolean).join(', ')}">Version from ${made}. <button id="upNow" type="button" class="link">Check for a newer one</button> <span id="upSay" role="status"></span></p>
+  <p id="version"${(branch ? branch !== 'main' : process.env.PREVIEW === 'yes') ? ' data-preview' : ''}${/^blood/.test(branch ?? '') ? ' data-blood' : ''} data-made="${[made, process.env.WORKERS_CI_COMMIT_SHA?.slice(0, 7)].filter(Boolean).join(', ')}">Version from ${made}. <button id="upNow" type="button" class="link">Check for a newer one</button> <span id="upSay" role="status"></span></p>
 `)
 html = swap(html, '<script type="module" src="app.js"></script>', '<script type="module" src="bring.js"></script>\n<script type="module" src="port.js"></script>\n<script type="module" src="app.js"></script>\n<script type="module" src="remind.js"></script>')
 writeFileSync(join(out, 'index.html'), html)
@@ -128,13 +128,11 @@ writeFileSync(join(out, 'fonts/fonts.css'), [
   face('Oranienbaum', 400, 'normal', 'oranienbaum-latin-400-normal'),   // the big words while the sea is blood
 ].join('\n') + '\n')
 writeFileSync(join(out, 'app.css'), `/* Only in the app: the crew, the reminder and the version. */
-/* The way in: a name tag over the water, on the first screen only. */
-#crewOpen{display:none;position:absolute;z-index:4;inset:calc(10px + var(--st)) calc(12px + var(--sr)) auto auto;align-items:center;gap:8px;min-height:44px;max-width:calc(100% - 24px);padding:4px 14px 4px 6px;border:0;border-radius:22px;background:var(--panel);color:var(--ink);font-weight:600;box-shadow:0 1px 6px #0003}
-#stage[data-state=menu] #crewOpen{display:inline-flex}#stage[data-state=menu] #tools{margin-inline:0 auto}   /* the 3D button makes room for it, and so do the words on the map on a phone */
-@media(max-width:719px) and (max-aspect-ratio:1/1){#stage[data-state=menu][data-scene=map] #legend[data-at=top]{top:calc(66px + var(--st))}}
-@media(max-height:560px) and (min-aspect-ratio:1/1){#stage[data-state=menu][data-scene=map] #legend[data-at=top]{top:62px;right:calc(12px + var(--sr))}}
+/* The way in: the second button of the opening. On a wide screen it stays as a name tag once the card is there. */
+#crewOpen{display:flex;align-items:center;justify-content:center;gap:10px}
+@media(min-width:720px),(min-aspect-ratio:1/1){#stage:not([data-opening]) #hailSays #crewOpen{width:auto;max-width:300px;min-height:44px;padding:4px 14px 4px 6px;border-radius:22px;font-size:16px}}
 #crewBox p{overflow-wrap:anywhere}
-#crewOpen i{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--navy);color:#fff;font-style:normal}#crewOpen span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#crewOpen i{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#fffdf6;color:#0e2231;font-style:normal;font-size:16px}#crewOpen span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #crewBox :is(section,form,#install,#crewIs,#crewIn,#inKey,#askNamed,#inviteNew,#phoneNew,#claudeNew,#makeOld,#crewOther){display:grid;gap:10px;justify-items:start;align-content:start}#crewBox :is(form,#askNamed,#crewLetters){width:100%}#crewBox :is(#install,#crewAsk,#crewMake,#crewIn,section,form){max-width:480px}#crewBox [hidden]{display:none}
 #crewOut,#crewOut .rest{gap:26px var(--gap)}#crewBox #crewIs{grid-template-columns:minmax(0,1fr);gap:26px var(--gap)}@media(min-width:720px){#crewBox #crewIs{grid-template:auto auto 1fr auto/repeat(2,minmax(0,1fr))}#crewIs>section:first-child{grid-row:1/4}}#crewData{grid-column:1/-1;width:100%}#crewData p{max-width:60ch}#crewData[open]>*+*{margin-top:12px}
 #install ol{margin:0;padding-inline-start:1.3em;display:grid;gap:8px}#install p:first-child,#askWhy,#makeWhy,#inWho{font-size:18px}#crewLetters[open] form{margin-top:4px}#makeOld{border-top:1px solid color-mix(in srgb,var(--soft) 40%,transparent);padding-top:14px;width:100%}#crewMake[data-had] #makeOld{order:-1;border-width:0 0 1px;padding:0 0 18px;margin-bottom:8px}#crewStart,#crewStart+section{margin-top:16px}#crewMake[data-had] #makeWhy{order:-2}
