@@ -30,7 +30,7 @@ export function settings(env: NodeJS.ProcessEnv = process.env) {
   if (secret.length < 32) throw new Error("No signing secret yet.");
   return { secret, firsts: firsts(env) };
 }
-/** Whether anyone can make a crew. Switched off, only the first crew and the people it invites have a shared log. A preview is no exception. */
+/** Whether anyone can make a crew: a setting in wrangler.jsonc. Switched off, only the first crew and the people it invites have a shared log. */
 export const openCrews = (env: NodeJS.ProcessEnv = process.env) => env.NEW_CREWS === "open";
 
 /** The app's own public address, the one setting APP_ORIGIN in wrangler.jsonc. It is fixed, so a forged Host header can't change it. A preview has none, and goes by the address it was called at. */

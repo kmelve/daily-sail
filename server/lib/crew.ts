@@ -48,13 +48,16 @@ export function ready(s: Store) {
 }
 
 const LETTERS = "ABCDEFGHJKMNPQRSTVWXYZ23456789", MINUTES = 10; // no letters that look like digits
-export const INVITE_DAYS = 3, INVITES = 5; // open invites at a time in one crew
+export const INVITE_DAYS = 3, INVITES = 5; // open invites at a time in one crew, and open codes for one person
 const made = (length: number) => { let code = ""; while (code.length < length) { const b = randomBytes(1)[0]; if (b < 240) code += LETTERS[b % LETTERS.length]; } return code; };
 const dashed = (code: string) => code.match(/.{4}/g)!.join("-");
 /** A code for the person's next phone, or for Claude. It works once, within ten minutes. */
 export async function newCode(s: Store, me: Me) {
   const code = made(8);
-  await signIns(s, (d) => { d.codes[hashCode(code)] = { crew: me.crew, who: me.who, exp: Date.now() / 1000 + MINUTES * 60 }; });
+  await signIns(s, (d) => {
+    const open = Object.entries(d.codes).filter(([, c]) => c.crew === me.crew && c.who === me.who).sort((a, b) => a[1].exp - b[1].exp);
+    for (const [k] of open.slice(0, Math.max(0, open.length - INVITES + 1))) delete d.codes[k];
+    d.codes[hashCode(code)] = { crew: me.crew, who: me.who, exp: Date.now() / 1000 + MINUTES * 60 }; });
   return { code: dashed(code), minutes: MINUTES };
 }
 /** An invite for somebody new. It works once, within three days, and a sixth one ends the oldest that's still open. */
@@ -84,10 +87,11 @@ export async function useCode(s: Store, code: unknown): Promise<Code | null> {
   const hash = hashCode(code), first = settings().firsts.find((f) => same(hash, f.hash)), by = randomUUID();
   if (first && isPreview()) return { crew: FIRST, who: first.id }; // the made-up codes of a preview open every preview, and only its own test log
   return signIns(s, (d) => {
+    const had = d.spent["code:" + hash]; if (had) return had.by === by ? had.is ?? null : null;
     const c = d.codes[hash], is: Code | null = first ? { crew: FIRST, who: first.id } : c && c.exp > Date.now() / 1000 ? { crew: c.crew ?? FIRST, who: c.who } : null;
     if (!is) return null;
-    d.spent["code:" + hash] ??= { exp: first ? 4e9 : c.exp, by };
-    return d.spent["code:" + hash].by === by ? is : null;
+    // A first code is remembered for good. Any other is gone from the list, and ten minutes are enough to know our own write again.
+    delete d.codes[hash]; d.spent["code:" + hash] = { exp: first ? 4e9 : Date.now() / 1000 + 600, by, is }; return is;
   });
 }
 /** Codes and invites that a person made stop working when they go. */

@@ -2,7 +2,7 @@
 // each crew. It says who's at the start, gives both the same start, passes on where each boat is, and compares the two times.
 // Each phone sails its own boat, so a slow line can blur the other boat and never cost anyone the race.
 import type { Me } from "./crews";
-import { isWho } from "./crews";
+import { FIRST, isWho } from "./crews";
 import type { Store } from "./store";
 
 /** One end of a live line, as Cloudflare hands it over. What's attached to it stays while the server sleeps. */
@@ -14,7 +14,9 @@ export interface Race { id: string; n: number; date: string; risk: boolean; star
 
 export const COUNTDOWN = 10_000, LASTS = 30 * 60_000, FASTEST = 45_000, LATE = 120_000;
 /** No phone needs more than this: a place four times a second, and a little beside it. A line that sends more is closed. */
-const SOME = 60, WITHIN = 5000, LONGEST = 400, DAY = 1_000_000;   // a million messages count as 50,000 of the free plan's 100,000 requests a day
+const SOME = 60, WITHIN = 5000, LONGEST = 400;
+/** Messages a day: for one crew, and for all but the first one together. 800,000 count as 40,000 of the free plan's 100,000 requests a day, and one race is about 1,200. */
+export const RACES = { crew: 100_000, all: 800_000 };
 export const raceFile = (crew: string) => `crews/${crew}/race`;
 const none = (): { race: Race | null } => ({ race: null });
 const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -24,7 +26,7 @@ export const over = (r: Race, now = Date.now()) => now > r.start + LASTS || r.wh
 export const raceOn = (env: NodeJS.ProcessEnv = process.env) => env.RACE !== "off";
 
 export function raceRoom(lines: Lines, store: () => Store, names: (crew: string) => Promise<Record<string, string>>) {
-  const races = new Map<string, Race | null>(), counts = new WeakMap<Line, { n: number; until: number }>(); let day = "", today = 0;
+  const races = new Map<string, Race | null>(), counts = new WeakMap<Line, { n: number; until: number }>(), today = new Map<string, number>(); let day = "", others = 0;
   const seatOf = (l: Line) => l.deserializeAttachment() as Seat | null;
   const tell = (l: Line, what: unknown) => { try { l.send(typeof what === "string" ? what : JSON.stringify(what)); } catch { /* it's gone already */ } };
   const here = (crew: string, but?: Line) => lines.getWebSockets(crew).filter((l) => l !== but && seatOf(l));
@@ -58,10 +60,11 @@ export function raceRoom(lines: Lines, store: () => Store, names: (crew: string)
     await keep(me.crew, { ...race, out: [...race.out, me.who] }); return true;
   }
   /** Too much for one phone, or for one day. */
-  function tooMuch(l: Line, now = Date.now()) {
+  function tooMuch(l: Line, crew: string, now = Date.now()) {
     let c = counts.get(l); if (!c || c.until < now) counts.set(l, (c = { n: 0, until: now + WITHIN }));
-    const d = new Date(now).toISOString().slice(0, 10); if (d !== day) { day = d; today = 0; }
-    return ++c.n > SOME || ++today > DAY;
+    const d = new Date(now).toISOString().slice(0, 10); if (d !== day) { day = d; today.clear(); others = 0; }
+    if (++c.n > SOME) return true; if (crew === FIRST) return false;   // the first crew never waits for strangers
+    const n = (today.get(crew) ?? 0) + 1; today.set(crew, n); return n > RACES.crew || ++others > RACES.all;
   }
 
   return {
@@ -73,7 +76,7 @@ export function raceRoom(lines: Lines, store: () => Store, names: (crew: string)
     },
     async hear(l: Line, text: unknown) {
       const me = seatOf(l); if (!me) return;
-      if (tooMuch(l) || typeof text !== "string" || text.length > LONGEST) { l.serializeAttachment(null); l.close(1008, "too much"); return everyone(me.crew); }
+      if (tooMuch(l, me.crew) || typeof text !== "string" || text.length > LONGEST) { l.serializeAttachment(null); l.close(1008, "too much"); return everyone(me.crew); }
       let m: any; try { m = JSON.parse(text); } catch { return; }
       if (m?.t === "time") return tell(l, { t: "time", c: num(m.c) ? m.c : 0, s: Date.now() });
       if (m?.t === "at") {   // numbers only, and only to the other one in the race

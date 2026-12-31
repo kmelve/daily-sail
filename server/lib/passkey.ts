@@ -2,35 +2,46 @@
 // server keeps the public half in the crew's own file. No password, and nothing here that would let anyone else in.
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { open, sign } from "./crew";
-import { crewFile, crewOf, dayOf, isCrew, isWho, type Crew, type Me } from "./crews";
+import { crewFile, crewOf, dayOf, isCrew, isWho, newIds, type Crew, type Me, type Passkey } from "./crews";
 import { spendOnce, type Store } from "./store";
 
 const KEYS = 6, bytes = (v: unknown, most: number) => { if (typeof v !== "string" || v.length > most * 1.4 || !/^[\w-]+$/.test(v)) return null; return Buffer.from(v, "base64url"); };
 const sha = (v: Buffer | string) => createHash("sha256").update(v).digest(), rp = (origin: string) => new URL(origin).hostname;
 /** What the phone has to sign. It's a token of ours, good for five minutes and once. */
 export const ask = (origin: string, me: Me | null) => sign("pass", { for: me ? "add" : "use", at: origin, ...(me ? { crew: me.crew, sub: me.who } : {}) }, 300);
+/** The question for somebody who starts a crew. The crew and the person get their ids here, so the passkey is made before anything else is. */
+export function askStart(origin: string) { const me = newIds(); return { challenge: sign("pass", { for: "start", at: origin, crew: me.crew, sub: me.who }, 300), user: `${me.crew}.${me.who}` }; }
 /** Reads what the browser says it signed, and checks that it was our question, on our page. */
-async function answered(s: Store, client: Buffer | null, type: string, origin: string, me: Me | null) {
-  let c: any; try { c = JSON.parse(client!.toString()); } catch { return false; }
-  if (c?.type !== type || c.origin !== origin || c.crossOrigin === true || typeof c.challenge !== "string") return false;
+async function answered(s: Store, client: Buffer | null, type: string, origin: string, me: Me | null, what = me ? "add" : "use"): Promise<Me | null> {
+  let c: any; try { c = JSON.parse(client!.toString()); } catch { return null; }
+  if (c?.type !== type || c.origin !== origin || c.crossOrigin === true || typeof c.challenge !== "string") return null;
   const t = open("pass", Buffer.from(c.challenge, "base64url").toString());
-  if (!t || t.at !== origin || t.for !== (me ? "add" : "use") || (me && (t.crew !== me.crew || t.sub !== me.who))) return false;
-  return spendOnce(s, t.jti, t.exp);
+  if (!t || t.at !== origin || t.for !== what || (me && (t.crew !== me.crew || t.sub !== me.who))) return null;
+  return (await spendOnce(s, t.jti, t.exp)) ? { crew: String(t.crew), who: String(t.sub) } : null;
 }
 /** The first 37 bytes: which site it's for, whether the person was there and proved it, and a counter. */
 const head = (auth: Buffer | null, origin: string) => auth && auth.length >= 37 && auth.subarray(0, 32).equals(sha(rp(origin))) && (auth[32] & 5) === 5 ? { flags: auth[32], n: auth.readUInt32BE(33) } : null;
 
+/** A passkey as a phone hands it over, if it's whole. */
+function keyOf(b: any, origin: string, now: number): Passkey | null {
+  const id = bytes(b?.id, 1023), key = bytes(b?.key, 1000), auth = bytes(b?.auth, 3000), h = head(auth, origin);
+  if (!id || !key || !h || !(h.flags & 64) || (b.alg !== -7 && b.alg !== -257) || auth!.length < 55) return null;
+  const long = auth!.readUInt16BE(53); if (!auth!.subarray(55, 55 + long).equals(id)) return null;
+  try { const k = createPublicKey({ key, format: "der", type: "spki" }); if (k.asymmetricKeyType !== (b.alg === -7 ? "ec" : "rsa")) return null; } catch { return null; }
+  return { id: b.id, key: b.key, alg: b.alg, n: h.n, day: dayOf(now) };
+}
 /** Keeps a new passkey for somebody who is signed in. */
 export async function addKey(s: Store, me: Me, b: any, origin: string, now = Date.now()) {
-  const id = bytes(b?.id, 1023), key = bytes(b?.key, 1000), auth = bytes(b?.auth, 3000), h = head(auth, origin);
-  if (!id || !key || !h || !(h.flags & 64) || (b.alg !== -7 && b.alg !== -257)) return false;
-  const long = auth!.readUInt16BE(53); if (!auth!.subarray(55, 55 + long).equals(id)) return false;
-  try { const k = createPublicKey({ key, format: "der", type: "spki" }); if (k.asymmetricKeyType !== (b.alg === -7 ? "ec" : "rsa")) return false; } catch { return false; }
-  if (!(await answered(s, bytes(b.client, 3000), "webauthn.create", origin, me))) return false;
+  const key = keyOf(b, origin, now); if (!key || !(await answered(s, bytes(b.client, 3000), "webauthn.create", origin, me))) return false;
   return s.change(crewFile(me.crew), { made: "", used: "", members: {} } as Crew, (c) => {
     const m = c.members[me.who]; if (!m) return false;
-    m.keys = [...(m.keys ?? []).filter((k) => k.id !== b.id), { id: b.id, key: b.key, alg: b.alg, n: h.n, day: dayOf(now) }].slice(-KEYS); return true;
+    m.keys = [...(m.keys ?? []).filter((k) => k.id !== b.id), key].slice(-KEYS); return true;
   });
+}
+/** The passkey of somebody who starts a crew, and the ids it was made for. Null when it isn't an answer to our own question. */
+export async function startKey(s: Store, b: any, origin: string, now = Date.now()) {
+  const key = keyOf(b, origin, now), me = key && (await answered(s, bytes(b.client, 3000), "webauthn.create", origin, null, "start"));
+  return me ? { me, key } : null;
 }
 /** Who this passkey belongs to, or null. */
 export async function useKey(s: Store, b: any, origin: string): Promise<Me | null> {

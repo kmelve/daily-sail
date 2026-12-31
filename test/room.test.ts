@@ -1,22 +1,12 @@
 // Two phones race over the built server in Cloudflare's own engine: the start, a lost line, leaving, coming back, and both home.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, realpathSync } from "node:fs";
-import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { engine, O } from "./engine";
 
-const O = "https://sail.example"; let app: any; const cookies: Record<string, string> = {}, today = new Date().toISOString().slice(0, 10);
-const { Miniflare, convertV4MiniflareOptions: old } = createRequire(realpathSync("node_modules/wrangler/package.json"))("miniflare");
-const post = (path: string, body: unknown, cookie = "", origin = O) => app.dispatchFetch(O + path, { method: "POST", headers: { origin, cookie, "content-type": "application/json" }, body: JSON.stringify(body) });
+let app: any, post: Awaited<ReturnType<typeof engine>>["post"]; const cookies: Record<string, string> = {}, today = new Date().toISOString().slice(0, 10);
 const rest = (ms: number) => new Promise((r) => setTimeout(r, ms));
 before(async () => {
-  const out = mkdtempSync(join(tmpdir(), "sail-room-"));
-  execFileSync(process.execPath, ["node_modules/wrangler/bin/wrangler.js", "deploy", "--dry-run", "-c", "wrangler.jsonc", "--outdir", out], { stdio: "pipe", env: { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1" } });
-  const set = JSON.parse(readFileSync("wrangler.jsonc", "utf8").replace(/^\s*\/\/.*$/gm, "")), main = readdirSync(out).find((f) => f.endsWith(".js"))!;
-  app = new Miniflare(old({ modules: [{ type: "ESModule", path: main, contents: readFileSync(join(out, main), "utf8") }], compatibilityDate: set.compatibility_date, compatibilityFlags: set.compatibility_flags, bindings: { PREVIEW: "yes" }, durableObjects: { APP: { className: "App", useSQLite: true } } }));
-  await app.ready;
+  ({ app, post } = await engine());
   for (const [who, code] of [["ada", "PREVIEW-ADA"], ["bo", "PREVIEW-BO"]]) { const r = await post("/api/join", { code }); assert.equal(r.status, 200); cookies[who] = r.headers.get("set-cookie").split(";")[0]; await r.text(); }
   const invite = await (await post("/api/invite", {}, cookies.ada)).json(), cy = await post("/api/join", { code: invite.code, name: "Cy" }); cookies.cy = cy.headers.get("set-cookie").split(";")[0]; await cy.text();
 });

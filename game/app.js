@@ -1501,7 +1501,7 @@ function renderStart() {
   const me = myId(), here = room?.here ?? [], mates = here.filter((h) => h.who !== me), mine = here.find((h) => h.who === me)?.ready, set = mates.filter((h) => h.ready), r = room?.race, back = !owed && alive(myRace()) ? myRace() : null
   const alone = !!me && Object.keys(room?.names ?? app?.names ?? {}).length < 2, busy = r && !r.who.includes(me) && r.who.every((w) => !(w in r.end) && !r.out.includes(w) && here.some((h) => h.who === w)) ? r.who.map(called) : null
   let say, go = 'I’m ready', too = '', off = false
-  if (!me) { say = 'You race someone in your crew, each on your own phone, and you see each other’s boat. You’re not in a crew yet.'; go = 'Join a crew' }
+  if (!me) { say = 'You race someone in your crew, each on your own phone, and you see each other’s boat. You’re not in a crew yet.'; go = 'Start or join a crew' }
   else if (elsewhere) { say = 'You’re at the start on another phone of yours.'; go = 'Race on this phone' }
   else if (alone) { say = 'You race someone in your crew, each on your own phone. It’s only you in the crew so far.'; go = 'Invite someone' }
   else if (!lined && !crowd) { say = navigator.onLine === false ? 'You need a signal to start a live race.' : wire?.tries > 2 ? 'The start can’t be reached right now. Daily sail keeps trying.' : 'Looking who’s here…'; off = true }

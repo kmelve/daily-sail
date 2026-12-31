@@ -1,9 +1,9 @@
 // Just enough of OAuth 2.1 for Claude to connect to /mcp: it registers itself, one of the two types
 // their code on a page of ours, and Claude gets a token that can only read the log.
 import { createHash } from "node:crypto";
-import { spendOnce, type Store } from "./store";
+import { spendIn, spendOnce, type Store } from "./store";
 import { claimsFor, open, personOf, readCode, useCode, sign, type Claims } from "./crew";
-import type { Me } from "./crews";
+import { claudeFile, type Me } from "./crews";
 
 export const SCOPE = "log:read";
 const HOSTED = new Set(["https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback"]);
@@ -93,7 +93,7 @@ export async function token(request: Request, origin: string, s: Store) {
   }
   if (q.get("grant_type") === "refresh_token") {
     const c = open("refresh", q.get("refresh_token")), person = await personOf(s, c);
-    if (!person || !c || c.client !== client.jti || c.aud !== `${origin}/mcp` || !(await spendOnce(s, c.jti, c.exp))) return fail("invalid_grant", "Connect again in Claude.");
+    if (!person || !c || c.client !== client.jti || c.aud !== `${origin}/mcp` || !(await spendIn(s, claudeFile(person.crew), c.jti, c.exp))) return fail("invalid_grant", "Connect again in Claude.");
     return grant(await claimsFor(s, person!), client.jti, origin);
   }
   return fail("unsupported_grant_type", "Only codes and refresh tokens work here.");

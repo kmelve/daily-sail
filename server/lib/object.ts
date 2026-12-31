@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import type { Files } from "./store";
 
-interface Sql { exec(query: string, ...values: unknown[]): { toArray(): Record<string, unknown>[] } }
+interface Sql { exec(query: string, ...values: unknown[]): { toArray(): Record<string, unknown>[] }; databaseSize?: number }
 /** Looking at the version and writing are one step here, because the object does one thing at a time. */
 export function objectFiles(sql: Sql): Files {
   sql.exec("create table if not exists files (name text primary key, etag text not null, body blob not null)");
@@ -16,6 +16,7 @@ export function objectFiles(sql: Sql): Files {
       if ((has(name) ?? null) !== etag) return false;
       sql.exec("insert or replace into files values (?, ?, ?)", name, randomUUID(), new Uint8Array(body)); return true;
     },
+    size: () => sql.databaseSize ?? 0,
     async remove(name) { sql.exec("delete from files where name = ?", name); },
   };
 }

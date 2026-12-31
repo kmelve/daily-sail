@@ -8,7 +8,8 @@
   "send_metrics": false,
   "workers_dev": true,
   "preview_urls": true,
-  "vars": { "APP_ORIGIN": "https://daily-sail.knutmelvaer.workers.dev" },
+  // NEW_CREWS lets anyone start a crew of their own. Take it out, here and in the previews, and only invites lead in.
+  "vars": { "APP_ORIGIN": "https://daily-sail.knutmelvaer.workers.dev", "NEW_CREWS": "open" },
   // The game's files are sent as they are, and only these addresses start the server.
   "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*", "/oauth/*", "/mcp", "/.well-known/*"] },
   "durable_objects": { "bindings": [{ "name": "APP", "class_name": "App" }] },
@@ -17,5 +18,5 @@
   // Errors are kept for a few days. What was asked, and from which address, is not.
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
   // A preview is open to anyone who has its address. It has a database of its own, no timer and no secrets.
-  "previews": { "vars": { "PREVIEW": "yes" }, "durable_objects": { "bindings": [{ "name": "APP", "class_name": "App" }] } }
+  "previews": { "vars": { "PREVIEW": "yes", "NEW_CREWS": "open" }, "durable_objects": { "bindings": [{ "name": "APP", "class_name": "App" }] } }
 }

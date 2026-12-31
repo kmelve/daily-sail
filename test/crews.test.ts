@@ -4,11 +4,11 @@ import { createHash, generateKeyPairSync, sign as signWith } from "node:crypto";
 import { before, test } from "node:test";
 import { hashCode } from "../server/lib/config";
 import { newCode, newInvite, open, personOf, phoneCookie, phonePerson, readCode, sign, useCode, claimsFor } from "../server/lib/crew";
-import { addMember, crewOf, FIRST, Full, IDLE, leaveForGood, MADE, makeCrew, MEMBERS, nameOf, NOTICE, sweep, touch, type Me } from "../server/lib/crews";
+import { addMember, alone, crewOf, FIRST, Full, IDLE, leaveForGood, luggage, MADE, makeCrew, mayMake, MEMBERS, nameOf, NOTICE, sweep, touch, UNUSED, type Me } from "../server/lib/crews";
 import { entries, MOST, refuse, since, write } from "../server/lib/log";
-import { addKey, ask, useKey } from "../server/lib/passkey";
-import type { Store } from "../server/lib/store";
-import { fresh } from "./kept";
+import { addKey, ask, askStart, startKey, useKey } from "../server/lib/passkey";
+import { ROOM, signIns, spendIn, storeOn, type Store } from "../server/lib/store";
+import { filesOn, fresh } from "./kept";
 
 const O = "https://sail.example", DAY = 864e5;
 before(() => { Object.assign(process.env, { APP_SECRET: "x".repeat(40), CREW_CODE_KNUT: hashCode("KNUT-CODE-1111"), CREW_CODE_OLGA: hashCode("OLGA-CODE-2222") }); });
@@ -46,7 +46,7 @@ test("nobody gets at another crew's log, also with a good sign-in of their own",
 });
 
 test("a log has a size limit, and old tracks go before anything else", async () => {
-  const s = fresh(), [ana] = await crew(s), big = "x".repeat(39_000), day = (i: number) => new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10);
+  const s = fresh(), [ana] = await crew(s), big = "x".repeat(17_000), day = (i: number) => new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10);
   assert.equal((await write(s, [E("2026-12-28", ana.who, "lap", { track: "x".repeat(41_000) })], ana)).refused[0].why, "too_big");
   const old = Array.from({ length: 100 }, (_, i) => E(day(i), ana.who, "lap", { ms: i + 1, track: big })); for (let i = 0; i < 100; i += 20) assert.deepEqual((await write(s, old.slice(i, i + 20), ana)).refused, []);
   const list = await entries(s, ana.crew); assert.equal(list.length, 100); assert.ok(list.every((e, i) => e.ms === i + 1), "every lap is still there"); assert.ok(list.at(-1)!.track && !list[0].track); assert.ok(JSON.stringify(list).length < MOST);
@@ -62,7 +62,7 @@ test("a few crews a day from one address, and the address isn't kept", async () 
 
 test("an unused crew gets a warning, then goes. Opening the app keeps it", async () => {
   const s = fresh(), t0 = Date.UTC(2026, 11, 28, 12), a = (await makeCrew(s, "Ana", "a", t0))!, b = (await makeCrew(s, "Bo", "b", t0))!, late = t0 + (IDLE + 2) * DAY;
-  await write(s, [E("2026-12-28", a.who)], a); assert.equal(await sweep(s, t0 + IDLE * DAY), 0); assert.equal(await sweep(s, late), 0, "a year on: only a date"); assert.ok(await crewOf(s, a.crew));
+  await write(s, [E("2026-12-28", a.who)], a); await write(s, [E("2026-12-28", b.who)], b); assert.equal(await sweep(s, t0 + IDLE * DAY), 0); assert.equal(await sweep(s, late), 0, "a year on: only a date"); assert.ok(await crewOf(s, a.crew));
   await touch(s, a.crew, late + 5 * DAY); assert.equal((await crewOf(s, a.crew))!.back, new Date(late + NOTICE * DAY).toISOString().slice(0, 10), "the app can say so");
   assert.equal(await sweep(s, late + (NOTICE + 1) * DAY), 1); assert.equal(await crewOf(s, b.crew), null); assert.equal((await entries(s, a.crew)).length, 1); assert.ok(await crewOf(s, FIRST), "never the first crew");
 });
@@ -72,6 +72,30 @@ test("leaving for good takes your entries, and the last one out takes the crew",
   const { rev } = await since(s, bo.crew, 0); await leaveForGood(s, ana); assert.deepEqual((await entries(s, bo.crew)).map((e) => e.who).sort(), ["both", bo.who].sort()); assert.deepEqual((await since(s, bo.crew, rev)).changes, [{ id: `2026-12-28-lap-${ana.who}`, entry: null }], "the other phone hears");
   assert.equal(await personOf(s, open("phone", sign("phone", phone, 60))), null); assert.ok(!JSON.stringify(await crewOf(s, bo.crew)).includes("Ana")); assert.ok(await readCode(s, code.code), "a code alone opens nothing"); assert.equal((await crewOf(s, ana.crew))!.members[ana.who], undefined);
   await leaveForGood(s, bo); assert.equal(await crewOf(s, bo.crew), null); assert.deepEqual(await entries(s, bo.crew), []);
+});
+
+test("a crew that one person started and never used goes after a month, and any other stays", async () => {
+  const s = fresh(), t0 = Date.UTC(2026, 11, 28, 12), [empty, used, two] = [(await makeCrew(s, "Ana", "a", t0))!, (await makeCrew(s, "Bo", "b", t0))!, (await makeCrew(s, "Cy", "c", t0))!];
+  await write(s, [E("2026-12-28", used.who)], used); await addMember(s, two.crew, "Di", t0); assert.equal(await sweep(s, t0 + UNUSED * DAY), 0); assert.equal(await sweep(s, t0 + (UNUSED + 1) * DAY), 1);
+  assert.equal(await crewOf(s, empty.crew), null); assert.ok(await crewOf(s, used.crew)); assert.ok(await crewOf(s, two.crew)); assert.ok(!(empty.crew in (await s.read("crews/index", { seen: {} })).seen), "and makes room for another");
+});
+
+test("from a crew of one into another: what you logged comes along and never replaces what's there", async () => {
+  const s = fresh(), [ana, bo] = await crew(s, 2), [oops] = await crew(s); assert.ok(await alone(s, oops)); assert.ok(!(await alone(s, ana))); assert.ok(!(await alone(s, { crew: FIRST, who: "knut" })), "never the first crew");
+  await write(s, [E("2026-12-28", ana.who, "lap", { ms: 1 })], ana); await write(s, [E("2026-12-28", oops.who, "lap", { ms: 9 }), E("2026-12-29", oops.who, "lap", { ms: 2 }), E("2026-12-29", "both", "dinner")], oops);
+  const bags = await luggage(s, oops, ana); assert.deepEqual(bags.map((b) => b.id).sort(), ["2026-12-28-lap-" + ana.who, "2026-12-29-dinner-both", "2026-12-29-lap-" + ana.who].sort());
+  const got = await write(s, bags as never, ana); assert.deepEqual(got.refused, [{ id: "2026-12-28-lap-" + ana.who, why: "there" }]); const now = await entries(s, ana.crew); assert.deepEqual(now.filter((e) => e.who === ana.who).map((e) => e.ms).sort(), [1, 2]); assert.ok(bo);
+});
+
+test("strangers can't fill the server, and the first crew sails on when they try", async () => {
+  // Past the room there is, only the first crew still saves, and nobody can start a crew.
+  let used = 0; const files = filesOn(), s = storeOn({ ...files, size: () => used }), knut = { crew: FIRST, who: "knut" }, [ana] = await crew(s); assert.ok(await mayMake(s, "x")); used = ROOM; assert.equal(await mayMake(s, "x"), false);
+  assert.equal((await write(s, [E("2026-12-28", ana.who)], ana)).refused[0].why, "full"); assert.deepEqual((await write(s, [E("2026-12-28", "knut")], knut)).refused, []); used = 0; await write(s, [E("2026-12-28", ana.who)], ana); used = ROOM; assert.deepEqual((await write(s, [{ id: `2026-12-28-lap-${ana.who}`, entry: null }], ana)).refused, [], "taking something out always works");
+  // The one file everyone shares stays small, whatever one crew does: codes, invites and Claude's sign-ins.
+  const t = fresh(), [eve] = await crew(t); for (let i = 0; i < 60; i++) { const c = await newCode(t, eve); if (i % 2) assert.ok(await useCode(t, c.code)); await newInvite(t, eve); }
+  const file = await t.read("sign-ins", { codes: {}, spent: {} }); assert.ok(Object.keys(file.codes).length <= 10, "five codes and five invites"); const clock = Date.now; Date.now = () => clock() + 601_000; await signIns(t, () => 0); Date.now = clock; assert.equal(Object.keys((await t.read("sign-ins", { spent: {} })).spent).length, 0, "used ones are forgotten after ten minutes");
+  const exp = Date.now() / 1000 + 9e6; assert.ok(await spendIn(t, "crews/x/claude", "one", exp)); assert.equal(await spendIn(t, "crews/x/claude", "one", exp), false, "once"); assert.equal(Object.keys((await t.read("sign-ins", { spent: {} })).spent).length, 0, "in a file of the crew's own");
+  await signIns(t, (d) => { d.spent.before = { exp, by: "x" }; }); assert.equal(await spendIn(t, "crews/x/claude", "before", exp), false, "also one used before crews had that file");
 });
 
 // A phone with a passkey, as the standard has it.
@@ -96,4 +120,13 @@ test("a passkey brings you back, and only you", async () => {
   for (const junk of [null, {}, { id: 1 }, { ...a, sig: "%%" }, { ...a, auth: "AAAA" }, { ...a, user: "Li4vLi4" }]) assert.equal(await useKey(s, junk, O), null);
   const n = device(); assert.ok(await addKey(s, bo, n.add(ask(O, bo)), O)); assert.ok(await useKey(s, n.use(ask(O, null), bo, { n: 5 }), O)); assert.equal(await useKey(s, n.use(ask(O, null), bo, { n: 5 }), O), null, "a copied key that counts");
   await leaveForGood(s, ana); assert.equal(await useKey(s, k.use(ask(O, null), ana), O), null, "gone is gone");
+});
+
+test("a crew starts with a name and a passkey, both or neither", async () => {
+  const s = fresh(), q = askStart(O), k = device(), got = await startKey(s, k.add(q.challenge), O); assert.ok(got); assert.equal(`${got.me.crew}.${got.me.who}`, q.user); assert.equal(await crewOf(s, got.me.crew), null, "no crew yet");
+  assert.equal(await startKey(s, k.add(q.challenge), O), null, "a question works once"); const me = await makeCrew(s, "Ana", "1.2.3.4", Date.now(), got.me, got.key); assert.deepEqual(me, got.me); assert.deepEqual(await useKey(s, k.use(ask(O, null), me!), O), me, "the passkey leads back");
+  // Nobody picks the ids, and no other question will do.
+  for (const bad of [ask(O, null), ask(O, me), sign("pass", { for: "start", at: "https://other.example", crew: FIRST, sub: "knut" }, 60), sign("phone", { for: "start", at: O, crew: FIRST, sub: "knut" }, 60), "made up"]) assert.equal(await startKey(s, device().add(bad), O), null);
+  assert.equal(await startKey(s, device().add(askStart(O).challenge, { origin: "https://evil.example" }), O), null); assert.equal(await startKey(s, device().add(askStart(O).challenge, { flags: 0x41 }), O), null, "it has to be you, not just a tap"); assert.equal(await addKey(s, me!, device().add(askStart(O).challenge), O), false, "nor does it add a key to a crew that's there");
+  for (const junk of [null, {}, { ...k.add(askStart(O).challenge), auth: "AAAA" }]) assert.equal(await startKey(s, junk, O), null);
 });
