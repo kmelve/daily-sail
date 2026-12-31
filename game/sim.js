@@ -9,6 +9,7 @@ import { circleTip, share, turned } from './contact.js'
 export const PACE = 1.7            // the world runs a little faster than real life
 export const KN = 0.514444
 export const ZONE = 45             // half of the no-sail zone, degrees
+const FREE = 55                    // far enough round, out of irons, for the crew to haul in again
 export const REEF = 0.25           // how much of the mainsail a reef takes away, from the foot up
 export const EASED = 0.55          // what's left of the heel with a reef in
 export const EMPTY = 0.45          // the mainsail comes down or goes up only with less wind in it than this
@@ -195,7 +196,10 @@ export function step(b, course, { tiller = 0, sheet = 0.4, jib = null }, dt) {
   // Steering. The rudder needs water moving past it, and works backwards going astern.
   const flow = clamp(b.v / 4, -0.42, 1.15)
   let rate = -tiller * 27 * flow
-  if (b.a < 40 && b.v < 0.8) rate += -Math.sign(b.twa || 1) * 1.6   // the wind pushes a stalled bow away
+  // In the first lesson the crew holds the jib out by hand, and that pushes the bow round whatever you do with the tiller.
+  if (course.helped) b.freeing = inIrons(b) || (!!b.freeing && b.a < FREE)
+  if (b.freeing) rate += -Math.sign(b.twa || 1) * 6
+  else if (b.a < 40 && b.v < 0.8) rate += -Math.sign(b.twa || 1) * 1.6   // the wind pushes a stalled bow away
   else if (course.harbor && b.a < 86 && b.v < 0.8) rate += -Math.sign(b.twa || 1) * 2.4   // and on, until she lies side to it
   const tilt = Math.abs(b.heel ?? 0)
   if (course.strong && tilt > 18) rate += Math.sign(b.twa) * (tilt - 18) * 0.75 * Math.max(0, flow)   // weather helm
@@ -261,9 +265,10 @@ export function step(b, course, { tiller = 0, sheet = 0.4, jib = null }, dt) {
     if (Math.abs(twa) < 90) {
       if (Math.abs(twa) > 4) {
         b.side = lee
-        if (b.t - b.lastTurn > 2.5) {
+        const called = b.t < b.calledUntil || !!b.owes   // everyone knows she's going round
+        // Drifting through the wind on the way out of irons is no tack, and nobody has to be warned.
+        if (b.t - b.lastTurn > 2.5 && (called || b.v >= 1 || !b.risk)) {
           b.tacks++
-          const called = b.t < b.calledUntil || !!b.owes   // everyone knows she's going round
           if (called) { b.called++; b.v = Math.max(b.v, 0) * 1.12 }
           b.events.push(called ? 'called-tack' : 'tack')
           if (!called && b.risk) unready(b)

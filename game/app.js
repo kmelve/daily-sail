@@ -973,7 +973,8 @@ function setState(next) {
     if (deck) { if (stage.dataset.view !== 'water') showWater() } else if (!deckLoading && wants3d() && shown) loadWater()
   }
   if (next === 'race' && was === 'menu' && flat) showChart()
-  document.documentElement.style.overflow = next === 'race' || next === 'paused' ? 'hidden' : ''
+  // The page under the water can't be reached while you sail, with the Tab key either.
+  const out = next === 'race' || next === 'paused'; document.documentElement.style.overflow = out ? 'hidden' : ''; for (const e of document.querySelectorAll('main,body>footer')) e.inert = out
   if (next === 'menu' && was !== 'menu') toSheet()   // back from the water you go on where you were, not through the opening again
   stayAwake()
 }
@@ -1048,7 +1049,7 @@ const EVENTS = {
 }
 // In the first lesson there is only one thing to think about: where the mark is.
 function lookout() {
-  if (S.inIrons(boat)) return ['irons', 'You’re pointing at the wind and stopped. Hold the tiller over to one side until the bow swings away.']
+  if (boat.freeing) return ['irons', 'You’re pointing at the wind and stopped. The crew holds the jib out to push the bow round. Tiller in the middle.']
   if (boat.pinch > 0.15) return ['pinch', 'Too close to the wind. Turn away from the shaded zone.']
   const off = S.norm(S.bearingTo(boat, S.goalOf(boat, course)) - boat.h)
   if (Math.abs(off) < 12) return ['on', 'Right at it. Let the tiller come back to the middle.']
@@ -1107,6 +1108,7 @@ function hud() {
   } else if (key === coached && $('coach').textContent && $('coach').textContent !== line) $('coach').textContent = line
   // On a phone, advice you have had time to read makes room for the view.
   $('coach').classList.toggle('gone', tight.matches && !course.steps && boat.t - coachAt > 5 && !['irons', 'shore', 'heel', 'giveway', 'standon'].includes(coached) && !boat.risk?.rescue)
+  if (asideOn && !EASY.includes(coached)) note('')
   renderAir(['shore', 'irons', 'broach'].includes(coached))
   const spot = !course.blind
   $('spot').hidden = !spot || boat.a < 40
@@ -1392,15 +1394,20 @@ for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'])
   } else if (type === 'pointermove') gaze.move(e.pointerId, e.clientX, e.clientY, stage.clientWidth, atHelm)
   else if (gaze.up(e.pointerId)) delete stage.dataset.looking
 })
+/* What's said once, on the side, waits for a calm moment: never in the first lessons, and not while the coach has something to put right. It takes
+   the coach's place, so it goes at once when something comes up. */
+const EASY = ['on', 'good', 'groove', 'quiet']
+let asideOn = false
+const quietNow = () => !walks && state === 'race' && course.group !== 0 && EASY.includes(coached) && boat.t - coachAt > 2 && boat.t > scold + 4 && !$('note').textContent
+const aside = (text, seconds) => { note(text, seconds); asideOn = true }
 /* Once a frame. A look to the side shortly before a call is what a good helm does, and Brack may say so. */
 function turnHead(dt) {
   if (!canLook()) { if (gaze.away) gaze.clear() } else {
     gaze.turn(keys.has('look-left') ? -1 : keys.has('look-right') ? 1 : 0); gaze.step(dt); if (Math.abs(gaze.yaw) > 50) glanced = boat.t
-    // Said once, in a quiet moment.
-    if (!store.get('lookHint', false) && !walks && boat.t > 14 && !$('note').textContent) { store.set('lookHint', true); note(matchMedia('(pointer: fine)').matches ? 'Drag the water, or hold Q or E, to look around. Let go and you look ahead again.' : 'Drag the water to look around. Let go and you look ahead again.', 9) }
+    if (!store.get('lookHint', false) && boat.t > 14 && quietNow()) { store.set('lookHint', true); aside(matchMedia('(pointer: fine)').matches ? 'Drag the water, or hold Q or E, to look around. Let go and you look ahead again.' : 'Drag the water to look around. Let go and you look ahead again.', 9) }
   }
   // The instruments are said once too, some sails later than the look around.
-  if (!options.gauges && !course.steps && !walks && boat.t > 32 && !store.get('gaugeHint', false) && !$('note').textContent) { store.set('gaugeHint', true); note('Tap your speed to see all the instruments.', 7) }
+  if (!options.gauges && !course.steps && boat.t > 32 && !store.get('gaugeHint', false) && quietNow()) { store.set('gaugeHint', true); aside('Tap your speed to see all the instruments.', 7) }
   if (deck) Object.assign(deck.look ?? {}, { yaw: gaze.yaw, pitch: gaze.pitch })
 }
 for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) stage.addEventListener(type, (e) => {
@@ -1478,7 +1485,7 @@ function readInput(dt) {
   stick += S.clamp(want - stick, -4.5 * dt, 4.5 * dt)
   input.tiller = options.wheel ? -stick : stick
   if (!shows('sheet')) { // the crew has the sheet
-    const goal = S.sheetFor(S.inIrons(boat) ? 80 : boat.ideal)
+    const goal = S.sheetFor(boat.freeing ? 80 : boat.ideal)
     return setSheet(input.sheet + S.clamp(goal - input.sheet, -0.6 * dt, 0.6 * dt))
   }
   // Each sail by its own keys, whichever one the rope on the screen is showing.
@@ -1500,7 +1507,7 @@ function showInput() {
 
 /* The two views */
 let noteTimer
-function note(text, seconds = 5) { $('note').textContent = text; clearTimeout(noteTimer); if (seconds) noteTimer = setTimeout(() => { $('note').textContent = '' }, seconds * 1000) }
+function note(text, seconds = 5) { asideOn = false; $('note').textContent = text; clearTimeout(noteTimer); if (seconds) noteTimer = setTimeout(() => { $('note').textContent = '' }, seconds * 1000) }
 // On a phone one button goes round the views: chart, from behind, cockpit. It names the next one.
 const tight = matchMedia('(max-width: 719px), (max-height: 560px) and (min-aspect-ratio: 1/1)')
 const reason = (e) => String(e?.message || e).slice(0, 140).replace(/\.?$/, '.')
@@ -1984,11 +1991,10 @@ let sized = 0
 async function checkLayout() {
   if (state !== 'menu' || document.hidden) return
   const id = `layout-${LOOK}-${innerWidth}x${innerHeight}`
-  if (store.get(id, false)) return
+  if (!db || store.get(id, false)) return   // it holds the page for a second or more, so only where the answer can be kept
   try {
     await document.fonts?.ready
     const from = performance.now(), found = layoutCheck()
-    if (!db) return
     await db.doc('checks/' + id).set({ ...found, failures: found.failures.slice(0, 60), count: found.failures.length, dpr: devicePixelRatio, ms: Math.round(performance.now() - from), at: new Date().toISOString() })
     store.set(id, true)
   } catch (e) { console.warn('Layout check', e) }

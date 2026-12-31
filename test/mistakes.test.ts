@@ -75,3 +75,22 @@ test("a lesson only asks for what's on the screen", async () => {
   for (let i = 0; i < 60 / dt; i++) { S.step(idle, first, { tiller: 0, sheet: S.sheetFor(S.idealBoom(idle.a)) }, dt); near = Math.min(near, Math.hypot(m.x - idle.x, m.z - idle.z)); }
   assert.ok(near > S.ROUND * 1.5, String(near));
 });
+
+test("in the first lesson you always get going again, whatever you do with the tiller", async () => {
+  const { makeLesson }: any = await import(join(import.meta.dirname, "../game/lessons.js")), c = makeLesson("steer", () => ({}));
+  for (const off of [0, 10, -15, 25, 37, -37]) for (const tiller of [0, 1, -1]) {
+    const b = S.newBoat(c); S.putBoat(b, { x: 60, z: 30, h: b.wind.from + off, v: 0 }); let sheet = 0.3, held = tiller;
+    while (b.v < 3 && b.t < 60) { if (b.t > 1 && !b.freeing) held = 0; const go = S.sheetFor(b.freeing ? 80 : b.ideal); sheet += S.clamp(go - sheet, -0.6 * dt, 0.6 * dt); S.step(b, c, { tiller: held, sheet }, dt); }
+    assert.ok(b.t < 30, `${off} degrees off the wind, tiller at ${tiller}: ${Math.round(b.t)} s`);
+  }
+});
+
+test("drifting out of irons is no tack, so nobody is scolded for it", () => {
+  let n = 0;
+  for (const d of days) {
+    const c = S.makeCourse(d), b = S.newBoat(c), seen: string[] = []; if (c.key !== "irons") continue; n++; b.risk = S.risks(d); let sheet = 0.4;
+    while (b.t < 60) { const go = S.inIrons(b) ? 1 : S.sheetFor(b.ideal); sheet += S.clamp(go - sheet, -0.55 * dt, 0.55 * dt); S.step(b, c, { tiller: b.a < 52 && b.v < 0.9 ? 1 : 0, sheet }, dt); seen.push(...b.events.splice(0)); }
+    assert.ok(!seen.some((e) => ["tack", "scramble", "overboard"].includes(e)), `${d}: ${seen}`);
+  }
+  assert.ok(n > 5);
+});
