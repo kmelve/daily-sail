@@ -232,8 +232,9 @@ export async function walk({ only = '', n = Infinity } = {}) {
     t.fresh(); await at('The very first time', stage); await edge('The very first time', $('menu')); { // The opening: all of it in the window, over a sea that fills it, and its button leads to the ways to sail.
       const tall = [...document.querySelectorAll('#hail :is(h1,p,button)')]; t.opening(); await rest(80); await at('The opening', $('hail')); t.opening(); await rest(80)
       for (const el of tall.filter(visible)) { const r = el.getBoundingClientRect(); if (r.height && (r.top < 0 || r.bottom > innerHeight + 1)) bad.add(`The opening: ${nameOf(el)} isn’t in view`) }
-      const sea = $('sea').getBoundingClientRect(); if (sea.top > 1 || sea.left > 1 || sea.right < innerWidth - 1 || sea.bottom < innerHeight - 1) bad.add('The opening: the sea doesn’t fill the window')
+      const sea = $('sea').getBoundingClientRect(), { clientWidth: across, clientHeight: down } = document.documentElement; if (sea.top > 1 || sea.left > 1 || sea.right < across - 1 || sea.bottom < down - 1) bad.add('The opening: the sea doesn’t fill the window')
       if (!visible($('sea')) || visible($('chart'))) bad.add('The opening: the chart shows, not the 3D sea')
+      if ([...$('menu').querySelectorAll('.cue')].some(visible)) bad.add('The opening: something of the sheet shows on it')
       $('begin').click(); for (let i = 0; i < 30 && $('modes').getBoundingClientRect().bottom > innerHeight; i++) await rest(100)
       await rest(300); for (const id of ['modes', 'title', 'start']) { const r = $(id).getBoundingClientRect(); if (!visible($(id)) || r.top < 0 || r.bottom > innerHeight + 1) bad.add(`After “Start sailing”: ${id} isn’t in view`) }
       if (visible($('begin'))) bad.add('After “Start sailing”: the opening’s words are still there')
