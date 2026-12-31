@@ -4,6 +4,7 @@ import { berthOf, closeTo, HALF } from './dock.js'
 import { colorsOf } from './colors.js'
 import { lit } from './sky.js'
 import { kindOf, isBig, isHuge } from './fleet.js'
+import { tagOf } from './traffic.js'
 import { ROUND, PACE, REEF, bearingTo, clamp, goalOf, overGround, jibAngle, jibAback } from './sim.js'
 const rad = Math.PI / 180, TAU = Math.PI * 2
 const LEAST = { motor: 66, fishing: 76, tug: 86, ferry: 104 }   // points on the chart. A sailboat is 73
@@ -229,6 +230,7 @@ export function createChart(canvas) {
       const m = marks[b.next]; if (m && b.t % 2.5 < 1.1) glow(X(m.x), Y(m.z) - 6, 26, '255,179,92')
     }
     for (const o of b.others ?? []) { const [x, y] = at(o); other(o, x, y, pal, clock, x - cx, y - cy) }
+    const taken = [[cx - 34, cy - 40, 68, 80], ...s.busy ?? []]; for (const [o, x, y] of (b.others ?? []).filter((o) => o.real).map((o) => [o, ...at(o)]).sort((p, q) => Math.hypot(p[1] - cx, p[2] - cy) - Math.hypot(q[1] - cx, q[2] - cy))) tag(o, x, y, pal, insetTop, insetBottom, taken)
 
     if (ghost) {
       g.globalAlpha = 0.55
@@ -361,6 +363,17 @@ export function createChart(canvas) {
     if (o.kind === 'tanker') { for (const a of B > 22 ? [-0.14, 0, 0.14] : [0]) path([a, 0.12], [a, 0.82]); for (const l of [0.45, 0.49, 0.53]) path([-0.8, l], [0.8, l]); box(-0.76, 0.83, 0.76, 0.93, pal.hull); path([-1, 0.84], [1, 0.84]) }
     if (o.kind === 'liner') { box(-0.84, 0.17, 0.84, 0.92, pal.hull); box(-0.34, 0.32, 0.34, 0.42, pal.flow); box(-0.3, 0.6, 0.3, 0.68, pal.ghost); path([-1, 0.21], [1, 0.21]); if (B > 14) for (let i = 0; i < 8; i++) for (const s of [-1, 1]) spot(s * 0.91, 0.26 + i * 0.075, 0.03, pal.hull) }
     g.restore()
+  }
+  // What a real one is and how fast it goes, under it, or over it near the bottom. The nearest first, and none on top of another.
+  function tag(o, x, y, pal, top, bottom, taken) {
+    const [what, fast] = tagOf(o), L = outOf(kindOf(o.kind) && o.kind !== 'sloop' ? o.kind : 'motor'), out = Math.max(26, Math.abs(Math.cos(o.h * rad)) * L / 2) + 14, end = h - bottom
+    if (x < -20 || x > w + 20 || y < top - out || y > end + out) return
+    const under = y + out + 18 < end, ty = under ? Math.max(top + 12, y + out) : y - out - 16, lines = [[what, '600 14px Barlow, sans-serif', 0], [fast, '500 13px Barlow, sans-serif', 16]]
+    const half = Math.max(...lines.map(([text, font]) => { g.font = font; return (g.measureText(text).width ?? 60) / 2 })), tx = clamp(x, half + 6, w - half - 6), box = [tx - half, ty - 9, 2 * half, 34]
+    if (taken.some((t) => box[0] < t[0] + t[2] && t[0] < box[0] + box[2] && box[1] < t[1] + t[3] && t[1] < box[1] + box[3])) return
+    taken.push(box)
+    g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = pal.water; g.fillStyle = pal.ink
+    for (const [text, font, dy] of lines) { g.font = font; g.strokeText(text, tx, ty + dy); g.fillText(text, tx, ty + dy) }
   }
   function other(o, x, y, pal, clock, dx, dy) {
     if (o.kind === 'person') {

@@ -66,7 +66,7 @@ const STATES = [
   ['harbors, none here', { answers: { ...wind, harbors: () => ({ harbors: [] }) } }, harbor, '#havenSay', /no harbor with a name near here/],
   ['real boats, loading', { answers: { ...wind, boats: NEVER } }, real, '#water', /Looking for real ones/],
   ['real boats, failed', { answers: wind }, real, '#water', /can’t be reached right now/],
-  ['real boats, none near', { answers: boats }, real, '#water', /No boat near you sends a signal/],
+  ['real boats, none near', { answers: boats }, real, '#water', /No signals from real boats reach us/],
   ['real boats, no signal', { offline: true }, real, '#water', /needs a signal to look for real ones/],
   ['log, loading', { kept: crew, answers: { log: NEVER } }, () => {}, '#saving', /^Connecting to your shared log/],
   ['log, failed', { kept: crew }, () => {}, '#saving', /^No connection right now.*wait on this device/],

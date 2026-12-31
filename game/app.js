@@ -12,6 +12,7 @@ import { createMini } from './mini.js'
 import { createGames, GAMES, gameOfDay, knotOfDay, question, TIES } from './games.js'
 import { KNOTS } from './knots.js'
 import * as T from './traffic.js'
+import { FLEET } from './fleet.js'
 import { CIRCLE, owe } from './contact.js'
 import { stretch, lengthOf, milesOf, better } from './routes.js'
 import { cleanHarbor, openHarbor, makeHarbor, pilot, SAY, helpFor, takeHelp } from './harbor.js'
@@ -702,8 +703,8 @@ const realBoats = () => {
 function boatWord() {
   if (course.port) return 'None in the harbor. You have it to yourself, and so do the docks.'
   const n = realBoats().length, w = waterAt(), looked = around?.key === `${w.lat},${w.lon}` && Date.now() - around.at < 10 * 6e4, made = 'made-up ones that keep the rules, to practice with'
-  return n ? `${n} real ${n === 1 ? 'one' : 'ones'} near you with a signal, and a few ${made}. Many small boats send no signal, so not every boat is shown.`
-    : `A few ${made}. ${hourAt ? 'Real ones show only for right now.' : looked && around.waiting ? 'Looking for real ones…' : app?.boats && navigator.onLine === false ? 'Your phone needs a signal to look for real ones.' : !looked || around.failed ? 'Real ones can’t be reached right now.' : 'No boat near you sends a signal right now.'}`
+  return n ? `Real ones near you right now: ${T.kindsOf(realBoats())}. And a few ${made}. Many small boats send no signal, so not every boat is shown.`
+    : `A few ${made}. ${hourAt ? 'Real ones show only for right now.' : looked && around.waiting ? 'Looking for real ones…' : app?.boats && navigator.onLine === false ? 'Your phone needs a signal to look for real ones.' : !looked || around.failed ? 'Real ones can’t be reached right now.' : 'No signals from real boats reach us here right now. For that, somebody nearby has to listen and share them.'}`
 }
 function putBoats() {
   const on = course.real && !course.port, real = on ? realBoats() : []
@@ -712,7 +713,29 @@ function putBoats() {
   const from = real.length ? around.from.filter((k) => CREDIT[k]) : []
   $('boatFrom').hidden = !real.length
   $('boatFrom').replaceChildren(...(real.length ? [`${real.length} real ${real.length === 1 ? 'boat' : 'boats'}, from `, link('Open Waters AIS', 'https://openwaters.io/ais/'), ...from.flatMap((k) => ['. ', link(...CREDIT[k])]), '. Changed: rounded, and without names. Not for navigation.'] : []))
-  if (real.length) note(`${real.length} real ${real.length === 1 ? 'boat' : 'boats'} out here. ${from.map((k) => CREDIT[k][0]).join('. ')}`, 9)
+  if (real.length) note(`For real out here: ${T.kindsOf(real, 3)}. ${from.map((k) => CREDIT[k][0]).join('. ')}`, 9)
+  listBoats()
+}
+/** Under Pause: what the real ones around you are, how fast, how far and which way. */
+function listBoats() {
+  const list = boat.others.filter((o) => o.real).map((o) => ({ o, d: Math.hypot(o.x - boat.x, o.z - boat.z) })).sort((a, b) => a.d - b.d), most = list.length > 4 ? 3 : 4
+  const far = (d) => d < 926 ? metric() ? `${Math.round(d / 50) * 50} meters` : `${Math.round(d * 3.281 / 100) * 100} feet` : `${(d / 1852).toFixed(1)} nautical ${(d / 1852).toFixed(1) === '1.0' ? 'mile' : 'miles'}`
+  $('boatList').hidden = !list.length
+  $('boatList').replaceChildren(...list.slice(0, most).map(({ o, d }) => { const [, fast] = T.tagOf(o); return el('li', {}, el('b', { textContent: T.wordOf(o) }), `, ${fast}, ${far(d)} to the ${compassWord(Math.round((course.from + Math.atan2(o.x - boat.x, o.z - boat.z) * 180 / Math.PI) / 45) * 45)}`) }), ...(list.length > most ? [el('li', { textContent: `And ${T.kindsOf(list.slice(most).map(({ o }) => o), 3)}` })] : []))
+}
+/* In the 3D view a tag stands over each real boat you can see: the nearest first, and none on top of another or of the controls. */
+const tags = Array.from({ length: 4 }, () => { const t = el('span', { hidden: true }, el('b', {}), el('small', {})); $('tags').append(t); return t })
+function tagBoats(top, bottom, spot = deck && ((...at) => deck.spot(...at))) {
+  const used = [], hits = (a, b) => a[0] < b[0] + b[2] + 6 && b[0] < a[0] + a[2] + 6 && a[1] < b[1] + b[3] + 6 && b[1] < a[1] + a[3] + 6, w = stage.clientWidth, h = stage.clientHeight, list = !spot || state !== 'race' ? [] : boat.others.filter((o) => o.real).map((o) => ({ o, d: Math.hypot(o.x - boat.x, o.z - boat.z) })).sort((a, b) => a.d - b.d)
+  for (const { o } of list) {
+    if (used.length === tags.length) break
+    const is = FLEET[o.kind], at = spot(o.x, o.z, is.mast ? is.mast.at(-1)[1] : 10.5); if (!at || at.metre * is.long < 7) continue   // too far off to see
+    const t = tags[used.length], [what, fast] = T.tagOf(o); if (t.firstChild.textContent !== what) t.firstChild.textContent = what; if (t.lastChild.textContent !== fast) t.lastChild.textContent = fast
+    t.hidden = false; const tw = t.offsetWidth, th = t.offsetHeight, x = at.x - tw / 2, y = at.y - th - 12
+    if (x < 6 || x + tw > w - 6 || y < top + 4 || y + th > h - bottom || [...used, ...busy].some((u) => hits([x, y, tw, th], u))) { t.hidden = true; continue }
+    t.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`; used.push([x, y, tw, th])
+  }
+  for (const t of tags.slice(used.length)) t.hidden = true
 }
 const link = (textContent, href) => el('a', { textContent, href, target: '_blank', rel: 'noopener' })
 // The sun moves on while you're ashore, too.
@@ -870,6 +893,7 @@ function setState(next) {
   $('menu').hidden = next !== 'menu'
   $('paused').hidden = next !== 'paused'; $('pausedSay').hidden = !live; $('quit').textContent = live ? 'Leave the race' : 'Back to the dock'; if (next === 'paused' && live) { keepLive(); sayWhere(true) }
   { const help = next === 'paused' && course.port ? helpFor(boat, course, true) : null; $('landAgain').hidden = !help; if (help) $('landAgain').textContent = HELP[help.kind][0] }
+  if (next === 'paused') listBoats()
   $('done').hidden = next !== 'done'
   renderScene(); tend()
   if (next === 'race') looked = 0; else sound.sail(null)
@@ -1734,8 +1758,10 @@ if (typeof IntersectionObserver === 'function') new IntersectionObserver((list) 
 // The layout says where the open water is. Nothing here guesses at the size of the instruments.
 let left = 0
 const sideways = matchMedia('(max-height: 560px) and (min-aspect-ratio: 1/1)')
+let busy = []   // where the instruments lie, so no tag ends up half behind one
 const measure = () => {
-  const o = $('open'), bar = $('bar')
+  const o = $('open'), bar = $('bar'), at = stage.getBoundingClientRect()
+  busy = state !== 'race' ? [] : ['bar', 'task', 'mini', 'dial', 'tip', 'tiller', 'acts', 'ropes'].map((id) => $(id).getBoundingClientRect()).filter((r) => r.width && r.height).map((r) => [r.left - at.left, r.top - at.top, r.width, r.height])
   if (state !== 'race') {
     // Ashore the sheet covers one side: the bottom, or the left on a wide screen.
     const sheet = [$('menu'), $('paused'), $('done')].find((s) => s.offsetHeight), tools = $('tools').offsetHeight ? 62 : parseFloat(getComputedStyle($('hud')).paddingTop) || 12
@@ -1767,7 +1793,7 @@ function frame(now) {
   const [top, bottom] = water
   free = free && dt < 0.2 ? [free[0] + (top - free[0]) * Math.min(1, dt * 5), free[1] + (bottom - free[1]) * Math.min(1, dt * 5)] : [top, bottom]
   scene = { boat, course: stageCourse, still: calm, trail, ghost: state === 'race' ? ghostNow() : null, clock, pal, dt, dial: state === 'race' || wide >= 720,
-    insetTop: free[0], insetBottom: free[1], insetLeft: left }
+    insetTop: free[0], insetBottom: free[1], insetLeft: left, busy }
   const covered = stage.dataset.scene === 'map' && state === 'menu'   // the map lies over it
   if (stage.dataset.view === 'water' && deck && !covered) {
     // Ashore half the frames are enough, and a picture nobody has touched for a while stands still.
@@ -1777,6 +1803,7 @@ function frame(now) {
       deck.whole = state === 'menu' || state === 'done'   // ashore you see the whole boat, from the side
       const from = performance.now(); deck.draw({ ...scene, dt: Math.min(0.25, drew ? (now - drew) / 1000 : dt) })
       drawnNow++; work += (performance.now() - from - work) * 0.05
+      if (race) tagBoats(top, bottom)
       // Never sail on an empty view: look at what was really drawn, now and again.
       if (++looked === 3 || looked === 90 || looked % 1800 === 0) { const why = deck.blank(); if (why) throw Error(why) }
       if (++smooth === 240) store.set('tries3d', 0)
@@ -1897,10 +1924,12 @@ if (walks) {
     points(all = ['ana', 'bo']) { const put = (kind, name, more) => log.set(`${today}-${kind}-${name}`, { date: today, kind, who: name, ...more }); for (const p of all) { put('lap', p, { pennants: 3, ms: 9e4 }); put('real', p, { pennants: 2, ms: 9e4 }); for (const g of GAMES) log.set(`${today}-game-${g.key}-${p}`, { date: today, kind: 'game', who: p, game: g.key, score: 1, of: 1 }) } for (let i = 1; i < 130; i++) log.set(`${shift(today, -i)}-lap-ana`, { date: shift(today, -i), kind: 'lap', who: 'ana', pennants: 3, ms: 9e4 }); log.set(`${shift(today, -7)}-lap-bo`, { date: shift(today, -7), kind: 'lap', who: 'bo', pennants: 3, ms: 9e4 }); put('feat', 'ana', { did: ['called', 'trim', 'jibe', 'rescue', 'night'] }); renderLog() },
     /** The finish with new badges on it, a few at a time. */
     win(from, to) { $('earned').hidden = false; showWon(Rk.BADGES.slice(from, to)) }, badges: Rk.BADGES.length,
+    /** The tags of the 3D view, for a page without one: the horizon at a third of the free water, and every boat straight ahead. */
+    see() { const w = stage.clientWidth, y = water[0] + (stage.clientHeight - water[0] - water[1]) / 3; tagBoats(water[0], water[1], (x, z, up) => { const f = Math.max(1, z - boat.z + 900), k = 700 / f; return { x: w / 2 + (x - boat.x) * k, y: y - up * k, metre: k } }) },
     /** Other boats: every rule you can hear, with real ones and their credits, or without. */
     boats(real) {
       this.sail('real'); const w = waterAt()
-      around = real ? { key: `${w.lat},${w.lon}`, at: Date.now(), origin: [0, 0], from: Object.keys(CREDIT), boats: Array.isArray(real) ? real : [{ kind: 'liner', word: 'Passenger ship', e: 900, n: 700, h: 90, v: 11 }, { kind: 'fishing', word: 'Fishing boat', e: -700, n: 500, h: 20, v: 6 }] } : { key: '', at: 0, boats: [], from: [], failed: true }
+      around = real ? { key: `${w.lat},${w.lon}`, at: Date.now(), origin: course.spot.at, from: Object.keys(CREDIT), boats: Array.isArray(real) ? real : [{ kind: 'liner', word: 'Passenger ship', e: 900, n: 700, h: 90, v: 11 }, { kind: 'fishing', word: 'Fishing boat', e: -700, n: 500, h: 20, v: 6 }] } : { key: '', at: 0, boats: [], from: [], failed: true }
       putBoats(); const me = { kind: 'sloop', x: 0, z: 0, h: 45, v: 5 }, at = (o) => ({ kind: 'sloop', x: 60, z: 60, h: -45, v: 5, ...o }), long = 'Passenger ship behind you. '
       return [T.duty(me, at({})), T.duty({ ...me, h: -45 }, at({ h: 45, x: -60 })), T.duty(me, at({ kind: 'motor', h: -90 })), T.duty(me, at({ kind: 'ferry' })), T.duty(me, at({ kind: 'liner' })), T.duty(me, at({ kind: 'fishing' })), T.duty(me, at({ kind: 'tug' })), T.duty(me, at({ real: true })), T.duty({ ...me, v: 7 }, at({ kind: 'motor', x: 40, z: 40, h: 45, v: 3 })), T.duty(me, at({ x: 60, z: 10, h: 45 })), T.duty(me, at({ x: -60, z: -10, h: 45 }))].map(([, why]) => long + why).concat(T.TOUCH.tacked, T.TOUCH.theirs, T.TOUCH.soft, T.TOUCH.yours(T.duty(me, at({ real: true }))[1]), CIRCLE, 'You had to give way there. Turn early, and so much that they can see it.')
     },

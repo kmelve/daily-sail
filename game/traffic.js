@@ -182,6 +182,15 @@ function touching(b, me, o, T) {
   else { b.note = TOUCH.theirs; o.owes = 360; o.spin = Math.sign(norm(Math.atan2(o.x - b.x, o.z - b.z) / rad - o.h)) || 1; T.met.delete(o) }
 }
 export const wordOf = (o) => o.word ?? FLEET[o.kind]?.word
+/** What a real boat's tag says: what it is, and how fast. */
+export const tagOf = (o) => { const n = Math.round(o.v); return [`Real ${wordOf(o).toLowerCase()}`, o.v > 0.5 ? `${n || 1} ${n > 1 ? 'knots' : 'knot'}` : 'not moving'] }
+const many = (w, n) => n === 1 ? `a ${w}` : `${n} ${w.endsWith('y') ? w.slice(0, -1) + 'ies' : w + 's'}`, and = (l) => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`
+/** A list of them in a few words: “2 ferries, a tanker and a tugboat”. The most common kinds first, and the rest together. */
+export function kindsOf(list, most = 4) {
+  const n = new Map(); for (const o of list) { const w = wordOf(o).toLowerCase(); n.set(w, (n.get(w) ?? 0) + 1) }
+  const all = [...n].sort((a, b) => b[1] - a[1]), some = all.length > most ? all.slice(0, most - 1) : all, rest = list.length - some.reduce((s, [, k]) => s + k, 0)
+  return and([...some.map(([w, k]) => many(w, k)), ...(rest ? [`${rest} more`] : [])])
+}
 /** For the end of a sail. */
 const times = (n) => n === 1 ? 'once' : `${n} times`
 export const summary = (T) => !T ? '' : [T.asked ? `You gave way ${T.gave} of ${T.asked} ${T.asked === 1 ? 'time' : 'times'}.` : '', T.mine ? `You ran into another boat ${times(T.mine)}.` : '', T.theirs ? `Another boat ran into you ${times(T.theirs)}.` : ''].filter(Boolean).join(' ')

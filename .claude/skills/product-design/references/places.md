@@ -34,6 +34,8 @@
 - You keep clear of the big ones. A fishing boat with its net out comes before a sailboat ([rule 18](https://navcen.uscg.gov/navigation-rules-amalgamated)), and behind a tug there may be a long line.
 - Real boats show for right now only. The phone asks our own server, for a place rounded like the weather. The server asks Open Waters at most once in two minutes for one area, keeps the answer in memory and writes nothing down.
 - A real boat is a kind, a place to the nearest 50 meters, a way and a speed. Never a name, a number, a time or a track. Navy, police, rescue and boats that say nothing about themselves stay out.
+- Each real one has a tag with what it is and how fast it goes: under it on the chart, over it in the 3D view, and under Pause with how far off it is and which way. “Real” stands in the tag, because the made-up ones have none. The nearest gets its tag first, and a tag that would lie on another, on your boat or on an instrument stays out.
+- From January 1, 2027 AISHub's boats no longer come through Open Waters ([their notice](https://openwaters.io/updates/ais-coverage-is-changing/)). What's left is the coast services of Norway and Finland and people who listen with a radio of their own. So on many coasts there are none, and the Boats line says that somebody nearby has to listen and share.
 - Only sources whose terms let an app show their boats are used (`sourceOf` in `server/lib/boats.ts`), each with its credit under Pause and on the water. A new source stays out until somebody has read its terms.
 - The page always says which kind you're looking at, that not every boat is shown, and that it's never for navigation. No answer means made-up boats only, and it says so.
 
