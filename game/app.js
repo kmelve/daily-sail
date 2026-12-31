@@ -1041,9 +1041,15 @@ let coached = '', coachAt = 0, scold = 0
 const RESCUE = { say: 'Man overboard! Shout, throw something that floats, and come back to stop beside them, under 1 knot.' }
 // A lesson says one thing at a time, with a bar for the ones you have to hold.
 function renderTask() {
+<<<<<<< HEAD
   const step = boat.risk?.rescue ? RESCUE : boat.owes ? { say: CIRCLE } : live ? { say: live.line } : course.steps?.[boat.stage]
   $('task').hidden = !step; $('taskText').ariaLive = live && !boat.owes ? 'off' : 'polite'
   if (step) stage.dataset.task = ''; else delete stage.dataset.task
+=======
+  const step = boat.risk?.rescue ? RESCUE : live ? { say: live.line } : course.steps?.[boat.stage]
+  $('task').hidden = !step; $('taskText').ariaLive = live ? 'off' : 'polite'
+  if (step) stage.dataset.task = boat.risk?.rescue || boat.owes ? 'now' : ''; else delete stage.dataset.task
+>>>>>>> origin/instruments
   if (step) put('taskText', step.say)
   $('taskBar').style.setProperty('--done', `${Math.round((boat.progress ?? 0) * 100)}%`)
 }
