@@ -31,6 +31,8 @@ try {
   }
 
   const opens = (p) => p.says('the app opens again', `document.readyState === 'complete' && !!window.dailySail`)
+  // Coming in opens the page once more. Asked in that moment, it says nobody, so ask until it's there.
+  const same = (p, who) => p.says('it’s the same person', `document.readyState === 'complete' && window.dailySail?.me === ${JSON.stringify(who)}`)
   const ada = await phone('Ada'); assert.match(await ada.text('crewOpen'), /Start or join a crew/); await ada.tap('crewOpen'); await ada.says('new crews are open', `!document.getElementById('crewStart').hidden`)
   await ada.tap('crewNew'); await wait(800); await ada.tap('makeGo'); assert.match(await ada.js(`document.getElementById('startSay').textContent`), /^A first name/)
   // No to the phone's question means no crew. A yes makes the crew and the passkey in one go.
@@ -45,10 +47,10 @@ try {
   const again = await phone('Somebody else', link); await again.says('the invite is used up', `/used already/.test(document.getElementById('crewSay').textContent)`); assert.equal(await again.me(), '')
 
   await bo.tap('crewOpen'); await bo.tap('crewPhone'); const own = await bo.says('a code for a phone of their own', `document.querySelector('#phoneNew .code')?.textContent`), tablet = await phone('Bo’s tablet', '/#join=' + own)
-  await tablet.says('it asks if this is Bo', `document.getElementById('crewTitle').textContent === 'Is this you, Bo?'`); await tablet.tap('askGo'); await tablet.says('in as Bo', 'window.dailySail?.me'); assert.equal(await tablet.me(), await bo.me()); console.log('Bo added a tablet')
+  await tablet.says('it asks if this is Bo', `document.getElementById('crewTitle').textContent === 'Is this you, Bo?'`); await tablet.tap('askGo'); await tablet.says('in as Bo', 'window.dailySail?.me'); await same(tablet, await bo.me()); console.log('Bo added a tablet')
 
   const later = await phone('Ada’s new phone'); await later.tell('WebAuthn.addCredential', { authenticatorId: later.authenticatorId, credential: credentials[0] })
-  await later.tap('crewOpen'); await wait(800); await later.tap('crewKey'); await later.says('back in', 'window.dailySail?.me'); assert.equal(await later.me(), id); assert.equal(await later.names(), 'Ada,Bo'); console.log('Ada got back in with the passkey alone')
+  await later.tap('crewOpen'); await wait(800); await later.tap('crewKey'); await later.says('back in', 'window.dailySail?.me'); await same(later, id); assert.equal(await later.names(), 'Ada,Bo'); console.log('Ada got back in with the passkey alone')
 
   // Somebody starts a crew by mistake, and then opens the way into the one they have: no empty crew is left, and what they sailed comes along.
   await ada.tap('crewPhone'); const mine = await ada.says('a code for another phone', `document.querySelector('#phoneNew .code')?.textContent`), oops = await phone('Ada, by mistake'); await oops.js(`localStorage.setItem('daily-sail-log', JSON.stringify([['2026-12-29-lap-me', { date: '2026-12-29', who: 'me', kind: 'lap', ms: 90000, track: [0, 0, 0] }]]))`)
