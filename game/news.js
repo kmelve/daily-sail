@@ -3,6 +3,7 @@
 // Never change an id: a phone remembers the last one it has seen.
 export const NEWS = [
   { id: 'each-day', on: '2027-01-04', what: 'A daily course that changes', say: 'The wind now runs from light air to fresh, and most days have a twist: puffs, a current, shifts or a longer lap. Everybody gets the same one.' },
+  { id: 'address', on: '2026-12-31', what: 'A new address: dailysail.app', say: 'Old links bring you here, and your log and your crew come along. Is the app on your Home Screen? Open it there, and a line above the small games shows how to move it.' },
   { id: 'lost-phone', on: '2026-12-31', what: 'Sign out a phone you lost', say: 'In “Your crew”, under “Another phone of yours”, you can sign out everywhere else. The phone in your hand stays in. It takes your passkey, so nobody else can do it.' },
   { id: 'sailor', on: '2026-12-31', what: 'Somebody at the tiller', say: 'In the new 3D view, a sailor now steers your boat and changes sides when you tack. From the cockpit you see your own arm.' },
   { id: 'apps', on: '2026-12-31', what: 'Let an assistant follow your crew', say: 'Connect one with the sign-in you have. It can read your crew’s log, and some can tell you when somebody finishes a sail. You find it under your crew, and you can end it there.' },
