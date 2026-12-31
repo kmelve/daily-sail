@@ -10,7 +10,8 @@
 - An invite is a link or a square to scan. It says whose it is before anyone joins, and a code for another phone asks “Is this you?” first. Looking uses nothing up.
 - The name and the join button stand on one screen. Right after, once, the app offers to save your place with a passkey, unless you have one.
 - On an iPhone in Safari, the Home Screen comes first and the invite goes along (`app/manifest.mjs`). The letters are shown too, in case it doesn’t.
-- One job, one button: invite someone, add a phone of yours, connect Claude. A code for one is never explained as a code for another.
+- An app that connects opens a page of ours (`server/lib/oauth.ts`). It says which app asks, what it can read and that it can’t change anything, and takes the sign-in you have: one tap where you’re signed in, else your passkey, and a code as the last way. Each connection stands in the crew screen, with the way to end it beside it.
+- One job, one button: invite someone, add a phone of yours, connect an app. A code for one is never explained as a code for another.
 - The square is made on the phone (`app/qr.js`), dark on white, also at night.
 
 ## The live race

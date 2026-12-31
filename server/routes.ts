@@ -7,6 +7,8 @@ import { countedAs, dropCodes, forOther, newCode, newInvite, noCookie, phoneCook
 import { addMember, alone, crewOf, FIRST, Full, leaveForGood, luggage, makeCrew, mayMake, MEMBERS, nameOf, namesIn, rename, told, touch, type Me } from "./lib/crews";
 import { manifest } from "../app/manifest.mjs";
 import { caller, limiter, type Limit } from "./lib/limit";
+import { linksOf } from "./lib/links";
+import { changed, takeBack } from "./lib/listen";
 import { entries, since, write } from "./lib/log";
 import { authorize, metadata, register, token } from "./lib/oauth";
 import { addKey, ask, askStart, startKey, useKey } from "./lib/passkey";
@@ -47,14 +49,14 @@ const mine = (limit: Limit, run: (r: Request, me: Me) => Promise<Response>) => g
 /** What a phone knows about itself: who it is, and who else is in the crew. */
 async function card(me: Me | null) {
   const c = me && (await crewOf(store(), me.crew)); if (!me || !c) return { who: null, open: openCrews(), race: raceOn() };
-  return { who: me.who, names: namesIn(c), passkeys: c.members[me.who].keys?.length ?? 0, open: openCrews(), race: raceOn(), ...(c.back ? { back: c.back } : {}) };
+  return { who: me.who, names: namesIn(c), passkeys: c.members[me.who].keys?.length ?? 0, links: await linksOf(store(), me), open: openCrews(), race: raceOn(), ...(c.back ? { back: c.back } : {}) };
 }
 /** From a crew of one into another. What they logged and their reminders go along, and the crew that's now empty goes. If the log didn't fit, the old crew stays as it was. */
 async function moveOn(from: Me, to: Me) {
   const all = await luggage(store(), from, to); let whole = true;
   for (let i = 0; i < all.length; i += 200) if ((await write(store(), all.slice(i, i + 200) as never, to)).refused.some((r) => r.why !== "there")) whole = false;
   await moveAll(store(), from, to); if (!whole) return;
-  await dropCodes(store(), from); await leaveForGood(store(), from); theRoom().drop(from);
+  await dropCodes(store(), from); await takeBack(from); await leaveForGood(store(), from); theRoom().drop(from);
 }
 const signedIn = async (r: Request, me: Me) => json(await card(me), 200, { "set-cookie": await phoneCookie(store(), originOf(r), me) });
 
@@ -104,6 +106,8 @@ export const routes: Route[] = [
   })),
   POST("/api/invite", mine("code", async (r, me) => json(await newInvite(store(), me)))),
   POST("/api/code", mine("code", async (r, me) => json({ ...(await newCode(store(), me, forWhat((await body(r, 200))?.for))), connector: `${originOf(r)}/mcp` }))),
+  // Ends one of your own connections. Its app gets nothing more from that moment on.
+  POST("/api/unlink", mine("code", async (r, me) => { const id = (await body(r, 200))?.id; if (typeof id !== "string") return json({ error: "bad_request" }, 400); await takeBack(me, id); return json(await card(me)); })),
   POST("/api/name", mine("code", async (r, me) => { const name = nameOf((await body(r, 200))?.name); if (!name) return json({ error: "name" }, 409); await rename(store(), me, name); return json(await card(me)); })),
   // Passkeys: a question to sign, and the answer. Adding one takes somebody who's signed in, and using one signs them in.
   POST("/api/passkey", guard("claude", async (r) => {
@@ -127,7 +131,8 @@ export const routes: Route[] = [
     const b = await body(r, 500_000), changes = b?.changes;
     if (b?.told) { await told(store(), me.crew); return json({ told: true }); }
     if (!Array.isArray(changes) || changes.length > 200) return json({ error: "bad_request" }, 400);
-    return json(await write(store(), changes, me));
+    const done = await write(store(), changes, me); if (done.saved.length) await changed(me.crew).catch((e) => console.error(e));   // the entry is safe either way
+    return json(done);
   })),
   // The live race: a line that stays open between a phone and the crew's room (lib/race.ts), and the same by single calls for a phone that can't get one.
   GET("/api/race", guard("race", async (r) => {
@@ -147,7 +152,7 @@ export const routes: Route[] = [
   })),
   POST("/api/forget", mine("code", async (r, me) => {
     if ((await body(r, 100))?.sure !== true) return json({ error: "bad_request" }, 400);
-    await turnAllOff(store(), me); await dropCodes(store(), me); await leaveForGood(store(), me); theRoom().drop(me);
+    await turnAllOff(store(), me); await dropCodes(store(), me); await takeBack(me); await leaveForGood(store(), me); theRoom().drop(me);
     return json({ who: null }, 200, { "set-cookie": noCookie(originOf(r)) });
   })),
   // The daily reminder: the key a phone needs to sign up, and signing up, trying it out and signing off.

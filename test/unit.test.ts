@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { before, test } from "node:test";
 import { hashCode } from "../server/lib/config";
-import { mark, newCode, open, personOf, phoneCookie, phonePerson, sign, useCode } from "../server/lib/crew";
+import { claimsFor, mark, newCode, open, personOf, phoneCookie, phonePerson, sign, useCode } from "../server/lib/crew";
 import { spendOnce, type Store } from "../server/lib/store";
 import { fresh } from "./kept";
 import { entries, refuse, since, write } from "../server/lib/log";
 import { allowedRedirect, authorize, reader, register, token } from "../server/lib/oauth";
+import { linksOf, unlink } from "../server/lib/links";
 import { stats, streak } from "../server/lib/stats";
 import { fromNws, isDark, span, wind } from "../server/lib/wind";
 
@@ -57,9 +58,9 @@ test("streaks forgive one day in seven", () => {
   assert.equal(s.races.won.Olga, 1); assert.equal(s.races.latest?.times.Knut, "1:30"); assert.deepEqual((s.people.Olga as never as { lessonsDone: string[] }).lessonsDone, ["steer"]);
 });
 
-test("Claude's sign-in: only Claude, only with a code, each code once", async () => {
-  assert.ok(allowedRedirect(BACK)); assert.ok(allowedRedirect("http://localhost:4567/callback"));
-  for (const bad of ["https://evil.example/cb", "https://claude.ai.evil.example/api/mcp/auth_callback", "https://claude.ai/other", "http://localhost:1/callback?x=1", "javascript:alert(1)", "http://evil.example/callback"]) assert.equal(allowedRedirect(bad), false, bad);
+test("an app's sign-in: only apps we know, only with a yes, each code once", async () => {
+  assert.ok(allowedRedirect(BACK)); for (const good of ["http://localhost:4567/callback", "http://127.0.0.1:6274/oauth/callback", "https://chatgpt.com/connector_platform_oauth_redirect", "https://chatgpt.com/connector/oauth/a_1-B"]) assert.ok(allowedRedirect(good), good);
+  for (const bad of ["https://evil.example/cb", "https://claude.ai.evil.example/api/mcp/auth_callback", "https://claude.ai/other", "http://localhost:1/callback?x=1", "javascript:alert(1)", "http://evil.example/callback", "https://chatgpt.com/connector/oauth/x/../../y", "https://chatgpt.com.evil.example/connector/oauth/x", "https://chatgpt.com/share/x", "http://localhost:1/"]) assert.equal(allowedRedirect(bad), false, bad);
   const reg = (uris: string[]) => register(new Request(O + "/oauth/register", { method: "POST", body: JSON.stringify({ redirect_uris: uris, client_name: "Claude<script>" }) }));
   assert.equal((await reg(["https://evil.example/cb"])).status, 400);
   const made = await (await reg([BACK])).json() as { client_id: string; client_name: string }; assert.equal(made.client_name, "Claudescript");
@@ -72,9 +73,18 @@ test("Claude's sign-in: only Claude, only with a code, each code once", async ()
   const swap = (more: Record<string, string>) => token(new Request(O + "/oauth/token", { method: "POST", body: new URLSearchParams({ client_id: made.client_id, ...more }).toString() }), O, db);
   const good = { grant_type: "authorization_code", code: to.searchParams.get("code")!, redirect_uri: BACK, code_verifier: verifier };
   assert.equal((await swap({ ...good, code_verifier: "w".repeat(50) })).status, 400);
-  const t = await (await swap(good)).json() as { access_token: string; refresh_token: string }; assert.deepEqual(await reader(db, t.access_token, O), is("olga"));
+  const t = await (await swap(good)).json() as { access_token: string; refresh_token: string }; assert.deepEqual((await reader(db, t.access_token, O))?.me, is("olga")); assert.deepEqual((await linksOf(db, is("olga"))).map((l) => [l.app, l.host]), [["Claude", "claude.ai"]], "the page and the list name the app by where the answer goes, not by what it calls itself");
   assert.equal((await swap(good)).status, 400, "a code works once"); assert.equal(await reader(db, t.access_token, "https://other.example"), null); assert.equal(await reader(db, t.refresh_token, O), null);
   const again = await swap({ grant_type: "refresh_token", refresh_token: t.refresh_token }); assert.equal(again.status, 200); assert.equal((await swap({ grant_type: "refresh_token", refresh_token: t.refresh_token })).status, 400);
+  // One from before connections could be ended gets a line of its own when it renews, and is ended like any other.
+  const olds = { ...(await claimsFor(db, is("olga"))), client: open("client", made.client_id)!.jti, aud: O + "/mcp" }; assert.deepEqual(await reader(db, sign("access", olds, 60), O), { me: is("olga"), link: null });
+  const now = await (await swap({ grant_type: "refresh_token", refresh_token: sign("refresh", olds, 60) })).json() as { access_token: string; refresh_token: string }, all = await linksOf(db, is("olga")); assert.equal(all.length, 2); assert.equal((await reader(db, now.access_token, O))?.link, all[0].id);
+  assert.equal(await unlink(db, is("knut"), all[0].id), false, "nobody ends somebody else's"); assert.equal(await unlink(db, is("olga"), all[0].id), true); assert.equal(await reader(db, now.access_token, O), null); assert.equal((await swap({ grant_type: "refresh_token", refresh_token: now.refresh_token })).status, 400);
+  // Saying yes as whoever is signed in takes the cookie and our own page. No leads back, and says so.
+  const say = (more: [string, string][], h: Record<string, string>) => authorize(new Request(O + "/oauth/authorize", { method: "POST", headers: h, body: new URLSearchParams([...q, ...more]).toString() }), O, db), cookie = (await phoneCookie(db, O, is("knut"))).split(";")[0];
+  assert.equal((await say([["as", "phone"]], { origin: O })).status, 401); assert.equal((await say([["as", "phone"]], { cookie })).status, 403); assert.equal((await say([["as", "phone"]], { cookie, origin: "null" })).status, 403); assert.equal((await say([["passkey", "{}"]], { cookie, origin: O })).status, 401);
+  const phone = await say([["as", "phone"]], { cookie, origin: O }); assert.equal(phone.status, 303); assert.match(phone.headers.get("location")!, /^https:\/\/claude\.ai\/api\/mcp\/auth_callback\?code=[^&]+&state=s/);
+  const no = new URL((await say([["as", "no"]], { origin: O })).headers.get("location")!).searchParams; assert.deepEqual([no.get("error"), no.get("code"), no.get("iss")], ["access_denied", null, O]);
   assert.equal(await spendOnce(db, "one", Date.now() / 1000 + 60), true); assert.equal(await spendOnce(db, "one", Date.now() / 1000 + 60), false);
 });
 

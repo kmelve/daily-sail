@@ -231,7 +231,7 @@ $('makeBare').onclick = () => go(false)
 $('inMore').onclick = () => { welcome = null; write('welcome', null); renderCrew(); $('crewInvite').click() }
 $('inGo').onclick = () => $('crewBox').close()
 
-/* For somebody else, for another phone of yours, and for Claude: each has a code of its own that works once. */
+/* For somebody else, and for another phone of yours: each has a code of its own that works once. */
 const linkFor = (code) => `${location.origin}/crew#join=${code}`, scan = async (code, says) => { try { return (await import('./qr.js')).picture(linkFor(code), says) ?? '' } catch { return '' } }
 $('crewInvite').onclick = busy($('crewInvite'), async () => {
   const box = $('inviteNew')
@@ -249,13 +249,30 @@ $('crewPhone').onclick = busy($('crewPhone'), async () => {
     box.replaceChildren(square, line('p', `It works once, within ${minutes} minutes, and signs in as ${names[me] ?? 'you'}. Keep it to yourself. Without a camera, open Daily sail there and type:`), strong(code))
   } catch (e) { box.replaceChildren(line('p', WRONG[e.code] ?? FAILED())) }
 })
-$('crewClaude').onclick = busy($('crewClaude'), async () => {
-  const box = $('claudeNew')
-  try {
-    const { code, minutes, connector } = await call('/api/code', { for: 'claude' })
-    box.replaceChildren(line('p', `In Claude’s settings, add a custom connector with this address: ${connector}`), line('p', `Then connect it, and enter this code. It works once, within ${minutes} minutes.`), strong(code))
-  } catch (e) { box.replaceChildren(line('p', WRONG[e.code] ?? FAILED())) }
-})
+/* Claude and other apps. The app opens a page of ours, and there you say yes with the sign-in you have. A code is for a browser that has neither. */
+let apps = null   // which are connected, or null until the server has said it
+$('crewClaude').onclick = () => {
+  const address = `${location.origin}/mcp`, said = line('p', ''), steps = document.createElement('ol'), first = line('li', 'In Claude’s settings, under Connectors, add a custom connector with this address: '), code = document.createElement('div'); code.id = 'claudeCode'
+  first.append(line('strong', address)); steps.append(first, line('li', 'Tap Connect there. A page from Daily sail opens, and you say yes with the sign-in or the passkey you have.'))
+  const copy = button('Copy the address', () => navigator.clipboard.writeText(address).then(() => { said.textContent = 'Copied.' }, () => { said.textContent = 'This browser didn’t let us copy it. Press and hold the address instead.' }))
+  const get = button('Get a code', async () => {
+    get.disabled = true
+    try { const { code: letters, minutes } = await call('/api/code', { for: 'claude' }); code.replaceChildren(line('p', `Type this on that page. It works once, within ${minutes} minutes.`), strong(letters)) } catch (e) { code.replaceChildren(line('p', WRONG[e.code] ?? FAILED())) }
+    get.disabled = false
+  }); get.className = 'link'
+  const more = document.createElement('details'); more.append(line('summary', 'Hear when somebody sails'), line('p', 'This is new, and not every app can do it yet. Claude’s own apps can’t. Claude Code can, in a terminal:'), line('pre', `claude mcp add --transport http daily-sail ${address}\nCLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1 claude`), line('p', 'There, type /mcp to sign in. Then ask: “Tell me when somebody in my crew finishes a sail, or when the game gets something new.” It listens until you close it.'))
+  $('claudeNew').replaceChildren(steps, copy, said, line('p', 'Not signed in on that page, and no passkey there? Then use a code.'), get, code, more)
+}
+function renderApps() {
+  $('appsAll').replaceChildren(...(apps ?? []).map((a) => {
+    const li = document.createElement('li'), is = document.createElement('span'), off = button('Disconnect', async () => {
+      off.disabled = true
+      try { setApps((await call('/api/unlink', { id: a.id })).links); $('appsSay').textContent = `${a.app} is disconnected. It can’t read or hear anything more.` } catch { off.disabled = false; $('appsSay').textContent = FAILED() }
+    }); off.ariaLabel = `Disconnect ${a.app}`
+    is.append(line('b', a.app), line('small', `${a.host ? `${a.host[0].toUpperCase()}${a.host.slice(1)}, since` : 'Since'} ${new Date(a.since + 'T12:00:00').toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })}`)); li.append(is, off); return li
+  }))
+}
+function setApps(list) { apps = list ?? null; renderApps(); $('appsSay').textContent = apps === null ? '' : apps.length ? '' : 'Nothing is connected.' }
 
 /* Passkeys. The question to sign is fetched when the panel opens, because a phone only shows its own sheet right after a tap. */
 // How many you have is remembered on this phone, and null until the server has said it once.
@@ -325,11 +342,11 @@ function backAgain(day) {   // nobody had opened it for a year
   $('crewBack').textContent = `Nobody had sailed with this crew for a year, so its log was going to be deleted on ${new Date(day + 'T12:00:00').toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })}. You’re back, so it stays.`; $('crewBack').hidden = false
   if (!$('crewBox').open) $('crewBox').showModal(); call('/api/log', { told: true }).catch(() => {})
 }
-const lookUp = async () => { const card = await call('/api/me'); open = !!card.open; write('open', open); if (canRace !== (card.race !== false)) { canRace = !canRace; dispatchEvent(new Event('waiting')) } unasked = false; setKeys(card.who ? card.passkeys ?? 0 : null); if (me && !card.who) setMe(null); else if (!me && card.who) arrive(card)   // the browser cleared its storage, and the sign-in is still good
+const lookUp = async () => { const card = await call('/api/me'); open = !!card.open; write('open', open); if (canRace !== (card.race !== false)) { canRace = !canRace; dispatchEvent(new Event('waiting')) } unasked = false; setKeys(card.who ? card.passkeys ?? 0 : null); setApps(card.who ? card.links : null); if (me && !card.who) setMe(null); else if (!me && card.who) arrive(card)   // the browser cleared its storage, and the sign-in is still good
   else if (card.names) setNames(card.names); renderCrew() }
 function openCrew() {
   if (!me) { $('crewMyName').value = read('name', '') || ''; if (invite && !asked && !safari()) look(invite) }
-  renderCrew(); fresh(); lookUp().catch(() => { unasked = true; renderCrew() }); $('crewBox').showModal()
+  renderCrew(); fresh(); if (me && !apps) $('appsSay').textContent = 'Checking which apps are connected…'; lookUp().catch(() => { unasked = true; renderCrew(); if (!apps) $('appsSay').textContent = 'We couldn’t check which apps are connected. Open this screen again in a moment.' }); $('crewBox').showModal()
 }
 $('crewOpen').onclick = openCrew
 $('crewClose').onclick = () => $('crewBox').close()
