@@ -2032,7 +2032,7 @@ if (walks) {
     },
     /** A call on the radio from every kind of boat, before you answer (-1) and after. */
     airs: Object.keys(FLEET).flatMap((kind) => ['you', 'them'].flatMap((who) => [-1, 0, 1].map((answer) => ({ kind, who, answer })))),
-    air({ kind, who, answer }) { this.sail('real'); const o = { kind, x: 60, z: 90, h: 200, v: 5, seed: 1, straight: true }; boat.traffic = { others: [o], met: new Map(), us: true, air: { o, who, at: 20, told: 0, ...talk(o, { x: 0, z: 0, h: 45 }, who, nameFor(o), true) } }; boat.t = 20; scold = 0; $('note').textContent = ''; $('coach').textContent = ''; answer < 0 ? hud() : answerAir(answer) },
+    air(a, who = a.who, answer = a.answer) { const kind = a.kind ?? a; this.sail('real'); const o = { kind, x: 60, z: 90, h: 200, v: 5, seed: 1, straight: true }; boat.traffic = { others: [o], met: new Map(), us: true, air: { o, who, at: 20, told: 0, ...talk(o, { x: 0, z: 0, h: 45 }, who, nameFor(o), true) } }; boat.t = 20; scold = 0; $('note').textContent = ''; $('coach').textContent = ''; answer < 0 ? hud() : answerAir(answer) },
     /** Everything the pelican says, one at a time. */
     lines: Object.entries(Pel.LINES).flatMap(([k, l]) => l.say.map((_, i) => [k, i])), says([k, i]) { const l = Pel.LINES[k]; options.brack = true; brack({ kn: 22 }, { id: `${k}:${i}`, mood: l.mood, text: l.say[i].replace('{kn}', 22) }) },
     /** Something missed yesterday, from every game and two lessons. */
