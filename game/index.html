@@ -15,12 +15,11 @@
 </head>
 <body>
 <div id="lid" aria-hidden="true"></div>
-<section id="stage" data-state="menu" data-view="chart" aria-label="Sailing game">
+<section id="stage" data-state="menu" data-view="chart" data-opening aria-label="Sailing game">
+  <i id="still" aria-hidden="true"></i>
   <canvas id="sea"></canvas>
   <canvas id="chart"></canvas>
-  <svg id="scene"></svg>
   <i id="veil"></i><p id="omen" aria-hidden="true"><small id="omenWhat"></small><b id="omenIs"></b></p>
-  <p id="legend" aria-hidden="true"><span class="w">Wind</span><span class="c" id="flowWord"></span></p>
 
   <div id="tags" aria-hidden="true"></div>
   <!-- One grid with named slots: bar, task, map and dial, open water, tip, controls. See DESIGN.md. -->
@@ -63,10 +62,17 @@
     </div>
   </div>
 
+  <!-- The opening: the sea fills the window, and two buttons lead on. -->
+  <div id="hail"><div id="hailSays">
+    <h1><img src="icon-192.png" width="48" height="48" alt="">Daily sail</h1>
+    <p>Learn to sail, two minutes a day.</p>
+    <p id="hailWhy" class="small" role="status"></p><button id="hail3d" type="button" hidden>Try the 3D view again</button>
+    <button id="hailCall" type="button" hidden></button>
+    <button id="begin" data-press="Enter" type="button" class="main">Start sailing</button>
+  </div></div>
   <div id="menu" class="sheet">
-    <h1><img src="icon-192.png" width="40" height="40" alt="">Daily sail</h1>
     <div id="hello">
-      <p>Learn to sail, two minutes a day. New to it? Start with lesson 1.</p>
+      <p>New to it? Start with lesson 1.</p>
     </div>
     <div id="ready" hidden>
       <button id="tally" type="button"><span class="fairway" aria-hidden="true"></span><b id="tallyNow"></b><span id="tallyDays"></span></button>
@@ -78,7 +84,7 @@
         <label id="toRace" hidden><input type="radio" name="mode" id="mode-race" value="race"><span>Live race <small>With your crew</small></span></label>
       </fieldset>
       <button id="calling" type="button" hidden></button>
-      <div id="drill"><p id="kicker"></p><h2 id="title"></h2><button id="whereGo" type="button" class="link" aria-label="Change place" hidden>Change</button><p id="idea"></p></div>
+      <div id="drill"><p id="kicker"></p><button id="openBook" type="button" class="link">All lessons</button><h2 id="title"></h2><button id="whereGo" type="button" class="link" aria-label="Change place" hidden>Change</button><p id="idea"></p></div>
       <p id="needs" class="small" hidden></p>
       <p id="rival" hidden></p><button id="dareNot" type="button" class="link" hidden>Sail today’s course instead</button>
       <div id="live" hidden><ul id="liveWho"></ul><p id="liveSay" role="status"></p><button id="liveToo" type="button" hidden></button><p id="liveNote" class="small" role="status" hidden></p></div>
@@ -104,6 +110,7 @@
       </div>
       <details id="more">
         <summary id="moreWord">Where you’re sailing</summary>
+        <figure id="bay" hidden><svg id="scene"></svg><p id="legend" aria-hidden="true"><span class="w">Wind</span><span class="c" id="flowWord"></span></p></figure>
         <div id="when" hidden><p id="tideWord">Tide today <span>Drag to pick an hour</span></p>
         <div id="tide"><svg aria-hidden="true"></svg><input id="hour" type="range" min="0" step="1" aria-label="Hour to sail"></div></div>
         <dl id="water" hidden></dl>
@@ -111,7 +118,7 @@
         <div id="map"></div>
         <p id="target" class="small"></p>
       </details>
-      <div class="row go"><button id="start" data-press="Enter" type="button" class="main">Cast off</button><button id="onChart" type="button" class="link" hidden>Start on the chart</button><button id="openBook" type="button" class="link">All lessons</button></div>
+      <div class="row go"><button id="start" data-press="Enter" type="button" class="main">Cast off</button><button id="onChart" type="button" class="link" hidden>Start on the chart</button></div>
     </div>
   </div>
 

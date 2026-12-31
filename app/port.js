@@ -124,8 +124,8 @@ function renderCrew() {
   if (!$('crew')) return
   const now = panel(), name = names[me] ?? 'you', others = Object.keys(names).filter((id) => id !== me).map((id) => names[id])
   for (const id of ['install', 'crewOut', 'crewMake', 'crewAsk', 'crewIn', 'crewIs']) $(id).hidden = id !== now
-  const tag = me ? names[me] ?? 'Your crew' : invite ? 'You’re invited' : open ? 'Start or join a crew' : 'Join a crew'
-  $('crewOpen').lastElementChild.textContent = tag; $('crewOpen').firstElementChild.textContent = me ? tag.slice(0, 1).toUpperCase() : '+'; $('crewOpen').ariaLabel = me ? `${tag}. You and your crew` : tag
+  const tag = me ? 'Your crew' : invite ? 'You’re invited' : open ? 'Start or join a crew' : 'Join a crew'
+  $('crewOpen').lastElementChild.textContent = tag; $('crewOpen').firstElementChild.textContent = me ? (names[me] ?? '').slice(0, 1).toUpperCase() : '+'; $('crewOpen').ariaLabel = me && names[me] ? `${tag}. This phone sails as ${names[me]}` : tag
   $('crewStart').hidden = !open || !!me; $('crewAlone').hidden = !!me; $('crewAgain').hidden = !canKey()
   if (now === 'install') {
     $('crewTitle').textContent = invite ? 'Your invite goes in the app' : 'First, get the app'
@@ -142,7 +142,7 @@ function renderCrew() {
   }
   else if (now === 'crewIn') {
     $('crewTitle').textContent = welcome.made ? `Your crew is ready, ${name}` : `You’re in, ${name}`
-    $('inWho').textContent = others.length ? `You sail with ${list(others)}.${welcome.along ? ' What you sailed on this phone before is in the log too.' : ''}` : `It’s only you so far. Invite someone now, or later: tap your name on the first screen.${welcome.keys ? ' Your passkey is saved, so you can get back in on any phone of yours.' : ''}`
+    $('inWho').textContent = others.length ? `You sail with ${list(others)}.${welcome.along ? ' What you sailed on this phone before is in the log too.' : ''}` : `It’s only you so far. Invite someone now, or later: tap “Your crew” on the first screen.${welcome.keys ? ' Your passkey is saved, so you can get back in on any phone of yours.' : ''}`
     $('inKey').hidden = $('inSave').hidden = !canKey() || !!welcome.keys; $('inMore').hidden = !$('inSave').hidden || others.length > 0
   } else if (now === 'crewIs') {
     $('crewTitle').textContent = 'You and your crew'

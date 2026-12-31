@@ -102,10 +102,12 @@ export async function honest(where, root) {
   const bad = [], sheet = root.matches('.sheet'), go = sheet ? [...root.querySelectorAll('.go')].find(visible) : null, own = scrolls(root), page = document.documentElement
   if (!sheet && !own && root.matches('dialog')) { const low = lowest(root); return low > innerHeight ? [`${where}: goes on below the screen and can’t be scrolled`] : [] }
   for (const el of root.querySelectorAll('*')) if (visible(el) && scrolls(el)) bad.push(`${where}: ${nameOf(el)} scrolls inside something else`)
-  scrollTo({ top: 0, behavior: 'instant' })
+  // The first screen's sheet comes up over the sea, and that's where you read it.
+  const from = root.id === 'menu' ? Math.max(0, root.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(root).scrollMarginTop) || 0)) : 0
+  scrollTo({ top: from, behavior: 'instant' })
   const box = own ? root : page, end = () => own ? root.scrollHeight - root.clientHeight : Math.max(0, root.getBoundingClientRect().bottom + scrollY - innerHeight)   // asked again each time, since a line can still come in
   for (const k of [0, 0.5, 1]) {
-    box.scrollTo({ top: end() * k, behavior: 'instant' }); await rest(70)
+    box.scrollTo({ top: from + Math.max(0, end() - from) * k, behavior: 'instant' }); await rest(70)
     // The sign follows a frame later. On a busy computer that can take a moment, so it gets a few looks, and the last one decides.
     let found = []
     for (const more of [0, 250, 600, 1200]) {
@@ -119,7 +121,7 @@ export async function honest(where, root) {
     bad.push(...found)
     if (go && k === 0) { const g = go.getBoundingClientRect(); if (g.top < 0 || g.bottom > innerHeight + 1.5) bad.push(`${where}: the main buttons aren’t in view`) }
   }
-  box.scrollTo({ top: 0, behavior: 'instant' }); return bad
+  box.scrollTo({ top: from, behavior: 'instant' }); return bad
 }
 /* What an answer brings has to show up where the person is looking. */
 function inView(where, el, root) {
@@ -227,7 +229,16 @@ export async function walk({ only = '', n = Infinity } = {}) {
     t.state('menu')
   }
   if (wants('page')) {
-    t.fresh(); await at('The very first time', stage); await edge('The very first time', $('menu')); for (const id of ['hello', 'modes', 'start', 'openBook', 'gameList', 'pick', 'days', 'setGo']) if (!visible($(id))) bad.add(`The very first time: ${id} is hidden`)
+    t.fresh(); await at('The very first time', stage); await edge('The very first time', $('menu')); { // The opening: all of it in the window, over a sea that fills it, and its button leads to the ways to sail.
+      const tall = [...document.querySelectorAll('#hail :is(h1,p,button)')]; t.opening(); await rest(80); await at('The opening', $('hail')); t.opening(); await rest(80)
+      for (const el of tall.filter(visible)) { const r = el.getBoundingClientRect(); if (r.height && (r.top < 0 || r.bottom > innerHeight + 1)) bad.add(`The opening: ${nameOf(el)} isn’t in view`) }
+      const sea = $('sea').getBoundingClientRect(); if (sea.top > 1 || sea.left > 1 || sea.right < innerWidth - 1 || sea.bottom < innerHeight - 1) bad.add('The opening: the sea doesn’t fill the window')
+      if (!visible($('sea')) || visible($('chart'))) bad.add('The opening: the chart shows, not the 3D sea')
+      $('begin').click(); for (let i = 0; i < 30 && $('modes').getBoundingClientRect().bottom > innerHeight; i++) await rest(100)
+      await rest(300); for (const id of ['modes', 'title', 'start']) { const r = $(id).getBoundingClientRect(); if (!visible($(id)) || r.top < 0 || r.bottom > innerHeight + 1) bad.add(`After “Start sailing”: ${id} isn’t in view`) }
+      if (visible($('begin'))) bad.add('After “Start sailing”: the opening’s words are still there')
+    }
+    for (const id of ['hello', 'modes', 'start', 'openBook', 'gameList', 'pick', 'days', 'setGo']) if (!visible($(id))) bad.add(`The very first time: ${id} is hidden`)
     await openAll('Page', document.querySelector('main'))
     // One settings screen, from the page and from Pause. A switch works at once.
     const set = $('settings'); $('setGo').click(); await at('Settings', set); await edge('Settings', set)
@@ -292,7 +303,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
       await show('An invite', 'crewAsk', { crewTitle: `${long} invited you`, askWhy: `Sail with ${t.names.join(', ')}? You share one log, with the same daily course and one goal for the week. They see your first name, your laps and your points.`, askSay: 'A first name, up to 16 letters.', askGo: 'Join the crew' }, ['askNamed', 'askGo'])
       await show('A code for your own phone', 'crewAsk', { crewTitle: `Is this you, ${long}?`, askWhy: `This phone will sail as ${long}, with the same crew and the same log.`, askGo: 'Yes, sign in' })
       await show('Just joined', 'crewIn', { crewTitle: `You’re in, ${long}`, inWho: `You sail with ${t.names.join(', ')}. What you sailed on this phone before is in the log too.`, inSay: 'Nothing was saved. Tap the button to try again.' }, ['inKey', 'inSave']); $('inKey').hidden = $('inSave').hidden = true
-      await show('A crew of your own', 'crewIn', { crewTitle: `Your crew is ready, ${long}`, inWho: 'It’s only you so far. Invite someone now, or later: tap your name on the first screen. Your passkey is saved, so you can get back in on any phone of yours.' }, ['inMore'])
+      await show('A crew of your own', 'crewIn', { crewTitle: `Your crew is ready, ${long}`, inWho: 'It’s only you so far. Invite someone now, or later: tap “Your crew” on the first screen. Your passkey is saved, so you can get back in on any phone of yours.' }, ['inMore'])
       $('crewData').open = true; $('crewAll').replaceChildren(...t.names.map((n) => Object.assign(document.createElement('li'), { textContent: n })))
       const scan = '<svg class="scan" viewBox="0 0 45 45"><path d="M4 4h37v37h-37z"/></svg>'
       $('inviteNew').innerHTML = `<p>Next to each other? Let them scan this with their camera. Otherwise, send the link.</p>${scan}<button class="main">Copy the link</button><p>https://daily-sail.knutmelvaer.workers.dev/#join=ABCD-EFGH-JKLM</p><p>It lets one person in, once, within 3 days. The letters, if they need them:</p><strong class="code">ABCD-EFGH-JKLM</strong>`
