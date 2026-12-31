@@ -56,9 +56,10 @@ export function makeTraffic(course, date, real = []) {
     others.push({ kind, ...at, h: Math.atan2(to.x - at.x, to.z - at.z) / rad, v: 0, to, tack: roll() < 0.5 ? 1 : -1, held: 0, skill: pick(0.85, 1), seed: Math.floor(pick(0, 1e6)) })
   }
   // A big one far off, straight past the lap, where there's water for it. Another kind on another day, and the small ones come closer.
-  const big = ['ship', 'tanker', 'liner'][Math.floor(pick(0, 3))], small = ['ferry', 'fishing', 'tug'][Math.floor(pick(0, 3))]
+  // One day in three it comes right by the marks, as when you sail across a channel. Then you have to look out for it.
+  const big = ['ship', 'tanker', 'liner'][Math.floor(pick(0, 3))], small = ['ferry', 'fishing', 'tug'][Math.floor(pick(0, 3))], across = seeded(date + 'channel')() < 1 / 3
   if (!real.some((o) => o.v > 0.5)) for (let i = 0; i < 24; i++) {
-    const kind = i < 12 ? big : small, slow = FLEET[kind].pace < 8, h = pick(0, 360), off = (roll() < 0.5 ? -1 : 1) * (slow ? pick(230, 420) : pick(420, 800)), long = slow ? 420 : 800, s = Math.sin(h * rad), c = Math.cos(h * rad), at = (d) => [off * c + s * d, -off * s + c * d]
+    const kind = i < 12 ? big : small, slow = FLEET[kind].pace < 8, h = pick(0, 360), off = (roll() < 0.5 ? -1 : 1) * (across ? pick(60, 200) : slow ? pick(230, 420) : pick(420, 800)), long = slow ? 420 : 800, s = Math.sin(h * rad), c = Math.cos(h * rad), at = (d) => [off * c + s * d, -off * s + c * d]
     if (![-1, -0.6, -0.2, 0.2, 0.6, 1, 1.6, 2.2].every((k) => free(...at(k * long), isHuge(kind) ? 220 : 90))) continue
     const [x, z] = at(-long); others.push({ kind, x, z, h, v: FLEET[kind].pace, straight: true }); break
   }
@@ -68,7 +69,17 @@ export function makeTraffic(course, date, real = []) {
 export function layIn(list, course, origin) {
   const { spot } = course
   return list.filter((o) => FLEET[o.kind]).map((o) => { const [x, z] = spot.turn([origin[0] + o.e, origin[1] + o.n]); return { kind: o.kind, word: o.word, x, z, h: norm(o.h - course.from), v: o.v, real: true, straight: true } })
-    .filter((o) => Math.hypot(o.x, o.z) < 6000 && Math.hypot(o.x, o.z) > 150 && !blocked(spot, o.x, o.z))
+    .filter((o) => Math.hypot(o.x, o.z) < 6000 && Math.hypot(o.x, o.z) > 150).map((o) => afloat(o, spot)).filter(Boolean)
+}
+/** Where all of a boat is on the water. Positions are rounded to 50 metres and the shore is drawn from a chart, so a ship at its berth can come
+    out half on land: it's put where it floats, as near as that is, and left out when there's no room within 120 metres. */
+export function afloat(o, spot) {
+  const { long, beam } = FLEET[o.kind], s = Math.sin(o.h * rad), c = Math.cos(o.h * rad), rows = Math.max(1, Math.ceil(long / 30)), free = (x, z) => {
+    for (let i = -rows; i <= rows; i++) for (const w of [-1, 0, 1]) { const a = i / rows * long / 2, b = w * (beam / 2 + 2); if (blocked(spot, x + s * a + c * b, z + c * a - s * b)) return false }
+    return true
+  }
+  for (let far = 0; far <= 120; far += 15) for (let k = 0; k < (far ? 12 : 1); k++) { const x = o.x + Math.sin(k * Math.PI / 6) * far, z = o.z + Math.cos(k * Math.PI / 6) * far; if (free(x, z)) return { ...o, x, z } }
+  return null
 }
 
 // Where a boat wants to go when nobody is in the way.
@@ -155,7 +166,7 @@ function meetings(b, me, T) {
     T.tip = [worst.n.who === 'you' ? 'giveway' : 'standon', `${wordOf(worst.o)} ${where}. ${worst.n.why}`]
     T.near = worst.o
   }
-  onAir(b, me, T, worst)
+  onAir(b, me, T, (o) => passing(me, o))
 }
 /* Two hulls never lie in each other. The first touch decides who sails a circle for it: whoever had to keep clear. */
 const FRESH = 6   // seconds: whoever has just turned in front of somebody hasn't given them time to keep clear
@@ -195,4 +206,4 @@ export function kindsOf(list, most = 4) {
 }
 /** For the end of a sail. */
 const times = (n) => n === 1 ? 'once' : `${n} times`
-export const summary = (T) => !T ? '' : [T.asked ? `You gave way ${T.gave} of ${T.asked} ${T.asked === 1 ? 'time' : 'times'}.` : '', T.mine ? `You ran into another boat ${times(T.mine)}.` : '', T.theirs ? `Another boat ran into you ${times(T.theirs)}.` : '', T.answered ? `You gave the right answer on the radio ${T.replies} of ${T.answered} ${T.answered === 1 ? 'time' : 'times'}.` : ''].filter(Boolean).join(' ')
+export const summary = (T) => !T ? '' : [T.asked ? `You gave way ${T.gave} of ${T.asked} ${T.asked === 1 ? 'time' : 'times'}.` : '', T.mine ? `You ran into another boat ${times(T.mine)}.` : '', T.theirs ? `Another boat ran into you ${times(T.theirs)}.` : ''].filter(Boolean).join(' ')

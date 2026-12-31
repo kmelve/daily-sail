@@ -12,7 +12,7 @@
 
 ## Instruments
 
-- A press on your speed opens one panel: a wind dial like the one at the top of a mast, and six numbers. It stays as you left it. The first lessons have none, and there's no key for it.
+- A press on your speed opens one panel: a wind dial like the one at the top of a mast, and six numbers. It stays as you left it. The first lessons have none, and there's no key for it. On a wide screen it stands at the left, under the speed it opens from, with the bay map below it.
 - The solid needle, A, is the wind you feel on board. The hollow one, T, is the true wind. Both point to where the wind comes from, with the bow up. Red and green mark close-hauled on port and starboard.
 - Everything comes from the boat in `sim.js`, through `readings` in `gauges.js`. What the game doesn't know isn't shown and isn't guessed, so there is no depth.
 - Headings and bearings are true. Where the water moves, the speed shows through the water and over the ground.
@@ -28,6 +28,7 @@ Knut, Dec 30, 2026: “i'm not in love with the reef or ready about buttons - co
 
 - **“Ready about?”** is the jib sheet in its cam cleat. It comes off the cleat the moment you touch it, follows your finger, and falls back into the cleat when the call has run out. That's what the crew does on a real boat: they make the sheet ready, and let go as the bow turns. A jib you leave made fast stays in its cleat, also when you call.
 - **The reef** is a line you haul down through its cleat, down like the mainsheet hauls in. Past halfway it stays, and a green mark on the line comes out of the cleat, as sailors mark a real one. With a full mainsail it jams, and a note says to let the sheet out first.
+- The reef always says whether it's time for it. “No need yet” in light wind, “Let out first” when it blows and the sail is full, and “Reef now” in green, with moving arrows, when a haul works. Knut, Dec 31, 2026: “it's not super clear when you can do it”. `reefWord()` in `sim.js` goes by the wind of the last few seconds, so one puff doesn't call for a reef.
 - **“Leave the jib”** is the same jib sheet on a horn cleat: one turn, or crossed over and made fast.
 - One tap, the key and a screen reader still do the whole job. A pull is a nicer way, never the only one.
 - The jib sheet has a blue fleck and the reef line a red one, as real lines have colors to tell them apart. The words stand there too.

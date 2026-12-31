@@ -58,3 +58,16 @@ test("a tag says what a real boat is and how fast, and a list says it in a few w
   assert.equal(of("Tanker"), "a tanker"); assert.equal(of("Ferry", "Tanker", "Ferry"), "2 ferries and a tanker"); assert.equal(of("Ferry", "Ferry", "Tanker", "Tugboat"), "2 ferries, a tanker and a tugboat");
   assert.equal(T.kindsOf(["Tugboat", "Tugboat", "Ferry", "Tanker", "Sailboat", "Motorboat"].map((word) => ({ word })), 3), "2 tugboats, a ferry and 3 more");
 });
+test("a real ship floats, and its name shows only when the ship does", async () => {
+  const { showing, spotFor, at, heightOf } = await import("../game/geo.js"), { FLEET } = await import("../game/fleet.js"), spot = spotFor("open", 214), rad = Math.PI / 180;
+  const hull = (o: any): [number, number][] => { const { long, beam } = FLEET[o.kind as "ship"], s = Math.sin(o.h * rad), c = Math.cos(o.h * rad); return [-1, -0.5, 0, 0.5, 1].flatMap((a) => [-1, 1].map((b): [number, number] => [o.x + s * a * long / 2 + c * b * beam / 2, o.z + c * a * long / 2 - s * b * beam / 2])); };
+  const berth = { kind: "ship", word: "Cargo ship", e: 1550, n: -550, h: 5, v: 0 }, [ship] = T.layIn([berth], { spot, from: 214 } as any, [0, 0]) as any[], [x, z] = spot.turn([1550, -550]) as [number, number];
+  assert.ok(ship, "a ship at its berth stays"); assert.ok(hull(ship).every(([a, b]) => !blocked(spot, a, b)), "all of it is on the water"); assert.ok(Math.hypot(ship.x - x, ship.z - z) <= 120);
+  assert.deepEqual(T.layIn([{ ...berth, ...{ e: 700, n: 300 } }], { spot, from: 214 } as any, [0, 0]), [], "in the middle of the land there's no room for one");
+  const sea = { x: 0, z: 0 }, top = FLEET.ship.mast.at(-1)![1]; assert.ok(showing(spot, sea, ship, top) < 0, "behind Point Richmond"); const [ex, ez] = spot.turn(at([830, 612]) as any) as [number, number]; assert.ok(showing(spot, { x: ex, z: ez }, ship, top) > top * 0.5, "over the low land, from the channel");
+  assert.equal(heightOf(spot, 0, 0), 0);
+});
+test("no land stands over the water", async () => {
+  const { landMesh } = await import("../game/nalu/land.js"), { spotFor, clearance } = await import("../game/geo.js");
+  for (const from of [214, 90]) { const spot = spotFor("open", from), v = landMesh(spot, false).verts, out: number[][] = []; for (let i = 0; i < v.length; i += 10) { const [e, n] = spot.back(v[i], v[i + 2]); if (v[i + 1] > 4 && Math.hypot(e, n) < 6500 && !blocked(spot, v[i], v[i + 2]) && clearance(spot, v[i], v[i + 2]) > 12) out.push([e, n, v[i + 1]]); } assert.deepEqual(out.slice(0, 3), []); }
+});

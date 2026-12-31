@@ -45,13 +45,15 @@ const view = { insetTop: +(E.TOP || 160), insetBottom: +(E.BOT || 210), insetLef
 const fleet = (b) => (E.BOATS ?? '').split(';').filter(Boolean).map((s) => { const [kind, ...v] = s.split(','), [f, r, way = 0] = v.map(Number), a = b.h * Math.PI / 180; return { kind, x: b.x + Math.sin(a) * f + Math.cos(a) * r, z: b.z + Math.cos(a) * f - Math.sin(a) * r, h: S.norm(b.h + way), v: 0, owes: E.OWES === 'them' ? 300 : 0 } })
 // RIVAL=ahead,right: a friend's blue boat, that many metres away
 const rival = (b) => { const [f, r] = E.RIVAL.split(',').map(Number), a = b.h * Math.PI / 180; return { x: b.x + Math.sin(a) * f + Math.cos(a) * r, z: b.z + Math.cos(a) * f - Math.sin(a) * r, h: b.h + 3, dare: true } }
+// SPOT=440,470,200: put her there, in the points of geo.js's chart, on that course over the ground, and leave her there
+if (E.SPOT) { const [x, y, way] = E.SPOT.split(',').map(Number);[b.x, b.z] = c.spot.turn(P.at([x, y])); b.h = S.norm(way - c.spot.windFrom) }
 if (E.HARBOR) {
   const there = () => b.done || E.UNTIL !== 'docked' && b.next >= (E.UNTIL === 'near' ? c.marks.length - 1 : Math.max(1, c.marks.length - 2)) && (E.UNTIL !== 'near' || Math.hypot(b.x - c.berth.x, b.z - c.berth.z) < 40)
   for (let i = 0; i < 30 * 900 && !there(); i++) { S.step(b, c, a(b, c, 1 / 30), 1 / 30); b.events.length = 0; clock += 1 / 30 }
 }
 const n = Math.round(secs * 30), tail = Math.min(n, 90)
 for (let i = 0; i < n; i++) {
-  if (b.done) S.settle(b, 1 / 30); else S.step(b, c, a(b, c, 1 / 30), 1 / 30)
+  if (b.done) S.settle(b, 1 / 30); else if (!E.SPOT) S.step(b, c, a(b, c, 1 / 30), 1 / 30)
   clock += 1 / 30
   if (E.BOATS) b.others = fleet(b); if (E.OWES === '1') b.owes = { sum: 0, at: 0 }
   if (i >= n - tail) { const end = i === n - 1; d.lines = end ? CH * devicePixelRatio * share : 60; d.draw({ boat: b, course: c, clock, dt: 1 / 30, ghost: E.RIVAL ? rival(b) : null, ...view }); if (i % 10 === 0) await device.queue.onSubmittedWorkDone() }

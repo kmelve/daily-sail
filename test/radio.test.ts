@@ -7,6 +7,7 @@ import * as S from "../game/sim.js";
 import * as T from "../game/traffic.js";
 import * as C from "../game/conditions.js";
 import { FLEET } from "../game/fleet.js";
+import { blocked } from "../game/geo.js";
 import { GAMES, question } from "../game/games.js";
 
 const said = (id: string) => (R.itemOf(id) as any).lines.map((l: any) => l.text).join("\n"), item = (id: string) => R.itemOf(id) as any;
@@ -15,8 +16,13 @@ test("a mayday comes in the order the US Coast Guard and the UK give", () => {
   let at = -1; for (const o of order) { const i = text.search(o); assert.ok(i > at, String(o)); at = i; }
 });
 test("a call says who you want, who you are, over, and moves off the calling channel", () => {
-  assert.match(said("call-0"), /^Listen first.*\n“Bluebird, Bluebird, Bluebird\.”\n“This is Daisy\.”\n“Over\.”\nLet go of the button.*\n“Daisy, this is Bluebird\. Go to 68\. Over\.”/); assert.equal(item("call-1").list[0], "16"); assert.equal(item("ship-1").list[0], "13");
+  assert.match(said("call-0"), /^Listen first.*\n“Bluebird, Bluebird, Bluebird\.”\n“This is Daisy\.”\n“Over\.”\nLet go of the button.*\n“Daisy, this is Bluebird\. Go to 68\. Over\.”/); assert.equal(item("call-1").list[0], "16"); assert.match(item("when-1").why, /In US waters ships listen to 13\. Elsewhere, start on 16/);
   const all = JSON.stringify(R.RADIO); assert.doesNotMatch(all.replace(/“Over and out\.”|“over and out”/g, ""), /over and out/i); assert.match(item("call-1").why, /Never talk on 70/);
+});
+test("when you use it: turn for a small boat, call when a ship is unclear, five blasts when somebody doesn't see you, and else you listen", () => {
+  const of = (word: string) => R.itemsOf("when").filter((i: any) => i.fixed && i.list[0] === word).map((i: any) => i.ask).join(" ");
+  assert.match(of("Turn, so they see it"), /Another sailboat comes closer.*five short blasts/); assert.match(of("Call on the radio"), /which way a ship will turn/); assert.match(of("Sound the horn"), /motorboat comes straight at you/); assert.match(of("Just listen"), /Fog/);
+  assert.equal(R.RADIO[0].key, "when", "that comes first");
 });
 test("mayday is for grave danger, and the three words never trade places", () => {
   const of = (word: string) => R.itemsOf("serious").filter((i: any) => i.list[0] === word).map((i: any) => i.ask).join(" ");
@@ -34,42 +40,58 @@ test("every question has a name the log can find it by, and one right answer amo
 });
 
 const me = { x: 0, z: 0, h: 45, v: 5 };
-test("they say where you are, what they are and what they want, and you answer by name", () => {
+test("only ships call. They say where you are and what they are, and you answer by name", () => {
   const o = { kind: "ferry", x: 0, z: 100, h: 180, v: 9 };
   assert.equal(R.whereFrom(o, me), "ahead of me"); assert.equal(R.whereFrom({ ...o, h: 140 }, me), "on my starboard bow"); assert.equal(R.whereFrom({ ...o, h: -140 }, me, "your"), "on your port bow"); assert.equal(R.whereFrom({ ...o, h: 90 }, me), "on my starboard side"); assert.equal(R.whereFrom({ ...o, h: 0 }, me), "behind me");
-  for (const kind of Object.keys(FLEET)) for (const who of ["you", "them"]) {
-    const name = R.nameFor({ kind, seed: 7 }), t: any = R.talk({ ...o, kind }, me, who, name, true); assert.ok(t.says.includes(name) && t.says.endsWith("Over.")); assert.equal(t.answers.filter((a: any) => a.ok).length, 1);
-    for (const a of t.answers) assert.ok(a.says.startsWith(`${name}, this is the sailboat `) && /(Over|Out)\.$/.test(a.says), a.says);
+  assert.deepEqual(Object.keys(FLEET).filter(R.calls), ["ship", "tanker", "liner"], "only ships call. Small boats look and turn, and a ferry has a horn");
+  for (const kind of Object.keys(FLEET).filter(R.calls)) {
+    const name = R.nameFor({ kind, seed: 7 }), t: any = R.talk({ ...o, kind }, me, name); assert.ok(t.says.includes(name) && t.says.endsWith("Over.")); assert.equal(t.channel, 16, "where a small boat listens"); assert.equal(t.answers.filter((a: any) => a.ok).length, 1);
+    for (const a of t.answers) assert.ok(a.says.startsWith(`${name}, this is the sailboat `) && /Over\.$/.test(a.says), a.says);
   }
-  assert.equal(R.talk({ ...o, kind: "tanker" }, me, "you", "A", true).channel, 13); assert.equal(R.talk({ ...o, kind: "tanker" }, me, "you", "A", false).channel, 16); assert.equal(R.talk(o, me, "you", "A", true).channel, 16);
 });
 
-const run = (o: any, press: number | null, secs = 40, more: any = {}) => {
-  const b: any = { t: 20, events: [], owes: null, ...more.b }, near = { o, n: { who: more.who ?? "you" }, p: { closing: true, t: 12, now: 90 } }, tr: any = { others: [o], us: true }; b.traffic = tr; const heard: string[] = [];
-  for (let i = 0; i < secs * 30; i++) { b.t += 1 / 30; R.onAir(b, me, tr, near as any); if (press !== null && tr.air && !tr.air.told && b.t > tr.air.at + 2) R.reply(b, press); heard.push(...b.events.splice(0)); }
-  return { heard, tr, b };
-};
-test("a real boat never says a word, and neither does a friend's boat or a person", () => {
-  for (const more of [{ real: true }, { live: true }, { kind: "person" }]) { const r = run({ kind: "ferry", x: 0, z: 100, h: 180, v: 9, ...more }, null); assert.deepEqual(r.heard, []); assert.equal(r.tr.air, undefined); }
-});
-test("they call once. An answer ends it, silence gets five short blasts, but only when it was yours to keep clear", () => {
-  const boat = () => ({ kind: "ferry", x: 0, z: 100, h: 180, v: 9 });
-  const good = run(boat(), 0), bad = run(boat(), 1), none = run(boat(), null), theirs = run({ ...boat(), kind: "motor" }, null, 40, { who: "them" });
-  assert.deepEqual(good.heard, ["hail", "told"]); assert.equal(good.tr.replies, 1); assert.equal(bad.tr.replies, 0); assert.equal(bad.tr.answered, 1);
-  assert.deepEqual(none.heard, ["hail", "doubt"]); assert.match(none.b.note, /^Five short blasts: the ferry/); assert.deepEqual(theirs.heard, ["hail"]); assert.equal(good.tr.air, null);
-  assert.equal(R.reply(good.b, 0), null, "nobody to answer"); assert.match(T.summary({ asked: 0, mine: 0, theirs: 0, answered: 2, replies: 1 }), /right answer on the radio 1 of 2 times/); assert.equal(T.summary({ asked: 0, mine: 0, theirs: 0 }), "");
-  assert.deepEqual(run(boat(), null, 40, { b: { owes: { sum: 0, at: 0 } } }).heard, [], "not while you sail your circle");
-});
-test("in fifteen sails there are calls, never two at once and never from nowhere", () => {
-  let calls = 0, sails = 0;
-  for (let k = 0; k < 15; k++) {
-    const date = `2027-06-${String(k + 1).padStart(2, "0")}`, c: any = C.makeReal({ t: Date.UTC(2027, 4, 5, 20), kn: 7 + k % 8, gust: 9 + k % 8, from: [200, 250, 310, 20][k % 4] } as any, date), b: any = S.newBoat(c), helm = S.autopilot(); c.blocked = () => false;
-    b.traffic = T.makeTraffic(c, date); b.others = b.traffic.others; let last = -99;
-    while (!b.done && b.t < 400) { T.think(b, c, 1 / 30); S.step(b, c, helm(b, c, 1 / 30), 1 / 30); for (const e of b.events.splice(0)) if (e === "hail") { const o = b.traffic.air.o; assert.ok(Math.hypot(o.x - b.x, o.z - b.z) < 500); assert.ok(b.t - last > 20, "a pause between two calls"); last = b.t; } }
-    calls += b.traffic.calls ?? 0; sails += +!!b.traffic.calls;
+// A boat that comes straight at you: in 40 seconds, or later. You turn away when turn says so.
+const run = (o: any, { press = null, turn = null, from = 40, secs = 60, b: more = {}, others = [] }: any = {}) => {
+  const b: any = { t: 20, events: [], owes: null, ...more }, tr: any = { others: [o, ...others], met: new Map([[o, { who: "you" }], ...others.map((q: any) => [q, { who: "you" }])]) }, heard: [string, number][] = []; b.traffic = tr;
+  for (let i = 0; i < secs * 30; i++) {
+    b.t += 1 / 30; const left = from - (b.t - 20), away = turn !== null && b.t > 20 + turn;
+    R.onAir(b, me, tr, () => ({ closing: left > 0, d: away ? 200 : 5, t: Math.max(0, left), now: Math.hypot(5, left * 8) }));
+    if (press !== null && tr.air && !tr.air.told && b.t > tr.air.at + 2) R.reply(b, press); for (const e of b.events.splice(0)) heard.push([e, Math.round(left)]);
   }
-  assert.ok(sails >= 8 && calls <= 40, `${calls} calls in ${sails} of 15 sails`);
+  return { heard: heard.map(([e]) => e), left: heard.map(([, t]) => t), tr, b };
+};
+const ship = (more: object = {}) => ({ kind: "tanker", x: 0, z: 400, h: 180, v: 8, ...more });
+test("a real boat never says a word, and neither does a friend's boat, a person, a small boat or a ship that lies still", () => {
+  for (const more of [{ real: true }, { live: true }, { kind: "person" }, { kind: "sloop" }, { kind: "motor" }, { v: 0 }]) { const r = run(ship(more)); assert.deepEqual(r.heard, []); assert.ok(!r.tr.air); }
+});
+test("a turn in time, and nobody says a word", () => { for (const kind of ["tanker", "ferry", "tug", "fishing"]) assert.deepEqual(run(ship({ kind }), { turn: 3 }).heard, []); assert.deepEqual(run(ship({ kind: "ferry" }), { turn: 25 }).heard, [], "a ferry waits for you to turn, and only then uses its horn"); });
+test("a ship that worries calls once, and blows the horn when you go on. The others only have the horn", () => {
+  assert.deepEqual(run(ship()).heard, ["hail", "doubt"]); assert.deepEqual(run(ship({ kind: "ferry" })).heard, ["doubt"]); assert.match(run(ship({ kind: "ferry" })).b.note, /^Five short blasts: the ferry can’t tell/);
+  assert.deepEqual(run(ship(), { press: 0, turn: 12 }).heard, ["hail", "told"], "you said you'd keep clear, and did"); assert.deepEqual(run(ship(), { press: 0 }).heard, ["hail", "told", "doubt"], "you said so, and didn't"); assert.deepEqual(run(ship(), { press: 1 }).heard, ["hail", "told", "doubt"]);
+  const [, at] = run(ship()).left; const hull = at - FLEET.tanker.long / 2 / 8; assert.ok(hull > 3 && hull <= R.ON.blow, `the horn comes ${hull} seconds before the bow does`); assert.equal(run(ship(), { press: 0 }).tr.air, null);
+  assert.deepEqual(run(ship(), { others: [ship({ kind: "liner" })] }).heard.filter((e: string) => e === "hail").length, 1, "one call in a sail"); assert.deepEqual(run(ship(), { b: { owes: { sum: 0, at: 0 } } }).heard, [], "not while you sail your circle");
+  assert.equal(R.reply(run(ship(), { press: 0 }).b, 0), null, "nobody to answer");
+});
+test("it's rare: for a helmsman who never looks, a call in one sail in ten and a horn in one in five", () => {
+  let calls = 0, horns = 0; const N = 40;
+  for (let k = 0; k < N; k++) {
+    const date = `2027-0${6 + Math.floor(k / 28)}-${String(k % 28 + 1).padStart(2, "0")}`, c: any = C.makeReal({ t: Date.UTC(2027, 4, 5, 20), kn: 7 + k % 8, gust: 9 + k % 8, from: [200, 250, 310, 20][k % 4] } as any, date), b: any = S.newBoat(c), helm = S.autopilot(); c.blocked = (x: number, z: number) => blocked(c.spot, x, z);
+    b.traffic = T.makeTraffic(c, date); b.others = b.traffic.others; let mine = 0;
+    while (!b.done && b.t < 400) { T.think(b, c, 1 / 30); S.step(b, c, helm(b, c, 1 / 30), 1 / 30); for (const e of b.events.splice(0)) if (e === "hail") mine++; else if (e === "doubt") horns++; }
+    assert.ok(mine <= 1); calls += mine;
+  }
+  assert.ok(calls >= 1 && calls <= N / 6, `${calls} calls in ${N} sails`); assert.ok(horns >= 2 && horns <= N / 3, `${horns} horns in ${N} sails`);
 });
 test("the game says that nothing is sent, where you answer and where you learn", () => {
   assert.match(readFileSync("game/index.html", "utf8"), /Practice, nothing is sent/); assert.match(readFileSync("game/games.js", "utf8"), /Nothing here is sent on a real radio/);
+});
+test("a long ship sounds its horn before its hull gets to you, even while it waits for an answer", async () => {
+  const { between } = await import("../game/contact.js"), c = C.makeReal({ t: Date.UTC(2026, 6, 5, 20), kn: 10, gust: 10, from: 247 } as any, "2026-07-05") as any; c.spot = null; c.marks = [{ x: 0, z: 9e4, r: 5 }];
+  for (const kind of ["ship", "tanker", "liner"]) for (const way of [20, 200, 270, 330]) {
+    const b: any = S.newBoat(c), rad = Math.PI / 180, me = 5 * 0.8745, v = 9 * 0.8745, t = 32; Object.assign(b, { x: 0, z: 0, h: 80, v: 5 });
+    const o: any = { kind, seed: 1, x: Math.sin(80 * rad) * me * t - Math.sin(way * rad) * v * t, z: Math.cos(80 * rad) * me * t - Math.cos(way * rad) * v * t, h: way, v: 9, straight: true, to: { x: 0, z: 0 }, tack: 1, held: 0, skill: 1 };
+    b.traffic = { ...(T.makeTraffic(c, "x") as any), others: [o] }; b.others = [o]; let horn = 0, hit = 0;
+    for (let i = 0; i < 30 * 60 && !hit; i++) { T.think(b, c, 1 / 30); S.step(b, c, { tiller: 0, sheet: 0.4 } as any, 1 / 30); b.h = 80; b.v = 5; if (b.events.includes("doubt")) horn ||= b.t; b.events.length = 0; if (between(b, o).d <= 0) hit = b.t; }
+    assert.ok(hit, `${kind} ${way}: they meet`); assert.ok(horn && hit - horn > 3, `${kind} ${way}: the horn comes ${horn ? (hit - horn).toFixed(1) + " seconds before" : "never"}`);
+  }
 });

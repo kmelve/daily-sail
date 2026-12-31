@@ -21,7 +21,7 @@ Two people in one crew sail today's course at the same moment, each on their own
 - One line says where things stand, and one button does the next thing: “I’m ready”, “Sail on”, “Race again”. Ten seconds after both are ready, both start.
 - Each phone sails its own boat, so a bad signal never slows you, stops you or costs you time. It only makes the other boat faint, and a line says so in words.
 - The boats pass through each other, so a wrong picture of the other one never stops you. A touch costs whoever had to keep clear a full circle, and only when both phones saw it at the same moment. The room decides once, for both (`ruling` in `live.js`). No signal, old news, a pause or the first 8 seconds: then there was no touch. A ruling that comes later than 4 seconds costs nothing.
-- The other one is blue, with a name, on the chart, the bay map and the water. Color never says it alone. On the chart boats are drawn far larger than they are, so when the two are close the other one is drawn beside yours, on its own side, and never under it.
+- The other one is blue, with a name, on the chart, the bay map and the water. Color never says it alone. It's always drawn where it is, also when it lies under yours: then the two do touch.
 - The clock runs on when you pause, take a call or close the app. The pause screen says so. Come back within half an hour and your boat is where you left her.
 - The two starts lie ten meters apart, as far from the first mark, and you swap sides each time. Mishaps count only when both have them on.
 - The end compares times in one sentence, and Brack grumbles about the wind and the fish, never about who was faster. A race counts in the log like a daily course, for both.

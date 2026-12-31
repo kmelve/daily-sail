@@ -163,6 +163,10 @@ grid-template-areas:"runs runs runs" "bar bar bar" "task task task" "gauges gaug
 #call[data-on=warn]{background:var(--mark);border-color:#fff;color:#1d0d02}#call[data-on=warn] small{color:#3a1a04}
 #call[data-on=ready]{background:var(--good);border-color:var(--good);color:#07211a}#call[data-on=ready] small{color:#0d3a2c}
 #stage:not([data-first]) #acts small{display:none}   /* there the coach says it */
+/* The reef line always says whether it's the time for it, and what comes first. The arrows show only when hauling works. */
+#stage #act[data-on] small{display:block;padding-inline:4px;font-size:13px}#act[data-on=go]{border-color:var(--good)}#act[data-on=go] small{color:var(--good)}#act:is([data-on=sheet],[data-on=undo]) small{color:var(--text)}
+#act:not([data-on=go],[data-on=later]) .down{visibility:hidden}#act[data-on=later] .down{stroke-opacity:.3}#act[data-on=go] .down{stroke:var(--good);stroke-opacity:1}
+@media(prefers-reduced-motion:no-preference){#act[data-on=go] .down{animation:haul 1.4s ease-in-out infinite}}@keyframes haul{0%,100%{transform:none}50%{transform:translateY(4px)}}
 /* Where there's more width than height, the words stand beside the line. */
 #stage[data-first] #acts button{min-height:76px;grid-template:"art word" 1fr "art why" 1fr/66px minmax(0,1fr);row-gap:2px;padding:0 var(--s3) 0 var(--s2);justify-items:start;text-align:start;font-size:17px}#stage[data-first] #acts .line{grid-area:art;height:76px;max-height:none}#stage[data-first] #acts span{align-self:end}#stage[data-first] #acts small{align-self:start}#stage[data-first] #acts span{grid-area:word}
 /* What a lesson doesn't use takes no room. */
@@ -176,10 +180,11 @@ grid-template-areas:"runs runs runs" "bar bar bar" "task task task" "gauges gaug
 @media(max-width:374px){#rose{width:92px;height:92px}#gauges{gap:var(--s2);padding-inline-end:var(--s1)}#readings b{font-size:17px}#hud{grid-template-areas:"runs runs runs" "bar bar bar" "task task task" "gauges gauges gauges" "mini open dial" "tip tip tip" "call call sheet" "tiller acts sheet"}#stage{--t2:14px;--t1:12px}#facts{column-gap:var(--s2);padding-inline-start:10px}#gauge{padding-inline-start:var(--s2)}#bar{gap:0}#tools button{padding-inline:var(--s2)}#acts button{padding-inline:0;font-size:14px}}
 /* On a wide screen the task, the tips and the controls share one column in the middle. */
 @media(min-width:720px) and (min-height:561px){
-#hud{grid-template-columns:var(--dialsize) minmax(0,1fr) 190px 150px 110px minmax(0,1fr) var(--dialsize);
-grid-template-areas:"runs runs runs runs runs runs runs" "bar bar bar bar bar bar bar" ". . task task task . ." ". . gauges gauges gauges . ." "mini open open open open open dial" ". . tip tip tip . ." ". . call call call . ." ". . tiller acts sheet . ."}
+#hud{grid-template-columns:var(--dialsize) minmax(0,1fr) 170px 180px 110px minmax(0,1fr) var(--dialsize);
+grid-template-areas:"runs runs runs runs runs runs runs" "bar bar bar bar bar bar bar" ". . task task task . ." "gauges gauges gauges gauges gauges gauges gauges" "mini open open open open open dial" ". . tip tip tip . ." ". . call call call . ." ". . tiller acts sheet . ."}
 #stage[data-first] #tiller{grid-column:3/5}#stage:not([data-shows~=sheet]) :is(#tiller,#tip),#stage:not([data-shows~=sheet])[data-first] #acts{grid-column:3/6}
 #rose{width:88px;height:88px}#readings{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:var(--s2)}
+#gauges{justify-self:start;width:min(100%,476px)}   /* under the speed it opens from */
 }
 @media(min-width:860px) and (min-height:561px){#stage{--dialsize:132px}}
 @media(max-height:560px) and (min-aspect-ratio:1/1){
@@ -188,7 +193,7 @@ grid-template-areas:"runs runs runs runs runs runs runs" "bar bar bar bar bar ba
 grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini gauges dial sheet" ". open open sheet" "tiller tip tip sheet" "tiller acts acts sheet"}
 /* Sideways, height is scarce and the bar is mostly empty, so the task stands in it. */
 #task{grid-area:bar;align-self:center;margin:0 9.1em 0 13.1em;padding:4px 0 6px;font-size:var(--t2);line-height:1.25;background:none;border:0;border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none}#taskBar{height:3px;border-radius:2px}
-#bar{min-height:46px}#gauge{padding:0 15px 0 var(--s2)}#gauge::after{right:3px}#facts{column-gap:var(--s2)}#rose,#readings dt::before{display:none!important}#stage[data-state=race][data-view=water] #gauges:not([hidden])~#dial{display:block}#gauges{grid-template-columns:minmax(0,1fr);justify-self:center;align-self:start;width:100%;max-width:400px;padding:6px var(--s2) 6px var(--s3)}#readings{grid-template-columns:repeat(3,minmax(0,auto));justify-content:space-between;gap:3px var(--s2)}#readings dt{white-space:nowrap}#readings b{font-size:17px}#open{grid-area:tip}#flash,#flash.count{padding:0;font-size:26px;line-height:34px;white-space:nowrap}#hud:has(#flash.on) #tip,#stage:has(#omen[data-on]) #tip{visibility:hidden}
+#bar{min-height:46px}#gauge{padding:0 15px 0 var(--s2)}#gauge::after{right:3px}#facts{column-gap:var(--s2)}#rose,#readings dt::before{display:none!important}#stage[data-state=race][data-view=water] #gauges:not([hidden])~#dial{display:block}#gauges{grid-template-columns:minmax(0,1fr);justify-self:start;align-self:start;width:100%;max-width:400px;padding:6px var(--s2) 6px var(--s3)}#readings{grid-template-columns:repeat(3,minmax(0,auto));justify-content:space-between;gap:3px var(--s2)}#readings dt{white-space:nowrap}#readings b{font-size:17px}#open{grid-area:tip}#flash,#flash.count{padding:0;font-size:26px;line-height:34px;white-space:nowrap}#hud:has(#flash.on) #tip,#stage:has(#omen[data-on]) #tip{visibility:hidden}
 #stage[data-first] #tiller,#stage:not([data-shows~=sheet]) #tiller{grid-area:tiller}#stage[data-first] #acts,#stage:not([data-shows~=sheet])[data-first] #acts{grid-area:acts}
 /* Sideways the tips and the buttons share a center, and without the mainsheet they get its room. */
 #tip{justify-self:center;max-width:440px}#stage:not([data-shows~=sheet]) :is(#tip,#acts){grid-column:2/-1}#stage:not([data-shows~=sheet]) #dial{grid-column:3/-1}
@@ -273,7 +278,7 @@ grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini gauges dial sh
 /* Wide, and sideways: the words stand where the card will, and the card takes their place. */
 @media(min-width:720px),(min-aspect-ratio:1/1){
 #stage[data-opening] #menu{display:none}#stage[data-state=menu]{transition:height .4s cubic-bezier(.3,.7,.2,1)}#stage[data-state=menu][data-opening]{height:100vh;height:100svh}#stage[data-state=menu] :is(#still,canvas#sea,canvas#chart){bottom:auto;height:max(100%,100vh);height:max(100%,100svh)}
-#stage[data-state=menu] #hail::before{inset:auto auto 0 0;height:min(56%,460px);width:min(90%,980px);background:radial-gradient(ellipse at 0 100%,rgb(5 20 33/.86),rgb(5 20 33/.6) 40%,transparent 70%)}#stage[data-state=menu] #still{right:auto;width:116%;background-position:50% 40%}#hailSays{width:476px;margin:0;padding:0 28px 48px calc(56px + var(--sl))}
+#stage[data-state=menu] #hail::before{inset:auto auto 0 0;height:min(56%,460px);width:min(90%,980px);background:radial-gradient(ellipse at 0 100%,rgb(5 20 33/.86),rgb(5 20 33/.6) 40%,transparent 70%)}#hailSays{width:476px;margin:0;padding:0 28px 48px calc(56px + var(--sl))}
 #stage[data-state=menu]:not([data-opening]) #hail::before,#stage:not([data-opening]) #hailSays>:not(#crewOpen){display:none}#stage:not([data-opening]) #hailSays{position:absolute;inset:calc(10px + var(--st)) calc(12px + var(--sr)) auto auto;width:auto;padding:0}
 }
 @media(max-height:560px) and (min-aspect-ratio:1/1){#hailSays{width:min(400px,54%);padding:0 0 18px calc(26px + var(--sl));gap:8px}#hailSays h1{font-size:34px}#hailSays>p{font-size:17px}#hailSays button{min-height:46px;font-size:17px}}
@@ -434,7 +439,10 @@ dialog[data-frame]{--gap:20px}dialog[data-frame][open]{padding-bottom:max(10px,v
 .meet{background:var(--water);border-radius:10px}.meet path{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}.meet .gust{stroke:var(--wind);stroke-width:5}.meet .label{fill:var(--wind);font:600 15px Barlow,sans-serif}
 .meet .orange .body{fill:var(--mark)}.meet .blue .body{fill:var(--boatblue)}.meet .boom{stroke:var(--sail);stroke-width:7}.meet .edge{stroke:var(--ink);stroke-width:11}.meet .way{stroke-dasharray:5 6;opacity:.7;stroke-width:2}.meet .glass{fill:var(--sail);stroke-width:1.5}.meet .wash{stroke:var(--soft)}
 /* The keys for sailing, on a computer: small, quiet, and gone once you've used them a few times (keys.js). */
-[data-tag]::after{content:attr(data-tag);margin-inline-start:7px;font:600 12px/1 Barlow,Arial,sans-serif;letter-spacing:.04em;opacity:.55;white-space:nowrap}#tiller[data-tag]::after{position:absolute;inset:7px 0 auto;margin:0;text-align:center}
+[data-tag]::after{content:attr(data-tag);margin-inline-start:7px;font:600 12px/1 Barlow,Arial,sans-serif;letter-spacing:.04em;opacity:.55;white-space:nowrap}#tiller[data-tag]::after,#starboard{position:absolute;bottom:12px;margin:0}#tiller[data-tag]::after{left:14px}#starboard{right:14px}
+#pause[data-tag]{width:64px}#pause[data-tag]::before{inset-inline:15px auto;width:14px;box-sizing:border-box}#pause[data-tag]::after{position:absolute;right:13px;top:calc(50% - 6px);margin:0}
+/* Looking around has no button, so its keys stand at the edges of the water, in 3D and on a computer. */
+#lookLeft,#lookRight{display:none}#stage[data-state=race][data-view=water] :is(#lookLeft,#lookRight)[data-tag]{display:block;position:absolute;top:52%;padding:5px 10px;border-radius:14px;background:var(--glass);border:1px solid var(--edge);color:var(--text);font:500 13px/1.2 Barlow,Arial,sans-serif}#lookLeft{left:calc(10px + var(--sl))}#lookRight{right:calc(10px + var(--sr))}
 #keys dl div{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-top:1px solid color-mix(in srgb,var(--soft) 40%,transparent)}#keys dl{gap:0;margin:0}#keysList{display:grid;gap:14px}#keys h3{margin:0 0 4px}#keys dd{margin:0;white-space:nowrap;font-weight:600}#keys kbd{font:600 14px/1 Barlow,Arial,sans-serif;display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 6px;border:1.5px solid var(--soft);border-radius:6px;margin-inline-start:5px}
 .desk{display:none!important}@media(hover:hover) and (pointer:fine){.desk{display:flex!important}}#allKeys{justify-self:start;align-items:center}
 /* A row of choices has no room for a key beside the word, so it sits on the corner. */

@@ -20,3 +20,11 @@ test("a tap turns a line over, and a pull counts only past halfway", () => {
   assert.equal(letGo(false, 0.02, 3), true); assert.equal(letGo(true, 1, 0), false);
   assert.equal(letGo(false, 0.3, 40), false); assert.equal(letGo(false, 0.8, 40), true); assert.equal(letGo(true, 0.2, 40), false);
 });
+test("the reef line says whether it's the time for it, and what comes first", async () => {
+  const S = await import("../game/sim.js"), at = (o: object) => S.reefWord({ reef: false, fresh: true, drive: 0, ...o } as any).now;
+  assert.equal(at({ fresh: false }), "later"); assert.equal(at({ drive: 0.9 }), "sheet"); assert.equal(at({}), "go"); assert.equal(at({ reef: true, drive: 0.9 }), "in");
+  assert.equal(at({ reef: true, fresh: false }), "out"); assert.equal(at({ reef: true, fresh: false, drive: 0.9 }), "undo");
+  // One puff doesn't call for it, a wind that stays does, and it takes a good drop before it's over.
+  const C = await import("../game/conditions.js"), blow = (kn: number, s: number, b: any = null) => { const c = C.makeReal({ t: Date.UTC(2026, 6, 5, 20), kn, gust: kn, from: 247 } as any, "2026-07-05") as any; b ??= S.newBoat(c); for (let i = 0; i < s * 30; i++) S.step(b, c, {} as any, 1 / 30); return b; };
+  const b = blow(9, 5); assert.equal(b.fresh, false); blow(17, 1, b); assert.equal(b.fresh, false, "one puff"); blow(17, 20, b); assert.equal(b.fresh, true); blow(12.9, 30, b); assert.equal(b.fresh, true, "it holds on for a while"); blow(9, 30, b); assert.equal(b.fresh, false);
+});

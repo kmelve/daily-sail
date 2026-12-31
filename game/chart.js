@@ -3,11 +3,13 @@
 import { berthOf, closeTo, HALF } from './dock.js'
 import { colorsOf } from './colors.js'
 import { lit } from './sky.js'
-import { kindOf, isBig, isHuge } from './fleet.js'
+import { kindOf, isBig, isHuge, outline } from './fleet.js'
+import { keeps } from './contact.js'
 import { tagOf } from './traffic.js'
 import { ROUND, PACE, REEF, bearingTo, clamp, goalOf, overGround, jibAngle, jibAback } from './sim.js'
 const rad = Math.PI / 180, TAU = Math.PI * 2
-const LEAST = { motor: 66, fishing: 76, tug: 86, ferry: 104 }   // points on the chart. A sailboat is 73
+const LEAST = { motor: 66, fishing: 76, tug: 86, ferry: 104 }   // points on the chart
+const YOURS = 86, SLOOP = 73, READ = 36, CLOSE = 6.2, MOST = 14   // your boat and another sailboat in points, the least yours may shrink to, how far the chart comes in for that, and how many of the nearest boats are kept apart
 
 const hash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s) }
 
@@ -19,7 +21,7 @@ export function palette(el, night = false) {
 
 export function createChart(canvas) {
   const g = canvas.getContext('2d')
-  let float = null, small = 1, scale = 0, w = 0, h = 0, ratio = 0
+  let float = null, scale = 0, w = 0, h = 0, ratio = 0
   function fit() {
     const r = Math.min(2, devicePixelRatio || 1), cw = canvas.clientWidth, ch = canvas.clientHeight
     if (cw !== w || ch !== h || r !== ratio) {
@@ -95,6 +97,13 @@ export function createChart(canvas) {
     g.save(); g.clip(ring); paint({ ...s, pal: pals[1], dt: 0 }); g.restore()
     g.strokeStyle = '#ff3a20'; g.globalAlpha = 0.85 * (1 - far); g.lineWidth = 2.5; g.stroke(ring); g.globalAlpha = 0.25 * (1 - far); g.lineWidth = 10; g.stroke(ring); g.globalAlpha = 1
   }
+  // How long each boat is drawn, in points: as large as you can read, and down to its real size as two come close. In a harbor all of them are at their real size.
+  const wished = (o, i, k) => { const real = (kindOf(o.kind)?.long ?? 7.8) * k, in1 = clamp((k - 2.6) / 3.4, 0, 1), far = i === 0 ? YOURS : SLOOP; return !kindOf(o.kind) || o.kind === 'sloop' ? Math.max(real, far + (real - far) * in1) : Math.max(real, (LEAST[o.kind] ?? 0) * (1 + (k * 7.8 / SLOOP - 1) * in1)) }
+  function longs(fleet, k) { const wide = fleet.map((o, i) => wished(o, i, k)), keep = keeps(fleet.slice(0, MOST), wide, k); return new Map(fleet.map((o, i) => { const real = (kindOf(o.kind)?.long ?? 7.8) * k; return [o, real + (wide[i] - real) * (keep[i] ?? 1)] })) }
+  function nearer(fleet, wish) {
+    const fine = (k) => longs(fleet, k).get(fleet[0]) >= READ; if (fleet.length < 2 || wish >= CLOSE || fine(wish)) return wish
+    let low = wish, high = CLOSE; for (let i = 0; i < 6; i++) { const k = (low + high) / 2; if (fine(k)) high = k; else low = k } return high
+  }
   function paint(s) {
     const { boat: b, course, trail, ghost, clock, pal, dial = true, insetTop = 60, insetBottom = 160, insetLeft = 0, dt } = s, marks = course.quiet ? NONE : course.marks
     fit()
@@ -108,8 +117,10 @@ export function createChart(canvas) {
     const landing = course.berth && b.next === marks.length - 1 && Math.hypot(course.berth.x - b.x, course.berth.z - b.z) < 60, slot = slotOf(course)
     const tight = !course.harbor ? 0 : course.berth ? Math.max(clamp((80 - Math.hypot(course.berth.x - b.x, course.berth.z - b.z)) / 45, 0, 1), 0.45 * clamp((34 - closeTo(b, course)) / 20, 0, 1)) : clamp((62 - closeTo(b, course)) / 40, 0, 1)
     const wish = clamp(room / Math.max(40, far), course.far && course.far !== 'short' ? 0.55 : 0.75, 2.6) * (1 - tight) + 7.5 * tight
-    scale = scale ? scale + (wish - scale) * Math.min(1, dt * 1.2) : wish
-    const real = clamp((scale - 2.6) / 3.4, 0, 1), sized = (k) => k + (scale * 7.8 / 54 - k) * real; small = sized(1.35) / 1.35
+    // Boats that come close are drawn at their real size too, so they look like they touch when they do and never before (contact.js). Then the chart comes in, so you still see them.
+    const off = (o) => Math.hypot(o.x - b.x, o.z - b.z), fleet = [b, ...(b.others ?? []).filter((o) => o.kind !== 'person').sort((p, q) => off(p) - off(q))], beside = fleet.filter((o) => o === b || off(o) < 70 + (kindOf(o.kind)?.long ?? 8) / 2)
+    const want = nearer(beside, wish); scale = scale ? scale + (want - scale) * Math.min(1, dt * (want > scale && want > wish ? 3 : 1.2)) : want
+    const drawn = longs(fleet, scale), mine = drawn.get(b)
     const X = (x) => cx + (x - b.x) * scale, Y = (z) => cy - (z - b.z) * scale
 
     g.fillStyle = pal.water
@@ -222,39 +233,28 @@ export function createChart(canvas) {
       g.globalAlpha = 1
     })
 
-    const at = (o) => o.live ? clearOf(X(o.x), Y(o.z), cx, cy, b.h, sized(1.6), clock) : [X(o.x), Y(o.z)]
     // The light of the hour lies over the water, and under everything you have to read.
     if (lit(course.sky)) {
-      for (const o of b.others ?? []) lamps(...at(o), o.h, o.kind, isBig(o.kind) ? Math.max(38, outOf(o.kind) * 0.5) : 38)
-      lamps(cx, cy, b.h, 'sloop', 46)
+      for (const o of b.others ?? []) lamps(X(o.x), Y(o.z), o.h, o.kind, Math.max(24, (drawn.get(o) ?? 0) * 0.52))
+      lamps(cx, cy, b.h, 'sloop', Math.max(24, mine * 0.53))
       const m = marks[b.next]; if (m && b.t % 2.5 < 1.1) glow(X(m.x), Y(m.z) - 6, 26, '255,179,92')
     }
-    for (const o of b.others ?? []) { const [x, y] = at(o); other(o, x, y, pal, clock, x - cx, y - cy) }
-    const taken = [[cx - 34, cy - 40, 68, 80], ...s.busy ?? []]; for (const [o, x, y] of (b.others ?? []).filter((o) => o.real).map((o) => [o, ...at(o)]).sort((p, q) => Math.hypot(p[1] - cx, p[2] - cy) - Math.hypot(q[1] - cx, q[2] - cy))) tag(o, x, y, pal, insetTop, insetBottom, taken)
+    for (const o of b.others ?? []) { const x = X(o.x), y = Y(o.z); other(o, x, y, pal, clock, x - cx, y - cy, drawn.get(o)) }
+    const taken = [[cx - 34, cy - 40, 68, 80], ...s.busy ?? []]; for (const [o, x, y] of (b.others ?? []).filter((o) => o.real).map((o) => [o, X(o.x), Y(o.z)]).sort((p, q) => Math.hypot(p[1] - cx, p[2] - cy) - Math.hypot(q[1] - cx, q[2] - cy))) tag(o, x, y, pal, insetTop, insetBottom, taken, drawn.get(o))
 
     if (ghost) {
       g.globalAlpha = 0.55
-      hull(X(ghost.x), Y(ghost.z), ghost.h, 1.1, pal.ghost, pal.ghost)
+      hull(X(ghost.x), Y(ghost.z), ghost.h, mine * 0.69, pal.ghost, pal.ghost)
       g.globalAlpha = 1
       g.fillStyle = pal.ink; g.font = '13px Barlow, sans-serif'
       g.fillText(ghost.name, X(ghost.x), Y(ghost.z) + 32)
     }
     if (dial) drawDial(g, cx, cy, Math.min(118, room * 0.92), { ...s, bare: landing }, !landing)
-    boatShape(cx, cy, b, pal, clock, sized(1.6) * (course.sea && !s.still ? 1 * (1 + clamp((b.wave?.y ?? 0) * 0.16, -0.05, 0.05)) : 1))
+    boatShape(cx, cy, b, pal, clock, mine / 54 * (course.sea && !s.still ? 1 + clamp((b.wave?.y ?? 0) * 0.16, -0.05, 0.05) * clamp(mine / (7.8 * scale) - 1, 0, 1) : 1))
     if (spot) landmark(spot, b, cx, cy, scale, insetTop + 72, h - insetBottom - 22, pal)
     if (spot && dial) north(w - 34, insetTop + 26, -spot.windFrom, pal)
   }
 
-  // Boats on the chart are drawn many times their size, so the one you race would lie hidden under yours just when you're close.
-  // Then it's drawn beside you, on the side where it is. How far ahead or behind it is stays true.
-  let aside = 0, asideAt = 0, onSide = 0
-  function clearOf(x, y, cx, cy, h, size, clock) {
-    const sin = Math.sin(h * rad), cos = Math.cos(h * rad), dx = x - cx, dy = y - cy, over = dx * cos + dy * sin, along = dx * sin - dy * cos, need = 27 * size
-    if (!onSide || Math.abs(over) > 5 * size) onSide = over < 0 ? -1 : 1
-    aside += (onSide - aside) * (asideAt && clock > asideAt ? Math.min(1, (clock - asideAt) * 2.5) : asideAt ? 0 : 1); asideAt = clock
-    const near = clamp(2 - Math.abs(along) / (32 * size), 0, 1), push = over * onSide < need ? (aside * need - over) * near : 0
-    return [x + push * cos, y + push * sin]
-  }
   // Which way the nearest named shore lies when it is off the edge.
   function landmark(spot, b, cx, cy, scale, top, bottom, pal) {
     const far = (n) => Math.hypot(n.at[0] - b.x, n.at[1] - b.z)
@@ -321,8 +321,7 @@ export function createChart(canvas) {
   function berth(s, x, y, now, scale, b, X, Y, word, pal) {
     const k = Math.max(0.5, scale * 7.8 / 54), [ox, oz] = s.out, color = now ? pal.mark : pal.soft
     g.save(); g.translate(x, y); g.rotate(s.h * rad); g.scale(k, k)
-    g.beginPath(); g.moveTo(0, -30); g.bezierCurveTo(9, -16, 11, 2, 7.5, 24); g.lineTo(-7.5, 24); g.bezierCurveTo(-11, 2, -9, -16, 0, -30); g.closePath()
-    g.globalAlpha = 0.2; g.fillStyle = color; g.fill(); g.globalAlpha = 1; g.strokeStyle = color; g.lineWidth = 2.2 / k; g.setLineDash([6 / k, 4 / k]); g.stroke(); g.setLineDash([]); g.restore()
+    round('sloop', 54, 54 * 2.4 / 7.8); g.globalAlpha = 0.2; g.fillStyle = color; g.fill(); g.globalAlpha = 1; g.strokeStyle = color; g.lineWidth = 2.2 / k; g.setLineDash([6 / k, 4 / k]); g.stroke(); g.setLineDash([]); g.restore()
     g.strokeStyle = color; g.lineWidth = Math.max(3, scale * 0.5); g.lineCap = 'butt'; g.beginPath(); for (const [ex, ez] of s.edge) g.lineTo(X(ex), Y(ez)); g.stroke()
     if (Math.hypot(b.x - s.x, b.z - s.z) < 5) return   // you're there, and the boat covers it
     // Off the dock, and past the bow or the stern if the boat comes in on that side.
@@ -332,24 +331,23 @@ export function createChart(canvas) {
     const away = ([px, py]) => Math.min(60, Math.hypot(px - X(b.x), py - Y(b.z))) + (px < wide / 2 + 6 || px > w - wide / 2 - 6 ? -80 : 0), [tx, ty] = spots.reduce((a, p) => away(p) > away(a) + 8 ? p : a)
     g.textAlign = 'center'; g.strokeStyle = pal.water; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeText(word, tx, ty); g.fillText(word, tx, ty)
   }
-  function hull(x, y, head, k, fill, ink) {
-    g.save(); g.translate(x, y); g.rotate(head * rad); g.scale(k, k)
-    g.beginPath(); g.moveTo(0, -30); g.bezierCurveTo(9, -16, 11, 2, 7.5, 24); g.lineTo(-7.5, 24); g.bezierCurveTo(-11, 2, -9, -16, 0, -30); g.closePath()
+  // The one outline of each kind (fleet.js), which is also what a touch is judged by.
+  const round = (kind, long, beam) => { g.beginPath(); for (const [across, along] of outline(kind, 16)) g.lineTo(across * beam / 2, (along - 0.5) * long); g.closePath() }
+  function hull(x, y, head, long, fill, ink) {
+    g.save(); g.translate(x, y); g.rotate(head * rad); g.scale(long / 54, long / 54); round('sloop', 54, 54 * 2.4 / 7.8)
     g.fillStyle = fill; g.fill(); g.strokeStyle = ink; g.lineWidth = 1.6; g.stroke()
     g.restore()
   }
   /* The other kinds from above, each by what you'd know it from: the containers, the pipes along a tanker, the net on its drum. Orange stays for the marks. The big
-     ones are as big as they are, the small ones no smaller than you can read. Across from -1 to 1, along from 0 at the bow to 1 at the stern. */
-  const outOf = (k) => Math.max(kindOf(k).long * scale, (LEAST[k] ?? 0) * small)   // how long it's drawn, in points
-  function deck(o, x, y, pal) {
-    const { long, beam } = kindOf(o.kind), L = outOf(o.kind), B = Math.max(L * beam / long, 9), line = Math.min(1.6, 0.8 + L / 120), p = (a, l) => [a * B / 2, (l - 0.5) * L]
+     ones are as big as they are, the small ones no smaller than you can read until they come close. Across from -1 to 1, along from 0 at the bow to 1 at the stern. */
+  function deck(o, x, y, pal, L) {
+    const { long, beam } = kindOf(o.kind), B = L * beam / long, line = Math.min(1.6, 0.8 + L / 120), p = (a, l) => [a * B / 2, (l - 0.5) * L]
     const box = (a, l, a2, l2, fill, edge = true) => { const [x0, y0] = p(a, l), [x1, y1] = p(a2, l2); if (fill) { g.fillStyle = fill; g.fillRect(x0, y0, x1 - x0, y1 - y0) } if (edge) g.strokeRect(x0, y0, x1 - x0, y1 - y0) }
     const path = (...at) => { g.beginPath(); for (const [a, l] of at) g.lineTo(...p(a, l)); g.stroke() }, spot = (a, l, r, fill) => { g.beginPath(); g.arc(...p(a, l), r * B, 0, TAU); g.fillStyle = fill; g.fill(); g.stroke() }
     g.save(); g.translate(x, y); g.rotate(o.h * rad); g.lineJoin = 'round'; g.lineCap = 'butt'
     // Where it's going, for the ones that won't turn for you.
     if (o.v > 0.5 && isBig(o.kind)) { g.setLineDash([10, 8]); g.strokeStyle = pal.mark; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -L / 2); g.lineTo(0, -L / 2 - (isHuge(o.kind) ? 260 : 78) * scale); g.stroke(); g.setLineDash([]) }
-    const [nose, stern] = { motor: [0.62, 0.8], fishing: [0.5, 0.84], tug: [0.42, 0.72], ferry: [0.2, 0.94], coaster: [0.2, 0.9], ship: [0.2, 0.9], tanker: [0.18, 0.9], liner: [0.32, 0.88] }[o.kind]
-    g.beginPath(); g.moveTo(0, -L / 2); g.bezierCurveTo(B * 0.3, -L * (0.5 - nose * 0.12), B / 2, -L * (0.5 - nose * 0.6), B / 2, -L * (0.5 - nose)); g.lineTo(B / 2, L * 0.4); g.quadraticCurveTo(B / 2, L * 0.5, B / 2 * stern, L / 2); g.lineTo(-B / 2 * stern, L / 2); g.quadraticCurveTo(-B / 2, L * 0.5, -B / 2, L * 0.4); g.lineTo(-B / 2, -L * (0.5 - nose)); g.bezierCurveTo(-B / 2, -L * (0.5 - nose * 0.6), -B * 0.3, -L * (0.5 - nose * 0.12), 0, -L / 2); g.closePath()
+    round(o.kind, L, B)
     g.fillStyle = { ship: pal.soft, tanker: pal.soft, coaster: pal.soft, tug: pal.soft }[o.kind] ?? pal.ghost; g.fill(); g.strokeStyle = pal.ink; g.lineWidth = line; g.stroke(); g.lineWidth = line * 0.7
     if (o.kind === 'motor') { box(-0.62, 0.36, 0.62, 0.7, pal.hull); path([-0.62, 0.36], [0, 0.27], [0.62, 0.36]); path([-0.7, 0.86], [0.7, 0.86]) }
     if (o.kind === 'fishing') { box(-0.6, 0.27, 0.6, 0.48, pal.hull); box(-0.56, 0.78, 0.56, 0.87, pal.flow); path([-0.72, 0.95], [0.72, 0.95]); path([0, 0.48], [0, 0.95]) }
@@ -365,8 +363,8 @@ export function createChart(canvas) {
     g.restore()
   }
   // What a real one is and how fast it goes, under it, or over it near the bottom. The nearest first, and none on top of another.
-  function tag(o, x, y, pal, top, bottom, taken) {
-    const [what, fast] = tagOf(o), L = outOf(kindOf(o.kind) && o.kind !== 'sloop' ? o.kind : 'motor'), out = Math.max(26, Math.abs(Math.cos(o.h * rad)) * L / 2) + 14, end = h - bottom
+  function tag(o, x, y, pal, top, bottom, taken, L) {
+    const [what, fast] = tagOf(o), out = Math.max(26, Math.abs(Math.cos(o.h * rad)) * L / 2) + 14, end = h - bottom
     if (x < -20 || x > w + 20 || y < top - out || y > end + out) return
     const under = y + out + 18 < end, ty = under ? Math.max(top + 12, y + out) : y - out - 16, lines = [[what, '600 14px Barlow, sans-serif', 0], [fast, '500 13px Barlow, sans-serif', 16]]
     const half = Math.max(...lines.map(([text, font]) => { g.font = font; return (g.measureText(text).width ?? 60) / 2 })), tx = clamp(x, half + 6, w - half - 6), box = [tx - half, ty - 9, 2 * half, 34]
@@ -375,7 +373,7 @@ export function createChart(canvas) {
     g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = pal.water; g.fillStyle = pal.ink
     for (const [text, font, dy] of lines) { g.font = font; g.strokeText(text, tx, ty + dy); g.fillText(text, tx, ty + dy) }
   }
-  function other(o, x, y, pal, clock, dx, dy) {
+  function other(o, x, y, pal, clock, dx, dy, long) {
     if (o.kind === 'person') {
       const bob = 2 * Math.sin(clock * 3)
       g.beginPath(); g.arc(x, y + bob, 7, 0, TAU); g.fillStyle = pal.mark; g.fill(); g.strokeStyle = pal.ink; g.lineWidth = 2; g.stroke()
@@ -383,12 +381,12 @@ export function createChart(canvas) {
       g.beginPath(); g.arc(x, y, 17 + 3 * Math.sin(clock * 3), 0, TAU); g.strokeStyle = pal.mark; g.stroke()
       return
     }
-    if (o.kind !== 'sloop' && kindOf(o.kind)) return deck(o, x, y, pal)
+    if (o.kind !== 'sloop' && kindOf(o.kind)) return deck(o, x, y, pal, long)
     // Another sloop, its boom on the side away from the wind. The one you race has a color and a name, and pales when there's no news of it.
     if (o.live) g.globalAlpha = o.faint ? 0.4 : 1
-    hull(x, y, o.h, 1.35 * small, o.live ? pal.boatblue : pal.ghost, pal.ink)
+    const k = long / 54, small = long / SLOOP; hull(x, y, o.h, long, o.live ? pal.boatblue : pal.ghost, pal.ink)
     const twa = ((((-o.h) % 360) + 540) % 360) - 180, side = twa >= 0 ? -1 : 1, boom = side * Math.max(9, Math.min(80, (Math.abs(twa) - 38) * 0.8))
-    g.save(); g.translate(x, y); g.rotate(o.h * rad); g.scale(1.35 * small, 1.35 * small); g.translate(0, -8); g.rotate(-boom * rad)
+    g.save(); g.translate(x, y); g.rotate(o.h * rad); g.scale(k, k); g.translate(0, -5); g.rotate(-boom * rad)
     g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(side * 6, 14, 0, 30); g.strokeStyle = pal.dark ? '#0b1a26' : pal.ink; g.lineWidth = 5.4; g.stroke(); g.strokeStyle = pal.sail; g.lineWidth = 3; g.stroke(); g.restore()
     if (o.live) {
       // Its name: under it, and when it's close beside you, on the side away from your boat.
@@ -398,8 +396,8 @@ export function createChart(canvas) {
     }
   }
   function boatShape(x, y, b, pal, clock, size) {
-    hull(x, y, b.h, size, pal.hull, pal.ink)
-    g.save(); g.translate(x, y); g.rotate(b.h * rad); g.scale(size, size)
+    hull(x, y, b.h, size * 54, pal.hull, pal.ink)
+    g.save(); g.translate(x, y); g.rotate(b.h * rad); g.scale(size, size); g.translate(0, 3)   // the rig is measured from a little behind the middle
     // Rail in the water: white water along the low side.
     const low = clamp((Math.abs(b.heel ?? 0) - 26) / 10, 0, 1)
     if (low) {

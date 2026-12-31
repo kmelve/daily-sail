@@ -11,6 +11,8 @@ export const KN = 0.514444
 export const ZONE = 45             // half of the no-sail zone, degrees
 export const REEF = 0.25           // how much of the mainsail a reef takes away, from the foot up
 export const EASED = 0.55          // what's left of the heel with a reef in
+export const EMPTY = 0.45          // the mainsail comes down or goes up only with less wind in it than this
+const REEFS = [13.5, 12]           // knots: from the first a reef helps, and below the second she wants all her sail again
 export const ROUND = 17            // how close counts as rounding a mark, metres
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 export const norm = (d) => ((((d + 180) % 360) + 360) % 360) - 180
@@ -185,6 +187,8 @@ export function step(b, course, { tiller = 0, sheet = 0.4, jib = null }, dt) {
   sense(b, course, sheet, jib)
   // The sail takes a few seconds to come down or go up. That's for the eye: the boat feels it at once, so old laps keep their times.
   b.reefing = clamp((b.reefing ?? 0) + (b.reef ? dt : -dt) / 2.4, 0, 1)
+  // The wind over the last few seconds, so that one puff doesn't call for a reef.
+  b.steady = (b.steady ?? b.wind.speed) + (b.wind.speed - (b.steady ?? b.wind.speed)) * Math.min(1, dt / 6); b.fresh = b.steady > REEFS[b.fresh ? 1 : 0]
   // More wind helps less and less: the hull has a top speed. A reef gives some of it up.
   const f = Math.min(1.25, (b.wind.speed / 10) ** 0.55) * (b.reef ? (b.wind.speed < 13 ? 0.82 : 0.95) : 1)
 
@@ -502,6 +506,12 @@ export function stars(b, par) {
 }
 
 // One line of advice, for whatever matters most at this moment.
+/** What the reef line says: whether it's the time for it, and what comes first. now is one of later, sheet, go, in, out and undo. */
+export function reefWord(b) {
+  const empty = !(b.drive > EMPTY)
+  if (b.reef) return b.fresh ? { now: 'in', word: 'Reefed', why: 'Suits the wind' } : empty ? { now: 'out', word: 'Reefed', why: 'Tap for full sail' } : { now: 'undo', word: 'Reefed', why: 'Let out to undo' }
+  return !b.fresh ? { now: 'later', word: 'Reef', why: 'No need yet' } : empty ? { now: 'go', word: 'Reef now', why: 'Haul it down' } : { now: 'sheet', word: 'Reef', why: 'Let out first' }
+}
 export function coach(b, course) {
   if (b.risk?.rescue) return rescueTip(b)
   if (b.risk?.broach) return ['broach', 'Let the sheet right out. She’ll come back up.']
@@ -511,7 +521,7 @@ export function coach(b, course) {
   if (inIrons(b)) return b.limit < 55
     ? ['irons', 'You’re in irons. Let the sheet right out first.']
     : ['irons', 'Tiller hard over to one side and hold it. Drift back until the wind is on your side, then haul in.']
-  if (course.strong && Math.abs(b.heel) > 24) return ['heel', 'Too much heel. Ease the sheet until the boat stands up.']
+  if (course.strong && Math.abs(b.heel) > 24) return ['heel', course.real && b.fresh && !b.reef ? 'Too much sail for this wind. Ease the sheet, then haul the reef line down.' : 'Too much heel. Ease the sheet until the boat stands up.']
   if (b.t - b.lastTurn < 2.2) return ['turn', b.a < 90 ? 'Center the tiller when you reach the new course.' : 'Let the sheet run out on the new side.']
   if (b.pinch > 0.15) return ['pinch', 'Too close to the wind. Bear away until the sail stops flapping.']
   if (course.sea?.loss > 0.07 && b.a < 47 && b.v < 4.2 && b.luff < 0.12) return ['chop', 'The waves are stopping you. Bear away a little and ease the sheet to keep your speed.']
