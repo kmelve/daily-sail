@@ -2,6 +2,7 @@
 import { BAY } from './bay.js'
 import { isHuge } from './fleet.js'
 import { MAINLAND, BROOKS, FLATS, WALL, PIER, CHANNEL } from './geo.js'
+import { unseen } from './sim.js'
 const rad = Math.PI / 180, TAU = Math.PI * 2
 const TOWNS = [['Richmond', 3900, 3300], ['San Francisco', -2300, -14300], ['Angel Island', -5000, -7400], ['Berkeley', 9300, -4300], ['Marin', -10400, -1500], ['Golden Gate', -9200, -10250, 'water']]
 // Set a little inland, so the names stay clear of the water where you sail.
@@ -70,7 +71,7 @@ export function createMini(canvas) {
         g.strokeStyle = pal.ink; g.lineWidth = 1.2; g.beginPath()
         for (const p of trail) { const [e, n] = spot.back(p.x, p.z); g.lineTo(X(e), Y(n)) }
         g.stroke(); g.fillStyle = pal.mark
-        course.marks.slice(boat.next).forEach((m) => { const [e, n] = spot.back(m.x, m.z); g.beginPath(); g.arc(X(e), Y(n), 2.6, 0, TAU); g.fill() })
+        course.marks.forEach((m, i) => { if (i < boat.next || unseen(course, boat, i)) return; const [e, n] = spot.back(m.x, m.z); g.beginPath(); g.arc(X(e), Y(n), 2.6, 0, TAU); g.fill() })
       }
       // The others: a dot, and a short line the way they go.
       for (const o of boat.others ?? []) {

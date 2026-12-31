@@ -1,7 +1,7 @@
 // The view from behind the boat, on nalu.js water, or on the one written in Blood where the browser has WebGPU (view.js in blood/).
 // Loaded only when asked for, and dropped again if the device can't keep up.
 import { turning } from './turning.js'
-import { clamp, norm, PACE, jibAngle, jibAback } from './sim.js'
+import { clamp, norm, PACE, jibAngle, jibAback, unseen } from './sim.js'
 import { createLamps } from './lamps.js'
 import { berthOf } from './dock.js'
 import { createBeat } from './beat.js'
@@ -185,7 +185,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
       scene.bodyColor = BLUE.map((v, i) => v + (RED[i] - v) * red)
       scene.heel = b.heel ?? 0
       scene.rig = { ...rigOf(b, clock), moor: slot && moored(b, slot), torch: +turned.night }
-      scene.marks = (course.quiet ? [] : course.marks).map((m, i) => ({ x: m.show?.[0] ?? m.x, z: m.show?.[1] ?? m.z, lit: i === b.next, off: m.show === false || Array.isArray(m.show) })).filter((m, i) => i >= b.next && !m.off)
+      scene.marks = (course.quiet ? [] : course.marks).map((m, i) => ({ x: m.show?.[0] ?? m.x, z: m.show?.[1] ?? m.z, lit: i === b.next, off: m.show === false || Array.isArray(m.show) || unseen(course, b, i) })).filter((m, i) => i >= b.next && !m.off)
       scene.others = (b.others ?? []).map((o) => ({ ...o, side: norm(-o.h) >= 0 ? -1 : 1 }))
       if (ghost?.dare) scene.others.push({ x: ghost.x, z: ghost.z, h: ghost.h, kind: 'sloop', live: true, side: norm(-ghost.h) >= 0 ? -1 : 1 })
       lamps(scene, b, course, fps === 30 && (falls > 0 || share < 0.45), clock, ocean.pose?.(), still)

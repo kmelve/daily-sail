@@ -6,7 +6,7 @@ import { lit } from './sky.js'
 import { kindOf, isBig, isHuge, outline } from './fleet.js'
 import { keeps } from './contact.js'
 import { tagOf } from './traffic.js'
-import { ROUND, PACE, REEF, bearingTo, clamp, goalOf, overGround, jibAngle, jibAback } from './sim.js'
+import { ROUND, PACE, REEF, bearingTo, clamp, goalOf, overGround, jibAngle, jibAback, unseen } from './sim.js'
 const rad = Math.PI / 180, TAU = Math.PI * 2
 const LEAST = { motor: 66, fishing: 76, tug: 86, ferry: 104 }   // points on the chart
 const YOURS = 86, SLOOP = 73, READ = 36, CLOSE = 6.2, MOST = 14   // your boat and another sailboat in points, the least yours may shrink to, how far the chart comes in for that, and how many of the nearest boats are kept apart
@@ -220,7 +220,7 @@ export function createChart(canvas) {
 
     marks.forEach((m, i) => {
       const x = X(m.x), y = Y(m.z), now = i === b.next, past = i < b.next
-      if (landing && past) return   // one thing left to look at
+      if ((landing && past) || unseen(course, b, i)) return   // one thing left to look at, and none under the bow as you start
       if (slot && Array.isArray(m.show)) return berth(slot, x, y, now, scale, b, X, Y, course.labels?.[i] ?? 'Your berth', pal)
       g.globalAlpha = past ? 0.35 : 1
       if (now) {

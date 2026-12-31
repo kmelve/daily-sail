@@ -14,6 +14,7 @@ export const REEF = 0.25           // how much of the mainsail a reef takes away
 export const EASED = 0.55          // what's left of the heel with a reef in
 export const EMPTY = 0.45          // the mainsail comes down or goes up only with less wind in it than this
 const REEFS = [13.5, 12]           // knots: from the first a reef helps, and below the second she wants all her sail again
+export const CLEAR = 25            // from NEW_DAYS on, how far every mark stands from the start, metres
 export const ROUND = 17            // how close counts as rounding a mark, metres
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 export const norm = (d) => ((((d + 180) % 360) + 360) % 360) - 180
@@ -135,6 +136,11 @@ function vary(c) {
   c.shifty = false; Object.assign(c.wind, { speed: kn, shift: 4, gust: 0.08 }); twist.on?.(c, r)
   // In light air the marks come closer, so that the lap still takes a few minutes. In strong wind there's a reef to haul, and heel to mind.
   if (kn < 8) for (const m of c.marks) { m.x *= 0.8; m.z *= 0.8 }
+  // You start clear of every mark, with room to get going. One dead ahead of a stopped boat goes to the side you don't sail off to.
+  for (const m of c.marks) {
+    const d = Math.hypot(m.x - c.start.x, m.z - c.start.z)
+    if (d < 10) { m.x = c.start.x - 26 * Math.sign(c.marks[0].x); m.z = c.start.z - 8 } else if (d < CLEAR) { m.x = c.start.x + (m.x - c.start.x) * CLEAR / d; m.z = c.start.z + (m.z - c.start.z) * CLEAR / d }
+  }
   const top = kn + (c.wind.puff?.add ?? 0); if (top > 12) c.strong = true; if (kn > 13) c.reefed = true
   c.twist = twist.key; if (twist.say) c.goal += ` ${twist.say}`
 }
@@ -377,6 +383,13 @@ function unready(b, slam = false) {
 }
 export const swimmer = (b) => b.risk?.rescue ? b.others.find((o) => o.kind === 'person') : null
 /** What the boat is on its way to: someone in the water, or else the next mark. */
+/* Before NEW_DAYS the last mark of "Out of irons" stands 5 meters ahead of the start, so the boat looks stuck in it. Moving it would change laps people have sailed.
+   So it isn't drawn until you've got away from it or rounded the first mark. Nor is a lesson's mark at the start, before the step that puts it out. */
+export function unseen(course, b, i) {
+  const m = course.marks[i], { x, z } = course.start
+  if (i === b.next || b.done || Math.hypot(m.x - x, m.z - z) > 12) return false
+  return b.next === course.marks.length || (b.next === 0 && Math.hypot(m.x - b.x, m.z - b.z) < 40)
+}
 export const goalOf = (b, course) => swimmer(b) ?? course.marks[b.next]
 function trouble(b, course, dt) {
   const r = b.risk, lean = Math.abs(b.heel)
