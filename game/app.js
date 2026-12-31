@@ -1867,7 +1867,7 @@ if (walks) {
     /** On the water in a live race, and everything the line there can say. */
     against(name) {
       crowd = { me: 'ana' }; room = { names: { ana: 'Ana', bo: name }, here: [], race: null }; mode = 'race'; setState('menu')
-      sailLive({ id: 'x', date: today, risk: true, start: Date.now() - 1000, who: ['ana', 'bo'], end: {}, out: [] }); live.boat.x += 12; hud()
+      sailLive({ id: 'x', date: today, risk: true, start: Date.now() - 3000, who: ['ana', 'bo'], end: {}, out: [] }); live.boat.x += 12; hud()   // past the “Go!”, which never meets what comes at a mark
       const o = { x: 0, z: 0, next: 0 }, me = { x: 0, z: 0, next: 0 }, far = { ...o, z: -400 }, on = { name, online: true }
       return [[me, o, on], [me, far, on], [far, o, on], [me, o, { ...on, done: 754321 }], [me, o, { ...on, out: true }], [me, o, { name }], [me, { ...o, waits: true }, on], [me, { ...o, faint: true }, on]].map((x) => L.line(live.course, ...x)).concat(`${name} starts beside you`)
     },
