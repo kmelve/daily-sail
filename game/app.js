@@ -33,6 +33,7 @@ import { GOOD } from './places.js'
 import { QUIZ } from './quiz.js'
 import * as Ask from './ask.js'
 import { createGaze } from './gaze.js'
+import { createLines } from './lines.js'
 import * as L from './live.js'
 
 const $ = (id) => document.getElementById(id)
@@ -989,6 +990,7 @@ function hud() {
   if (course.port && (landing || !['irons', 'broach', 'warn'].includes(key))) { const say = pilot(boat, course); if (say) [key, line] = say }
   if (boat.traffic?.tip && !['irons', 'broach', 'warn'].includes(key)) [key, line] = boat.traffic.tip
   if (boat.note && boat.t < scold) [key, line] = ['note', boat.note]
+  if (on === 'asked') [key, line] = ['hint', 'Your crew is ready. Tap the line again, then turn.']
   const h = (boat.h * Math.PI) / 180
   if ((course.port && helpFor(boat, course)?.kind) !== offered) showAgain()
   if (!course.harbor && [40, 75].some((d) => course.blocked(boat.x + d * Math.sin(h), boat.z + d * Math.cos(h)))) [key, line] = ['shore', 'Shallow water ahead. Turn away from the shore.']
@@ -1004,18 +1006,23 @@ function hud() {
   const ready = boat.t < boat.calledUntil
   if (!ready && $('call').dataset.on === 'ready') resetCall()
 }
-function resetCall() { delete $('call').dataset.on; $('callWord').textContent = 'Ready about?'; $('callWhy').textContent = 'Warn the crew before you tack' }
+function resetCall() { delete $('call').dataset.on; $('callWord').textContent = 'Ready about?'; $('callWhy').textContent = 'Warn the crew before you tack'; showLines() }
 function callTack() {
   if (state !== 'race' || !shows('call')) return
+  if ($('call').dataset.on !== 'ready') sound.play('click')
   if (who === 'both' && [undefined, 'warn'].includes($('call').dataset.on)) {
-    $('call').dataset.on = 'asked'; $('callWord').textContent = 'Crew: “Ready!”'; $('callWhy').textContent = 'Tap again, then turn'
+    $('call').dataset.on = 'asked'; $('callWord').textContent = 'Crew: “Ready!”'; $('callWhy').textContent = 'Tap again, then turn'; showLines()
     return
   }
-  $('call').dataset.on = 'ready'; $('callWord').textContent = 'Helm’s a-lee'; $('callWhy').textContent = 'Now turn through the wind'
+  $('call').dataset.on = 'ready'; $('callWord').textContent = 'Helm’s a-lee'; $('callWhy').textContent = 'Now turn through the wind'; showLines()
   boat.calledUntil = boat.t + 9; if (boat.t >= glanced && boat.t - glanced < 8) { boat.looked = (boat.looked ?? 0) + 1; glanced = -99 }
 }
 // The second button: a reef, or a jib left cleated for heaving to.
-let atBerth = false
+let atBerth = false, lines
+function showLines() {
+  const jib = shows('jib'), kind = shows('again') ? '' : jib ? 'jib' : shows('reef') ? 'reef' : ''
+  lines?.set({ kind, on: !!kind && (jib ? boat.jib === 'held' : !!boat.reef), free: +['asked', 'ready'].includes($('call').dataset.on) * +(boat?.jib !== 'held') })
+}
 const HELP = { again: ['Land again', 'From a little way back, for 20 seconds'], tow: ['Take a tow', 'To just before your berth, for a minute'] }
 /** Help on the way in: another try at the landing, or a tow. It's on the second button when things go wrong, and always under Pause. */
 let offered
@@ -1026,11 +1033,11 @@ function landAgain() {
   trail = []; coached = ''; scold = 0; chart.reset(); deck?.restart(); showAgain(); flash(help.kind === 'tow' ? 'The harbor launch lets you go here' : 'Once more'); if (state === 'paused') setState('race')
 }
 function renderAct() {
-  if (shows('again')) { $('actWord').textContent = HELP[offered][0]; $('actWhy').textContent = HELP[offered][1]; $('act').setAttribute('aria-pressed', 'false'); return }
+  if (shows('again')) { $('actWord').textContent = HELP[offered][0]; $('actWhy').textContent = HELP[offered][1]; $('act').setAttribute('aria-pressed', 'false'); return showLines() }
   const jib = shows('jib'), on = jib ? boat.jib === 'held' : boat.reef
   $('actWord').textContent = jib ? (on ? 'Jib held' : 'Leave the jib') : on ? 'Reefed' : 'Reef'
   $('actWhy').textContent = jib ? (on ? 'Tap to let it go' : 'Keep it cleated in the tack') : on ? 'Tap for full sail' : 'Make the mainsail smaller'
-  $('act').setAttribute('aria-pressed', String(on))
+  $('act').setAttribute('aria-pressed', String(on)); showLines()
 }
 function act() {
   if (state === 'race' && shows('again')) return landAgain()
@@ -1056,7 +1063,10 @@ function press(id, act, ready = () => state === 'race') {
   $(id).addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' && ready()) { touched = e.timeStamp; act() } })
   $(id).addEventListener('click', (e) => { if (e.timeStamp - touched > 700 || !touched) act() })
 }
-press('call', callTack); press('act', act)
+// The jib sheet comes off its cleat when you warn the crew, unless you leave the jib made fast. The reef is a line you haul down.
+const canReef = () => shows('jib') || boat.drive <= 0.45
+lines = createLines({ call: $('call'), act: $('act'), ready: () => state === 'race', calls: callTack, acts: act, may: canReef, tick: () => sound.play('click'), calm })
+showLines()
 
 function finish() {
   sound.play('done')
@@ -1779,7 +1789,7 @@ function frame(now) {
   if (state === 'race') mini.draw({ ...scene, pal: glass }, miniMode)
   plotted += dt
   if (stage.dataset.view === 'chart' && !covered && (race || plotted > 0.028)) { chart.draw({ ...scene, dt: plotted, turning: turn > 0 && turn < 1 ? { at: turn, pals } : null }); plotted = 0; drawnNow++ }
-  if (state === 'race') { hud(); showInput() }
+  if (state === 'race') { hud(); showInput(); lines.draw(dt) }
 }
 
 if (!walks) takeDare()
