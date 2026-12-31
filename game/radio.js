@@ -70,7 +70,7 @@ export const COURSES = [['The BoatUS Foundation', 'https://boatus.org/marine-rad
    A big made-up one that you're heading right at, and that can't tell what you'll do, sounds five short blasts (rule 34). Only the biggest
    ones see it coming from far enough to call you first, and never more than once in a sail. They call on 16, because that's where a small
    boat listens. The other way round, you call them on 13 in US waters. */
-export const ON = { sure: 5, call: [15, 40], blow: 13, near: 25, wait: 13, trust: 9, told: 7 }   // seconds, and near in metres
+export const ON = { sure: 5, call: [15, 40], blow: 13, near: 25, wait: 13, trust: 9, told: 7, last: 5 }   // seconds, and near in metres
 const NAMES = { ship: ['Ocean Juniper', 'Pacific Larch', 'Atlantic Birch'], tanker: ['Silver Tern', 'Polar Willow', 'Blue Heron'], liner: ['Queen of Clubs', 'Star of the North'] }
 export const nameFor = (o, i = 0) => { const l = NAMES[o.kind] ?? NAMES.ship; return l[Math.abs(Math.floor((o.seed ?? 0) + i)) % l.length] }
 /** Where you are, seen from their boat, in the words they'd use. whose: 'my' when they say it, 'your' when you do. */
@@ -94,12 +94,14 @@ export function onAir(b, me, T, how) {
   if (busy) return
   for (const o of T.others) {
     const n = T.met.get(o); if (!n || o.real || o.live || !FLEET[o.kind]?.big || o.v < 1) continue   // one that lies still says nothing either
-    const p = how(o), right = p.closing && p.d < ON.near + FLEET[o.kind].long / 2
+    const p = how(o), half = FLEET[o.kind].long / 2, right = p.closing && p.d < ON.near + half
+    // A long hull gets to you well before its middle does.
+    const left = p.t - half * p.t / Math.max(1, Math.sqrt(Math.max(0, p.now ** 2 - p.d ** 2)))
     if (!right) { n.right = null; continue }
     n.right ??= b.t; if (b.t < n.right + ON.sure) continue   // a boat that's just turning may be clear in a moment
-    if (calls(o.kind) && !T.calls && !o.horn && p.t > ON.call[0] && p.t < ON.call[1]) { T.calls = 1; T.air = { o, at: b.t, told: 0, ...talk(o, me, nameFor(o, T.others.indexOf(o))) }; b.events.push('hail'); continue }
-    // You said you'd keep clear, or they still wait for an answer: they give you a moment to do it.
-    if (o.horn || p.t > ON.blow || (T.air?.o === o && b.t < (T.air.told ? T.air.told + (T.air.answer.ok ? ON.trust : 0) : T.air.at + ON.wait))) continue
+    if (calls(o.kind) && !T.calls && !o.horn && p.t > ON.call[0] && p.t < ON.call[1] && left > ON.last) { T.calls = 1; T.air = { o, at: b.t, told: 0, ...talk(o, me, nameFor(o, T.others.indexOf(o))) }; b.events.push('hail'); continue }
+    // You said you'd keep clear, or they still wait for an answer: they give you a moment to do it, but not the last one.
+    if (o.horn || left > ON.last && (p.t > ON.blow || T.air?.o === o && b.t < (T.air.told ? T.air.told + (T.air.answer.ok ? ON.trust : 0) : T.air.at + ON.wait))) continue
     o.horn = true; if (T.air?.o === o) T.air = null
     b.events.push('doubt'); b.note = `Five short blasts: the ${FLEET[o.kind].word.toLowerCase()} can’t tell what you’re doing, and fears a collision. Turn away from it now, so they can see it.`
   }

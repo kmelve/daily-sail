@@ -55,7 +55,7 @@ const run = (o: any, { press = null, turn = null, from = 40, secs = 60, b: more 
   const b: any = { t: 20, events: [], owes: null, ...more }, tr: any = { others: [o, ...others], met: new Map([[o, { who: "you" }], ...others.map((q: any) => [q, { who: "you" }])]) }, heard: [string, number][] = []; b.traffic = tr;
   for (let i = 0; i < secs * 30; i++) {
     b.t += 1 / 30; const left = from - (b.t - 20), away = turn !== null && b.t > 20 + turn;
-    R.onAir(b, me, tr, () => ({ closing: left > 0, d: away ? 200 : 5, t: Math.max(0, left), now: 90 }));
+    R.onAir(b, me, tr, () => ({ closing: left > 0, d: away ? 200 : 5, t: Math.max(0, left), now: Math.hypot(5, left * 8) }));
     if (press !== null && tr.air && !tr.air.told && b.t > tr.air.at + 2) R.reply(b, press); for (const e of b.events.splice(0)) heard.push([e, Math.round(left)]);
   }
   return { heard: heard.map(([e]) => e), left: heard.map(([, t]) => t), tr, b };
@@ -68,7 +68,7 @@ test("a turn in time, and nobody says a word", () => { for (const kind of ["tank
 test("a ship that worries calls once, and blows the horn when you go on. The others only have the horn", () => {
   assert.deepEqual(run(ship()).heard, ["hail", "doubt"]); assert.deepEqual(run(ship({ kind: "ferry" })).heard, ["doubt"]); assert.match(run(ship({ kind: "ferry" })).b.note, /^Five short blasts: the ferry can’t tell/);
   assert.deepEqual(run(ship(), { press: 0, turn: 12 }).heard, ["hail", "told"], "you said you'd keep clear, and did"); assert.deepEqual(run(ship(), { press: 0 }).heard, ["hail", "told", "doubt"], "you said so, and didn't"); assert.deepEqual(run(ship(), { press: 1 }).heard, ["hail", "told", "doubt"]);
-  const [, at] = run(ship()).left; assert.ok(at > 3 && at <= R.ON.blow, `the horn comes ${at} seconds before`); assert.equal(run(ship(), { press: 0 }).tr.air, null);
+  const [, at] = run(ship()).left; const hull = at - FLEET.tanker.long / 2 / 8; assert.ok(hull > 3 && hull <= R.ON.blow, `the horn comes ${hull} seconds before the bow does`); assert.equal(run(ship(), { press: 0 }).tr.air, null);
   assert.deepEqual(run(ship(), { others: [ship({ kind: "liner" })] }).heard.filter((e: string) => e === "hail").length, 1, "one call in a sail"); assert.deepEqual(run(ship(), { b: { owes: { sum: 0, at: 0 } } }).heard, [], "not while you sail your circle");
   assert.equal(R.reply(run(ship(), { press: 0 }).b, 0), null, "nobody to answer");
 });
@@ -84,4 +84,14 @@ test("it's rare: for a helmsman who never looks, a call in one sail in ten and a
 });
 test("the game says that nothing is sent, where you answer and where you learn", () => {
   assert.match(readFileSync("game/index.html", "utf8"), /Practice, nothing is sent/); assert.match(readFileSync("game/games.js", "utf8"), /Nothing here is sent on a real radio/);
+});
+test("a long ship sounds its horn before its hull gets to you, even while it waits for an answer", async () => {
+  const { between } = await import("../game/contact.js"), c = C.makeReal({ t: Date.UTC(2026, 6, 5, 20), kn: 10, gust: 10, from: 247 } as any, "2026-07-05") as any; c.spot = null; c.marks = [{ x: 0, z: 9e4, r: 5 }];
+  for (const kind of ["ship", "tanker", "liner"]) for (const way of [20, 200, 270, 330]) {
+    const b: any = S.newBoat(c), rad = Math.PI / 180, me = 5 * 0.8745, v = 9 * 0.8745, t = 32; Object.assign(b, { x: 0, z: 0, h: 80, v: 5 });
+    const o: any = { kind, seed: 1, x: Math.sin(80 * rad) * me * t - Math.sin(way * rad) * v * t, z: Math.cos(80 * rad) * me * t - Math.cos(way * rad) * v * t, h: way, v: 9, straight: true, to: { x: 0, z: 0 }, tack: 1, held: 0, skill: 1 };
+    b.traffic = { ...(T.makeTraffic(c, "x") as any), others: [o] }; b.others = [o]; let horn = 0, hit = 0;
+    for (let i = 0; i < 30 * 60 && !hit; i++) { T.think(b, c, 1 / 30); S.step(b, c, { tiller: 0, sheet: 0.4 } as any, 1 / 30); b.h = 80; b.v = 5; if (b.events.includes("doubt")) horn ||= b.t; b.events.length = 0; if (between(b, o).d <= 0) hit = b.t; }
+    assert.ok(hit, `${kind} ${way}: they meet`); assert.ok(horn && hit - horn > 3, `${kind} ${way}: the horn comes ${horn ? (hit - horn).toFixed(1) + " seconds before" : "never"}`);
+  }
 });
