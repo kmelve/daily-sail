@@ -68,7 +68,17 @@ export function makeTraffic(course, date, real = []) {
 export function layIn(list, course, origin) {
   const { spot } = course
   return list.filter((o) => FLEET[o.kind]).map((o) => { const [x, z] = spot.turn([origin[0] + o.e, origin[1] + o.n]); return { kind: o.kind, word: o.word, x, z, h: norm(o.h - course.from), v: o.v, real: true, straight: true } })
-    .filter((o) => Math.hypot(o.x, o.z) < 6000 && Math.hypot(o.x, o.z) > 150 && !blocked(spot, o.x, o.z))
+    .filter((o) => Math.hypot(o.x, o.z) < 6000 && Math.hypot(o.x, o.z) > 150).map((o) => afloat(o, spot)).filter(Boolean)
+}
+/** Where all of a boat is on the water. Positions are rounded to 50 metres and the shore is drawn from a chart, so a ship at its berth can come
+    out half on land: it's put where it floats, as near as that is, and left out when there's no room within 120 metres. */
+export function afloat(o, spot) {
+  const { long, beam } = FLEET[o.kind], s = Math.sin(o.h * rad), c = Math.cos(o.h * rad), rows = Math.max(1, Math.ceil(long / 30)), free = (x, z) => {
+    for (let i = -rows; i <= rows; i++) for (const w of [-1, 0, 1]) { const a = i / rows * long / 2, b = w * (beam / 2 + 2); if (blocked(spot, x + s * a + c * b, z + c * a - s * b)) return false }
+    return true
+  }
+  for (let far = 0; far <= 120; far += 15) for (let k = 0; k < (far ? 12 : 1); k++) { const x = o.x + Math.sin(k * Math.PI / 6) * far, z = o.z + Math.cos(k * Math.PI / 6) * far; if (free(x, z)) return { ...o, x, z } }
+  return null
 }
 
 // Where a boat wants to go when nobody is in the way.

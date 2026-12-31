@@ -74,5 +74,26 @@ const EDGE = 3900
 export const blocked = (s, x, z) => s.world ? inRings(Math.max(Math.abs(x), Math.abs(z)) < EDGE ? s.near : s.land, x, z) : s.far.some((p) => inside(p, x, z)) || inside(s.mainland, x, z) || inside(s.brooks, x, z) || inside(s.flats, x, z) || nearLine(s.wall, x, z) < 8 || nearLine(s.pier, x, z) < 14
 export const clearance = (s, x, z) => blocked(s, x, z) ? 0 : s.world ? Math.min(4000, ...s.nearShores.map((l) => nearLine(l, x, z))) : Math.min(nearLine(s.shore, x, z), nearLine(s.wall, x, z), nearLine(s.pier, x, z))
 
+// The hills close by: the middle, half the length and half the width, which way they run and how high they stand, in metres and degrees.
+// land.js draws them, and they stay inside the shore, so none of them stands in the water.
+export const HILLS = [[[640, 340], 560, 230, 115, 105], [[545, 412], 340, 170, 35, 58], [[585, 235], 300, 190, 10, 45], [[1015, 714], 320, 170, 150, 46]].map(([px, ...is]) => [at(px), ...is])
+/** About how high the land stands at a point, in metres: 0 on the water. */
+export function heightOf(s, x, z) {
+  if (!blocked(s, x, z)) return 0
+  if (s.world) return 7
+  if (s.far.some((p) => inside(p, x, z))) return 150
+  const [e, n] = s.back(x, z)
+  return HILLS.reduce((top, [[he, hn], along, across, angle, high]) => {
+    const a = angle * rad, de = e - he, dn = n - hn, r = Math.hypot((de * Math.sin(a) + dn * Math.cos(a)) / along, (de * Math.cos(a) - dn * Math.sin(a)) / across)
+    return r < 1 ? Math.max(top, high * (1 - r * r) ** 0.8) : top
+  }, 7)
+}
+/** How much of something shows from where you sit, in metres down from its top: less than 0 when the land hides all of it. */
+export function showing(s, from, to, top, eye = 3) {
+  const dx = to.x - from.x, dz = to.z - from.z, n = Math.max(2, Math.ceil(Math.hypot(dx, dz) / 50)); let low = 0
+  for (let i = 1; i < n; i++) { const k = i / n, high = heightOf(s, from.x + dx * k, from.z + dz * k); if (high) low = Math.max(low, eye + (high - eye) / k) }
+  return top - low
+}
+
 const POINTS = ['north', 'north-northeast', 'northeast', 'east-northeast', 'east', 'east-southeast', 'southeast', 'south-southeast', 'south', 'south-southwest', 'southwest', 'west-southwest', 'west', 'west-northwest', 'northwest', 'north-northwest']
 export const compassWord = (d) => POINTS[Math.round((((d % 360) + 360) % 360) / 22.5) % 16]

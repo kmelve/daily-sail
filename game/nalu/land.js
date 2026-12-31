@@ -3,8 +3,8 @@
 import { boatMesh } from './boat-mesh.js'
 import { HALF } from '../dock.js'
 import { ground } from './ground.js'
+import { HILLS } from '../geo.js'
 const { sin, cos, PI, hypot, floor, min } = Math
-const M = 5.425, px = (x, y) => [(x - 600) * M, (420 - y) * M]
 
 // spot: from geo.js. green: true from December to May, when the hills are not yet dry.
 export function landMesh(spot, green, berth = null) {
@@ -109,8 +109,8 @@ export function landMesh(spot, green, berth = null) {
     ground(mesh, { rings: spot.land, shores: spot.shores, at: end.map((v) => v / 2), reach: 700 + hypot(...end) / 2, low: town, high: grass, walled: port ? (x, z) => { const [e, n] = spot.back(x, z); return Math.max(Math.abs(e), Math.abs(n)) < half } : undefined })
     return mesh
   }
-  bank(spot.shore, town)
-  bank([...spot.brooks, spot.brooks[0]].reverse(), grass, 0.6)
+  // The mainland and Brooks Island as ground all the way across, so a narrow point is no wider than on the chart and nothing reaches out over the water.
+  ground(mesh, { rings: [spot.mainland, spot.brooks], shores: [spot.shore, [...spot.brooks, spot.brooks[0]].reverse()], reach: 1000, low: town, high: grass })
   bank([...spot.flats, spot.flats[0]], mud, 0.05)
   // The training wall is a long heap of rocks, lower in places.
   for (let i = 1; i < spot.wall.length; i++) {
@@ -122,10 +122,7 @@ export function landMesh(spot, green, berth = null) {
     }, rock)
   }
   for (let i = 1; i < spot.pier.length; i++) tube([spot.pier[i - 1][0], 5, spot.pier[i - 1][1]], [spot.pier[i][0], 5, spot.pier[i][1]], 1.6, rock)
-  hill(px(640, 340), 560, 230, 115, 105, grass)
-  hill(px(545, 412), 340, 170, 35, 58, grass)
-  hill(px(585, 235), 300, 190, 10, 45, grass)
-  hill(px(1035, 725), 330, 170, 145, 46, grass)
+  for (const h of HILLS) hill(...h, grass)
 
   // The skyline: Tiburon, Angel Island, Mount Tamalpais to the west, the East Bay hills behind.
   ridge([[-7700, -1500, 120], [-7000, -3300, 215], [-6300, -5200, 130], [-5600, -6100, 20]], 900, haze(0.35))

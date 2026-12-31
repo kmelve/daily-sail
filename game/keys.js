@@ -43,9 +43,9 @@ const answers = (where) => [...where.querySelectorAll('.choices button,.pictures
 export function createKeys({ state, letters, held, race, list, used }) {
   addEventListener('keydown', (e) => {
     const key = keyOf(e), t = e.target instanceof Element ? e.target : document.body
-    if (!key || (t.matches(TYPES) && key !== 'Escape')) return
-    if (!letters() && /^[a-z0-9?]$/.test(key)) return
     const box = document.querySelector('dialog[open]'), here = scope()
+    if (!key || (t.matches(TYPES) && key !== 'Escape' && (box || state() !== 'race'))) return   // on the water there's nothing to type in, so a field left behind never takes the keys
+    if (!letters() && /^[a-z0-9?]$/.test(key)) return
     if (!box && state() === 'race' && race(key, e, t)) return
     if (key === 'Escape' && box) return   // the browser closes it
     if ((key === 'Enter' || key === 'Space') && (key === 'Space' || t.matches(NATIVE))) return   // a button that has the focus presses itself
@@ -64,14 +64,13 @@ export function createKeys({ state, letters, held, race, list, used }) {
   // Leaving the window lets go of everything.
   addEventListener('blur', () => held.clear())
 
-  /* The key beside each control while you sail, on a computer, small and only until you've used it a few times. */
+  /* The key beside each control while you sail, on a computer, small and only until you've used it in a few sails. */
   const desk = matchMedia('(hover: hover) and (pointer: fine) and (min-width: 720px)'), FEW = 4
   const TAGS = { callWord: ['call', 'Space'], actWord: ['act', 'R'], view: ['view', 'V'], look: ['look', 'C'], pause: ['pause', 'P'] }
   function mark(two = false, jib = false) {
     const show = desk.matches && letters() && state() === 'race', put = (id, name, text) => { const el = document.getElementById(id); if (show && used(name) < FEW) el.dataset.tag = text; else delete el.dataset.tag }
     for (const [id, [name, text]] of Object.entries(TAGS)) put(id, name, text)
-    const name = document.getElementById('helmName').checkVisibility?.() ?? true
-    put('helmName', 'steer', 'A D'); put('tiller', 'steer', 'A D'); delete document.getElementById(name ? 'tiller' : 'helmName').dataset.tag
+    put('tiller', 'steer', 'A'); put('starboard', 'steer', 'D'); put('lookLeft', 'look-round', 'Q'); put('lookRight', 'look-round', 'E')
     put('letOut', jib ? 'jib' : 'main', jib ? 'I' : 'W'); put('haulIn', jib ? 'jib' : 'main', jib ? 'K' : 'S')
     if (two) { put('whichMain', 'main', 'W S'); put('whichJib', 'jib', 'I K') }
   }

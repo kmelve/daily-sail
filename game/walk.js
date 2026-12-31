@@ -165,6 +165,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     // Holds some keys down, and says how far the tiller and the sheets went.
     const go = (list, more = {}) => { for (const k of ['a', 'd', 'w', 's', 'i', 'k']) hit(k, {}, 'keyup'); const from = t.hold(0); for (const k of list) hit(k, more); const to = t.hold(0.15); for (const k of list) hit(k, more, 'keyup'); hit('Shift', {}, 'keyup'); return { tiller: Math.sign(to.tiller - from.tiller), main: Math.sign(Math.round((to.main - from.main) * 100)), jib: from.jib == null ? 0 : Math.sign(Math.round((to.jib - from.jib) * 100)) } }
     const two = $('opt-two').checked, is = (got, tiller, main, jib) => got.tiller === tiller && got.main === main && got.jib === jib, half = () => { t.hold(0); go(['s', 'k'], { shiftKey: true }); go(['w']) }
+    const tight = () => matchMedia('(max-width: 719px), (max-height: 560px) and (min-aspect-ratio: 1/1)').matches
     for (const both of [false, true]) {
       const name = both ? ' with two sheets' : ''; if ($('opt-two').checked !== both) $('opt-two').click(); t.sail('real'); document.activeElement?.blur(); half()
       for (const [k, tiller, main] of [['ArrowLeft', -1, 0], ['a', -1, 0], ['ArrowRight', 1, 0], ['d', 1, 0], ['ArrowUp', 0, 1], ['w', 0, 1], ['ArrowDown', 0, -1], ['s', 0, -1]]) { for (let i = 0; i < 12; i++) t.hold(0.1); must(`${k}${name}`, is(go([k]), tiller, main, 0)) }
@@ -172,7 +173,11 @@ export async function walk({ only = '', n = Infinity } = {}) {
       if (both) { must('I for the jib', is(go(['i']), 0, 0, 1)); must('K for the jib', is(go(['k']), 0, 0, -1)); must('W and K together', is(go(['w', 'k']), 0, 1, -1)); must('steering and the jib', is(go(['a', 'k']), -1, 0, -1)); for (let i = 0; i < 12; i++) t.hold(0.1); must('Shift and W for both', is(go(['W'], { shiftKey: true }), 0, 1, 1)); must('Shift and K for both', is(go(['K'], { shiftKey: true }), 0, -1, -1)) }
       else { must('K with one sheet', is(go(['k']), 0, 0, 0)); must('steering and the sheet', is(go(['a', 's']), -1, -1, 0)) }
       await at(`On the water with the keys beside them${name}`, $('hud'))
-      await press(' ', { code: 'Space' }); must(`Space${name}`, t.hold(0).called); await press('v'); must('V', t.now() === 'race'); await press('v')
+      await press(' ', { code: 'Space' }); must(`Space${name}`, t.hold(0).called); stage.dataset.view = 'chart'
+      if (tight()) { await press('v'); must('V', t.now() === 'race'); await press('v') } else if ($('view').textContent !== 'Loading') {   // each key really changes what you see
+        await press('v'); must('V for the 3D view', stage.dataset.view === 'water'); const seat = $('look').textContent; await press('c'); must('C for the other seat', stage.dataset.view === 'water' && $('look').textContent !== seat); await press('c'); must('C and back', $('look').textContent === seat); await press('v'); must('V for the chart', stage.dataset.view === 'chart')
+        for (const id of ['view', 'look', 'pause', 'tiller', 'starboard', 'letOut', 'haulIn', 'callWord', 'actWord']) if (matchMedia('(hover: hover) and (pointer: fine)').matches && visible($(id)) && !$(id).dataset.tag) bad.add(`${id} has no key beside it`)
+      }
       await press('p'); must(`P for a pause${name}`, t.now() === 'paused'); await press('p'); await press('Escape')
       if (t.now() !== 'race') t.state('race')
       await press('p'); document.activeElement?.blur(); await press('Enter'); must('Enter to sail on', t.now() === 'race'); await press('r', { metaKey: true }); must('leaving Command and R alone', !t.hold(0).reef)
