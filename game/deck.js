@@ -4,6 +4,7 @@ import { turning } from './turning.js'
 import { clamp, norm, PACE, jibAngle, jibAback } from './sim.js'
 import { createLamps } from './lamps.js'
 import { berthOf } from './dock.js'
+import { createBeat } from './beat.js'
 const rad = Math.PI / 180, KN = 0.514444
 
 // The sea in nalu's own terms. It takes the steepness of a band of waves, not their height, and
@@ -87,9 +88,10 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
   const size = () => full ?? [canvas.clientWidth, canvas.clientHeight]
   const LEAST = 0.3, sharp = () => Math.max(1, size()[1] * Math.min(3, devicePixelRatio || 1))
   const inside = (v) => clamp(v, LEAST, Math.min(1, 1900 / sharp()))
-  let share = inside(kept?.share ?? 0.5), best = share, fps = kept?.fps === 30 ? 30 : 60, drawn = -1e9
+  let share = inside(kept?.share ?? 0.5), best = share, fps = kept?.fps === 30 ? 30 : 60
   let frames = 0, spent = 0, skip = 60, bad = 0, calm = 0, falls = 0, mean = 0, tuned = null
-  let weary = false   // it had to step down since it was measured
+  let weary = false, asked = false, saves = false   // weary: it had to step down since it was measured. asked: that was just now. saves: the screen itself runs at 30
+  const beat = createBeat()
   const steps = []   // what changed and when, for the page to show
   const note = (why) => steps.push({ s: Math.round((performance.now() - born) / 1000), lines: Math.round(share * sharp()), fps, why })
   // The boat's path over the last seconds, which nalu needs for the wake.
@@ -218,13 +220,13 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
       fps = holds(PACES[60]) >= 0.5 ? 60 : 30
       share = Math.min(0.85, holds(PACES[fps]))
       if (kept?.share) share = clamp(share, kept.share * 0.85, kept.share * 1.25)   // last time was a longer test than this one
-      best = share = inside(share)
+      best = share = inside(share); asked = saves = false
       tuned = { low, high }; this.settle(); full = screen; note('measured'); full = null
     },
-    // Is it time for the next frame? Leaves room for a phone that itself runs at 30.
-    due(now, most = 60) { if (now - drawn < 1000 / Math.min(fps, most) - 7) return false; drawn = now; return true },
+    // Is it time for the next frame? Called at every beat of the screen.
+    due: (now, most = 60) => beat.tick(now, Math.min(fps, most)),
     // Frames right after a change say nothing about how fast this is.
-    settle(n = 40) { skip = n; frames = spent = 0 },
+    settle(n = 40) { skip = n; frames = spent = 0; beat.rests() },
     // Watch the time between frames. Step down when they come late, and climb back after a calm spell.
     // False when even the smallest picture is too much.
     pace(ms) {
@@ -233,11 +235,19 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
       spent += ms; frames++
       if (frames < fps) return true   // a second at a time
       mean = spent / frames; frames = spent = 0
-      if (mean > (1000 / fps) * 1.3) {
+      const rests = beat.rests()
+      if (asked) {
+        // It just went down to 30. A screen with beats to spare could take more, so this phone couldn't keep up. One without them asks for
+        // 30 itself, as an iPhone does to save power, and gets 60 again once it takes them.
+        if (rests < 8) saves = true
+        else if (saves) { fps = 60; asked = saves = false; bad = 0; note('60 again'); this.settle(); return true }
+        else { asked = false; weary = true }
+      }
+      if (mean > Math.max(1000 / fps, beat.step(fps)) * 1.3) {
         calm = 0
         if (++bad < 2) return true
         bad = 0
-        if (fps === 60) { fps = 30; weary = true; note('30 steady frames'); this.settle(); return true }
+        if (fps === 60) { fps = 30; asked = true; saves = false; note('30 steady frames'); this.settle(); return true }
         if (share <= LEAST * 1.01) return mean < 110
         share = inside(share * 0.85); falls++; weary = true; note('too slow'); this.settle()
         return true
@@ -263,7 +273,6 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
       return 'the picture came out black'
     },
     set lines(n) { share = n / sharp() },
-    /** Had it to step down while you sailed? For the Blood view that's a reason to try the other one, unless you picked it. */
     /** Where a point over the water stands on the picture, in points from the top left, and how large a metre is there. Null when it's behind you. */
     spot(x, z, up) {
       const [w, h] = size(), { pos: [cx, cz], yaw: a, pitch: p, height } = scene.camera, dx = x - cx, dz = z - cz, unit = h / 540
@@ -271,6 +280,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
       if (far < 1) return null
       const k = scene.focal / far; return { x: w / 2 + side * k * unit, y: h / 2 - ((high * Math.cos(p) - on * Math.sin(p)) * k + 270 - scene.level) * unit, metre: k * unit }
     },
+    /** Had it to step down while you sailed? For the Blood view that's a reason to try the other one, unless you picked it. */
     get weary() { return weary && !!blood && !blood.any },
     stats: () => ({ wide: Math.round(share * sharp() * size()[0] / Math.max(1, size()[1])), lines: Math.round(share * sharp()), screen: Math.round(sharp()), fps, mean, tuned, steps }),
     dispose() { ocean.dispose() },

@@ -28,7 +28,7 @@ test("the copy has no gaps where something isn't known", () => {
 });
 test("a pick in Settings is kept, counts at once, and can be taken back", () => {
   const kept: Record<string, any> = {}, store = { get: (k: string, or: any) => kept[k] ?? or, set: (k: string, v: any) => void (kept[k] = v) }, open = () => createSeas(store, { able: true });
-  const s = open(); s.drop("too slow here"); assert.equal(s.blood(), false); assert.ok(s.until()); assert.equal(open().blood(), false);
+  open().drop("too slow here"); const s = open(); s.drop("too slow here"); assert.equal(s.blood(), false); assert.ok(s.until()); assert.equal(open().blood(), false);
   s.choose("blood"); assert.equal(s.blood(), true); assert.equal(open().blood(), true); assert.equal(s.until(), null);
   s.drop("it broke"); assert.equal(s.blood(), false); assert.equal(s.why(), "it broke"); assert.equal(open().blood(), true, "a pick gets its try on every visit");
   s.choose("webgl"); assert.equal(open().blood(), false); s.choose(""); assert.equal(s.blood(), false, "it was too slow, and that still holds"); s.again(); assert.equal(s.blood(), true); assert.equal(open().blood(), true);

@@ -1304,8 +1304,8 @@ $('ashore').onclick = () => { dock(); if (app && !app.me && !walks && store.get(
 $('landAgain').onclick = landAgain
 press('pause', () => { if (state === 'race') { setState('paused'); $('resume').focus({ preventScroll: true }) } })
 $('resume').onclick = () => { applyOptions(); setState('race') }
-document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'race') setState('paused'); else if (!document.hidden) { since = performance.now(); resetPace(); wire?.fresh() } tend() })
-for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { since = performance.now() }, true)
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'race') setState('paused'); else if (!document.hidden) { since = returned = performance.now(); resetPace(); wire?.fresh() } tend() })
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => look(), true)
 
 /* Controls: two pointers at once, or the keyboard */
 function applyOptions() {
@@ -1515,11 +1515,14 @@ function setView() {
 }
 tight.addEventListener?.('change', () => setView())
 function showChart() { stage.dataset.view = 'chart'; look(); setView() }
-function dropDeck(why) {
-  const blood = !!deck?.blood, wasOn = stage.dataset.view === 'water'
+// taken: the phone took the drawing memory back. That mostly happens while you're in another app, and says nothing about the phone.
+let returned = -9e9, comeback = 0
+function dropDeck(why, taken = false) {
+  const blood = !!deck?.blood, wasOn = stage.dataset.view === 'water'; taken &&= blood ? performance.now() - returned < 5000 && seas.away() : ++comeback < 4
   try { deck?.dispose() } catch { /* already gone */ }
   deck = null; showChart(); freshSea()
   // The new view stopped: the other one is made ready while you sail on by the chart, and opens by itself.
+  if (taken) { if (state !== 'menu') note('The phone took the 3D view back, so it’s starting again. Sail on by the chart.', 15); const back = () => { document.hidden ? setTimeout(back, 500) : loadWater(wasOn) }; return void setTimeout(back, 500) }
   if (blood) { seas.drop(why); if (state !== 'menu') note('The 3D view stopped, so another one is on its way. Sail on by the chart.', 15); return loadWater(wasOn) }
   if (state !== 'menu') note(why, 15)
   water3d = no3d = why; cast(true); hailWhy()
@@ -1593,13 +1596,14 @@ async function loadWater(back = false) {
     const make = async (blood) => {
       const mine = blood ? 'sharpBlood' : 'sharp', sea = $('sea'), made = await createDeck(sea, { small, blood, kept: store.get(mine, null), keep: (s) => store.set(mine, s) })
       try {
-        sea.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (deck) dropDeck('The 3D view stopped, so you’re back on the chart.') })
+        sea.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (deck && sea === $('sea')) dropDeck('The 3D view stopped, so you’re back on the chart.', true) })
         while (!scene || document.hidden) await new Promise((r) => setTimeout(r, 200))
         await made.tune(() => scene, [innerWidth, innerHeight])
       } catch (e) { made.dispose(); throw e }
       return made
     }
     let made = null
+    if (odd && seas.blood()) seas.drop(Runs.CLOSED)
     if (seas.blood() && !odd) try { made = await soon(async () => make(await seas.open())); seas.fine() } catch (e) { console.warn(e); seas.drop(reason(e), !/load|fetch|import/i.test(e?.message)); freshSea() }
     deck = made ?? await make(null); deckLoading = false; look()
     if (back) note('')
@@ -1869,7 +1873,7 @@ function hear(dt) {
   sheetWas = rope()
 }
 let plotted = 0, shown = 0, smooth = 0, looked = 0, seen = true, drew = 0, since = 0
-const look = () => { since = performance.now() }   // something changed, so draw it, also when nobody touched the phone
+const look = () => { since = performance.now(); wake() }   // something changed, so draw it, also when nobody touched the phone
 const resetPace = () => { drew = 0; deck?.settle() }
 // A ring round the button only for people who use a keyboard.
 addEventListener('keydown', (e) => { if (['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) document.documentElement.dataset.keys = '' }, true)
@@ -1924,13 +1928,16 @@ const measure = () => {
   else if (o.offsetHeight) water = [o.offsetTop, Math.max(0, stage.clientHeight - o.offsetTop - o.offsetHeight)]
 }
 if (typeof ResizeObserver === 'function') { const watch = new ResizeObserver(() => { look(); measure(); if (state === 'menu' && who && modeNow() === 'real') { renderTide(); renderScene() } }); for (const box of [stage, $('open'), $('bar'), $('acts'), $('task'), $('menu'), $('paused'), $('done')]) watch.observe(box) }
+// While nothing moves it looks four times a second whether something does, and not at every beat of the screen. A touch wakes it at once.
+let nap = 0
+const wake = () => { if (nap) { clearTimeout(nap); nap = 0; requestAnimationFrame(frame) } }
 function frame(now) {
-  requestAnimationFrame(frame)   // first, so one bad picture never stops the game
+  const next = requestAnimationFrame(frame)   // first, so one bad picture never stops the game
   const ms = last ? now - last : 16
   last = now
   // Nothing moves where nobody looks: scrolled away, behind a small game, or ashore once nobody has touched it for a while.
   const race = state === 'race', idle = !race && now - since > 25000 && (state !== 'menu' || calm || boat.luff < 0.1)   // never in the middle of a tack
-  if ((!seen && state === 'menu') || (!race && (idle || document.querySelector('dialog[open]')))) return
+  if ((!seen && state === 'menu') || (!race && (idle || document.querySelector('dialog[open]')))) { cancelAnimationFrame(next); nap = setTimeout(wake, 250); return }
   const dt = Math.min(0.25, ms / 1000)
   if (state !== 'paused' && state !== 'done' && !(calm && state === 'menu' && shown > 2)) advance(dt)
   if (state === 'done' && boat.done && (boat.lowered ?? 1) < 1) { S.settle(boat, calm ? 9 : dt); clock += dt }   // tied up, the sails come down and she stands up
@@ -1957,7 +1964,7 @@ function frame(now) {
       if (++smooth === 45) tried(0)
       if (race && drew && !deck.pace(now - drew)) dropDeck('The 3D view is running too slowly here, so you’re back on the chart.')
       drew = now
-    } catch (e) { console.error(e); dropDeck(`The 3D view stopped: ${reason(e)} You’re back on the chart.`) }
+    } catch (e) { console.error(e); dropDeck(`The 3D view stopped: ${reason(e)} You’re back on the chart.`, /^WebGPU stopped|drawing memory back/.test(e?.message)) }
     if (state === 'race') dial({ ...scene, pal: glass })
   }
   if (state === 'race') mini.draw({ ...scene, pal: glass }, miniMode)
