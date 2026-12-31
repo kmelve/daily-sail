@@ -39,4 +39,4 @@ A new address or service gets a row here and its states in `bench/states.js`, in
 | `/api/name`, `/api/export`, `/api/leave`, `/api/forget` | your own data | `#nameNew`, `#dataSay` |
 | `/api/remind` | the daily reminder | `#remindSay` |
 
-What isn't right yet is in `gaps.md`.
+What isn't right yet stands in `gaps.md`.

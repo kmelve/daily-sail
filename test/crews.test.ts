@@ -24,10 +24,10 @@ test("an invite works once, runs out, and is for one crew", async () => {
   for (let k = 0; k < 300; k++) assert.equal(await readCode(s, Math.random().toString(36).slice(2).padEnd(12, "A").slice(0, 12)), null);
 });
 
-test("eight people, and a name is one word", async () => {
+test("eight people, and a name is one word or two", async () => {
   const s = fresh(), all = await crew(s, MEMBERS); await assert.rejects(addMember(s, all[0].crew, "Nine"), Full); assert.equal(await addMember(s, "a".repeat(20), "Ghost"), null, "no crew there");
-  for (const ok of ["Olga", "Åse", "Ngọc", "O’Brien", "Jean-Luc", "小林", " Ana "]) assert.equal(nameOf(ok), ok.trim().normalize("NFC"));
-  for (const no of ["", " ", "two words", "<b>x</b>", "a".repeat(17), "1Bob", "x\u202Ey", "a\nb", null, {}, ["Ana"], "{{x}}"]) assert.equal(nameOf(no), null, JSON.stringify(no));
+  for (const ok of ["Olga", "Åse", "Ngọc", "O’Brien", "Jean-Luc", "小林", " Ana ", "Mary Ann", "Thu Hà"]) assert.equal(nameOf(ok), ok.trim().normalize("NFC"));
+  for (const no of ["", " ", "three short words", "two far too long", "Mary Ann!", "Mary 2", "<b>x</b>", "a".repeat(17), "1Bob", "x\u202Ey", "a\nb", null, {}, ["Ana"], "{{x}}"]) assert.equal(nameOf(no), null, JSON.stringify(no));
 });
 
 test("nobody gets at another crew's log, also with a good sign-in of their own", async () => {

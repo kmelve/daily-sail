@@ -32,7 +32,7 @@ try {
 
   const opens = (p) => p.says('the app opens again', `document.readyState === 'complete' && !!window.dailySail`)
   const ada = await phone('Ada'); assert.match(await ada.text('crewOpen'), /Start or join a crew/); await ada.tap('crewOpen'); await ada.says('new crews are open', `!document.getElementById('crewStart').hidden`)
-  await ada.tap('crewNew'); await wait(800); await ada.tap('makeGo'); assert.match(await ada.js(`document.getElementById('startSay').textContent`), /^One word/)
+  await ada.tap('crewNew'); await wait(800); await ada.tap('makeGo'); assert.match(await ada.js(`document.getElementById('startSay').textContent`), /^A first name/)
   // No to the phone's question means no crew. A yes makes the crew and the passkey in one go.
   await ada.tell('WebAuthn.setUserVerified', { authenticatorId: ada.authenticatorId, isUserVerified: false }); await ada.put('makeName', 'Ada'); await ada.tap('makeGo'); await ada.says('nothing was made', `/there’s no crew yet/.test(document.getElementById('startSay').textContent) && !document.getElementById('makeBare').hidden`); assert.equal(await ada.me(), '')
   await ada.tell('WebAuthn.setUserVerified', { authenticatorId: ada.authenticatorId, isUserVerified: true }); await wait(800); await ada.tap('makeGo'); const id = await ada.says('a crew of one', 'window.dailySail?.me')
@@ -40,7 +40,7 @@ try {
   const { credentials } = await ada.tell('WebAuthn.getCredentials', { authenticatorId: ada.authenticatorId }); assert.equal(credentials.length, 1); await ada.tap('inGo'); await ada.says('the button has the name', `document.getElementById('crewOpen').textContent.includes('Ada')`)
   await ada.tap('crewOpen'); await ada.tap('crewInvite'); const inviteOf = `document.querySelector('#inviteNew .code')?.textContent`, link = '/#join=' + await ada.says('an invite', inviteOf); assert.ok(await ada.js(`!!document.querySelector('#inviteNew svg.scan path')`), 'with a square to scan'); console.log('Ada started a crew with a name and a face, and made an invite')
 
-  const bo = await phone('Bo', link); assert.equal(await bo.js('location.hash'), ''); await bo.says('whose invite it is', `document.getElementById('crewTitle').textContent === 'Ada invited you'`); await bo.tap('askGo'); assert.match(await bo.js(`document.getElementById('askSay').textContent`), /^One word/)
+  const bo = await phone('Bo', link); assert.equal(await bo.js('location.hash'), ''); await bo.says('whose invite it is', `document.getElementById('crewTitle').textContent === 'Ada invited you'`); await bo.tap('askGo'); assert.match(await bo.js(`document.getElementById('askSay').textContent`), /^A first name/)
   await bo.put('askName', 'Bo'); await bo.tap('askGo'); await bo.says('in the crew', 'window.dailySail?.me'); assert.equal(await bo.names(), 'Ada,Bo'); await opens(bo); await bo.says('it says welcome', `document.getElementById('crewTitle').textContent === 'You’re in, Bo'`); await bo.tap('inGo'); console.log('Bo came in by the link')
   const again = await phone('Somebody else', link); await again.says('the invite is used up', `/used already/.test(document.getElementById('crewSay').textContent)`); assert.equal(await again.me(), '')
 

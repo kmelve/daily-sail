@@ -20,10 +20,10 @@ export const isCrew = (id: unknown): id is string => typeof id === "string" && (
 export const isWho = (id: unknown): id is string => typeof id === "string" && /^[a-z][a-z0-9]{1,11}$/.test(id) && id !== "both" && id !== "me";
 const random = (n: number, letters = "abcdefghjkmnpqrstuvwxyz23456789") => { let s = ""; while (s.length < n) { const b = randomBytes(1)[0]; if (b < 256 - (256 % letters.length)) s += letters[b % letters.length]; } return s; };
 
-/** One word, up to 16 letters, in any alphabet. Null when it isn't one. */
+/** A first name: one word or two, up to 16 letters with the space, in any alphabet. Null when it isn't one. */
 export function nameOf(v: unknown) {
-  const n = typeof v === "string" ? v.normalize("NFC").trim() : "";
-  return /^[\p{L}][\p{L}\p{M}'’-]{0,15}$/u.test(n) ? n : null;
+  const n = typeof v === "string" ? v.normalize("NFC").trim().replace(/ +/g, " ") : "";
+  return n.length <= 16 && /^\p{L}[\p{L}\p{M}'’-]*( \p{L}[\p{L}\p{M}'’-]*)?$/u.test(n) ? n : null;
 }
 
 interface Log { rev: number; rows: Record<string, { rev: number; entry: unknown }> }

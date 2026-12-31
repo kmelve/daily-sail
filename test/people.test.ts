@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 // @ts-ignore plain JavaScript from the game
-import { everyone, nameOf, oneWord, setNames, todayLine } from "../game/people.js";
+import { aName, everyone, nameOf, setNames, todayLine } from "../game/people.js";
 import { nameOf as serverWord } from "../server/lib/crews";
 
 const e = (...who: string[]) => who.map((w) => ({ who: w }));
@@ -23,7 +23,7 @@ test("the line under the days is right for one, two and three", () => {
 });
 
 test("the phone and the server agree on what a name is", () => {
-  for (const n of ["Ana", " Bo ", "Åse", "O’Neil", "Jean-Luc", "Li", "two words", "", "<b>", "a".repeat(16), "a".repeat(17), "1st", "x@y.z", "https://a", null, 7]) assert.equal(oneWord(n), serverWord(n as string), String(n));
+  for (const n of ["Ana", " Bo ", "Åse", "O’Neil", "Jean-Luc", "Li", "Mary Ann", " Mary  Ann ", "Mary Ann Lee", "- Ann", "Mary Ann-Elisabet", "", "<b>", "a".repeat(16), "a".repeat(17), "1st", "x@y.z", "https://a", null, 7]) assert.equal(aName(n), serverWord(n as string), String(n));
 });
 
 test("nobody's name is in the code", () => {
