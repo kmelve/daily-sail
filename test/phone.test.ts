@@ -18,7 +18,8 @@ function rulesOf(text: string) {
   return list;
 }
 const all = rulesOf(css), own = [...more.matchAll(/([#.:\w][^{}`'"\n]*)\{([^{}$]*:[^{}$]*)\}/g)].map((m): Rule => ({ pick: m[1], body: m[2], around: [] })), every = [...all, ...own];
-const known = (name: string, broken: boolean) => assert.equal(broken, gaps.includes(`| \`${name}\` |`), broken ? `${name}: broken, and not in gaps.md` : `${name}: fixed. Take it out of gaps.md`);
+const known = (name: string, broken: boolean) => assert.equal(broken, gaps.includes(`| \`${name}\` |`), broken ? `${name}: broken, and not in gaps.md` : `${name}: fixed. Take it out of gaps.md`);   // for the next gap that a look at the files can see
+void known;
 const tap = (tag: string) => all.some((r) => r.pick.split(",").some((p) => p.trim() === tag) && /touch-action:manipulation/.test(r.body));
 
 test("the styles are read whole", () => { assert.ok(all.length > 300, `${all.length}`); assert.ok(all.some((r) => r.around.length)); assert.ok(own.length > 10); });
@@ -28,7 +29,9 @@ test("E1: a hover is for a mouse only", () => {
 });
 
 test("E2: a press shows at once", () => {
-  known("no-press", !all.some((r) => /(^|[\s,(])button[^,]*:active/.test(r.pick)));
+  assert.ok(all.some((r) => /(^|[\s,(])button[^{]*:active/.test(r.pick)), "no-press");
+  // It has to win over every button's own look, and there has to be a finger on the page for an iPhone to show it at all.
+  const press = all.find((r) => /^button[^{]*:active/.test(r.pick) && /!important/.test(r.body)); assert.ok(press && /scale:/.test(press.body)); assert.ok(all.some((r) => /^button[^{]*:active/.test(r.pick) && /scale:none/.test(r.body) && r.around.some((a) => /reduced-motion/.test(a)))); assert.match(read("game/app.js"), /'touchstart'[^\n]*\n\s*document\.addEventListener/);
 });
 
 test("E3: no height that forgets the browser's bars, except for old browsers", () => {
@@ -47,7 +50,7 @@ test("E4: a field doesn't zoom the page, and people still can", () => {
 });
 
 test("E5: the first tap counts", () => {
-  assert.ok(tap("button")); known("double-tap", !["a", "label", "summary"].every(tap));
+  assert.ok(tap("button")); for (const t of ["a", "label", "summary"]) assert.ok(tap(t), t);
 });
 
 test("E6: a scroll stays where it started", () => {
@@ -67,7 +70,9 @@ test("E8: nothing on the page itself takes a drag every way", () => {
 
 test("E9: the browser's bar has the page's color, in light and in dark", () => {
   const bars = [...html.matchAll(/<meta name="theme-color"[^>]*>/g)].map((m) => m[0]); assert.ok(bars.length);
-  known("bar-color", !(["light", "dark"].every((k) => bars.some((b) => b.includes(`prefers-color-scheme:${k}`) || b.includes(`prefers-color-scheme: ${k}`)))));
+  assert.ok(["light", "dark"].every((k) => bars.some((b) => b.includes(`prefers-color-scheme:${k}`) || b.includes(`prefers-color-scheme: ${k}`))));
+  // What's at the very top of the first screen is the water, whose color has two halves.
+  const [, light, dark] = /--water:light-dark\((#\w+),(#\w+)\)/.exec(css)!; assert.match(bars.find((b) => /: ?light/.test(b))!, new RegExp(light)); assert.match(bars.find((b) => /: ?dark/.test(b))!, new RegExp(dark));
 });
 
 test("E10: the keyboard fits the question", () => {
@@ -79,9 +84,9 @@ test("E10: the keyboard fits the question", () => {
   }
 });
 
-test("E11: letters keep their size when the phone turns", () => { known("turned-letters", !/text-size-adjust:100%/.test(css)); });
+test("E11: letters keep their size when the phone turns", () => { assert.match(css, /-webkit-text-size-adjust:100%/); });
 
-test("R15: whether a long press selects a button's words", () => {
+test("R15: a long press on a button doesn't select its words", () => {
   const safe = all.filter((r) => /(^|;)user-select:none/.test(r.body)).flatMap((r) => r.pick.split(",").map((p) => p.trim()));
-  known("held-text", !safe.includes("button"));
+  assert.ok(safe.includes("button"));
 });

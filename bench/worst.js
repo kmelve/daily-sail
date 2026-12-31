@@ -5,7 +5,7 @@
 import { phone, windOf } from './states.js'
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), SIZES = ['320x568', '402x874', '1280x800']
 const day = (back) => new Date(Date.now() - back * 864e5).toISOString().slice(0, 10), code = (i) => 's' + String(1234567 + i)
-const NAMES = ['J', 'Đặng', '王秀英', 'نور', 'Aleksandra', 'O’Brien-Ó', 'Guðmundsdóttir', 'dana'], people = (n) => Object.fromEntries(NAMES.slice(0, n).map((name, i) => [code(i), name]))
+const NAMES = ['J', 'Đặng', '王秀英', 'نور', 'Mary Ann', 'O’Brien-Ó', 'Guðmundsdóttir', 'dana'], people = (n) => Object.fromEntries(NAMES.slice(0, n).map((name, i) => [code(i), name]))
 const laps = (ids, days) => Array.from({ length: days }, (_, d) => ids.map((who) => [`${day(d)}-lap-${who}`, { kind: 'lap', who, date: day(d), ms: 214000 + d * 137, pennants: 1 + d % 3 }])).flat()
 const crew = (n, days) => ({ kept: { crew: code(0), who: code(0), names: people(n) }, answers: { wind: () => windOf(), log: () => ({ rev: 1, changes: laps(Object.keys(people(n)), days).map(([id, entry]) => ({ id, entry })), names: people(n), start: [] }), me: () => ({ who: code(0), names: people(n), passkeys: 1 }) } })
 const place = (name, where = '') => ({ name, where, country: 'GB', lat: 54.4, lon: 10.2 })
@@ -16,7 +16,7 @@ const harbors = (n) => ({ answers: { wind: () => windOf(), harbors: () => ({ har
 // [what it is, the phone, what a person does, which screen to look at, and for a known gap its name in gaps.md]
 const CASES = [
   ['no wind at all', at({ kn: 0, gust: 0 }), more, 'body'],
-  ['one knot, one mile to see', at({ kn: 1, gust: 1, miles: 1, words: 'Fog' }), more, 'body', 'one-knot'],
+  ['one knot, one mile to see', at({ kn: 1, gust: 1, miles: 1, words: 'Fog' }), more, 'body'],
   ['a storm', at({ kn: 63, gust: 88, miles: 0.2, words: 'Thunderstorms with heavy rain and hail' }), more, 'body'],
   ['one town found', found(place('Å', 'Nordland, Norway')), search, '#where'],
   ['six towns with one name', found(...['Illinois', 'Massachusetts', 'Missouri', 'Ohio', 'Oregon', 'Vermont'].map((w) => place('Springfield', w + ', United States'))), search, '#where'],

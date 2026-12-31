@@ -23,7 +23,7 @@ A screen is nearly always drawn with kind data: a short name, eleven knots, thre
 - **Why:** long text is the break everyone thinks of. The ones that get out are the count of exactly one, the empty list and the very short name.
 - **Good:** “1 day”, “It’s only you in the crew so far.”, a year of sailing that still opens at once.
 - **Bad:** “1 knots”.
-- **Caught by:** `bench/worst.js` reads every word on the screen for it. Today this is a known gap: `one-knot`.
+- **Caught by:** `bench/worst.js` reads every word on the screen for it. `count` in `game/conditions.js` writes a whole number with its word.
 
 ## E16. What may be shortened, and what never
 
@@ -38,7 +38,7 @@ Pick the lines that fit what your screen shows, and put them into one set of dat
 
 | What | Values | What they break |
 | --- | --- | --- |
-| A first name (one word, up to 16 letters) | `J`, `Đặng`, `王秀英`, `نور`, `O’Brien-Ó`, `Guðmundsdóttir`, `dana` | the round letter on the button, marks above letters that get cut, words that run from right to left |
+| A first name (one word or two, up to 16 letters) | `J`, `Đặng`, `王秀英`, `نور`, `O’Brien-Ó`, `Guðmundsdóttir`, `Mary Ann`, `dana` | the round letter on the button, marks above letters that get cut, words that run from right to left |
 | A town | `Å`, `Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch`, six times `Springfield` | a line with nowhere to break, a list where the name says nothing |
 | A harbor | twelve times `Marina`, a name of 48 letters | the same |
 | Wind | 0, 1, 63 with gusts of 88 | “1 knots”, a course for no wind, a number wider than its box |

@@ -14,9 +14,9 @@ A desktop browser made narrow is not a phone. Most of what's here can't be seen 
 ## E2. A press shows at once
 
 - **Why:** a real button answers when the finger lands. One that only reacts when it lifts feels slow, however fast it is.
-- **Good:** an `:active` look, at most 160 ms on its way in. The gray flash (`-webkit-tap-highlight-color`) goes away only where there is an `:active` look instead. What counts on the water acts on `pointerdown` (`press` in `app.js`).
+- **Good:** an `:active` look, at most 160 ms on its way in. Every button has it from one place in `game/style.css`: a shade over its own color, and a little smaller. The gray flash (`-webkit-tap-highlight-color`) goes away only where there is an `:active` look instead. What counts on the water acts on `pointerdown` (`press` in `app.js`).
 - **Bad:** the flash switched off and nothing in its place.
-- **Caught by:** `test/phone.test.ts`. Today this is a known gap: `no-press`.
+- **Caught by:** `test/phone.test.ts`.
 
 ## E3. Heights know about the browser's own bars
 
@@ -37,7 +37,7 @@ A desktop browser made narrow is not a phone. Most of what's here can't be seen 
 - **Why:** the browser may wait after a tap to see if a second one comes, because two mean zoom.
 - **Good:** `touch-action: manipulation` on whatever you tap: buttons, links, the tiles you choose from, what folds open.
 - **Bad:** two quick taps on a tile that zoom the page.
-- **Caught by:** `test/phone.test.ts`. Today this is a known gap: `double-tap`.
+- **Caught by:** `test/phone.test.ts`.
 
 ## E6. A scroll stays where it started
 
@@ -65,7 +65,7 @@ A desktop browser made narrow is not a phone. Most of what's here can't be seen 
 - **Why:** one color is wrong in light or in dark.
 - **Good:** a `theme-color` for each, the same as what's at the very top of the page.
 - **Bad:** the brand's color, whatever stands under it.
-- **Caught by:** `test/phone.test.ts`. Today this is a known gap: `bar-color`. In the app on the Home Screen, R15 decides.
+- **Caught by:** `test/phone.test.ts`. In the app on the Home Screen, R15 decides.
 
 ## E10. The keyboard fits the question
 
@@ -79,7 +79,7 @@ A desktop browser made narrow is not a phone. Most of what's here can't be seen 
 - **Why:** an iPhone on its side makes some letters larger by itself, and boxes that fitted don't.
 - **Good:** `-webkit-text-size-adjust: 100%` on `html`. People can still make letters larger themselves.
 - **Bad:** finding out on somebody's phone.
-- **Caught by:** `test/phone.test.ts`. Today this is a known gap: `turned-letters`.
+- **Caught by:** `test/phone.test.ts`.
 
 ## E12. Only a phone can say it's right
 

@@ -108,7 +108,7 @@ window.dailySail = {
 /* The crew */
 const $ = (id) => document.getElementById(id), line = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e }
 const button = (text, run) => { const b = line('button', text); b.type = 'button'; b.onclick = run; return b }
-const oneWord = (v) => { const n = String(v ?? '').normalize('NFC').trim(); return /^[\p{L}][\p{L}\p{M}'’-]{0,15}$/u.test(n) ? n : null }, NOT_A_NAME = 'One word, up to 16 letters.'
+const aName = (v) => { const n = String(v ?? '').normalize('NFC').trim().replace(/ +/g, ' '); return n.length <= 16 && /^\p{L}[\p{L}\p{M}'’-]*( \p{L}[\p{L}\p{M}'’-]*)?$/u.test(n) ? n : null }, NOT_A_NAME = 'A first name, up to 16 letters.'
 const FAILED = () => navigator.onLine === false ? 'You need a connection for this.' : 'That didn’t go through. Try again in a minute.'
 const list = (a) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : a[0] ?? '')
 /* One screen, one thing at a time. Not in a crew: your name and the ways in (crewOut), or whose invite this is (crewAsk). On an iPhone in
@@ -160,7 +160,7 @@ async function look(code) {
     if (is.is === 'invite') {
       $('crewTitle').textContent = is.from ? `${is.from} invited you` : 'You’re invited'
       $('askWhy').textContent = `Sail with ${list(is.crew)}? You share one log, with the same daily course and one goal for the week. They see your first name, your laps and your points.`
-      $('askNamed').hidden = is.full; $('askName').value = oneWord($('crewMyName').value) ?? (read('name', '') || ''); $('askSay').textContent = is.full ? WRONG.full : ''
+      $('askNamed').hidden = is.full; $('askName').value = aName($('crewMyName').value) ?? (read('name', '') || ''); $('askSay').textContent = is.full ? WRONG.full : ''
     } else { $('crewTitle').textContent = `Is this you, ${is.name}?`; $('askWhy').textContent = `This phone will sail as ${is.name}, with the same crew and the same log.` }
     sure = true; $('askGo').hidden = !!is.full; $('askGo').textContent = is.is === 'invite' ? 'Join the crew' : 'Yes, sign in'
   } catch (e) {
@@ -173,7 +173,7 @@ async function look(code) {
 $('crew').onsubmit = async (e) => { e.preventDefault(); const v = $('crewCode').value.trim(); if (v) await look(/#join=([\w-]+)/i.exec(v)?.[1] ?? v) }
 $('crewAsk').onsubmit = async (e) => {
   e.preventDefault(); const go = $('askGo'); if (go.disabled) return; if (!sure) return look(asked)
-  const newcomer = !$('askNamed').hidden, name = newcomer ? oneWord($('askName').value) : null
+  const newcomer = !$('askNamed').hidden, name = newcomer ? aName($('askName').value) : null
   if (newcomer && !name) { $('askSay').textContent = NOT_A_NAME; return }
   go.disabled = true; $('askSay').textContent = ''
   try { const card = await call('/api/join', { code: asked, ...(name ? { name } : {}) }); if (name) write('name', name); arrive(card, true) } catch (err) { $('askSay').textContent = WRONG[err.code] ?? FAILED() }
@@ -182,11 +182,11 @@ $('crewAsk').onsubmit = async (e) => {
 $('askNot').onclick = () => { $('crewCode').value = asked ?? ''; asked = null; renderCrew() }
 // Your name, before you're in any crew. It's kept here, and the pelican uses it.
 $('crewMe').onsubmit = (e) => {
-  e.preventDefault(); const name = oneWord($('crewMyName').value); $('crewMeSay').textContent = name ? `Hello, ${name}. It’s saved on this phone.` : NOT_A_NAME
+  e.preventDefault(); const name = aName($('crewMyName').value); $('crewMeSay').textContent = name ? `Hello, ${name}. It’s saved on this phone.` : NOT_A_NAME
   if (name) { write('name', name); dispatchEvent(new Event('crew')) }
 }
 $('crewMake').onclick = busy($('crewMake'), async () => {
-  const name = oneWord($('crewMyName').value); if (!name) { $('crewMeSay').textContent = `First your name. ${NOT_A_NAME}`; $('crewMyName').focus(); return }
+  const name = aName($('crewMyName').value); if (!name) { $('crewMeSay').textContent = `First your name. ${NOT_A_NAME}`; $('crewMyName').focus(); return }
   try { write('name', name); arrive(await call('/api/crew', { name }), true) } catch (e) { $('startSay').textContent = e.code === 'too_many' ? 'Too many crews were started today. Try again tomorrow.' : e.code === 'closed' ? 'New crews aren’t open yet. You can join one with an invite.' : FAILED() }
 })
 $('inGo').onclick = () => $('crewBox').close()
@@ -248,7 +248,7 @@ $('crewKey').onclick = busy($('crewKey'), async () => {
 
 /* Your data: your name, a copy, signing out and leaving for good */
 $('crewRename').onsubmit = async (e) => {
-  e.preventDefault(); const name = oneWord($('crewNewName').value), say = $('nameNew'); if (!name) { say.textContent = NOT_A_NAME; return }
+  e.preventDefault(); const name = aName($('crewNewName').value), say = $('nameNew'); if (!name) { say.textContent = NOT_A_NAME; return }
   try { setNames((await call('/api/name', { name })).names); say.textContent = `You’re ${name} now.` } catch { say.textContent = FAILED() }
 }
 $('crewCopy').onclick = busy($('crewCopy'), async () => {
