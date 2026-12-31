@@ -26,7 +26,7 @@ test("the phone and the server agree on what a name is", () => {
   for (const n of ["Ana", " Bo ", "Åse", "O’Neil", "Jean-Luc", "Li", "Mary Ann", " Mary  Ann ", "Mary Ann Lee", "- Ann", "Mary Ann-Elisabet", "", "<b>", "a".repeat(16), "a".repeat(17), "1st", "x@y.z", "https://a", null, 7]) assert.equal(aName(n), serverWord(n as string), String(n));
 });
 
-test("nobody's name is in the code", () => {
+test("nobody's name is in the code, but for who made it", () => {
   const files = ["server", "server/lib", "server/tools", "game", "app"].flatMap((d) => readdirSync(join(import.meta.dirname, "..", d)).filter((f) => /\.(ts|js|html|css)$/.test(f)).map((f) => join(d, f)));
-  for (const f of files) assert.doesNotMatch(readFileSync(join(import.meta.dirname, "..", f), "utf8"), /\b(knut|olga)\b/i, f);
+  for (const f of files) assert.doesNotMatch(readFileSync(join(import.meta.dirname, "..", f), "utf8").replace(/<p id="by">.*?<\/p>/, ""), /\b(knut|olga)\b/i, f);
 });
