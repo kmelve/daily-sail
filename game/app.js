@@ -12,6 +12,7 @@ import { createMini } from './mini.js'
 import { createGames, GAMES, gameOfDay, knotOfDay, question, TIES } from './games.js'
 import { KNOTS } from './knots.js'
 import * as T from './traffic.js'
+import { nameFor, reply, talk } from './radio.js'
 import { FLEET } from './fleet.js'
 import { CIRCLE, owe } from './contact.js'
 import { stretch, lengthOf, milesOf, better } from './routes.js'
@@ -709,7 +710,7 @@ function boatWord() {
 function putBoats() {
   const on = course.real && !course.port, real = on ? realBoats() : []
   boat.others = boat.others.filter((o) => o === S.swimmer(boat)); boat.traffic = null
-  if (on) { boat.traffic = T.makeTraffic(course, today, real); boat.others.push(...boat.traffic.others) }
+  if (on) { boat.traffic = T.makeTraffic(course, today, real); boat.traffic.us = !metric(); boat.others.push(...boat.traffic.others) }
   const from = real.length ? around.from.filter((k) => CREDIT[k]) : []
   $('boatFrom').hidden = !real.length
   $('boatFrom').replaceChildren(...(real.length ? [`${real.length} real ${real.length === 1 ? 'boat' : 'boats'}, from `, link('Open Waters AIS', 'https://openwaters.io/ais/'), ...from.flatMap((k) => ['. ', link(...CREDIT[k])]), '. Changed: rounded, and without names. Not for navigation.'] : []))
@@ -970,7 +971,7 @@ const EVENTS = {
   tack: 'Tacked', 'called-tack': 'Helm’s a-lee! Clean tack', jibe: 'Jibe-ho! Under control', 'crash-jibe': 'Duck! Haul in before you jibe', mark: 'Mark rounded', aground: 'Aground! Five seconds lost', step: 'Good', again: 'Once more',
   scramble: 'Nobody was ready!', overboard: 'Man overboard!', rescued: 'Got them', 'picked-up': 'They’re safe', rail: 'Rail in the water', 'round-up': 'The rudder let go', knockdown: 'Knocked flat',
   knock: 'Bump!', shove: 'The crew pushes you off', lines: 'Line ashore!', docked: 'You’re docked', missed: 'Past it', furl: 'Jib rolled up',
-  bump: 'You touched!', circle: 'All the way round', 'gave-way': 'Passed well clear', forced: 'They had to turn',
+  bump: 'You touched!', circle: 'All the way round', 'gave-way': 'Passed well clear', forced: 'They had to turn', doubt: 'Five short blasts!',
 }
 // In the first lesson there is only one thing to think about: where the mark is.
 function lookout() {
@@ -994,6 +995,15 @@ function renderTask() {
 const berthLeft = () => { const d = Math.hypot(course.berth.x - boat.x, course.berth.z - boat.z); return d < 3 ? 'At your berth' : `Berth ${metric() ? `${Math.round(d)} m` : `${Math.round(d / 0.3048 / 10) * 10 || 10} ft`}` }
 // On a longer way round the next mark can be out of sight, so it says how far there's left.
 const markLeft = () => { const i = Math.min(boat.next, course.marks.length - 1), m = course.marks[i], d = Math.hypot(m.x - boat.x, m.z - boat.z); return !course.far || course.far === 'short' ? `Mark ${i + 1} of ${course.marks.length}` : `${i + 1} of ${course.marks.length}, ${metric() ? `${Math.max(10, Math.round(d / 10) * 10)} m` : `${Math.max(50, Math.round(d / 0.3048 / 50) * 50)} ft`}` }
+/* A made-up boat on the radio takes the place of the tip, until you've answered. What can't wait goes first. */
+function renderAir(wait = false) {
+  const A = state === 'race' && !wait && !boat.risk?.rescue ? boat.traffic?.air : null
+  $('air').hidden = !A; if (!A) return
+  put('airOn', A.answer ? 'You say' : `Channel ${A.channel}`); put('airSays', A.answer ? `“${A.answer.says}”` : `“${A.says}”`)
+  put('airThen', A.answer?.then ?? ''); $('air').lastElementChild.hidden = !!A.answer
+  A.answers.forEach((a, i) => put(`air${i}`, a.word))
+}
+const answerAir = (i) => { const said = reply(boat, i); if (said) { look(); hud() } }
 function hud() {
   put('leg', boat.risk?.rescue ? 'Overboard' : boat.owes ? 'One circle' : course.steps ? `Step ${Math.min(boat.stage + 1, course.steps.length)} of ${course.steps.length}` : course.berth && boat.next === course.marks.length - 1 ? berthLeft() : markLeft())
   renderTask()
@@ -1023,6 +1033,7 @@ function hud() {
   } else if (key === coached && $('coach').textContent && $('coach').textContent !== line) $('coach').textContent = line
   // On a phone, advice you have had time to read makes room for the view.
   $('coach').classList.toggle('gone', tight.matches && !course.steps && boat.t - coachAt > 5 && !['irons', 'shore', 'heel', 'giveway', 'standon'].includes(coached) && !boat.risk?.rescue)
+  renderAir(['shore', 'irons', 'broach'].includes(coached))
   const spot = !course.blind
   $('spot').hidden = !spot || boat.a < 40
   $('spot').style.setProperty('--at', (1 - S.sheetFor(boat.ideal)) * 100 + '%')
@@ -1081,7 +1092,7 @@ function press(id, act, ready = () => state === 'race') {
   $(id).addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' && ready()) { touched = e.timeStamp; act() } })
   $(id).addEventListener('click', (e) => { if (e.timeStamp - touched > 700 || !touched) act() })
 }
-press('call', callTack); press('act', act)
+press('call', callTack); press('act', act); press('air0', () => answerAir(0)); press('air1', () => answerAir(1))
 
 function finish() {
   sound.play('done')
@@ -1323,8 +1334,8 @@ for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'])
 const playing = (e) => (state === 'race' && stage.contains(e.target)) || !!e.target.closest?.('.knot.tie')
 for (const type of ['touchstart', 'touchmove', 'touchend', 'selectstart', 'contextmenu', 'dragstart', 'gesturestart', 'dblclick'])
   document.addEventListener(type, (e) => { if (playing(e) && e.cancelable) e.preventDefault() }, { passive: false })
-const HEARD = { tack: 'swing', 'called-tack': 'swing', jibe: 'swing', 'crash-jibe': 'slam', mark: 'mark', aground: 'ground', step: 'step', again: 'wrong', scramble: 'slam', overboard: 'splash', rescued: 'done', 'picked-up': 'mark', rail: 'rail', 'round-up': 'letgo', knockdown: 'letgo', bump: 'slam', circle: 'step', knock: 'slam', shove: 'step', lines: 'step', docked: 'mark', missed: 'wrong', furl: 'reef', 'gave-way': 'step', forced: 'wrong' }
-const NOTED = ['scramble', 'overboard', 'rescued', 'picked-up', 'round-up', 'knockdown', 'bump', 'gave-way', 'forced']
+const HEARD = { tack: 'swing', 'called-tack': 'swing', jibe: 'swing', 'crash-jibe': 'slam', mark: 'mark', aground: 'ground', step: 'step', again: 'wrong', scramble: 'slam', overboard: 'splash', rescued: 'done', 'picked-up': 'mark', rail: 'rail', 'round-up': 'letgo', knockdown: 'letgo', bump: 'slam', doubt: 'horn', circle: 'step', knock: 'slam', shove: 'step', lines: 'step', docked: 'mark', missed: 'wrong', furl: 'reef', 'gave-way': 'step', forced: 'wrong' }
+const NOTED = ['scramble', 'overboard', 'rescued', 'picked-up', 'round-up', 'knockdown', 'bump', 'gave-way', 'forced', 'doubt']
 const buzz = (ms) => { try { if (small && !calm) navigator.vibrate?.(ms) } catch { /* not here */ } }
 // How often each key was used, so that its label can go once you know it.
 const known = store.get('keys', {}), learned = (name) => { if ((known[name] ?? 0) < 4) { known[name] = (known[name] ?? 0) + 1; store.set('keys', known); label() } }
@@ -1725,6 +1736,7 @@ function advance(dt) {
   const p = trail.at(-1)
   if (!p || Math.hypot(p.x - boat.x, p.z - boat.z) > 1.5) trail.push({ x: boat.x, z: boat.z })
   if (trail.length > 260) trail.shift()
+  if (!helm && boat.events.some((e) => e === 'hail' || e === 'told')) { sound.play('radio'); buzz(18) }
   for (const e of boat.events.splice(0)) if (!helm && (EVENTS[e] || e === 'finish')) {
     if (live && (e === 'mark' || e === 'finish')) atLiveMark(e === 'finish')
     if (!EVENTS[e]) continue
@@ -1933,6 +1945,9 @@ if (walks) {
       putBoats(); const me = { kind: 'sloop', x: 0, z: 0, h: 45, v: 5 }, at = (o) => ({ kind: 'sloop', x: 60, z: 60, h: -45, v: 5, ...o }), long = 'Passenger ship behind you. '
       return [T.duty(me, at({})), T.duty({ ...me, h: -45 }, at({ h: 45, x: -60 })), T.duty(me, at({ kind: 'motor', h: -90 })), T.duty(me, at({ kind: 'ferry' })), T.duty(me, at({ kind: 'liner' })), T.duty(me, at({ kind: 'fishing' })), T.duty(me, at({ kind: 'tug' })), T.duty(me, at({ real: true })), T.duty({ ...me, v: 7 }, at({ kind: 'motor', x: 40, z: 40, h: 45, v: 3 })), T.duty(me, at({ x: 60, z: 10, h: 45 })), T.duty(me, at({ x: -60, z: -10, h: 45 }))].map(([, why]) => long + why).concat(T.TOUCH.tacked, T.TOUCH.theirs, T.TOUCH.soft, T.TOUCH.yours(T.duty(me, at({ real: true }))[1]), CIRCLE, 'You had to give way there. Turn early, and so much that they can see it.')
     },
+    /** A call on the radio from every kind of boat, before you answer (-1) and after. */
+    airs: Object.keys(FLEET).flatMap((kind) => ['you', 'them'].flatMap((who) => [-1, 0, 1].map((answer) => ({ kind, who, answer })))),
+    air({ kind, who, answer }) { this.sail('real'); const o = { kind, x: 60, z: 90, h: 200, v: 5, seed: 1, straight: true }; boat.traffic = { others: [o], met: new Map(), us: true, air: { o, who, at: 20, told: 0, ...talk(o, { x: 0, z: 0, h: 45 }, who, nameFor(o), true) } }; boat.t = 20; scold = 0; $('note').textContent = ''; $('coach').textContent = ''; answer < 0 ? hud() : answerAir(answer) },
     /** Everything the pelican says, one at a time. */
     lines: Object.entries(Pel.LINES).flatMap(([k, l]) => l.say.map((_, i) => [k, i])), says([k, i]) { const l = Pel.LINES[k]; options.brack = true; brack({ kn: 22 }, { id: `${k}:${i}`, mood: l.mood, text: l.say[i].replace('{kn}', 22) }) },
     /** Something missed yesterday, from every game and two lessons. */

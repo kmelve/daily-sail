@@ -6,6 +6,7 @@ import { givesWay } from './rules.js'
 import { clearance, blocked } from './geo.js'
 import { between, circling, owe } from './contact.js'
 import { FLEET, isBig, isHuge } from './fleet.js'
+import { onAir } from './radio.js'
 const rad = Math.PI / 180, KN = 0.514444 * 1.7   // knots to metres a second, at the pace of the game
 export const ROOM = 45                            // how far apart two boats pass, for a careful skipper, metres
 const SOON = 26                                   // how early a careful skipper acts, seconds
@@ -129,7 +130,7 @@ export function think(b, course, dt) {
 function meetings(b, me, T) {
   T.tip = null
   for (const o of T.others) if (o.kind !== 'person') touching(b, me, o, T)
-  if (b.risk?.rescue) return
+  if (b.risk?.rescue) { T.air = null; return }
   let worst = null
   for (const o of T.others) {
     if (o.kind === 'person') continue
@@ -154,6 +155,7 @@ function meetings(b, me, T) {
     T.tip = [worst.n.who === 'you' ? 'giveway' : 'standon', `${wordOf(worst.o)} ${where}. ${worst.n.why}`]
     T.near = worst.o
   }
+  onAir(b, me, T, worst)
 }
 /* Two hulls never lie in each other. The first touch decides who sails a circle for it: whoever had to keep clear. */
 const FRESH = 6   // seconds: whoever has just turned in front of somebody hasn't given them time to keep clear
@@ -193,4 +195,4 @@ export function kindsOf(list, most = 4) {
 }
 /** For the end of a sail. */
 const times = (n) => n === 1 ? 'once' : `${n} times`
-export const summary = (T) => !T ? '' : [T.asked ? `You gave way ${T.gave} of ${T.asked} ${T.asked === 1 ? 'time' : 'times'}.` : '', T.mine ? `You ran into another boat ${times(T.mine)}.` : '', T.theirs ? `Another boat ran into you ${times(T.theirs)}.` : ''].filter(Boolean).join(' ')
+export const summary = (T) => !T ? '' : [T.asked ? `You gave way ${T.gave} of ${T.asked} ${T.asked === 1 ? 'time' : 'times'}.` : '', T.mine ? `You ran into another boat ${times(T.mine)}.` : '', T.theirs ? `Another boat ran into you ${times(T.theirs)}.` : '', T.answered ? `You gave the right answer on the radio ${T.replies} of ${T.answered} ${T.answered === 1 ? 'time' : 'times'}.` : ''].filter(Boolean).join(' ')

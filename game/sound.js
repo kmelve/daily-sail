@@ -83,6 +83,9 @@ export function makeSounds(ctx) {
         count: () => tone(1175, 0, 0.09, 0.1, 'triangle'), goal: () => { for (const [i, f] of [523, 659, 784, 1047].entries()) tone(f, 0.11 * i, 0.34 + 0.12 * i, 0.22, 'triangle'); bell(0.46, 0.7) },   // the goal of the day
         step: () => tone(784, 0, 0.3, 0.24, 'triangle'),
         click: () => { const f = 2300 + Math.random() * 500; puff(f, 0, 0.026, 1.5, 3, 0.001); puff(f * 0.5, 0.012, 0.03, 0.8, 2, 0.001) },   // a winch, hauling in
+        // A radio opens with a click and a breath of noise. Five short blasts on a horn say: what are you doing?
+        radio: () => { puff(2600, 0, 0.03, 1.2, 2, 0.001); puff(1900, 0.02, 0.2, 0.55, 0.6, 0.01); puff(2600, 0.24, 0.03, 0.8, 2, 0.001) },
+        horn: () => { for (let i = 0; i < 5; i++) for (const [f, l] of [[185, 0.3], [233, 0.22], [370, 0.08]]) tone(f, i * 0.46, 0.34, l, 'sawtooth') },
         rope: () => puff(1000, 0, 0.13, 0.32, 0.8, 0.03),                                                                                  // the sheet running out
         // The halyard runs, the cloth comes down in folds, and the reef line is made fast. Going up it's the winch, then one snap.
         reef: () => { puff(1500, 0, 0.7, 0.4, 0.9, 0.08, 'bandpass', 700); for (const [w, l] of [[0.25, 0.7], [0.62, 0.9], [1.05, 0.7], [1.5, 0.5]]) puff(520, w, 0.24, l, 0.7, 0.05, 'bandpass', 300); tone(150, 1.95, 0.12, 0.26, 'triangle', 95); puff(1300, 1.95, 0.05, 0.6) },

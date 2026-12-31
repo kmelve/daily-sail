@@ -1,10 +1,11 @@
-// Small games: tie a knot, spot a knot, find the part, who gives way, quick quiz.
+// Small games: tie a knot, spot a knot, find the part, who gives way, quick quiz, on the radio.
 import { colorsOf } from './colors.js'
 import { KNOTS, build, drawKnot } from './knots.js'
 import { SETS, centerOf, drawBoat, glow, tapped, toDrawing } from './parts.js'
 import { MEETINGS, meet, givesWay, tackOf } from './rules.js'
 import { QUIZ } from './quiz.js'
 import { short } from './again.js'
+import { COUNTRIES, COURSES, RADIO, SOURCES, itemOf, itemsOf, nextOf } from './radio.js'
 
 export const GAMES = [
   { key: 'tie', name: 'Tie a knot', line: 'Drag the end of the rope, then do it from memory.' },
@@ -12,18 +13,20 @@ export const GAMES = [
   { key: 'spot', name: 'Spot the knot', line: 'Which knot is it, and which one do you need?' },
   { key: 'rules', name: 'Who gives way?', line: 'Two boats, one patch of water. Make the call.' },
   { key: 'quiz', name: 'Quick quiz', line: 'Six questions from the whole course.' },
+  { key: 'radio', name: 'On the radio', line: 'Call a boat, answer a ship, and say mayday.' },
 ]
 export const TIES = ['eight', 'bowline', 'cleat', 'round', 'clove', 'square']
 /** A question by the name the log knows it by, such as "quiz:1ab2c", or null when there's no such question any more. */
 export function question(id) {
   const [game, key, how] = id.split(':')
   if (game === 'quiz') { const item = QUIZ.find((q) => short(q[0]) === key); return item ? { game, item } : null }
+  if (game === 'radio') { const item = itemOf(key); return item ? { game, item } : null }
   if (game === 'parts') { const set = SETS.find((s) => key in s.parts); return set ? { game, item: { set, key, name: how === 'name' } } : null }
   if (game === 'rules') return [...MEETINGS, 'tacks', 'same'].includes(key) ? { game, item: { kind: key, n: 0 } } : null
   if (game === 'spot') { const [what, knot] = key.split('-'); return key === 'pair' ? { game, item: { pair: true } } : ['see', 'need'].includes(what) && KNOTS[knot] ? { game, item: { [what]: knot } } : null }
   return null
 }
-const nameOf = (game, item) => game === 'quiz' ? 'quiz:' + short(item[0]) : game === 'parts' ? `parts:${item.key}${item.name ? ':name' : ''}` : game === 'rules' ? 'rules:' + item.kind : 'spot:' + (item.pair ? 'pair' : item.see ? 'see-' + item.see : 'need-' + item.need)
+const nameOf = (game, item) => game === 'quiz' ? 'quiz:' + short(item[0]) : game === 'parts' ? `parts:${item.key}${item.name ? ':name' : ''}` : game === 'rules' ? 'rules:' + item.kind : game === 'radio' ? 'radio:' + item.id : 'spot:' + (item.pair ? 'pair' : item.see ? 'see-' + item.see : 'need-' + item.need)
 const dayNumber = (date) => Math.round(Date.parse(date + 'T00:00Z') / 864e5)
 export const gameOfDay = (date) => GAMES[dayNumber(date) % GAMES.length]
 export const knotOfDay = (date) => TIES[Math.floor(dayNumber(date) / GAMES.length) % TIES.length]
@@ -68,6 +71,7 @@ export function createGames(api) {
     }
     if (key === 'rules') order = choose([...MEETINGS, 'tacks', 'same'].map((kind, n) => ({ kind, n })), (m) => m.kind, 6)
     if (key === 'quiz') order = choose(QUIZ, (q) => q[0], 6)
+    if (key === 'radio' && !only) { if (!option) return tuneIn(); order = itemsOf(option); title.textContent = RADIO.find((l) => l.key === option).title }
     if (only) order = [only]
     show()
   }
@@ -83,7 +87,7 @@ export function createGames(api) {
     clear(); waiting = true
     count.textContent = `${at + 1} of ${order.length}`; along(at, order.length)
     if (mix) game = mix[at].game
-    ;({ parts, spot, rules, quiz })[game](mix ? mix[at].item : order[at])
+    ;({ parts, spot, rules, quiz, radio })[game](mix ? mix[at].item : order[at])
     box.scrollTop = 0
   }
   function answer(ok, item, text, label, miss = '') {
@@ -127,7 +131,7 @@ export function createGames(api) {
     lines.push(api.who() ? 'It’s in the log for today.' : 'Say whose phone this is at the top of the page, and it counts for the day.')
     art.append(el('div', { className: 'sum' }, ...lines.filter(Boolean).map((text) => el('p', { textContent: text }))))
     const rest = el('div', { className: 'row' }, button('Another game', chooseGame), ...(was && !api.left?.().length ? [] : [button('Done', () => box.close())]))
-    const more = was ? api.left?.() ?? [] : [], main = after ?? (was ? more.length ? button(`${more.length} more`, () => again(more), 'main') : button('Done', () => box.close(), 'main') : button('Play again', () => open(game), 'main'))
+    const more = was ? api.left?.() ?? [] : [], main = after ?? (was ? more.length ? button(`${more.length} more`, () => again(more), 'main') : button('Done', () => box.close(), 'main') : button(game === 'radio' ? 'Another lesson' : 'Play again', () => open(game), 'main'))
     keys.append(main, rest); main.focus({ preventScroll: true })
   }
   function chooseKnot() {
@@ -330,6 +334,46 @@ export function createGames(api) {
     keys.firstChild.classList.add('one')
   }
 
+  /* On the radio: four short lessons. The next one is on top, and the rest stand beside it. */
+  const linked = (list) => list.flatMap(([text, href], i) => [i ? i === list.length - 1 ? ' and ' : ', ' : '', el('a', { href, target: '_blank', rel: 'noopener', textContent: text })])
+  $('realRadioRules').append(...COUNTRIES.map(([name, what, href]) => el('section', {}, el('h3', { textContent: name }), el('p', {}, `${what} `, el('a', { href, target: '_blank', rel: 'noopener', textContent: `The rules in ${name === 'Norway' ? '' : 'the '}${name}` })))), el('p', { textContent: 'Anywhere else, ask before you go. In real danger, call for help with whatever you have.' }))
+  $('realRadioFrom').append(el('h3', { textContent: 'Learn it for real' }), el('p', {}, 'A game is a start. ', ...linked(COURSES), ' have courses.'), el('h3', { textContent: 'Where this comes from' }), el('p', {}, 'The lessons follow ', ...linked(SOURCES), '. Checked on December 31, 2026.'))
+  $('realRadioClose').onclick = () => $('realRadio').close()
+  function tuneIn() {
+    const next = RADIO[(dayNumber(api.today()) + (round.radio ?? 0)) % RADIO.length], some = (l) => button(l === next ? 'Start' : l.title, () => open('radio', l.key), l === next ? 'main' : '')
+    count.textContent = ''; along(1, 1); ask.textContent = next.title
+    art.append(el('div', { className: 'sum' }, el('p', { textContent: next.idea }), el('p', { className: 'small', textContent: 'This is practice. Nothing here is sent on a real radio.' })))
+    keys.append(some(next), el('div', { className: 'pickgame pair' }, ...RADIO.filter((l) => l !== next).map(some), button('Using a real radio', () => $('realRadio').showModal())))
+    keys.firstChild.focus({ preventScroll: true })
+  }
+  function radio(q) {
+    ask.textContent = q.ask
+    if (!q.lines) { choices(q.fixed ? q.fixed.map((t) => [t === q.list[0] ? '0' : t, t]) : shuffle(q.list.map((t, i) => [String(i), t]), Math.random), '0', (ok) => answer(ok, q.id, q.why, `“${q.ask}”`)); if (!q.fixed) keys.firstChild.classList.add('one'); return }
+    // A call, line by line. What has been said stays on the screen, and you pick what comes next.
+    const list = el('ol', { className: 'talk' }), put = ({ by, text }) => { list.append(el('li', { className: by, textContent: text })); settle() }
+    // Always at the last line, also when the room for it changes. What went before is a swipe away.
+    const settle = () => { list.scrollTop = list.scrollHeight; list.classList.toggle('more', list.scrollTop > 0) }, room = new ResizeObserver(settle)
+    list.onscroll = () => list.classList.toggle('more', list.scrollTop > 0); list.tabIndex = 0; list.ariaLabel = 'The call so far'
+    let line = 0, slips = 0; art.append(list); room.observe(list); stop = () => room.disconnect()
+    const go = () => {
+      while (q.lines[line]?.by === 'they') put(q.lines[line++])
+      keys.replaceChildren()
+      if (line >= q.lines.length) return answer(slips < 2, q.id, q.why, q.name, `${slips} slips on the way.`)
+      const row = el('div', { className: 'choices one' }), right = q.lines[line].text
+      for (const text of shuffle(nextOf(q.lines, line), Math.random)) {
+        const b = button(text, () => {
+          if (!waiting || b.disabled) return
+          if (text === right) { say.classList.remove('no'); say.textContent = ''; put(q.lines[line++]); return go() }
+          slips++; b.disabled = true; b.classList.add('wrong'); api.hear?.('wrong')
+          say.classList.add('no'); say.textContent = q.lines.some((l, i) => i > line && l.text === text) ? 'That comes later.' : 'That’s not how it’s said.'
+        })
+        if (text === right) b.dataset.key = '0'; row.append(b)
+      }
+      keys.append(row)
+    }
+    go()
+  }
+
   $('playClose').onclick = () => box.close()
   box.addEventListener('close', () => { if (box.open) return; stop(); stop = () => {}; api.closed() })
   // For the walk through everything in walk.js: each question by itself, and a way to answer it.
@@ -339,11 +383,11 @@ export function createGames(api) {
     const items = {
       parts: SETS.flatMap((set) => Object.keys(set.parts).flatMap((key) => [false, true].map((name) => ({ set, key, name })))),
       spot: [...[...TIES, 'overhand'].map((see) => ({ see })), ...TIES.map((need) => ({ need })), { pair: true }],
-      rules: [...MEETINGS, 'tacks', 'same'].map((kind, n) => ({ kind, n })), quiz: QUIZ,
+      rules: [...MEETINGS, 'tacks', 'same'].map((kind, n) => ({ kind, n })), quiz: QUIZ, radio: RADIO.flatMap((l) => itemsOf(l.key)),
     }
-    const label = (key, i) => key === 'parts' ? `${i.key}${i.name ? ' to name' : ''}` : key === 'spot' ? i.see ?? i.need ?? 'pair' : key === 'rules' ? i.kind + i.n : i[0]
+    const label = (key, i) => key === 'parts' ? `${i.key}${i.name ? ' to name' : ''}` : key === 'spot' ? i.see ?? i.need ?? 'pair' : key === 'rules' ? i.kind + i.n : key === 'radio' ? i.id : i[0]
     return {
-      open: (key) => open(key), again, tie: (key, memory) => { open('tie', key); tie(key, memory) },
+      open: (key, option) => open(key, option), again, radio: RADIO.map((l) => l.key), tie: (key, memory) => { open('tie', key); tie(key, memory) },
       games: () => Object.entries(items).flatMap(([key, list]) => list.map((item) => ({ key, item, id: nameOf(key, item), name: label(key, item), go: () => open(key, null, item) }))),
       /** Taps one part when another is asked for, and says what was lit up and what should have been. Null for the other questions. */
       miss(item) {
@@ -355,6 +399,11 @@ export function createGames(api) {
       // Presses a wrong answer, or the right one. False when there is nothing to answer.
       answer(item, wrong) {
         if (!waiting) return false
+        const talk = game === 'radio' && (mix ? mix[at].item : order[at]).lines
+        if (talk) {   // a call: say it line by line, with two slips when it has to go wrong
+          for (let i = 0, slips = wrong ? 2 : 0; waiting && i < 40; i++) { const row = [...keys.querySelectorAll('.choices button:not(:disabled)')], no = slips && row.find((b) => b.dataset.key !== '0'); if (no) slips--; (no || row.find((b) => b.dataset.key === '0')).click() }
+          return !waiting
+        }
         const list = [...art.querySelectorAll('.pictures button'), ...keys.querySelectorAll('.choices button')]
         if (!list.length) { // a part to tap on the drawing: tap other parts until it says where, or tap the part itself
           const { set, key } = mix ? mix[at].item : order[at], svg = art.querySelector('svg'), m = svg.getScreenCTM(), finger = toDrawing(svg, 0, 0)[2]
@@ -364,7 +413,7 @@ export function createGames(api) {
           }
           return !waiting
         }
-        const good = mix ? mix[at].item : order[at], isRight = game === 'quiz' ? '0' : game === 'parts' ? good.key : game === 'spot' ? good.see ?? good.need ?? 'square' : null
+        const good = mix ? mix[at].item : order[at], isRight = game === 'quiz' || game === 'radio' ? '0' : game === 'parts' ? good.key : game === 'spot' ? good.see ?? good.need ?? 'square' : null
         if (isRight !== null) list.find((b) => (b.dataset.key === isRight) !== wrong).click()
         else list[wrong ? list.length - 1 : 0].click()   // who gives way: any answer shows the same two lines
         return !waiting

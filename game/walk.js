@@ -281,6 +281,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     // What goes wrong, and what it says then.
     for (const view of ['chart', 'water']) for (const say of t.mistakes()) { stage.dataset.view = view; say.go(); await at(`On the water, ${say.name}, ${view}`, $('hud')) }
     for (const real of [false, true]) {
+      if (real) for (const view of ['chart', 'water']) for (const a of t.airs) { stage.dataset.view = view; t.air(a); const where = `The radio, ${view}, ${a.kind}, ${a.who} ${a.answer}`; if (!visible($('air'))) bad.add(`${where}: nobody calls`); await at(where, $('hud')) }
       for (const view of ['chart', 'water']) for (const line of t.boats(real)) { stage.dataset.view = view; if (view === 'water') t.see(); $('note').textContent = ''; $('coach').className = ''; $('coach').textContent = line; await at(`On the water, other boats, ${view}, ${line.slice(0, 60)}`, $('hud')) }
       t.state('paused'); await openAll(`Paused with ${real ? 'real' : 'made-up'} boats`, $('paused')); t.show('real'); await openAll(`Realistic with ${real ? 'real' : 'made-up'} boats`, $('menu'))
     }
@@ -322,7 +323,8 @@ export async function walk({ only = '', n = Infinity } = {}) {
       const next = box.querySelector('#playKeys .main'); if (!next) { bad.add(`${where}: no way on`); continue }
       next.click(); await at(`${where}, ${k}, the result`, box)
     }
-    for (const key of ['parts', 'spot', 'rules', 'quiz']) { t.open(key); for (let i = 0; i < 12 && t.answer(null, true); i++) { await rest(); box.querySelector('#playKeys .main').click() } await at(`${key}, everything wrong`, box) }
+    t.open('radio'); await at('On the radio, the lessons', box); await edge('On the radio, the lessons', box); $('realRadio').showModal(); await at('Using a real radio', $('realRadio')); await edge('Using a real radio', $('realRadio')); $('realRadio').close()
+    for (const key of ['parts', 'spot', 'rules', 'quiz', ...t.radio]) { t.radio.includes(key) ? t.open('radio', key) : t.open(key); for (let i = 0; i < 12 && t.answer(null, true); i++) { await rest(); box.querySelector('#playKeys .main').click() } await at(`${key}, everything wrong`, box) }
     ;[...box.querySelectorAll('button')].find((b) => b.textContent === 'Another game').click(); await at('Another game', box)
     for (const knot of t.knots) for (const memory of [false, true]) {
       t.tie(knot, memory)
