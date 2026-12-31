@@ -655,8 +655,20 @@ $('newsGo').onclick = (e) => { e.preventDefault(); openNews() }; $('builtGo').on
 function openRead() { const page = /^#(new|built)$/.exec(location.hash)?.[1]; if (!page) return; history.replaceState(null, '', location.pathname + location.search); page === 'new' ? openNews() : $('built').showModal() }
 addEventListener('hashchange', () => { if (state === 'menu') openRead() })
 $('more').addEventListener('toggle', () => { if ($('more').open && modeNow() === 'real') { renderReal(); renderScene() } })   // the curve and the map need their width
+/* The opening for somebody who comes back: their name, their days in a row and today's course, with one button that casts off.
+   Once today's course is sailed, for somebody new, and with a dare in the link, it's the opening everybody gets. */
+const comesBack = () => !!who && !dare && !live && entries().some((e) => e.who === who && ['lap', 'real'].includes(e.kind) && e.date < today) && !lap(who)
+function renderHail() {
+  const on = comesBack(), n = on ? inARow() : 0, name = on ? calledMe() || (who !== 'me' && who !== 'both' ? nameOf(who) : '') : ''
+  $('hailSays').toggleAttribute('data-back', on); $('castOff').hidden = $('hailDay').hidden = !on
+  $('hailSay').textContent = !on ? 'Learn to sail, two minutes a day.' : `Welcome back${name ? `, ${name}` : ''}.${n > 1 ? ` ${days(n)} in a row.` : ''}`
+  $('hailDay').textContent = on ? `Today’s course: ${S.makeCourse(today).title}` : ''
+  $('begin').textContent = on ? 'Other ways to sail' : 'Start sailing'
+}
+$('castOff').onclick = () => { sound.ready(); show('daily'); cast() }
 function renderMenu() {
   if (state !== 'menu') return
+  renderHail()
   $('fresh').hidden = isNew() || !caught.list.length; if (caught.list.length) $('freshSay').textContent = headline(caught.list)
   const fresh = isNew(); $('hello').hidden = !fresh || modeNow() !== 'learn'; if (fresh) document.body.dataset.new = ''; else delete document.body.dataset.new
   $('ready').hidden = false
@@ -1619,7 +1631,7 @@ function cast(now = false) {
   clearTimeout(casting); casting = 0
   const wait = !now && deckLoading && !flat
   if (wait) casting = setTimeout(() => cast(true), 12000)
-  for (const id of ['start', 'again']) {
+  for (const id of ['start', 'again', 'castOff']) {
     $(id).disabled = wait
     if (wait) $(id).dataset.word = $(id).textContent, $(id).textContent = 'Getting the water ready…'
     else if ($(id).dataset.word) { $(id).textContent = $(id).dataset.word; delete $(id).dataset.word }
@@ -1628,7 +1640,7 @@ function cast(now = false) {
   if (!wait) { start(); if (water3d && state === 'race') { note(water3d, 8); water3d = '' } }
 }
 $('onChart').onclick = () => { flat ||= 'sail'; cast(true) }
-function calmCast() { if (casting) { clearTimeout(casting); casting = 0; delete $('start').dataset.word; $('start').disabled = false; $('onChart').hidden = true } }
+function calmCast() { if (casting) { clearTimeout(casting); casting = 0; for (const id of ['start', 'castOff']) { delete $(id).dataset.word; $(id).disabled = false } $('castOff').textContent = 'Cast off'; $('onChart').hidden = true } }
 /* The small map: a wide view, or close up. */
 let atHelm = store.get('helm', false) === true   // looking from the helm in 3D, or from behind the boat
 let miniMode = store.get('mini', 'bay') === 'near' ? 'near' : 'bay'
@@ -2021,6 +2033,8 @@ if (walks) {
     /** Somebody who opens the app for the first time. */
     /** The opening again, as when the app opens. */
     opening() { setState('menu'); stage.setAttribute('data-opening', ''); scrollTo({ top: 0, behavior: 'instant' }); rise(); measure() },
+    /** Somebody who sailed the last n days, and not yet today: their opening has Cast off. */
+    comeback(n = 4) { for (const id of [...log.keys()]) log.delete(id); for (let i = 1; i <= +n; i++) { const date = new Date(Date.parse(today) - i * 864e5).toISOString().slice(0, 10); log.set(`${date}-lap-${who}`, { date, kind: 'lap', who, ms: 9e4, pennants: 2 }) } this.opening(); renderMenu() },
     /** Somebody who comes back, and last saw this entry of what's new. */
     news(id) { newHere = false; caught = catchUp({ id }, false); renderMenu() },
     fresh() { newHere = 'test'; setState('menu'); lessonKey = 'steer'; set('learn') },
