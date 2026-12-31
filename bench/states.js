@@ -29,7 +29,8 @@ export async function phone({ kept = {}, answers = {}, offline = false, mute = f
     async says(s, words, ms = 5000) { for (const end = Date.now() + ms; Date.now() < end; await wait(60)) if (words.test(read(s))) return true; return false } }
   // The race room answers with this.
   p.race = async (says) => { for (let i = 0; i < 60 && !line?.onmessage; i++) await wait(50); line.onopen(); line.onmessage({ data: JSON.stringify({ now: Date.now(), ...says }) }) }
-  await open; await wait(400); return p
+  await open; await wait(400); for (let i = 0; i < 100 && !read('#title'); i++) await wait(50)   // a slow computer is still starting the app
+  return p
 }
 const real = (p) => p.tap('#mode-real'), where = async (p) => { real(p); p.tap('#whereGo'); p.type('#whereName', 'Kiel'); p.$('#whereForm').requestSubmit() }, harbor = async (p) => { real(p); await wait(200); p.tap('#toHarbor input') }
 const wind = { wind: () => windOf() }, boats = { ...wind, boats: () => ({ boats: [], from: [] }) }

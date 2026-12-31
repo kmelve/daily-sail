@@ -243,6 +243,13 @@ export async function walk({ only = '', n = Infinity } = {}) {
       $('begin').click(); for (let i = 0; i < 30 && $('modes').getBoundingClientRect().bottom > innerHeight; i++) await rest(100)
       await rest(300); for (const id of ['modes', 'title', 'start']) { const r = $(id).getBoundingClientRect(); if (!visible($(id)) || r.top < 0 || r.bottom > innerHeight + 1) bad.add(`After “Start sailing”: ${id} isn’t in view`) }
       if (visible($('begin'))) bad.add('After “Start sailing”: the opening’s words are still there')
+      // Somebody who comes back gets the same sea, with today's course and a button that casts off.
+      t.comeback(12); await rest(80); await at('The opening, coming back', $('hail')); t.comeback(12); await rest(80)
+      if (!visible($('castOff')) || !/^Today’s course: \S/.test($('hailDay').textContent) || !/12 days in a row/.test($('hailSay').textContent)) bad.add('The opening, coming back: no name of today’s course, no days in a row or no “Cast off”')
+      for (const el of document.querySelectorAll('#hail :is(h1,p,button)')) if (visible(el)) { const r = el.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight + 1) bad.add(`The opening, coming back: ${nameOf(el)} isn’t in view`) }
+      $('begin').click(); await rest(900); if (!visible($('modes')) || visible($('castOff'))) bad.add('The opening, coming back: “Other ways to sail” doesn’t lead to them')
+      t.comeback(0); if (visible($('castOff'))) bad.add('The opening: “Cast off” shows for somebody who hasn’t sailed')
+      t.fresh(); $('begin').click(); for (let i = 0; i < 30 && visible($('begin')); i++) await rest(100)
     }
     for (const id of ['hello', 'modes', 'start', 'openBook', 'gameList', 'pick', 'days', 'setGo']) if (!visible($(id))) bad.add(`The very first time: ${id} is hidden`)
     await openAll('Page', document.querySelector('main'))

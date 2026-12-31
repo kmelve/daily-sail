@@ -5,6 +5,7 @@ export const NEWS = [
   { id: 'each-day', on: '2027-01-04', what: 'A daily course that changes', say: 'The wind now runs from light air to fresh, and most days have a twist: puffs, a current, shifts or a longer lap. Everybody gets the same one.' },
   { id: 'more-sea', on: '2026-12-31', what: 'More sea on a computer', say: 'The controls now stand in the two lower corners, so the boat has nearly the whole height. A tablet on its side gets the same.' },
   { id: 'unstuck', on: '2026-12-31', what: 'Getting going again in lesson 1', say: 'Point straight at the wind and you stop. Now the crew helps push the bow round, so you’re soon sailing again.' },
+  { id: 'welcome-back', on: '2026-12-31', what: 'Cast off from the first screen', say: 'If you’ve sailed here before, one button takes you straight out on today’s course. The other ways to sail are right beside it.' },
   { id: 'best-kept', on: '2026-12-31', what: 'Your fastest lap and your pennants both stay', say: 'A faster lap no longer costs you points when it’s a messy one. The day keeps your best time and your most pennants, also when you sail on two phones.' },
   { id: 'story', on: '2026-12-31', what: 'How this was built', say: 'Read who made the game, how a change gets in and what it stands on. It’s linked at the bottom of the page, beside this list.' },
   { id: 'reef-words', on: '2026-12-31', what: 'Know when to reef', say: 'To reef is to make the mainsail smaller when the wind picks up. The reef line now tells you when there’s no need yet, when to let the sheet out first, and when to go.' },
