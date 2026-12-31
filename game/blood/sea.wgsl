@@ -167,7 +167,14 @@ fn envUV(d: vec3f) -> vec2f {
   return vec2f(atan2(d.x, d.z) / (2.0 * PI) + 0.5, 1.0 - sqrt(e));
 }
 @fragment fn airMap(v: Full) -> @location(0) vec4f {
-  let raw = air(envDir(v.uv), F.sun.xyz, F.mood.z) * F.tint.rgb * F.tint.w;
+  let d = envDir(v.uv);
+  var raw = air(d, F.sun.xyz, F.mood.z) * F.tint.rgb * F.tint.w;
+  if (F.mood.x > 0.0) {
+    // The night of its own: black above, deep red haze on the horizon, and more of it round the moon.
+    let moon = max(dot(d, F.sun.xyz), 0.0); let low = exp(-6.0 * d.y);
+    let ember = vec3f(0.026, 0.0034, 0.0036) + vec3f(0.95, 0.062, 0.026) * low * (0.55 + 0.45 * exp(-22.0 * d.y)) * (0.42 + 0.9 * pow(moon, 5.0)) + vec3f(0.9, 0.11, 0.03) * pow(moon, 40.0);
+    raw = mix(raw, ember, F.mood.x);
+  }
   return vec4f(raw, 1.0);
 }
 @group(0) @binding(14) var airs: texture_2d<f32>;
@@ -332,7 +339,7 @@ fn shaded(p: vec3f, soft: f32) -> f32 {
   let sun = F.sun.xyz; let sunny = F.light.rgb * F.tint.rgb * F.tint.w;
   let day = skyIn(vec3f(0.0, 1.0, 0.0), 6.0);
   let red = F.mood.x;
-  let deep = mix(vec3f(0.0045, 0.034, 0.052), vec3f(0.060, 0.0012, 0.0018), red);
+  let deep = mix(vec3f(0.0045, 0.034, 0.052), vec3f(0.30, 0.0060, 0.0080), red);
   let thin = mix(vec3f(0.010, 0.115, 0.095), vec3f(0.30, 0.006, 0.006), red);
   let lift = clamp(v.p.y / max(0.25, F.mood.y) * 0.5 + 0.5, 0.0, 1.4);
   let into = pow(max(dot(view, -normalize(vec3f(sun.x, 0.15, sun.z))), 0.0), 3.0);
@@ -353,7 +360,7 @@ fn shaded(p: vec3f, soft: f32) -> f32 {
     let p0 = lamps[u32(i) * 2u]; let c0 = lamps[u32(i) * 2u + 1u].rgb;
     let way = p0.xyz - v.p; let d2 = dot(way, way); let hh = normalize(normalize(way) + view);
     let zz = -hh.xz / hh.y - t; let ww = rough + 0.004;
-    color += c0 * exp(-dot(zz, zz) / (2.0 * ww)) / (2.0 * PI * ww) * 0.006 / F.light.w / (d2 + 4.0) / max(flat_, 0.05);
+    color += c0 * exp(-dot(zz, zz) / (2.0 * ww)) / (2.0 * PI * ww) * mix(0.006, 0.013, red) / F.light.w / (d2 + 4.0) / max(flat_, 0.05);
   }
 
   // Foam: patches that break up into lace as they thin out.
@@ -463,6 +470,13 @@ fn paintIt(v: Solid, front: bool) -> vec4f {
   var c = (base * (1.0 - metal) * around_ + seen * sheen * (1.0 - 0.5 * rough)) * hidden;
   c += sunny * 0.42 * lit * (base * (1.0 - metal) * (max(nl, 0.0) + thin * max(-nl, 0.0)) + gloss * 1.2);
   if (thin > 0.0) { c += base * sunny * 0.10 * thin * pow(max(dot(-view, sun), 0.0), 5.0) * lit; }
+  if (red > 0.0) {
+    // Firelight, from the torches on board and on the marks.
+    for (var i = 0; i < i32(F.swim.w); i++) {
+      let to = lamps[u32(i) * 2u].xyz - p; let d2 = dot(to, to); let facing = dot(n, to / sqrt(d2 + 0.001));
+      c += red * (base * (1.0 - metal) + 0.05) * lamps[u32(i) * 2u + 1u].rgb * (0.16 + 0.84 * (max(facing, 0.0) + thin * max(-facing, 0.0))) / (d2 + 1.6) * 0.085 / F.light.w * hidden;
+    }
+  }
   let hazy = 1.0 - exp(-dist / mix(24000.0, 7000.0, F.mood.z));
   c = mix(c, skyIn(normalize(vec3f(-view.x, 0.02, -view.z)), 2.0), hazy);
   return vec4f(min(c, vec3f(30.0)), v.cover);
@@ -533,16 +547,20 @@ struct Spark { @builtin(position) pos: vec4f, @location(0) q: vec2f, @location(1
     let s = 5.6 * pow(light, 0.18); o.hue.a *= min(1.0, 1.7 * pow(light, 0.13));
     o.more = vec4f(clamp(o.more.x / d * focal, 0.45, 1.9) * min(1.0, 0.55 + 0.4 * pow(light, 0.2)), s, o.more.z, 0.0);
     o.reach = 6.0 * s; o.pos.z -= min(0.25, 0.02 * w);
+  } else if (o.kind == 4) {
+    let s = o.more.x / d * focal; o.hue.a *= smoothstep(1.2, 4.0, s); o.more.x = clamp(s, 5.0, 300.0); o.reach = 2.6; o.pos.z -= min(0.25, 0.02 * w);
   } else if (o.kind == 1) { o.reach = 6.0 * o.more.y; }
   else if (o.kind == 2) { o.right = normalize(vec3f(a.z, 0.0, -a.x)); o.ahead = normalize(a.xyz); o.reach = 17.0 * o.more.w; }
   else { o.reach = o.more.y * focal / 300.0; }
   let far = select(vec2f(o.reach), vec2f(4.0 * o.more.x, o.reach), o.kind == 3);
-  o.q = corner * far; let at = select(o.q, vec2f(o.q.x, o.q.y - o.reach), o.kind == 3);
+  o.q = corner * far; if (o.kind == 4) { o.q.y += 0.4; }
+  let at = select(select(o.q, vec2f(o.q.x, o.q.y - o.reach), o.kind == 3), o.q * o.more.x, o.kind == 4);
   o.pos.x += at.x / (270.0 * F.size.x / F.size.y) * w; o.pos.y += at.y / 270.0 * w;
   if (o.kind == 3) { let near = max(30.0, 0.3 * w); o.pos.z = (near - 0.2) / near * w; }
   if (high) { o.pos.z = w * 0.999999; }
   return o;
 }
+fn flick(p: vec2f) -> f32 { return (textureSampleLevel(noise, smooth_, p / 32.0, 0.0).r - 0.5) * 3.0; }
 @fragment fn spark(v: Spark) -> @location(0) vec4f {
   let r = length(v.q); let px = 540.0 * F.size.w; var c = vec3f(0.0);
   if (v.kind == 2) {
@@ -550,6 +568,16 @@ struct Spark { @builtin(position) pos: vec4f, @location(0) q: vec2f, @location(1
     let up = cross(v.ahead, v.right); let n = p.x * v.right + p.y * up - sqrt(max(0.0, 1.0 - dot(p, p))) * v.ahead;
     let day = smoothstep(-0.06, 0.16, dot(n, v.more.xyz)); let marks = 0.70 + 0.6 * textureSampleLevel(noise, smooth_, p * 0.13 + 0.4, 0.0).r;
     c = v.hue.rgb * (disc * (0.035 + day * marks) + v.hue.a * (0.17 * exp(-r * r / (5.0 * R * R)) + 0.05 * exp(-r / (5.0 * R))) * fall(v.reach * 0.55, v.reach, r));
+  } else if (v.kind == 4) {
+    // A flame, the same one as in nalu/shaders.js: it hides what's behind it, so it shows by day too.
+    let t = select(F.eye.w, 1.7, v.more.w < 0.0); let y = max(v.q.y, 0.0); let fine = flick(vec2f(v.q.x * 8.0 + v.more.z, y * 5.0 - t * 6.5)); let rough = flick(vec2f(v.q.x * 3.0 + v.more.z + 9.0, y * 9.0 - t * 9.0)); let slow = flick(vec2f(v.more.z, y * 1.5 - t * 2.3));
+    let x = v.q.x - v.more.y * 0.42 * y * y - 0.3 * slow * y + 0.16 * rough * y; let top = y * (1.0 + 0.7 * fine);
+    let wide = 0.4 * pow(max(0.0, v.q.y + 0.07), 0.45) * pow(max(0.0, 1.0 - top), 0.8) * (1.0 + 0.35 * rough); let within = select(0.0, 1.0 - abs(x) / max(wide, 0.004), wide > 0.004);
+    let heat = smoothstep(0.3, 0.95, within * (1.3 - 1.1 * y)); let body = smoothstep(0.0, 0.3, within) * mix(1.0, 0.9, y);
+    let h = vec2f(v.q.x - v.more.y * 0.2, v.q.y - 0.4); let l = dot(h, h);
+    let around = v.hue.rgb * abs(v.more.w) * (0.42 * exp(-2.4 * l) + 0.16 * exp(-1.1 * sqrt(l))) * fall(0.5 * v.reach, v.reach, sqrt(l));
+    let lit = min(mix(v.hue.rgb, vec3f(1.0, 0.96, 0.74), heat) * body + around * (1.0 - body), vec3f(1.0)) * v.hue.a;
+    return vec4f(pow(lit, vec3f(2.0)) * 1.1 / F.light.w, body * v.hue.a);
   } else if (v.kind == 3) {
     let t = 0.5 + 0.5 * v.q.y / v.reach; let s = (1.0 - t) * v.reach; let wide = v.more.x * (1.0 + 1.6 * (1.0 - t));
     let broken = smoothstep(0.38, 0.62, textureSampleLevel(noise, smooth_, vec2f(v.more.z + v.q.x * 0.05, s * (1.6 - 0.7 * (1.0 - t)) + F.eye.w * 1.1) / 32.0, 0.0).r);

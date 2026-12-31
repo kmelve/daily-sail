@@ -47,7 +47,8 @@ export function createChart(canvas) {
         for (let i = 0; i < cols; i++, n++) { field[n] += c; const c2 = c * cs - e * sn; e = c * sn + e * cs; c = c2 }
       }
     }
-    const dark = pal.dark, up = dark ? [150, 200, 222] : [255, 255, 255], down = dark ? [2, 14, 26] : [30, 96, 130]
+    const dark = pal.dark, blood = pal.blood ?? 0, tint = (a, b) => a.map((v, i) => v + (b[i] - v) * blood)
+    const up = tint(dark ? [150, 200, 222] : [255, 255, 255], dark ? [226, 120, 112] : [255, 226, 220]), down = tint(dark ? [2, 14, 26] : [30, 96, 130], dark ? [18, 0, 3] : [112, 10, 18])
     const strength = clamp(0.22 + sea.H * 1.1, 0.22, 0.8) * clamp(sea.H / 0.06, 0, 1) * (still ? 0.6 : 1), px = bits.data
     for (let n = 0, p = 0; n < field.length; n++, p += 4) {
       const v = clamp(field[n] / sigma, -2.2, 2.2), top = v > 0, c = top ? up : down

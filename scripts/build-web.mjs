@@ -116,7 +116,7 @@ html = swap(html, '<p id="soundWhy" class="small"></p></section>\n', `<p id="sou
 `)
 const made = new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 html = swap(html, '<footer>\n', `<footer>
-  <p id="version">Version from ${made}. <button id="upNow" type="button" class="link">Check for a newer one</button> <span id="upSay" role="status"></span></p>
+  <p id="version" data-made="${[made, process.env.WORKERS_CI_COMMIT_SHA?.slice(0, 7)].filter(Boolean).join(', ')}">Version from ${made}. <button id="upNow" type="button" class="link">Check for a newer one</button> <span id="upSay" role="status"></span></p>
 `)
 html = swap(html, '<script type="module" src="app.js"></script>', '<script type="module" src="bring.js"></script>\n<script type="module" src="port.js"></script>\n<script type="module" src="app.js"></script>\n<script type="module" src="remind.js"></script>')
 writeFileSync(join(out, 'index.html'), html)
@@ -125,6 +125,7 @@ const face = (family, weight, style, file) => `@font-face{font-family:"${family}
 writeFileSync(join(out, 'fonts/fonts.css'), [
   face('Barlow', 400, 'normal', 'barlow-latin-400-normal'), face('Barlow', 400, 'italic', 'barlow-latin-400-italic'), face('Barlow', 500, 'normal', 'barlow-latin-500-normal'), face('Barlow', 600, 'normal', 'barlow-latin-600-normal'),
   face('Barlow Semi Condensed', 600, 'normal', 'barlow-semi-condensed-latin-600-normal'), face('Barlow Semi Condensed', 700, 'normal', 'barlow-semi-condensed-latin-700-normal'),
+  face('Oranienbaum', 400, 'normal', 'oranienbaum-latin-400-normal'),   // the big words while the sea is blood
 ].join('\n') + '\n')
 writeFileSync(join(out, 'app.css'), `/* Only in the app: the crew, the reminder and the version. */
 /* The way in: a name tag over the water, on the first screen only. */

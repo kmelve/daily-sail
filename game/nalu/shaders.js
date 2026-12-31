@@ -12,6 +12,7 @@ void main(){
   relief=vec4(0.);
 #endif
   vec3 light=simCamera(textureLod(simScene,uv,0.).rgb);
+  if(blood>0.)light=embers(light,atan(((uv.y-.5)*540.-270.+level)/focal)+pitch,spin+atan((uv.x-.5)*540.*size.x/size.y/focal));
   frag=vec4(encode(light),clamp(dot(light,LUMA)-1.5,0.,60.));
 }
 `,
@@ -68,6 +69,17 @@ void main(){
     float k=exp(-q.x*q.x/(2.*wide*wide))*smoothstep(0.,.04,1.-t)*pow(t,1.6)*mix(1.,broken,.85);
     frag=vec4(hue.rgb*hue.a*k,0.);return;
   }
+  if(kind==4){
+    // A flame. q runs from its foot, in heights of the flame: it sways, licks upward and leans with the wind.
+    float t=more.w<0.?1.7:clock,y=max(q.y,0.),fine=noise(vec2(q.x*8.+more.z,y*5.-t*6.5)),rough=noise(vec2(q.x*3.+more.z+9.,y*9.-t*9.)),slow=noise(vec2(more.z,y*1.5-t*2.3));
+    float x=q.x-more.y*.42*y*y-.3*slow*y+.16*rough*y,top=y*(1.+.7*fine);
+    float wide=.4*pow(max(0.,q.y+.07),.45)*pow(max(0.,1.-top),.8)*(1.+.35*rough),in_=wide>.004?1.-abs(x)/wide:0.;
+    float body=smoothstep(0.,.3,in_),heat=smoothstep(.3,.95,in_*(1.3-1.1*y));
+    vec2 h=vec2(q.x-more.y*.2,q.y-.4);float l=dot(h,h);
+    vec3 glow=hue.rgb*abs(more.w)*(.42*exp(-2.4*l)+.16*exp(-1.1*sqrt(l)))*smoothstep(reach,.5*reach,sqrt(l));
+    body*=mix(1.,.9,y);
+    frag=vec4(min(mix(hue.rgb,vec3(1.,.96,.74),heat)*body+glow*(1.-body),vec3(1.))*hue.a,body*hue.a);return;
+  }
   float core=max(more.x,.62*px),s=more.y;
   float k=smoothstep(core+.6*px,max(0.,core-.6*px),r);
   float halo=(.62*exp(-r*r/(1.1*s*s))+.3/pow(1.+r*r/(s*s),1.5))*smoothstep(reach,.45*reach,r);
@@ -76,6 +88,7 @@ void main(){
 }
 `,
 'sparkAt': String.raw`uniform sampler2D sparks;   // three texels a light: place and kind, color and strength, sizes
+uniform int fire;           // flames have a round of their own
 out vec2 q;
 flat out vec4 hue,more;
 flat out vec3 right,ahead;
@@ -95,7 +108,7 @@ void main(){
   gl_Position=projectView(view);
   float d=max(.3,length(view)),w=gl_Position.w;
   right=vec3(0.);ahead=vec3(0.);
-  if(w<.3||hue.a<=0.){gl_Position=vec4(2.,2.,2.,1.);q=vec2(0.);reach=1.;return;}
+  if(w<.3||hue.a<=0.||(kind==4)!=(fire==1)){gl_Position=vec4(2.,2.,2.,1.);q=vec2(0.);reach=1.;return;}
   float seen=1.;
   if(kind==0){
     // more: how big the lamp is, how strong, how white its middle is, and its own beat in the air.
@@ -107,12 +120,19 @@ void main(){
     reach=6.*s;
     // A little nearer than it is, so the rail it stands on doesn't cut it.
     gl_Position.z-=min(.25,.02*w);
+  }else if(kind==4){
+    // more: how high the flame is in metres, how it leans, its own beat, and how much it lights the dark around it.
+    float s=more.x/d*focal;
+    seen=smoothstep(1.2,4.,s);
+    more.x=min(max(s,5.),300.);reach=2.6;
+    gl_Position.z-=min(.25,.02*w);
   }else if(kind==1)reach=6.*more.y;
   else if(kind==2){right=normalize(vec3(a.z,0.,-a.x));ahead=normalize(a.xyz);reach=17.*more.w;}
   else reach=more.y*focal/300.;
   vec2 far=kind==3?vec2(4.*more.x,reach):vec2(reach);
   q=corner*far;
-  vec2 at=kind==3?vec2(q.x,q.y-reach):q;
+  if(kind==4)q.y+=.4;
+  vec2 at=kind==3?vec2(q.x,q.y-reach):kind==4?q*more.x:q;
   hue.a*=seen;
   gl_Position.xy+=at/vec2(270.*size.x/size.y,270.)*w;
   // It lies on the water all the way toward the eye, so it's as near as its near end.
@@ -366,7 +386,7 @@ vec3 fromPaint(vec3 c){return paintStop==1.?c:encode(decode(c)/paintStop);}
 uniform sampler2D simDome,simLight;
 const int LEVELS=9; // samples of the sky at eye level, after the three lights in simLight
 uniform vec3 simR,simG,simB;
-uniform float simTurn;
+uniform float simTurn,blood;
 // The camera's saturation can ask for less than nothing of a channel. Cut off there, a sunset
 // turns into flat patches of pure red or yellow. Ease the strongest colours toward grey instead.
 vec3 inGamut(vec3 c){
@@ -378,10 +398,16 @@ vec3 inGamut(vec3 c){
 vec3 simCamera(vec3 x){
   return max(inGamut(vec3(dot(simR,x),dot(simG,x),dot(simB,x))),vec3(0.));
 }
+// While the sea is blood: black above, deep red haze on the horizon, and more of it round the low moon. For Daily sail.
+vec3 embers(vec3 c,float e,float a){
+  float low=exp(-6.*max(e,0.)),moon=max(0.,cos(a-sunX)*cos(e-.157));
+  return mix(c,dot(c,LUMA)*vec3(.16,.016,.011)+vec3(.0005,.00006,.00007)+vec3(.030,.0019,.0008)*low*(.42+.9*pow(moon,5.))+vec3(.045,.0045,.0014)*pow(moon,40.),blood);
+}
 vec3 skyLight(float a,float e,float blur){
   vec2 uv=vec2(.5+(a+simTurn)/(2.*PI),sqrt(clamp(e,.0002,.5*PI)/(.5*PI)));
   // \`blur\` counts in texels of the filmed maps, 800 to a radian. The dome has 163.
-  return simCamera(textureLod(simDome,uv,max(0.,blur-2.3)).rgb);
+  vec3 c=simCamera(textureLod(simDome,uv,max(0.,blur-2.3)).rgb);
+  return blood>0.?embers(c,e,a):c;
 }
 vec3 sky(float a,float e,float blur){return encode(skyLight(a,e,blur));}
 #ifdef FRAME_LIGHT
@@ -390,8 +416,8 @@ flat in vec3 frameSun,frameSea;
 vec3 simSun(){return frameSun;}
 vec3 seaLight(){return frameSea;}
 #else
-vec3 simSun(){return simCamera(texelFetch(simLight,ivec2(0),0).rgb);}
-vec3 seaLight(){return texelFetch(simLight,ivec2(1,0),0).rgb;}
+vec3 simSun(){return simCamera(texelFetch(simLight,ivec2(0),0).rgb)*mix(vec3(1.),vec3(1.5,.13,.06),blood);}
+vec3 seaLight(){return texelFetch(simLight,ivec2(1,0),0).rgb*mix(vec3(1.),vec3(.42,.05,.04),blood);}
 #endif
 // What the sun adds to a white surface facing it, as displayed light.
 vec3 sunShown(){return 1.6*pow(encode(simSun()/PI),vec3(2.2));}
@@ -1000,7 +1026,7 @@ void main(){
   // The camera changed its exposure during some flights: \`stop\` is the light
   // it let in against the exposure the scene is rendered at.
   if(!horizontal&&response>.5){
-    float night=rods;
+    float night=rods*(1.-blood);
     if(bloom>0.)color.rgb+=bloom*bloomTint()*textureLod(bloomMap,uv,0.).r;
     if(night>0.)color.rgb=mix(color.rgb,dot(color.rgb,vec3(.11,.62,.27))*vec3(.94,1.,1.12),.93*night);
     color.rgb*=stop;
@@ -1408,7 +1434,7 @@ void main(){
   for(int i=0;i<4;i++){
     if(i>=spillCount)break;
     vec3 to=spillAt[i].xyz-pWorld;float d2=dot(to,to);
-    color+=spillLight[i]*(diffuse+.04*metalness)*(.3+.7*max(0.,dot(n,to)/sqrt(d2)))/(d2+spillAt[i].w)*smoothstep(9.,1.,d2);
+    color+=spillLight[i]*(diffuse+.04*metalness)*(.3+.7*max(0.,dot(n,to)/sqrt(d2)))/(d2+spillAt[i].w)*smoothstep(mix(9.,60.,blood),1.,d2)*mix(1.,5.,blood);
   }
   vec3 result=pow(max(color,vec3(0.)),vec3(1./2.2));
   frag=vec4(mirrorBoat>.5?result:fromPaint(result),cover);

@@ -39,6 +39,8 @@ const WATER = { bodyColor: BLUE, glint: 0.1, foam: 0.42, foamLifetime: 1.7, wake
 // light of day, much weaker and bluer. It comes from where the moon really is, and leaves its path on the water. With no moon
 // up, it's darker and there's no path.
 const DUSK = -9, NIGHT = { exposure: -7.9, warmth: -0.75, colour: 0.72, lowCover: 0.22, haze: 0.02, glare: 0, disc: 0 }
+// While the sea is blood, it's a night of its own, whatever the hour: a low red moon to windward, red haze on the horizon and black water.
+const EMBER = { ...NIGHT, exposure: -7.2, haze: 0.5, lowCover: 0.42, sunElevation: 9 }, MOONRISE = 24
 const MAST = 10.6, SIDE = 0.75   // the top of the mast in metres, and how far round from the stern you stand ashore
 const PACES = { 60: 13, 30: 25 }   // milliseconds of work a frame may take, with room to spare
 
@@ -65,6 +67,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
   function light(sky) {
     skyOf = sky
     Object.assign(scene.sim, noon); delete scene.sim.hour; delete scene.sim.north; scene.glint = WATER.glint
+    if (sky === EMBER) { scene.glint = WATER.glint * 2.4; return void Object.assign(scene.sim, EMBER, { sunAzimuth: MOONRISE + scene.simHeading }) }
     if (!sky) return
     if (sky.height < DUSK) {
       const { height, bearing, full } = sky.moon, up = height > 1 ? full * Math.min(1, height / 12) : 0
@@ -143,11 +146,12 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
   return {
     helm: false, whole: false, red: false, look, blood: !!blood,
     restart() { trail = []; yaw = null; close = 0 },
-    draw({ boat: b, course, clock, dt, ghost = null, insetTop = 0, insetBottom = 0, insetLeft = 0 }) {
+    draw({ boat: b, course, clock, dt, still = false, ghost = null, insetTop = 0, insetBottom = 0, insetLeft = 0 }) {
       scene.aboard = this.helm
       const slot = berthOf(course), shore = slot ? course.marks : course.spot
       if (shoreOf !== shore) { shoreOf = shore; scene.land = course.spot ? landMesh(course.spot, course.green, slot) : null }
-      if (skyOf !== (course.sky ?? null)) light(course.sky ?? null)
+      ruddy = clamp(ruddy + (this.red ? 1 : -1) * dt / 0.3, 0, 1)
+      const sky = ruddy > 0.5 ? EMBER : course.sky ?? null; if (skyOf !== sky) light(sky)
       if (seaOf !== course) {
         seaOf = course
         Object.assign(scene, seaScene(course.sea, course.wind.speed), { sea: course.sea, knots: course.wind.speed })
@@ -173,13 +177,13 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
       if (this.whole && !this.helm) fromShore(b, h, insetTop, insetBottom)
       if (insetLeft) scene.camera.yaw -= Math.atan(270 * insetLeft / h / scene.focal)   // the menu stands on the left, so the boat goes right
       if (this.helm) fromHelm(b, aspect, dt)
-      ruddy = clamp(ruddy + (this.red ? 1 : -1) * dt / 1.4, 0, 1); scene.blood = ruddy; scene.bodyColor = BLUE.map((v, i) => v + (RED[i] - v) * ruddy)
+      scene.blood = ruddy; scene.bodyColor = BLUE.map((v, i) => v + (RED[i] - v) * ruddy)
       scene.heel = b.heel ?? 0
-      scene.rig = { ...rigOf(b, clock), moor: slot && moored(b, slot) }
+      scene.rig = { ...rigOf(b, clock), moor: slot && moored(b, slot), torch: ruddy }
       scene.marks = (course.quiet ? [] : course.marks).map((m, i) => ({ x: m.show?.[0] ?? m.x, z: m.show?.[1] ?? m.z, lit: i === b.next, off: m.show === false || Array.isArray(m.show) })).filter((m, i) => i >= b.next && !m.off)
       scene.others = (b.others ?? []).map((o) => ({ ...o, side: norm(-o.h) >= 0 ? -1 : 1 }))
       if (ghost?.dare) scene.others.push({ x: ghost.x, z: ghost.z, h: ghost.h, kind: 'sloop', live: true, side: norm(-ghost.h) >= 0 ? -1 : 1 })
-      lamps(scene, b, course, fps === 30 && (falls > 0 || share < 0.45))
+      lamps(scene, b, course, fps === 30 && (falls > 0 || share < 0.45), clock, ocean.pose?.(), still)
       const height = Math.max(2, Math.round(share * sharp())), width = Math.max(2, Math.round(height * aspect))
       const up = Math.min(sharp(), height * 2.2) / height
       ocean.render(clock, scene, { width, height, picture: up > 1.08 ? [Math.round(width * up), Math.round(height * up)] : null })
@@ -207,7 +211,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
       const slope = Math.max(0.5, (high - low) / (0.62 ** 2 - 0.34 ** 2)), flat = Math.max(0, low - slope * 0.34 ** 2)
       const holds = (ms) => Math.sqrt(Math.max(0, ms - flat) / slope)
       // The new view has to be smooth and sharp enough here. If it isn't, the other one gets its turn.
-      if (blood && !blood.any && holds(PACES[60]) < 0.5) throw Error('too slow here')
+      if (blood && !blood.any && holds(PACES[60]) < 0.5) throw Error(`too slow here, ${Math.round(flat + slope * 0.25)} ms for a picture that may take ${PACES[60]}`)
       fps = holds(PACES[60]) >= 0.5 ? 60 : 30
       share = Math.min(0.85, holds(PACES[fps]))
       if (kept?.share) share = clamp(share, kept.share * 0.85, kept.share * 1.25)   // last time was a longer test than this one
@@ -245,6 +249,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
       const { gl } = ocean, css = getComputedStyle(canvas)
       if (gl?.isContextLost()) return 'the phone took the drawing memory back'
       if (!canvas.clientWidth || !canvas.clientHeight || css.visibility !== 'visible') return 'the picture has no room on the page'
+      if (ruddy > 0.5) return ''   // that night is nearly black, and means it
       if (ocean.blank) return ocean.blank()
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, row = new Uint8Array(w * 4)
@@ -255,7 +260,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
       return 'the picture came out black'
     },
     set lines(n) { share = n / sharp() },
-    stats: () => ({ lines: Math.round(share * sharp()), screen: Math.round(sharp()), fps, mean, tuned, steps }),
+    stats: () => ({ wide: Math.round(share * sharp() * size()[0] / Math.max(1, size()[1])), lines: Math.round(share * sharp()), screen: Math.round(sharp()), fps, mean, tuned, steps }),
     dispose() { ocean.dispose() },
   }
 }

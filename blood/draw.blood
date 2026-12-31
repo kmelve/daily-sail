@@ -137,7 +137,9 @@ pub fn View.draw(mut v: View, encoder: u64, page: u64, t: f64, p: [f32], things:
     put(mut u, -dot3(sx, mid) * s, -dot3(su, mid) * s, dot3(sun, mid) * deep + 0.5, 1.0)
     put(mut u, ahead_x, ahead_z, WAKE_HALF, night)
     put(mut u, p[P_BLOOD], std.f32.max(0.1, v.sea.wind.height), p[P_HAZE], p[P_GLINT])
-    put(mut u, mixed(1.0, 0.50, night), mixed(1.0, 0.68, night), 1.0, p[P_BRIGHT])
+    // Moonlight is blue. While the sea is blood, the moon is red.
+    let red = p[P_BLOOD]
+    put(mut u, mixed(mixed(1.0, 0.50, night), 0.85, red), mixed(mixed(1.0, 0.68, night), 0.10, red), mixed(1.0, 0.07, red), p[P_BRIGHT])
     put(mut u, start, wide, across, strips.to_f32())
     let drift = std.f64.rem_euclid(t, 100000.0).to_f32()
     put(mut u, drift * 1.4, drift * 5.2, p[P_CRISP], p[P_WET])
@@ -149,9 +151,9 @@ pub fn View.draw(mut v: View, encoder: u64, page: u64, t: f64, p: [f32], things:
     v.stage(things, n)
 
     // The air changes with the sun. The clouds drift, so the small sky that the water mirrors is made again now and then.
-    let now: [f32; 6] = [sun[0], sun[1], sun[2], p[P_HAZE], night, p[P_BRIGHT]]
+    let now: [f32; 7] = [sun[0], sun[1], sun[2], p[P_HAZE], night, p[P_BRIGHT], red]
     let changed = false
-    for c in 0..6u64 { if std.f32.abs(now[c] - v.lit[c]) > 0.0004 { changed = true } }
+    for c in 0..7u64 { if std.f32.abs(now[c] - v.lit[c]) > 0.0004 { changed = true } }
     let pipes = v.pipes
     v.since += 1
     if changed {

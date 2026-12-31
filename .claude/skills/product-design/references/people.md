@@ -53,7 +53,7 @@ Two people in one crew sail today's course at the same moment, each on their own
 
 ## The pelican
 
-- Tapping it gives another line. Five taps in a row turn the water red, and five more turn it back. That's a joke for those who find it: nothing in the game may mention it, and it changes only how the water looks, never wind, boats or time.
+- Tapping it gives another line. Five taps in a row turn the sea to blood, and five more turn it back. On the water five quick taps on the clock do the same. That's a joke for those who find it: nothing in the game may mention it, and it changes only how things look, never wind, boats or time. A nightly picture from it doesn't count for a badge about sailing in the dark.
 
 - What it says has to be true of this sail and of how it ended. Each subject in `about()` rests on something the sail measured, and in a harbor the landing gets the last word. A line that names a cause (a gust, a call, a flutter) needs a fact for that cause.
 - It's ours: drawn in `pelican.js` in the app's own line and colors, and not a likeness of any known pelican. Its name stands in one place.

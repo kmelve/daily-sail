@@ -98,7 +98,7 @@ pub linear struct View {
     priv samplers: Vec<u64>
     priv groups: Vec<u64>
     priv frame: Frame
-    priv lit: [f32; 6]
+    priv lit: [f32; 7]
     priv since: u32
     priv rings: Vec<f32>
     priv uniform: Vec<f32>
@@ -217,13 +217,13 @@ pub fn View.new(device: u64, queue: u64, canvas: u32, few: bool) -> View needs {
         env: m.pipe("screen", "envMap", HDR, 1, 0, 0, [0, 1, 2, 3, 14], 0)
         small: m.pipe("screen", "smaller", HDR, 1, 0, 0, [2, 15], 0)
         shade: m.shadow()
-        mirror: m.pipe("solid", "mirrored", HDR, 1, 2, 3, [0, 1, 2, 3, 4, 9, 10], 1)
-        solid: m.pipe("solid", "shape", HDR, 4, 2, 1, [0, 1, 2, 3, 4, 9, 10], 1)
+        mirror: m.pipe("solid", "mirrored", HDR, 1, 2, 3, [0, 1, 2, 3, 4, 9, 10, 13], 1)
+        solid: m.pipe("solid", "shape", HDR, 4, 2, 1, [0, 1, 2, 3, 4, 9, 10, 13], 1)
         water: m.pipe("water", "sea", HDR, 4, 2, 0, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13], 4)
         sky: m.pipe("beyond", "sky", HDR, 4, 1, 0, [0, 1, 2, 3, 14], 0)
         trail: m.pipe("trail", "foamy", HDR, 1, 0, 2, [0, 1, 3], 2)
         spray: m.pipe("spray", "mist", HDR, 4, 1, 1, [0, 1, 4, 12], 3)
-        spark: m.pipe("sparkAt", "spark", HDR, 4, 1, 2, [0, 1, 3, 12], 3)
+        spark: m.pipe("sparkAt", "spark", HDR, 4, 1, 3, [0, 1, 3, 12], 3)
         bright: m.pipe("screen", "bright", HDR, 1, 0, 0, [0, 2, 15], 0)
         down: m.pipe("screen", "smaller", HDR, 1, 0, 0, [2, 15], 0)
         wider: m.pipe("screen", "wider", HDR, 1, 0, 2, [2, 15], 0)
@@ -233,7 +233,7 @@ pub fn View.new(device: u64, queue: u64, canvas: u32, few: bool) -> View needs {
     let v = View {
         device, queue, few, sea: Sea.new(Wind { height: 0.3, length: 6.0, knots: 10.0, caps: 0.0 }), pose: Pose {}, wake: Wake {}, spray: Spray {}
         pipes: move pipes, thing, meshes: [], buffers: [], textures: [], views: [], samplers: [], groups: [], frame: Frame {}
-        lit: [-9.0; 6], since: 1000, rings: [], uniform: []
+        lit: [-9.0; 7], since: 1000, rings: [], uniform: []
     }
     for i in 0..24u64 { v.meshes.push(Mesh {}) }
     v
@@ -300,8 +300,8 @@ pub fn View.furnish(mut v: View) needs { sgl.gpu.Driver } {
     v.groups.push(bind(d, p.spray.layout, [(0, 1, f), (1, 2, sm), (4, 3, e), (12, 1, v.buffers[B_SPRAY])]))
     v.groups.push(bind(d, p.spark.layout, [(0, 1, f), (1, 2, sm), (3, 3, n), (12, 1, v.buffers[B_SPARKS])]))
     v.groups.push(bind(d, p.sky.layout, [(0, 1, f), (1, 2, sm), (2, 2, ed), (3, 3, n), (14, 3, a)]))
-    v.groups.push(bind(d, p.mirror.layout, [(0, 1, f), (1, 2, sm), (2, 2, ed), (3, 3, n), (4, 3, e), (9, 3, si), (10, 2, sh)]))
-    v.groups.push(bind(d, p.solid.layout, [(0, 1, f), (1, 2, sm), (2, 2, ed), (3, 3, n), (4, 3, e), (9, 3, si), (10, 2, sh)]))
+    v.groups.push(bind(d, p.mirror.layout, [(0, 1, f), (1, 2, sm), (2, 2, ed), (3, 3, n), (4, 3, e), (9, 3, si), (10, 2, sh), (13, 1, v.buffers[B_LAMPS])]))
+    v.groups.push(bind(d, p.solid.layout, [(0, 1, f), (1, 2, sm), (2, 2, ed), (3, 3, n), (4, 3, e), (9, 3, si), (10, 2, sh), (13, 1, v.buffers[B_LAMPS])]))
     v.groups.push(sgl.gpu.Driver.group_ex(d, v.thing, [0, 1, v.buffers[B_THINGS], 0, 48]))
     for i in 0..(ENV_MIPS - 1).to_u64() { v.groups.push(bind(d, p.small.layout, [(2, 2, ed), (15, 3, v.views[V_ENV_MIP + i])])) }
 }

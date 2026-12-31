@@ -19,10 +19,12 @@
   <canvas id="sea"></canvas>
   <canvas id="chart"></canvas>
   <svg id="scene"></svg>
+  <i id="veil"></i><p id="omen" aria-hidden="true"><small id="omenWhat"></small><b id="omenIs"></b></p>
   <p id="legend" aria-hidden="true"><span class="w">Wind</span><span class="c" id="flowWord"></span></p>
 
   <!-- One grid with named slots: bar, task, map and dial, open water, tip, controls. See DESIGN.md. -->
   <div id="hud">
+    <p id="runs" hidden></p>
     <div id="bar">
       <div id="facts" role="status" aria-live="off">
         <strong id="leg"></strong><span id="clock">0:00</span><span id="speed"></span><span id="how2"></span>
@@ -252,6 +254,11 @@
     <label class="check"><input type="checkbox" id="opt-sound"><span>Sound</span></label>
     <label class="check" id="silentBox" hidden><input type="checkbox" id="opt-silent"><span>Play in Silent Mode (stops your own music)</span></label>
     <p id="soundWhy" class="small"></p></section>
+  <section><h3>3D view</h3>
+    <p id="runsNow" role="status"></p>
+    <label for="seaPick">Draw the water with</label><select id="seaPick"><option value="">Whatever works best here</option><option value="blood">Blood, on WebGPU</option><option value="webgl">nalu, on WebGL</option></select>
+    <label class="check"><input type="checkbox" id="opt-runs"><span>Show what runs while you sail</span></label>
+    <div class="row"><button id="runsCopy" type="button">Copy the details</button><button id="bloodAgain" type="button" hidden>Try Blood again</button></div></section>
   </div>
   </div>
 </dialog>

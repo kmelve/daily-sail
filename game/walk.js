@@ -295,6 +295,12 @@ export async function walk({ only = '', n = Infinity } = {}) {
     press(good); if (!good.classList.contains('right')) bad.add(`${where}: the right answer doesn’t count`)
     there(where + ', right', $('why'), done); await edge(where + ', right', done); await at(where + ', right', stage)
   }
+  if (wants('done')) {   // the same sheets and the water while the sea is blood, and with what runs shown over it
+    $('opt-runs').click(); t.blood(true)
+    for (const view of ['chart', 'water']) { t.sail('real'); stage.dataset.view = view; $('runs').hidden = false; $('runs').textContent = 'Chart. nalu on WebGL is ready\n60 pictures a second, 1290 × 2796\nNot Blood: this browser has WebGPU, but no graphics chip for it'; await at(`Blood, on the water, ${view}`, $('hud')) }
+    t.state('paused'); await at('Blood, paused', stage); t.done('day0', 0); await at('Blood, done', stage); await edge('Blood, done', $('done')); if (!visible($('omen'))) bad.add('Blood, done: the big time doesn’t show')
+    t.blood(false); $('opt-runs').click()
+  }
   if (wants('done')) {   // a dare that came with a link: the start, the end, and one that can't be read
     for (const [name, days] of [['Maximiliane Ros', 0], ['', 40], [null, 0]]) { const where = `A dare, ${name === null ? 'broken' : name || 'no name'}`; t.dare(name, days); await at(where, stage); await edge(where, $('menu')); if (!visible($('rival'))) bad.add(`${where}: nothing says so`) }
     t.dare('Maximiliane Ros'); t.done('day0', 0); await at('Done, a dare', stage); await edge('Done, a dare', $('done')); if (window.dailySail && !visible($('dare'))) bad.add('Done, a dare: no way to send one back'); $('dare').textContent = 'Couldn’t copy it'; await at('Done, a dare that wasn’t copied', stage); t.noDare()

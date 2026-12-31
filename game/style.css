@@ -54,16 +54,16 @@ html:has(#stage[data-state=race]),html:has(#stage[data-state=paused]){overscroll
 #stage{--s1:4px;--s2:8px;--s3:12px;--s4:16px;--r2:14px;--r3:20px;--t1:13px;--t2:15px;--t3:17px;--tap:44px;--dialsize:84px;--ctl:124px;--rope:176px;
 --glass:rgb(8 26 41/.64);--edge:rgb(255 255 255/.13);--text:#f7f4ea;--dim:#c3d2dc}
 #hud{position:absolute;inset:0;pointer-events:none;display:grid;padding:var(--top) calc(10px + var(--sr)) calc(var(--s3) + var(--sb)) calc(10px + var(--sl));
-grid-template-columns:minmax(96px,150px) minmax(100px,1fr) 84px;column-gap:10px;grid-template-rows:auto auto minmax(calc(var(--dialsize) + var(--s2)),1fr) auto auto auto;
-grid-template-areas:"bar bar bar" "task task task" "mini open dial" "tip tip sheet" "call call sheet" "tiller acts sheet"}
+grid-template-columns:minmax(96px,150px) minmax(100px,1fr) 84px;column-gap:10px;grid-template-rows:auto auto auto minmax(calc(var(--dialsize) + var(--s2)),1fr) auto auto auto;
+grid-template-areas:"runs runs runs" "bar bar bar" "task task task" "mini open dial" "tip tip sheet" "call call sheet" "tiller acts sheet"}
 #stage[data-state=race] #hud,#open{color-scheme:dark}#stage[data-night] :is(#chart,#scene){color-scheme:dark}
 #stage[data-state=race] #hud{color:var(--text)}
 /* The panel style. Every instrument has it. */
-#stage[data-state=race] #bar,#task,#tiller,#sheet,#which,#acts button,#coach,#note,#dial,#mini{background:var(--glass);border:1px solid var(--edge);-webkit-backdrop-filter:blur(14px) saturate(1.25);backdrop-filter:blur(14px) saturate(1.25)}
-#stage:not([data-state=race]) :is(#facts,#task,#mini,#dial,#coach,#controls,#flash,#pause,#look),#stage:is([data-state=paused],[data-state=done]) #tools{display:none}
+#stage[data-state=race] #bar,#runs,#task,#tiller,#sheet,#which,#acts button,#coach,#note,#dial,#mini{background:var(--glass);border:1px solid var(--edge);-webkit-backdrop-filter:blur(14px) saturate(1.25);backdrop-filter:blur(14px) saturate(1.25)}
+#stage:not([data-state=race]) :is(#runs,#facts,#task,#mini,#dial,#coach,#controls,#flash,#pause,#look),#stage:is([data-state=paused],[data-state=done]) #tools{display:none}
 
 #bar{grid-area:bar;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--s2);min-height:50px;border-radius:var(--r2)}
-#facts{flex:0 0 auto;max-width:100%;overflow:hidden;display:grid;grid-template-columns:auto auto;column-gap:var(--s3);padding-inline-start:var(--s3);font-variant-numeric:tabular-nums;line-height:1.2;white-space:nowrap;font-size:var(--t2)}
+#facts{pointer-events:auto;flex:0 0 auto;max-width:100%;overflow:hidden;display:grid;grid-template-columns:auto auto;column-gap:var(--s3);padding-inline-start:var(--s3);font-variant-numeric:tabular-nums;line-height:1.2;white-space:nowrap;font-size:var(--t2)}
 #leg,#speed{font-weight:600}#leg{grid-area:1/1}#clock{grid-area:2/1}#speed{grid-area:1/2}#how2{grid-area:2/2}
 #clock,#how2{font-size:var(--t1);color:var(--dim)}
 #speed,#how2{border-inline-start:1px solid var(--edge);padding-inline-start:var(--s3)}
@@ -86,12 +86,14 @@ grid-template-areas:"bar bar bar" "task task task" "mini open dial" "tip tip she
 #miniWord,#stage[data-first] #mini{display:none}
 
 /* The free water. The game measures it and keeps the boat in the middle of it. */
-#open{grid-area:3/1/4/-1;display:grid;align-items:start;justify-items:center;min-height:0}
+#open{grid-area:4/1/5/-1;display:grid;align-items:start;justify-items:center;min-height:0}
 #flash{padding:var(--s2) var(--dialsize);text-align:center;font:700 clamp(28px,7.4vw,44px)/1.05 "Barlow Semi Condensed",Barlow,sans-serif;color:var(--text);text-shadow:0 1px 3px rgb(8 26 41/.8),0 0 22px rgb(8 26 41/.75);opacity:0;transition:opacity .35s}
 #flash.on{opacity:1}#flash.count{font-size:64px}
 
 /* One tip at a time. A note from the app takes the place of the coach. */
 #tip{grid-area:tip;align-self:end}
+/* What draws the picture, for whoever looks into it: turned on in Settings. */
+#runs{grid-area:runs;margin:0 0 var(--s2);padding:var(--s1) var(--s3);border-radius:var(--r2);font-size:var(--t1);line-height:1.3;white-space:pre-line;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}#runs[hidden]{display:none}
 #coach,#note{border-radius:var(--r2);padding:7px var(--s4) var(--s2);font-weight:500;font-size:16px;line-height:1.3;text-align:center;text-wrap:balance;color:var(--text);transition:opacity .4s}
 #coach:empty,#note:empty,#note:not(:empty)+#coach{display:none}#coach.gone{opacity:0}
 /* Ashore the note shares the top row with the buttons, clear of the sheet. */
@@ -144,19 +146,19 @@ grid-template-areas:"bar bar bar" "task task task" "mini open dial" "tip tip she
 #stage[data-first] #tiller{grid-column:1/3}#stage[data-first] #acts{grid-area:call}
 #stage:not([data-shows~=sheet]) :is(#tiller,#tip){grid-column:1/-1}#stage:not([data-shows~=sheet])[data-first] #acts{grid-column:1/-1}
 @media(max-width:719px),(max-height:560px) and (min-aspect-ratio:1/1){#stage #look,#stage:not([data-state=race]) #tools{display:none}#stage:not([data-state=race]) #tip{max-width:100%}}
-@media(max-width:374px){#hud{grid-template-areas:"bar bar bar" "task task task" "mini open dial" "tip tip tip" "call call sheet" "tiller acts sheet"}#stage{--t2:14px;--t1:12px}#facts{column-gap:var(--s2);padding-inline-start:10px}#speed,#how2{padding-inline-start:var(--s2)}#bar{gap:0}#tools button{padding-inline:var(--s2)}#acts button{padding-inline:2px}}
+@media(max-width:374px){#hud{grid-template-areas:"runs runs runs" "bar bar bar" "task task task" "mini open dial" "tip tip tip" "call call sheet" "tiller acts sheet"}#stage{--t2:14px;--t1:12px}#facts{column-gap:var(--s2);padding-inline-start:10px}#speed,#how2{padding-inline-start:var(--s2)}#bar{gap:0}#tools button{padding-inline:var(--s2)}#acts button{padding-inline:2px}}
 /* On a wide screen the task, the tips and the controls share one column in the middle. */
 @media(min-width:720px) and (min-height:561px){
 #hud{grid-template-columns:var(--dialsize) minmax(0,1fr) 190px 150px 110px minmax(0,1fr) var(--dialsize);
-grid-template-areas:"bar bar bar bar bar bar bar" ". . task task task . ." "mini open open open open open dial" ". . tip tip tip . ." ". . call call call . ." ". . tiller acts sheet . ."}
+grid-template-areas:"runs runs runs runs runs runs runs" "bar bar bar bar bar bar bar" ". . task task task . ." "mini open open open open open dial" ". . tip tip tip . ." ". . call call call . ." ". . tiller acts sheet . ."}
 #stage[data-first] #tiller{grid-column:3/5}#stage:not([data-shows~=sheet]) :is(#tiller,#tip),#stage:not([data-shows~=sheet])[data-first] #acts{grid-column:3/6}
-#open{grid-area:3/1/4/-1}
+
 }
 @media(min-width:860px) and (min-height:561px){#stage{--dialsize:132px}}
 @media(max-height:560px) and (min-aspect-ratio:1/1){
 #stage{--dialsize:76px;--ctl:108px;--rope:150px;height:max(300px,97svh)}#stage[data-state=race]{height:auto}
-#hud{padding-block:calc(6px + var(--st)) calc(var(--s2) + var(--sb));grid-template-columns:minmax(110px,160px) minmax(0,1fr) var(--dialsize) 88px;grid-template-rows:auto minmax(calc(var(--dialsize) + var(--s2)),auto) minmax(0,1fr) auto auto;
-grid-template-areas:"bar bar bar bar" "mini task dial sheet" ". open open sheet" "tiller tip tip sheet" "tiller acts acts sheet"}
+#hud{padding-block:calc(6px + var(--st)) calc(var(--s2) + var(--sb));grid-template-columns:minmax(110px,160px) minmax(0,1fr) var(--dialsize) 88px;grid-template-rows:auto auto minmax(calc(var(--dialsize) + var(--s2)),auto) minmax(0,1fr) auto auto;
+grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini task dial sheet" ". open open sheet" "tiller tip tip sheet" "tiller acts acts sheet"}
 /* Sideways, height is scarce and the bar is mostly empty, so the task stands in it. */
 #task{grid-area:bar;align-self:center;margin:0 9.1em 0 13.1em;padding:4px 0 6px;font-size:var(--t2);line-height:1.25;background:none;border:0;border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none}#taskBar{height:3px;border-radius:2px}
 #bar{min-height:46px}#open{grid-area:tip}#flash,#flash.count{padding:0;font-size:26px;line-height:34px;white-space:nowrap}#hud:has(#flash.on) #tip{visibility:hidden}
@@ -409,3 +411,12 @@ dialog[data-frame]{--gap:20px}dialog[data-frame][open]{padding-bottom:max(10px,v
 @media(prefers-reduced-motion:reduce){#bookList .tiny{animation:none}}
 #bookList .f{fill:var(--mark);stroke:var(--ink);stroke-width:1.6;stroke-linejoin:round}
 #backBox{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;margin-bottom:18px;padding:14px 16px;border-radius:var(--round,12px);background:var(--panel);color:var(--ink)}#backBox p{margin:0;flex:1 1 220px;min-width:0;font-weight:600}
+/* While the sea is blood: black glass, firelight for ink, and big glowing words that stand on the water and mirror in it. */
+#veil{position:absolute;inset:0;background:#060001;opacity:0;pointer-events:none;transition:opacity .26s}#stage[data-turn] #veil{opacity:1}
+#omen{position:absolute;margin:0;container-type:size;display:grid;place-content:center;justify-items:center;gap:8px;pointer-events:none;color:#ff4530;opacity:0}#omen[data-on]{opacity:1}#stage[data-state=race] #omen,#omen[data-on]{transition:opacity .6s}
+#omen small{font:600 clamp(11px,3.2cqw,16px)/1.4 Barlow,sans-serif;letter-spacing:.34em;margin-inline-end:-.34em;text-transform:uppercase;text-shadow:0 0 10px rgb(255 60 30/.8),0 1px 6px #000}
+#omen b{position:relative;font:400 min(21cqw,29cqh,170px)/.9 Oranienbaum,"Bodoni 72",Didot,serif;white-space:nowrap;font-variant-numeric:lining-nums;margin-bottom:.62em;text-shadow:0 0 .05em rgb(255 90 60/.9),0 0 .3em rgb(255 30 10/.75),0 0 .9em rgb(200 10 0/.6)}
+#omen b::before{content:"";position:absolute;left:50%;bottom:-.02em;width:100cqw;height:1.5px;transform:translateX(-50%);background:linear-gradient(90deg,transparent,#ff3a24 22% 78%,transparent);box-shadow:0 0 14px 1px rgb(255 40 20/.7)}
+#omen b::after{content:attr(data-again);position:absolute;left:0;top:100%;transform:scaleY(-.72);transform-origin:50% 50%;margin-top:-.12em;opacity:.42;-webkit-mask:linear-gradient(transparent 25%,#000);mask:linear-gradient(transparent 25%,#000)}
+#stage[data-blood]{--glass:rgb(18 4 5/.74);--edge:rgb(255 120 90/.22);--text:#fbeee6;--dim:#dcbab0}
+#stage[data-blood] :is(#done,#paused){color-scheme:dark;--panel:#100405;--ink:#f7e3da;--soft:#d09c90;--btn:#f0503c;--btnink:#160203;--rule:#5a2620;color:var(--ink)}

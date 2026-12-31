@@ -16,6 +16,7 @@ import { stretch, lengthOf, milesOf, better } from './routes.js'
 import { cleanHarbor, openHarbor, makeHarbor, pilot, SAY, helpFor, takeHelp } from './harbor.js'
 import { createSound } from './sound.js'
 import { createSeas } from './seas.js'
+import * as Runs from './runs.js'
 import * as Dare from './dare.js'
 import { createKeys, HOLD, LIST, plain, PRESS } from './keys.js'
 import * as P from './points.js'
@@ -115,8 +116,11 @@ let state = 'menu', boat, helm, input, trail, ghost, record, last = 0, clock = 1
 const stage = $('stage'), chart = createChart($('chart')), dial = createDial($('dial')), mini = createMini($('mini').querySelector('canvas'))
 let glass   // the colors on the dark instruments
 // After dusk the chart turns dark, whatever the phone's own theme is. Buttons and words keep the theme.
-const night = () => (stageCourse?.sky?.height ?? 90) < -4
-const repaint = () => { stage.toggleAttribute('data-night', night()); pal = palette($('chart'), night()); glass = { ...palette($('open')), dark: true, hull: '#fffaf0', chartland: '#a89d7e', line: '#12303f', shoal: '#1a4760', deep: '#113248', flats: '#5d7467' } }
+const night = () => bled || (stageCourse?.sky?.height ?? 90) < -4
+const repaint = () => { stage.toggleAttribute('data-night', night()); pal = palette($('chart'), night()); glass = { ...palette($('open')), dark: true, hull: '#fffaf0', chartland: '#a89d7e', line: '#12303f', shoal: '#1a4760', deep: '#113248', flats: '#5d7467' }; if (bled) { Object.assign(pal, BLOOD); Object.assign(glass, BLOOD, { water: '#0b0102' }) } }
+/* While the sea is blood it's a night of its own (deck.js). The chart and the small map go as dark, on water that's nearly black. */
+let red = false, bled = false   // what was asked for, and what shows: they differ for a moment, behind the dark
+const BLOOD = { water: '#1c0406', shoal: '#3a0a0e', deep: '#0b0102', flats: '#3a2016', chartland: '#2b1712', line: '#7c3a2c', blood: 1 }
 new MutationObserver(() => { repaint(); look() }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { repaint(); look() })
 repaint()
@@ -261,15 +265,33 @@ function wonSince(had) { const now = Rk.badges(entries(), who); return Rk.BADGES
 let hadThen = new Map()
 /* The pelican. It speaks once after a sail, and once more if you tap it. */
 let sailed = null
-let pokes = 0, red = false
+let pokes = 0, turning = 0, omenOver = 0
+/* The sea turns, or turns back. It goes dark for a moment, behind the controls, and the other night or day is there when it clears. */
+function turnSea() {
+  red = !red; clearTimeout(turning); stage.dataset.turn = ''
+  turning = setTimeout(() => { bleed(); turning = setTimeout(() => { delete stage.dataset.turn }, 160) }, 300)
+  omen(red); return red ? Pel.RED : Pel.BLUE
+}
+function bleed() { bled = red; stage.toggleAttribute('data-blood', bled); repaint(); look() }
+/** The big glowing words on the water: the title when it turns, and your time at the end of a sail while it's blood. */
+function omen(title = false) {
+  clearTimeout(omenOver); const box = $('omen'), time = state === 'done' && red && !course.lesson
+  if (title) omenOver = setTimeout(omen, 2700)
+  if (title || time) {
+    const [small, big] = title ? ['The sea turns', 'Blood tide'] : ['Your time', clockText(boat.t)], sheet = state === 'done' ? $('done') : null, beside = !!sheet && sheet.offsetWidth < stage.clientWidth * 0.8
+    $('omenWhat').textContent = small; $('omenIs').textContent = $('omenIs').dataset.again = big
+    box.style.inset = `${sheet ? 0 : water[0]}px 0 ${sheet ? beside ? 0 : Math.max(0, stage.clientHeight - sheet.offsetTop) : water[1]}px ${beside ? sheet.offsetLeft + sheet.offsetWidth : 0}px`
+  }
+  box.toggleAttribute('data-on', title || time)
+}
 function brack(facts, line = Pel.speak(facts, store.get('heard', []))) {
   sailed = facts; $('brack').hidden = options.brack === false; if ($('brack').hidden) return
   if (!walks) store.set('heard', [...store.get('heard', []).filter((id) => id !== line.id), line.id].slice(-Pel.KEEP))
   $('brackIs').innerHTML = Pel.pelican(line.mood); $('brackIs').setAttribute('aria-label', `${Pel.NAME} the pelican. Say something else`); $('brackSays').textContent = line.text
 }
 $('brackIs').onclick = () => {
-  const enough = ++pokes % Pel.PATIENCE === 0; if (enough) red = !red
-  if (sailed) brack(sailed, enough ? red ? Pel.RED : Pel.BLUE : undefined); $('brackIs').firstChild.classList.add('ruffled')
+  const line = ++pokes % Pel.PATIENCE === 0 ? turnSea() : undefined
+  if (sailed) brack(sailed, line); $('brackIs').firstChild.classList.add('ruffled')
 }
 // Once, on the first way back to the dock, it asks for your first name, on a screen of its own. The answer stays on the phone until you're in a crew.
 const calledMe = () => app?.me ? app.names?.[app.me] : store.get('name', '')
@@ -828,7 +850,7 @@ $('bookClose').onclick = () => $('book').close()
 
 /* Sailing */
 function setState(next) {
-  state = next; free = null; since = performance.now(); resetPace()
+  state = next; free = null; since = performance.now(); resetPace(); if (next !== 'done') omen()
   stage.dataset.state = next; label()
   $('menu').hidden = next !== 'menu'
   $('paused').hidden = next !== 'paused'; $('pausedSay').hidden = !live; $('quit').textContent = live ? 'Leave the race' : 'Back to the dock'; if (next === 'paused' && live) { keepLive(); sayWhere(true) }
@@ -1081,7 +1103,7 @@ function finish() {
   const before = lap(who)
   earn(!counts ? 0 : !before || ms < before.ms ? save(lapId(who), { date: today, kind: 'lap', who, ms, par, pennants: n, trim, tacks: boat.tacks, called: boat.called, ...two, track: record }) : 0)
   ask(); $('again').textContent = live ? 'Race again' : 'Sail it again'; if (live) renderLive()
-  $('copy').textContent = 'Copy result'
+  $('copy').textContent = 'Copy result'; omen()
 }
 // One thing at a time: what you did, or the quick question, or how it went. The buttons below stay where they are.
 function showStep(which, focus = false) {
@@ -1178,7 +1200,7 @@ $('opt-sound').onchange = () => turnSound($('opt-sound').checked)
 showSound()
 $('opt-wheel').checked = options.wheel; $('opt-two').checked = options.two; $('opt-risk').checked = options.risk !== false; $('opt-brack').checked = options.brack !== false; $('opt-day').checked = options.daylight
 for (const id of ['wheel', 'two', 'risk', 'brack', 'day']) $('opt-' + id).onchange = applyOptions
-$('setGo').onclick = $('tune').onclick = () => { app?.remind?.show?.(); $('settings').showModal() }
+$('setGo').onclick = $('tune').onclick = () => { app?.remind?.show?.(); showRuns(); $('settings').showModal() }
 $('settingsClose').onclick = () => $('settings').close()
 const keys = new Set()
 let steerTo = 0, held = false
@@ -1363,6 +1385,34 @@ function freshSea() { const fresh = $('sea').cloneNode(); $('sea').replaceWith(f
 /* The 3D water is made ready behind the start screen, so a lesson opens in it at once. */
 let water3d = '', scene = null
 const seas = createSeas(store, { asked: new URLSearchParams(location.search).get('view') })
+/* What runs: which view draws, how well, and why it isn't the other one. In Settings always, and over the water when it's turned on
+   there or with ?debug on the address. */
+let safe = false, other = false, drawnNow = 0, rate = 0, work = 0
+const debug = new URLSearchParams(location.search).has('debug')
+const running = () => ({ now: deck ? deck.blood ? 'blood' : 'webgl' : '', loading: deckLoading, chart: stage.dataset.view !== 'water' && state !== 'menu', able: seas.able, pick: seas.pick, why: seas.why(), safe, chip: seas.chip, rate, work,
+  until: seas.until() && dayWords(new Date(seas.until())), gone: water3d, stats: deck?.stats() ?? null, screen: `${innerWidth} × ${innerHeight}, ${Math.round(devicePixelRatio * 100) / 100} dots a point`, made: $('version')?.dataset.made ?? '', browser: navigator.userAgent })
+const dayWords = (d) => d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })
+function showRuns() {
+  const on = options.runs || debug, s = running(), no = Runs.whyNot(s)
+  $('runs').hidden = !on; if (on) $('runs').textContent = Runs.lines(s).join('\n')
+  $('runsNow').textContent = `Now: ${Runs.headline(s)}.${no ? ` Not Blood: ${no}.` : ''}${s.until ? ` It gets another try on ${s.until}.` : ''}`
+  $('bloodAgain').hidden = !(seas.able && s.now !== 'blood' && !s.loading && seas.pick !== 'webgl' && (s.why || safe))
+}
+setInterval(() => { rate = drawnNow; drawnNow = 0; if (!document.hidden && ((options.runs || debug) && state === 'race' || $('settings').open)) showRuns() }, 1000)
+/** Draws with the one you picked, right away, also in the middle of a sail. */
+function otherSea() {
+  store.set('tries3d', 0); if (deckLoading) { other = true; return }
+  const on = stage.dataset.view === 'water'; try { deck?.dispose() } catch { /* already gone */ }
+  deck = null; showChart(); freshSea(); loadWater(on); showRuns()
+}
+$('seaPick').value = ['blood', 'webgl'].includes(seas.pick) ? seas.pick : ''
+$('seaPick').onchange = () => { seas.choose($('seaPick').value); otherSea() }
+$('bloodAgain').onclick = () => { seas.again(); otherSea() }
+$('opt-runs').checked = !!options.runs; $('opt-runs').onchange = () => { options.runs = $('opt-runs').checked; store.set('options', options); showRuns() }
+$('runsCopy').onclick = async () => {
+  const text = Runs.details(running()), say = (t) => { $('runsCopy').textContent = t; setTimeout(() => { $('runsCopy').textContent = 'Copy the details' }, 2500) }
+  try { await navigator.clipboard.writeText(text); say('Copied') } catch { say('Couldn’t copy it') }
+}
 const wants3d = () => store.get('opens', '3d') === '3d' && store.get('tries3d', 0) < 3
 function showWater() {
   if (deck) { stage.dataset.view = 'water'; deck.settle(); setView(); return }
@@ -1371,7 +1421,7 @@ function showWater() {
 async function loadWater(back = false) {
   if (deck || deckLoading) return
   deckLoading = true; water3d = ''; setView()
-  const tried = store.get('tries3d', 0), odd = tried >= 2   // twice it never got to sail: then not the new view
+  const tried = store.get('tries3d', 0), odd = safe = tried >= 2   // twice it never got to sail: then not the new view
   store.set('tries3d', tried + 1)   // back to nought once it has sailed a while
   try {
     const { createDeck } = asks?.includes('water') ? await import('/bench-deck.js') : await import('./deck.js')
@@ -1395,7 +1445,8 @@ async function loadWater(back = false) {
     console.error(e); deckLoading = false
     dropDeck(/WebGL 2/.test(e?.message) ? 'This browser can’t draw the 3D water, so you’re on the chart.' : `The 3D view didn’t start: ${reason(e)} You’re on the chart.`)
   }
-  setView()
+  setView(); showRuns()
+  if (other) { other = false; otherSea() }
 }
 /* Cast off, or say on the button itself that the water isn't ready yet. */
 let casting = 0
@@ -1423,6 +1474,17 @@ function showMini() {
 }
 function turnMap() { if (state !== 'race') return; miniMode = miniMode === 'bay' ? 'near' : 'bay'; store.set('mini', miniMode); showMini() }
 press('mini', turnMap)
+/* Poke the clock as often and as fast as it takes the pelican, and the sea under the boat turns red in the middle of the sail, or blue
+   again. The clock is there in every sail and both views, away from the tiller and the sheet, and a tap on it does nothing else. */
+let jabs = 0, jabbed = -9e9
+$('facts').addEventListener('pointerdown', (e) => {
+  if (state !== 'race') return
+  const now = e.timeStamp;   // when the finger came down, also where the pictures come slowly
+  jabs = now - jabbed > Pel.HASTE ? 1 : jabs + 1; jabbed = now
+  if (jabs === 2) document.fonts?.load?.('80px Oranienbaum')
+  if (jabs < Pel.PATIENCE) return
+  jabs = 0; const line = turnSea(); buzz(30); if (options.brack !== false) note(line.text, 6)
+})
 showMini()
 function switchView() {
   if (deckLoading) return
@@ -1678,9 +1740,10 @@ function frame(now) {
     // Ashore half the frames are enough, and a picture nobody has touched for a while stands still.
     if (deck.due(now, race ? 60 : 30)) try {
       deck.helm = atHelm && (race || state === 'paused')
-      deck.red = red
+      deck.red = bled
       deck.whole = state === 'menu' || state === 'done'   // ashore you see the whole boat, from the side
-      deck.draw({ ...scene, dt: Math.min(0.25, drew ? (now - drew) / 1000 : dt) })
+      const from = performance.now(); deck.draw({ ...scene, dt: Math.min(0.25, drew ? (now - drew) / 1000 : dt) })
+      drawnNow++; work += (performance.now() - from - work) * 0.05
       // Never sail on an empty view: look at what was really drawn, now and again.
       if (++looked === 3 || looked === 90 || looked % 1800 === 0) { const why = deck.blank(); if (why) throw Error(why) }
       if (++smooth === 240) store.set('tries3d', 0)
@@ -1691,7 +1754,7 @@ function frame(now) {
   }
   if (state === 'race') mini.draw({ ...scene, pal: glass }, miniMode)
   plotted += dt
-  if (stage.dataset.view === 'chart' && !covered && (race || plotted > 0.028)) { chart.draw({ ...scene, dt: plotted }); plotted = 0 }
+  if (stage.dataset.view === 'chart' && !covered && (race || plotted > 0.028)) { chart.draw({ ...scene, dt: plotted }); plotted = 0; drawnNow++ }
   if (state === 'race') { hud(); showInput() }
 }
 
@@ -1723,7 +1786,7 @@ async function checkLayout() {
   } catch (e) { console.warn('Layout check', e) }
 }
 setTimeout(checkLayout, 4000)
-addEventListener('resize', () => { clearTimeout(sized); sized = setTimeout(checkLayout, 1200) })
+addEventListener('resize', () => { if (state === 'done') omen(); clearTimeout(sized); sized = setTimeout(checkLayout, 1200) })
 document.addEventListener('visibilitychange', () => { if (!document.hidden && state === 'menu') { const now = dayOf(new Date()); if (now !== today) { refreshDay(now); demo(); renderMenu() } else if (modeNow() === 'real') { setCourse(); demo(); renderMenu() } windNow() } })
 // Everything opens in 3D until you pick the chart. After three failed starts in a row it waits for a press.
 if (wants3d()) loadWater()
@@ -1750,6 +1813,8 @@ if (walks) {
     fresh() { newHere = 'test'; setState('menu'); lessonKey = 'steer'; set('learn') },
     who(name) { who = name; setState('menu'); setCourse(); renderMenu() },
     show(what) { setState('menu'); set(what) }, state: setState, now: () => state, keys: openKeys,
+    /** Blood mode, at once. */
+    blood(on) { red = on; bleed(); omen(on) },
     /** A moment of looking round: how far the view is turned, and whether a finger holds it. */
     glance(dt = 0.1) { turnHead(dt); return { yaw: gaze.yaw, pitch: gaze.pitch, held: stage.dataset.looking === '' } },
     /** A moment of holding whatever keys are down, and where the tiller and the sheets are after it. */

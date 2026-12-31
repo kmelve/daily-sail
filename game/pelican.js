@@ -32,8 +32,9 @@ export function pelican(mood) {
 }
 
 /* It talks back when you tap it. Tap it this many times in a row and the sea takes its side: the water turns red, and only looks so. The
-   wind, the boats and the clock know nothing about it. As many taps again and it's blue. Nothing in the game mentions it. */
-export const PATIENCE = 5
+   wind, the boats and the clock know nothing about it. As many taps again and it's blue. On the water the clock takes the pokes, when they
+   come fast. Nothing in the game mentions it. */
+export const PATIENCE = 5, HASTE = 900   // milliseconds between two pokes on the water
 export const RED = { id: 'red', mood: 'suspicious', text: 'Stop poking. Now look what you did to the water.' }
 export const BLUE = { id: 'blue', mood: 'steady', text: 'There. Blue again. Keep your hands on the tiller.' }
 
