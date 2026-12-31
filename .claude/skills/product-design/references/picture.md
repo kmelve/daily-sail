@@ -5,7 +5,7 @@
 - It loads when the app opens, and a still picture of it shows until then: six in `game/still`, tall and wide, by day, at dusk and at night, drawn in Blood with `tools/blood-picture.mjs`: `WHOLE=1 SHARE=1 SMALL=0`, and for tall ones `CW=590.8 CH=844 DPR=1.7062 TOP=12 BOT=224`, for wide ones `CW=1440 CH=900 DPR=1 TOP=12 BOT=128 LEFT=476`, so that the boat stands where the moving one will. Draw them again when the boat or the sea changes its looks.
 - A wait at “Cast off” shows on the button, never as a tip, and you can start on the chart. After 12 seconds the sail starts by itself, and the 3D view comes in when it's ready, unless you picked the chart.
 - A start that never drew for a moment is counted (`tries3d`), because a page that the phone threw away can't say so. Leaving while it loads doesn't count. After three in a row the opening says so, with a button to try again.
-- Sharpness comes first. It never draws less than half of the screen's real pixels, it doesn't judge speed while it warms up, and it goes back up when there's room.
+- Sharpness comes first. It aims for half of the screen's lines or more. It goes lower, down to three in ten, only on a phone that couldn't keep 30 pictures a second otherwise, because a softer sea is better than one that stutters. It doesn't judge speed while it warms up, and it goes back up when there's room.
 - Ashore the picture moves at half pace, and stands still 25 seconds after the last touch, behind a small game and when it's scrolled away. Whatever changes the picture without a touch calls `look()`.
 - A lesson never runs on an empty view. `deck.blank()` looks at what was really drawn, and the game goes to the chart and says why.
 - Look at a before and an after at a phone's real size (`tools/3d-picture.mjs`) before a 3D change goes out.
@@ -24,7 +24,8 @@
 - While the sea is blood it's a night of its own, whatever the hour: a low red moon to windward, red haze on the horizon, nearly black water. The lamps are torches in their own colors, so a boat still shows which side you see, and another boat's still go out where its lamp would. With less motion the flames stand still and there are no embers. Both views draw it, and the chart goes as dark.
 - The sea turns in one move from 0 to 1 (`game/turning.js`): blood runs from the hull to the horizon, the daylight drains, the lamps go out, the other sky takes over where it's darkest, the torches catch from near to far and the moon comes up. Turning back is the same move backwards. The sail goes on all the while. Light goes down once and comes up once, so nothing flashes, and with less motion the water only fades to dark and back.
 - A phone that doesn't draw with it never downloads anything under `blood/`. One that does keeps it, so the game still opens with no signal.
-- Whatever `deck.js` puts in the scene has to show in both views. Look at both before a change to the 3D goes out: `tools/blood-picture.mjs` draws the new one without a browser, also in the three harbors (`HARBOR=marina`).
+- New things to look at go into Blood only: “Blood only” (Dec 31, 2026). The view on WebGL stays as it is, for browsers without WebGPU, and gets bug fixes. `fine` in `game/nalu/sails.js` marks what only Blood shows, like the long tiller you see from the cockpit.
+- What you need to sail shows in both: your sails and your course, other boats, marks, land, docks and lights. Look at both before a change to those goes out: `tools/blood-picture.mjs` draws the new one without a browser, also in the three harbors (`HARBOR=marina`).
 
 ## The light of the hour
 

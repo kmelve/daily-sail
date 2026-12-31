@@ -35,7 +35,7 @@ export function moored(b, slot) {
 // with the green-blue of the Bay's water and the small wake of a sailboat at five knots.
 const SKY = { exposure: -4.2, colour: 1, warmth: -0.1, lowCover: 0.55, haze: 0.1, sunAzimuth: -20, sunElevation: 48 }
 const BLUE = [0.002, 0.022, 0.043], RED = [0.058, 0.0012, 0.0022]   // the light that comes up from below. Red is Brack's doing: see pelican.js
-const WATER = { bodyColor: BLUE, glint: 0.1, foam: 0.42, foamLifetime: 1.7, wakeTurbulence: 0.15, wakeWidth: 0.6, wakeHeight: 0.5 }
+const WATER = { bodyColor: BLUE, glint: 0.1, foam: 0.42, foamLifetime: 1.7, wakeTurbulence: 0.15, wakeWidth: 0.35, wakeHeight: 0.5 }
 // After dusk a camera would show next to nothing, and you have to see to sail. So the night is lit like one with a moon: the
 // light of day, much weaker and bluer. It comes from where the moon really is, and leaves its path on the water. With no moon
 // up, it's darker and there's no path.
@@ -115,11 +115,11 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
   function fromHelm(b, aspect, dt) {
     const p = ocean.pose() ?? [0, 0, (b.heel ?? 0) * rad, 0], a = b.h * rad
     sits += (clamp(-b.boom / 12, -1, 1) - sits) * Math.min(1, dt * 1.6)          // you change sides when the boat tacks
-    eye.x = sits * 0.72
+    eye.x = sits * (blood ? 0.58 : 0.72)   // near enough to the middle that the tiller stays in view, also hard over on a narrow phone
     const x = eye.x * Math.cos(p[2]) + eye.y * Math.sin(p[2]), y = eye.y * Math.cos(p[2]) - eye.x * Math.sin(p[2])
     const up = y * Math.cos(p[1]) + eye.z * Math.sin(p[1]), z = eye.z * Math.cos(p[1]) - y * Math.sin(p[1])
     const last = trail.at(-1)
-    scene.camera = { pos: [last.x + Math.cos(a) * x + Math.sin(a) * z, last.z - Math.sin(a) * x + Math.cos(a) * z], yaw: a - sits * 0.1 + look.yaw * rad, height: up + p[0], pitch: (aspect < 1 ? 0.1 : 0.07) + look.pitch * rad }
+    scene.camera = { pos: [last.x + Math.cos(a) * x + Math.sin(a) * z, last.z - Math.sin(a) * x + Math.cos(a) * z], yaw: a - sits * 0.1 + look.yaw * rad, height: up + p[0], pitch: (aspect < 1 ? 0.1 : 0.07) - (blood ? 0.05 : 0) + look.pitch * rad }   // Blood shows the tiller, so you look a little lower
     scene.focal = aspect < 1 ? 285 : 330
     scene.level = 270
   }

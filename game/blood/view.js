@@ -61,7 +61,7 @@ export async function createSea(device, { code, looks, format, few = false }) {
         if (extra[slot]) { mesh(slot, packed(extra[slot]())); delete extra[slot] }
         if (put.length < THINGS * 6) put.push(slot, x, z, way, kind, half)
       }
-      const cut = packed(sailsFor(rig)); if (cut.points.length === sails) delete cut.order; else sails = cut.points.length
+      const cut = packed(sailsFor({ ...rig, fine: true })); if (cut.points.length === sails) delete cut.order; else sails = cut.points.length
       mesh(M.sails, cut)
       if (land !== (scene.land ?? null)) { land = scene.land ?? null; mesh(M.land, land ? packed(land) : { points: new Float32Array() }) }
       thing(M.hull, x, z, way, 2); thing(M.sails, x, z, way, 2)
