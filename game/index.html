@@ -91,7 +91,6 @@
       <div id="real" hidden>
         <dl id="tiles"></dl>
         <p id="source" class="small" role="status"></p>
-        <p id="dayRow" class="row"><button id="whenGo" type="button" class="link">Sail another day</button><button id="whenNow" type="button" class="link" hidden>Back to right now</button></p>
         <div id="askWind"><div id="windRow" class="row"><button id="getWind" type="button">Get today’s wind</button><button id="byHand" type="button" class="link">Enter the wind yourself</button></div>
         <form id="hand" hidden>
           <label for="handKn">Knots</label><input id="handKn" type="number" inputmode="numeric" min="0" max="60" step="1" required>
@@ -105,6 +104,7 @@
           <label><input type="radio" name="far" value="long"><span>Long</span></label>
           <label id="toHarbor" hidden><input type="radio" name="far" value="harbor"><span>Harbor</span></label>
         </fieldset>
+        <p id="dayRow" class="row"><button id="whenGo" type="button" class="link">Sail another day</button><button id="whenNow" type="button" class="link" hidden>Back to right now</button></p>
         <div id="wouldYou"><p>Would you go out in this?</p><button id="wouldGo" type="button">Yes</button><button id="wouldStay" type="button">No</button></div>
         <p id="verdict" role="status"></p>
       </div>
