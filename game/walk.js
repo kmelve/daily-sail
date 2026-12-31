@@ -154,7 +154,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     t.points(); $('tally').click(); await at('Points', $('points')); await edge('Points', $('points')); for (const g of $('points').querySelectorAll('input')) { g.click(); await at('Points, another goal', $('points')) } $('points').close(); await at('Start, with points', stage); t.who('me'); $('tally').click(); await at('Points for someone alone', $('points')); $('points').close(); t.who('ana')
     t.show('learn'); $('openBook').click(); await at('Lesson book', $('book')); await edge('Lesson book', $('book')); $('book').close()
     t.missed(); await at('Something missed comes back'); $('openBook').click(); await at('Lesson book, with some to sail again', $('book')); $('book').close()
-    $('backGo').click(); for (let i = 0; i < 20 && $('play').open; i++) { await at(`One more time, ${i + 1}`, $('play')); if (t.answer(null, i % 3 === 1)) await at(`One more time, ${i + 1}, answered`, $('play')); $('playKeys').querySelector('.main')?.click() } if ($('play').open) { bad.add('One more time never ends'); $('play').close() }
+    $('backGo').click(); for (let i = 0; i < 40 && $('play').open; i++) { await at(`One more time, ${i + 1}`, $('play')); if (t.answer(null, i % 3 === 1)) await at(`One more time, ${i + 1}, answered`, $('play')); $('playKeys').querySelector('.main')?.click() } if ($('play').open) { bad.add('One more time never ends'); $('play').close() }
   }
   // The keys for sailing, really pressed, as typed in America and in Norway, with one sheet and with two.
   if (wants('keys')) {
@@ -318,7 +318,14 @@ export async function walk({ only = '', n = Infinity } = {}) {
     }
     // What goes wrong, and what it says then.
     for (const view of ['chart', 'water']) for (const say of t.mistakes()) { stage.dataset.view = view; say.go(); await at(`On the water, ${say.name}, ${view}`, $('hud')) }
+    // Everything at once: the instruments open, while something goes wrong or a boat calls.
+    t.gauges(true)
+    for (const say of t.mistakes()) { stage.dataset.view = 'chart'; say.go(); await at(`Instruments open, ${say.name}`, $('hud')) }
+    for (const view of ['chart', 'water']) for (const a of t.airs) { stage.dataset.view = view; t.air(a); if (view === 'water') t.see(); const where = `Instruments open and the radio, ${view}, ${a.kind}, ${a.who} ${a.answer}`; if (!visible($('air'))) bad.add(`${where}: nobody calls`); await at(where, $('hud')) }
+    for (const view of ['chart', 'water']) for (const line of t.boats(true).slice(0, 3)) { stage.dataset.view = view; if (view === 'water') t.see(); $('note').textContent = ''; $('coach').className = ''; $('coach').textContent = line; await at(`Instruments open, other boats, ${view}, ${line.slice(0, 60)}`, $('hud')) }
+    t.gauges(false)
     for (const real of [false, true]) {
+      if (real) for (const view of ['chart', 'water']) for (const a of t.airs) { stage.dataset.view = view; t.air(a); const where = `The radio, ${view}, ${a.kind}, ${a.who} ${a.answer}`; if (!visible($('air'))) bad.add(`${where}: nobody calls`); await at(where, $('hud')) }
       for (const view of ['chart', 'water']) for (const line of t.boats(real)) { stage.dataset.view = view; if (view === 'water') t.see(); $('note').textContent = ''; $('coach').className = ''; $('coach').textContent = line; await at(`On the water, other boats, ${view}, ${line.slice(0, 60)}`, $('hud')) }
       t.state('paused'); await openAll(`Paused with ${real ? 'real' : 'made-up'} boats`, $('paused')); t.show('real'); await openAll(`Realistic with ${real ? 'real' : 'made-up'} boats`, $('menu'))
     }
@@ -360,7 +367,8 @@ export async function walk({ only = '', n = Infinity } = {}) {
       const next = box.querySelector('#playKeys .main'); if (!next) { bad.add(`${where}: no way on`); continue }
       next.click(); await at(`${where}, ${k}, the result`, box)
     }
-    for (const key of ['parts', 'spot', 'rules', 'quiz']) { t.open(key); for (let i = 0; i < 12 && t.answer(null, true); i++) { await rest(); box.querySelector('#playKeys .main').click() } await at(`${key}, everything wrong`, box) }
+    t.open('radio'); await at('On the radio, the lessons', box); await edge('On the radio, the lessons', box); $('realRadio').showModal(); await at('Using a real radio', $('realRadio')); await edge('Using a real radio', $('realRadio')); $('realRadio').close()
+    for (const key of ['parts', 'spot', 'rules', 'quiz', ...t.radio]) { t.radio.includes(key) ? t.open('radio', key) : t.open(key); for (let i = 0; i < 12 && t.answer(null, true); i++) { await rest(); box.querySelector('#playKeys .main').click() } await at(`${key}, everything wrong`, box) }
     ;[...box.querySelectorAll('button')].find((b) => b.textContent === 'Another game').click(); await at('Another game', box)
     for (const knot of t.knots) for (const memory of [false, true]) {
       t.tie(knot, memory)

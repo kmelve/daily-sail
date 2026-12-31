@@ -41,7 +41,7 @@
     <button id="mini" type="button"><canvas aria-hidden="true"></canvas><span id="miniWord"></span></button>
     <div id="open"><p id="flash" role="status"></p></div>
     <canvas id="dial" aria-hidden="true"></canvas>
-    <div id="tip"><p id="note" role="status"></p><p id="coach" aria-live="polite"></p></div>
+    <div id="tip"><p id="note" role="status"></p><p id="coach" aria-live="polite"></p><section id="air" aria-label="Radio" hidden><p class="on"><b id="airOn"></b> <span>Practice, nothing is sent</span></p><p id="airSays" aria-live="polite"></p><p id="airThen" role="status"></p><div><button id="air0" type="button"></button><button id="air1" type="button"></button></div></section></div>
     <div id="controls">
       <div id="tiller" tabindex="0" role="slider" aria-label="Tiller" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
         <div class="swing"><i class="stick"></i></div>
@@ -286,6 +286,10 @@
   <p class="small">Turn this off if keys do things you didn’t mean, for example when you dictate. Tab, the arrows, Space, Enter and Esc keep working.</p></div>
   <div id="keysList" class="rest"></div>
   </div>
+</dialog>
+<dialog id="realRadio" data-frame="page" tabindex="-1" aria-labelledby="realRadioTitle">
+  <header><strong id="realRadioTitle">Using a real radio</strong><button id="realRadioClose" type="button"></button></header>
+  <div class="two"><div id="realRadioRules" class="lead"></div><div id="realRadioFrom" class="rest"></div></div>
 </dialog>
 <script type="module" src="app.js"></script>
 </body>
