@@ -37,9 +37,15 @@ test("trying one out from the address is never remembered", () => {
   const store = phone(), s = createSeas(store, { able: true, asked: "blood" }); s.drop("too slow here"); assert.equal(s.blood(), false); assert.deepEqual(store.kept, {});
 });
 
-test("until phones have shown that it draws well, the new view waits to be picked", async () => {
-  const store = phone(), s = createSeas(store, { able: true, auto: false }); assert.equal(s.blood(), false); s.choose("blood"); assert.equal(s.blood(), true); assert.equal(createSeas(store, { able: true, auto: false }).blood(), true, "the pick is kept");
-  const { whyNot } = await import("../game/runs.js"), t = createSeas(phone(), { able: true, auto: false }); assert.match(whyNot({ now: "webgl", able: true, auto: false, pick: t.pick, why: t.why(), safe: false } as any), /when you pick it/);
+test("a new phone starts with Blood, and a pick in Settings is kept", async () => {
+  const store = phone(), s = createSeas(store, { able: true }); assert.equal(s.blood(), true); s.choose("webgl"); assert.equal(createSeas(store, { able: true }).blood(), false, "the pick is kept");
+  const { whyNot } = await import("../game/runs.js"); assert.equal(whyNot({ now: "webgl", able: true, pick: "webgl", why: "", safe: false } as any), "you picked nalu");
+});
+
+test("one slow start may be the signal, two in a row is the phone", async () => {
+  const { LATE } = await import("../game/runs.js"), store = phone(), next = () => createSeas(store, { able: true });
+  let s = next(); s.drop(LATE + "."); assert.equal(s.blood(), false, "not again on this visit"); s = next(); assert.equal(s.blood(), true); s.drop(LATE); assert.equal(next().blood(), false);
+  const other = phone(), again = () => createSeas(other, { able: true }); again().drop(LATE); again().fine(); again().drop(LATE); assert.equal(again().blood(), true, "a good start in between");
 });
 
 test("sea.wasm was made from the Blood code that's here", () => {

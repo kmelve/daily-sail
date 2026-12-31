@@ -131,7 +131,7 @@ fn clouds(sky: vec3f, d: vec3f, looks: i32) -> vec3f {
   if (d.y < 0.012 || cover <= 0.0) { return sky; }
   let base = 950.0; let thick = 420.0; let sun = F.sun.xyz;
   let first = base / d.y; let through_ = min(thick / d.y, 900.0);
-  let foot = max(first * 2.0 / (F.size.y * F.up.w) * max(1.0, 0.4 / d.y), 0.30 * length(d.xz) * through_ / f32(looks));
+  let foot = max(first * 2.0 / (F.size.y * F.up.w) * max(1.0, 0.4 / d.y), 0.62 * length(d.xz) * through_ / f32(looks));
   var open = 1.0; var glow = vec3f(0.0);
   let mu = dot(d, sun);
   let silver = 0.55 + 1.9 * pow(max(mu, 0.0), 14.0) + 0.35 * mu * mu;
@@ -203,7 +203,7 @@ fn skyIn(d: vec3f, lod: f32) -> vec3f {
   let day = 1.0 - F.wake.w;
   let disc = smoothstep(0.999955, 0.999975, mu) * 900.0 + 5.0 * exp(-(1.0 - mu) * 1900.0) + 0.55 * exp(-(1.0 - mu) * 120.0);
   c += F.light.rgb * disc * 0.09 * day;
-  c = clouds(c, d, 6);
+  c = clouds(c, d, 8);
   return vec4f(min(c, vec3f(48.0)), 1.0);
 }
 
@@ -364,7 +364,7 @@ fn stain(p: vec3f, l: vec2f) -> vec2f {
   let h = normalize(sun + view); let z = -h.xz / h.y - t; let wide = rough + 0.0011 + 0.000012 * F.tiles.w;
   let many = exp(-dot(z, z) / (2.0 * wide)) / (2.0 * PI * wide);
   let glint = many * (0.02 + 0.98 * pow(1.0 - max(dot(h, view), 0.0), 5.0)) / (4.0 * sq(sq(h.y)) * max(flat_, 0.06));
-  color += sunny * F.mood.w * min(glint, 60.0) * shade * smoothstep(-0.02, 0.05, sun.y) * 0.75;
+  color += sunny * F.mood.w * 60.0 * glint / (60.0 + glint * (1.0 + 22.0 * F.light.w)) * shade * smoothstep(-0.02, 0.05, sun.y) * mix(0.45, 0.8, red);
   for (var i = 0; i < i32(F.swim.w); i++) {
     let p0 = lamps[u32(i) * 2u]; let c0 = lamps[u32(i) * 2u + 1u].rgb;
     let way = p0.xyz - v.p; let d2 = dot(way, way); let hh = normalize(normalize(way) + view);
@@ -455,8 +455,8 @@ fn paintIt(v: Solid, front: bool) -> vec4f {
   if (kind == 14) {
     // Shores and hills: trees and grass in patches, and haze with distance.
     let off = length(p.xz - F.eye.xz); let far = smoothstep(110.0, 260.0, off);
-    let trees = smoothstep(0.50, 0.60, ground.r * 0.7 + ground2.r * 0.3) * far * smoothstep(3.0, 14.0, v.at.y);
-    var g = mix(base * (1.0 + 0.5 * far * (ground2.r - 0.5)), base * vec3f(0.20, 0.27, 0.22), 0.8 * trees);
+    let trees = smoothstep(0.42, 0.66, ground.r * 0.7 + ground2.r * 0.3) * far * smoothstep(3.0, 14.0, v.at.y);
+    var g = mix(base * vec3f(0.60, 0.64, 0.62) * (1.0 + 0.5 * far * (ground2.r - 0.5)), base * vec3f(0.20, 0.27, 0.22), 0.7 * trees);
     n = normalize(n + far * 0.9 * vec3f(ground2.r - 0.5, 0.0, ground2.g - 0.5) * 1.6);
     let day0 = skyIn(vec3f(0.0, 1.0, 0.0), 6.0);
     var lit = g * (day0 * (0.62 + 0.38 * n.y) * 1.1 + sunny * 0.32 * max(dot(n, sun), 0.0));
@@ -500,7 +500,9 @@ fn paintIt(v: Solid, front: bool) -> vec4f {
 @fragment fn mirrored(v: Solid, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   let c = paintIt(v, front);
   if (v.p.y > 0.0) { discard; }
-  return vec4f(c.rgb * c.a, c.a);
+  // A shore hides the ship behind it in the water too, and is itself only a tint there: the waves break it up.
+  let a = c.a * select(1.0, 0.30, i32(v.paint.w + 0.5) == 14);
+  return vec4f(c.rgb * a, a);
 }
 
 // ---------------------------------------------------------------- the wake, seen from above
