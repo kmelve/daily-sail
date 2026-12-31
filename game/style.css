@@ -180,13 +180,13 @@ grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini gauges dial sh
 #stage:not([data-shows~=call],[data-shows~=reef],[data-shows~=jib],[data-shows~=again]) #tip{grid-row-end:-1}
 #ropes{align-self:stretch;margin-top:var(--s2)}#tiller{margin-top:var(--s1);grid-template-rows:minmax(80px,1fr) auto;padding-block:var(--s1)}.swing{height:88px}
 }
-/* On the smallest phones the open instruments take the places of the bay map and the small dial. */
-@media(max-height:560px) and (min-aspect-ratio:1/1) and (max-width:640px){#gauges{grid-column:1/4}#stage[data-state=race] #hud #gauges:not([hidden])~:is(#mini,#dial){display:none}}
+/* On the smallest phones the open instruments take the places of the bay map and the small dial, and beside a step to do there's no room for the coach's line. */
+@media(max-height:560px) and (min-aspect-ratio:1/1) and (max-width:640px){#gauges{grid-column:1/4}#stage[data-state=race] #hud #gauges:not([hidden])~:is(#mini,#dial){display:none}#hud:has(#task:not([hidden])):has(#gauges:not([hidden])) #coach{display:none}}
 @media(max-height:320px) and (min-aspect-ratio:1/1){#stage{--dialsize:56px;--rope:136px}#stage #tiller .hint,#stage[data-first] #acts small{display:none}}
 /* Small phones, upright. */
 @media(max-height:600px) and (max-aspect-ratio:1/1){#stage{--dialsize:68px;--ctl:112px;--rope:160px}#task{font-size:16px;padding-block:7px 10px}#coach,#note{font-size:var(--t2)}#stage[data-first] #acts small{display:none}
 #rose,#readings dt::before{display:none!important}#gauges{grid-template-columns:minmax(0,1fr);padding:6px var(--s2) 6px var(--s3)}#readings{grid-template-columns:repeat(3,minmax(0,auto));justify-content:space-between;gap:3px var(--s2)}#readings dt{white-space:nowrap}#readings b{font-size:17px}
-#hud:has(#gauges:not([hidden])){--dialsize:36px}#stage[data-state=race] #hud #gauges:not([hidden])~:is(#mini,#dial){display:none}}
+#hud:has(#gauges:not([hidden])){--dialsize:36px}#stage[data-state=race] #hud #gauges:not([hidden])~:is(#mini,#dial){display:none}#hud:has(#task:not([hidden])):has(#gauges:not([hidden])) #coach{display:none}}
 @media(prefers-reduced-transparency:reduce){#stage{--glass:rgb(8 26 41/.95)}}
 /* Increase Contrast on the phone: solid panels, clear edges, and no gray words. */
 @media(prefers-contrast:more){:root{--soft:var(--ink);--landsoft:var(--landink);--rule:var(--landink)}#stage{--glass:rgb(4 16 26/.97);--edge:rgb(255 255 255/.7);--dim:var(--text)}}
