@@ -68,7 +68,7 @@ export async function states(say) {
   const bad = [], gaps = new Set()
   for (const [name, set, run, at, words, gap] of STATES) {
     let ok = false, said = ''
-    try { const p = await phone(set); await run(p); ok = await p.says(at, words, gap ? 1500 : 6000); said = p.read(at).slice(0, 160) } catch (e) { said = String(e?.message ?? e) }
+    try { const p = await phone(set); await run(p); ok = await p.says(at, words, gap ? 1500 : 6000); said = p.read(at).slice(-200) } catch (e) { said = String(e?.message ?? e) }
     if (gap && ok) bad.push(`${name}: this gap is closed. Take “${gap}” off the list in states.md, and its name here`)
     else if (gap) { gaps.add(gap); say(`   known gap (${gap}): ${name}: “${said}”`) }
     else if (!ok) bad.push(`${name}: ${at} says “${said}”`)
