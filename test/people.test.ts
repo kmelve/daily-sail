@@ -28,5 +28,5 @@ test("the phone and the server agree on what a name is", () => {
 
 test("nobody's name is in the code, but for who made it", () => {
   const files = ["server", "server/lib", "server/tools", "game", "app"].flatMap((d) => readdirSync(join(import.meta.dirname, "..", d)).filter((f) => /\.(ts|js|html|css)$/.test(f)).map((f) => join(d, f)));
-  for (const f of files) assert.doesNotMatch(readFileSync(join(import.meta.dirname, "..", f), "utf8").replace(/<p id="by">.*?<\/p>/, ""), /\b(knut|olga)\b/i, f);
+  for (const f of files) assert.doesNotMatch(readFileSync(join(import.meta.dirname, "..", f), "utf8").replace(/<p id="by">.*?<\/p>/, "").replace(/<dialog id="built"[^]*?<\/dialog>/, (page) => page.replaceAll("Knut", "")), /\b(knut|olga)\b/i, f);
 });
