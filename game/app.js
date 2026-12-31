@@ -500,7 +500,7 @@ function renderReal() {
     tile('Wind', h.kn, h.kn === 1 ? 'knot' : 'knots', `from ${letters(h.from)}`, C.windWord(h)),
     tile('Gusts', h.gust, h.gust === 1 ? 'knot' : 'knots', h.gust > h.kn + 1 ? `${h.gust - h.kn} more` : 'steady', ''),
     metric() ? course.sea.H < 0.95 ? tile('Waves', Math.max(5, Math.round(course.sea.H * 20) * 5), 'cm', SEA[course.sea.rough].toLowerCase(), '') : tile('Waves', course.sea.H.toFixed(1), 'meters', SEA[course.sea.rough].toLowerCase(), '')
-      : ft < 0.95 ? tile('Waves', Math.max(1, Math.round(ft * 12)), 'inches', SEA[course.sea.rough].toLowerCase(), '') : tile('Waves', ft < 3 ? ft.toFixed(1) : Math.round(ft), 'feet', SEA[course.sea.rough].toLowerCase(), ''))
+      : ft < 0.95 ? tile('Waves', Math.max(1, Math.round(ft * 12)), Math.round(ft * 12) > 1 ? 'inches' : 'inch', SEA[course.sea.rough].toLowerCase(), '') : tile('Waves', ft < 3 ? ft.toFixed(1) : Math.round(ft), 'feet', SEA[course.sea.rough].toLowerCase(), ''))
   $('tiles').classList.toggle('guess', !known); renderFar()
   renderTide(list); $('tideWord').firstChild.textContent = `${there && w.height === null ? 'Wind by the hour' : 'Tide today'}${abroad() ? `, ${there?.name ?? 'Richmond'} time` : ''} `
   const row = (name, text) => el('div', {}, el('dt', { textContent: name }), el('dd', { textContent: text }))
