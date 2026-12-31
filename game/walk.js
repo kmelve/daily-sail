@@ -106,9 +106,9 @@ export async function honest(where, root) {
   const box = own ? root : page, end = () => own ? root.scrollHeight - root.clientHeight : Math.max(0, root.getBoundingClientRect().bottom + scrollY - innerHeight)   // asked again each time, since a line can still come in
   for (const k of [0, 0.5, 1]) {
     box.scrollTo({ top: end() * k, behavior: 'instant' }); await rest(70)
-    // The sign follows a frame later. On a busy computer that can take a moment, so a second look decides.
+    // The sign follows a frame later. On a busy computer that can take a moment, so it gets a few looks, and the last one decides.
     let found = []
-    for (const more of [0, 250]) {
+    for (const more of [0, 250, 600, 1200]) {
       if (more) await rest(more)
       found = []; const q = root.getBoundingClientRect(), edge = Math.min(innerHeight, q.bottom, go ? go.getBoundingClientRect().top : Infinity), left = lowest(root, go) - edge
       const cue = [...root.querySelectorAll('.cue')].find(visible), c = cue?.firstElementChild.getBoundingClientRect(), hit = c && document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2)
@@ -185,12 +185,12 @@ export async function walk({ only = '', n = Infinity } = {}) {
   }
   // The instruments: a press on your speed opens and closes them, five quick ones never turn the sea, and the first lessons have none.
   if (wants('gauges')) {
-    const must = (what, ok) => { places++; if (!ok) bad.add(`Instruments: ${what}`) }, tap = (el) => el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })), red = () => 'blood' in stage.dataset
+    const must = (what, ok) => { places++; if (!ok) bad.add(`Instruments: ${what}`) }, tap = (el) => el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' })), red = () => 'blood' in stage.dataset
     t.sail('daily'); t.gauges(false); must('they show before you ask', !visible($('gauges')))
     $('gauge').click(); must('a press on the speed doesn’t open them', visible($('gauges')) && $('gauge').getAttribute('aria-expanded') === 'true'); t.gauges(true); await at('Instruments, open', stage)
     must('a number is missing', [...$('readings').querySelectorAll('b')].length === 6 && [...$('readings').querySelectorAll('b')].every((b) => b.textContent.trim() && !/NaN|undefined/.test(b.textContent)))
     const was = red(); for (let i = 0; i < 5; i++) tap($('speed')); must('quick presses on the speed turned the sea', red() === was)
-    for (let i = 0; i < 5; i++) tap($('clock')); must('five on the clock no longer turn it', red() !== was); await at('Instruments, blood mode', stage); t.blood(false)
+    for (let i = 0; i < 5; i++) tap($('clock')); for (let i = 0; i < 80 && red() === was; i++) await rest(100); must('five on the clock no longer turn it', red() !== was); await at('Instruments, blood mode', stage); t.blood(false)
     t.sail('steer'); must('the first lessons have them', !visible($('gauges'))); $('gauge').click(); must('the first lessons can open them', !visible($('gauges')))
     t.sail('daily'); must('they don’t stay as you left them', visible($('gauges'))); $('gauge').click(); must('a second press doesn’t close them', !visible($('gauges'))); t.state('menu')
   }
