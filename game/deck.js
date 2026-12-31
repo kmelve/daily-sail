@@ -35,7 +35,7 @@ export function moored(b, slot) {
 // with the green-blue of the Bay's water and the small wake of a sailboat at five knots.
 const SKY = { exposure: -4.2, colour: 1, warmth: -0.1, lowCover: 0.55, haze: 0.1, sunAzimuth: -20, sunElevation: 48 }
 const BLUE = [0.002, 0.022, 0.043], RED = [0.058, 0.0012, 0.0022]   // the light that comes up from below. Red is Brack's doing: see pelican.js
-const WATER = { bodyColor: BLUE, glint: 0.1, foam: 0.42, foamLifetime: 1.7, wakeTurbulence: 0.15, wakeWidth: 0.6, wakeHeight: 0.5 }
+const WATER = { bodyColor: BLUE, glint: 0.1, foam: 0.42, foamLifetime: 1.7, wakeTurbulence: 0.15, wakeWidth: 0.35, wakeHeight: 0.5 }
 // After dusk a camera would show next to nothing, and you have to see to sail. So the night is lit like one with a moon: the
 // light of day, much weaker and bluer. It comes from where the moon really is, and leaves its path on the water. With no moon
 // up, it's darker and there's no path.

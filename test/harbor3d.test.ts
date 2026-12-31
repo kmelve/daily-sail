@@ -50,3 +50,9 @@ test("whatever the sails do, the picture keeps the same number of points, or it 
   const base = { boom: 20, side: 1, luff: 0, time: 1 }, n = sailsFor(base as any).verts.length;
   for (const more of [{ furled: 1 }, { furled: 0.4 }, { lowered: 1 }, { lowered: 0.5, reef: 1 }, { reef: 1 }, { luff: 1 }, { backed: true }, { moor: { side: 1, out: 1, posts: [[3, 0.5, 4], [3, 0.5, -4]] } }]) assert.equal(sailsFor({ ...base, ...more } as any).verts.length, n, JSON.stringify(more));
 });
+test("Richmond's long wharf stands on legs, and isn't one straight bar over the water", async () => {
+  const { spotFor } = await import("../game/geo.js"), { landMesh } = await import("../game/nalu/land.js"), spot = spotFor("open", 300), mesh: any = landMesh(spot, true), [a, b] = spot.pier, v = mesh.verts, long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const step = v.length % 10 === 0 ? 10 : 9, near: number[] = [];
+  for (let i = 0; i < v.length; i += step) { const dx = v[i] - a[0], dz = v[i + 2] - a[1], on = (dx * (b[0] - a[0]) + dz * (b[1] - a[1])) / long, off = Math.abs(dx * (b[1] - a[1]) - dz * (b[0] - a[0])) / long; if (on > 0 && on < long && off < 14) near.push(v[i + 1]); }
+  assert.ok(near.some((y) => y < -1), "legs that reach into the water"); assert.ok(near.some((y) => y > 10), "something that stands on it"); assert.ok(near.some((y) => y > 3.8 && y < 5.2), "a deck");
+});
