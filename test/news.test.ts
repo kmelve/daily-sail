@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { NEWS, TIMES, byDay, catchUp, headline } from "../game/news.js";
+import { NEWS, TIMES, byDay, due, catchUp, headline } from "../game/news.js";
 
 const read = (f: string) => readFileSync(join(import.meta.dirname, "..", f), "utf8");
 const older = NEWS.findIndex((n) => n.on !== NEWS[0].on);
@@ -14,6 +14,7 @@ test("every entry is whole, short, dated and stands under a newer one", () => {
     assert.ok(n.what.length <= 50 && !/[.!]$/.test(n.what), n.what); assert.ok(n.say.length <= 190 && /[.]$/.test(n.say), n.say);
     for (const no of [/\bPR\b|#\d|refactor|merge|commit|branch|\bAPI\b|server|\bbug/i, /\b(Knut|Olga|Claude)\b/, /[—–]/]) assert.doesNotMatch(`${n.what} ${n.say}`, no, n.id);
   });
+  assert.deepEqual(due(NEWS.at(-1)!.on).map((n) => n.on), NEWS.filter((n) => n.on === NEWS.at(-1)!.on).map((n) => n.on), "nobody reads about a day that hasn't come"); assert.deepEqual(due("2999-01-01"), NEWS);
   assert.deepEqual(byDay().flatMap((d: any) => d.list), NEWS);
 });
 test("someone new gets no line, and later only what came after their first day", () => {

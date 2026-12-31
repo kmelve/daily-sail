@@ -15,7 +15,7 @@ Everything on the water sits in `#hud`, a grid with named slots. A slot pushes i
 | `call` / `acts` | Ready about?, reef, jib: two lines on their cleats, side by side (`water.md`) | takes no room |
 | `tiller`, `sheet` | the two controls | the sheet leaves when the crew has it |
 
-Upright, sideways and wide screens only change `grid-template-areas`. The parts stay the same.
+Upright, sideways and wide screens only change `grid-template-areas`. The parts stay the same. From 1000 px wide the controls stand in the two lower corners and only the tip lies between them, so the boat has nearly the whole height.
 
 ## Rules for the grid
 
@@ -73,6 +73,7 @@ Every panel uses the one glass style: `--glass`, a 1 px `--edge` line and the sa
 ## The start screen
 
 - It opens on the sea: the 3D view fills the window, under the browser's bars too, with the name, one line on what this is, and two buttons, “Start sailing” and “Start or join a crew” (“Your crew” once you're in one). The words stand at the foot, in white on a shade that is only at the foot. Never a fade at the top.
+- Somebody who comes back gets the same sea with their name, their days in a row from two and up, and the name of today's course (`renderHail()` in `game/app.js`). “Cast off” sails it at once, and under it “Other ways to sail” and the crew share a row. Once today's course is sailed, or with a dare in the link, the opening is the one everybody gets. It never mentions days that were missed.
 - “Start sailing” leads down to the ways to sail. On an upright phone the sheet slides up over the sea, by the button or by hand, and a strip of sea with the whole boat stays on top (`--pic`). On a wide screen, or sideways, the card takes the place of the words. `rise()` and `toSheet()` in `game/app.js` do both.
 - The opening comes once, when the app opens. Back from a sail, after picking a lesson, a place or a day, or with a dare in the link, you're at the sheet. Someone at the start of a live race shows on the opening too.
 - On the sheet: the four ways to sail, two by two on a phone, one headline, and one main button that stays in reach. “All lessons” stands beside the lesson's number. Below the sheet is what else there is to do.

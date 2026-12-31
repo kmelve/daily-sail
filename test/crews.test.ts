@@ -1,6 +1,5 @@
 // Crews: invites, passkeys, limits, and people who try to get at what isn't theirs.
 import assert from "node:assert/strict";
-import { createHash, generateKeyPairSync, sign as signWith } from "node:crypto";
 import { before, test } from "node:test";
 import { hashCode } from "../server/lib/config";
 import { dropCodes, newCode, newInvite, open, personOf, phoneCookie, phonePerson, readCode, sign, useCode, claimsFor } from "../server/lib/crew";
@@ -9,6 +8,7 @@ import { entries, MOST, refuse, since, write } from "../server/lib/log";
 import { reader } from "../server/lib/oauth";
 import { addKey, ask, askStart, startKey, useKey } from "../server/lib/passkey";
 import { ROOM, signIns, spendIn, storeOn, type Store } from "../server/lib/store";
+import { device } from "./device";
 import { filesOn, fresh } from "./kept";
 
 const O = "https://sail.example", DAY = 864e5;
@@ -99,15 +99,6 @@ test("strangers can't fill the server, and the first crew sails on when they try
   await signIns(t, (d) => { d.spent.before = { exp, by: "x" }; }); assert.equal(await spendIn(t, "crews/x/claude", "before", exp), false, "also one used before crews had that file");
 });
 
-// A phone with a passkey, as the standard has it.
-function device(kind: "ec" | "rsa" = "ec") {
-  const { privateKey, publicKey } = kind === "ec" ? generateKeyPairSync("ec", { namedCurve: "P-256" }) : generateKeyPairSync("rsa", { modulusLength: 2048 }), id = createHash("sha256").update(String(Math.random())).digest(), sha = (v: Buffer | string) => createHash("sha256").update(v).digest(), b = (v: Buffer | string) => Buffer.from(v).toString("base64url");
-  const auth = (host: string, flags: number, n: number, more = Buffer.alloc(0)) => { const c = Buffer.alloc(4); c.writeUInt32BE(n); return Buffer.concat([sha(host), Buffer.from([flags]), c, more]); }, said = (type: string, challenge: string, origin: string) => Buffer.from(JSON.stringify({ type, challenge: b(challenge), origin, crossOrigin: false }));
-  return {
-    add(challenge: string, { origin = O, host = "sail.example", flags = 0x45 } = {}) { const long = Buffer.alloc(2); long.writeUInt16BE(id.length); return { id: b(id), key: b(publicKey.export({ format: "der", type: "spki" }) as Buffer), alg: kind === "ec" ? -7 : -257, auth: b(auth(host, flags, 0, Buffer.concat([Buffer.alloc(16), long, id, Buffer.from("cose")]))), client: b(said("webauthn.create", challenge, origin)) }; },
-    use(challenge: string, me: Me, { origin = O, host = "sail.example", flags = 5, n = 0, type = "webauthn.get" } = {}) { const a = auth(host, flags, n), c = said(type, challenge, origin); return { id: b(id), user: b(`${me.crew}.${me.who}`), auth: b(a), client: b(c), sig: b(signWith("sha256", Buffer.concat([a, sha(c)]), privateKey)) }; },
-  };
-}
 test("a passkey brings you back, and only you", async () => {
   const s = fresh(), [ana, bo] = await crew(s, 2), [eve] = await crew(s);
   for (const kind of ["ec", "rsa"] as const) { const k = device(kind); assert.ok(await addKey(s, ana, k.add(ask(O, ana)), O)); assert.deepEqual(await useKey(s, k.use(ask(O, null), ana), O), ana); }
@@ -125,7 +116,7 @@ test("a passkey brings you back, and only you", async () => {
 
 test("signing out everywhere else ends every sign-in of one person, and nobody else's", async () => {
   const s = fresh(), [ana, bo] = await crew(s, 2), k = device(), late = device(), ask_ = (c: string) => new Request(O, { headers: { cookie: c.split(";")[0] } }), here = async (c: string) => phonePerson(s, ask_(c), O), [phone, tablet, his] = [await phoneCookie(s, O, ana), await phoneCookie(s, O, ana), await phoneCookie(s, O, bo)];
-  assert.ok(await addKey(s, ana, k.add(ask(O, ana)), O)); assert.ok(await addKey(s, ana, late.add(ask(O, ana)), O)); await write(s, [E("2026-12-29", ana.who)], ana); const aud = `${O}/mcp`, claude = sign("access", { ...(await claimsFor(s, ana)), aud }, 3600), again = open("refresh", sign("refresh", { ...(await claimsFor(s, ana)), aud }, 3600)); assert.deepEqual(await reader(s, claude, O), ana);
+  assert.ok(await addKey(s, ana, k.add(ask(O, ana)), O)); assert.ok(await addKey(s, ana, late.add(ask(O, ana)), O)); await write(s, [E("2026-12-29", ana.who)], ana); const aud = `${O}/mcp`, claude = sign("access", { ...(await claimsFor(s, ana)), aud }, 3600), again = open("refresh", sign("refresh", { ...(await claimsFor(s, ana)), aud }, 3600)); assert.deepEqual((await reader(s, claude, O))?.me, ana);
   const next = (await newCode(s, ana)).code, invite = (await newInvite(s, ana)).code, bos = (await newInvite(s, bo)).code;
   // Only Ana's own passkey, and only as an answer to this question. A sign-in can't be passed off as a sign-out, nor the other way round.
   for (const [a, me] of [[k.use(ask(O, null), ana), ana], [k.use(ask(O, bo, "out"), ana), ana], [k.use(ask(O, ana, "out"), ana), bo], [device().use(ask(O, ana, "out"), ana), ana], [k.use(ask(O, ana, "out"), ana, { flags: 1 }), ana]] as const) assert.equal(await useKey(s, a, O, me), null); assert.equal(await useKey(s, k.use(ask(O, ana, "out"), ana), O), null);

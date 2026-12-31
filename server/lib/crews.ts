@@ -125,7 +125,7 @@ export async function leaveForGood(s: Store, me: Me) {
   if (left || me.crew === FIRST) await s.change(logFile(me.crew), EMPTY, clear); else await erase(s, me.crew);
   return left;
 }
-/** Ends every sign-in of one person at once: phones, codes for the next phone and Claude all carry the old mark (`mark` in crew.ts). `key` is the passkey
+/** Ends every sign-in of one person at once: phones, codes for the next phone and connected apps all carry the old mark (`mark` in crew.ts). `key` is the passkey
  *  they just used. Ones saved after it go too: whoever found the phone may have saved their own, and theirs can't put out one that was there first. */
 export const newMark = (s: Store, me: Me, key: string) => { const ep = random(12); return change(s, me.crew, (c) => { const m = c.members[me.who]; if (!m) return false; m.ep = ep; const n = m.keys?.findIndex((k) => k.id === key) ?? -1; if (n >= 0) m.keys = m.keys!.slice(0, n + 1); return true; }); };
 export const rename = (s: Store, me: Me, name: string) => change(s, me.crew, (c) => { const m = c.members[me.who]; if (m) m.name = name; return !!m; });

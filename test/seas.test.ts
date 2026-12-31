@@ -16,11 +16,27 @@ test("the new view is for browsers with WebGPU", () => {
   assert.equal(createSeas(phone(), { able: true, asked: "webgl" }).blood(), false);
 });
 
-test("where it stopped, the other view stays for two weeks, and then it gets another try", () => {
-  const store = phone(); let now = 1e12; const open = () => createSeas(store, { able: true, now: () => now });
-  const s = open(); s.drop("too slow here"); assert.equal(s.blood(), false); assert.equal(open().blood(), false); assert.equal(open().why(), "too slow here");
-  now += 13 * day; assert.equal(open().blood(), false); now += 2 * day; assert.equal(open().blood(), true);
+test("one stumble costs a visit, two a day, three two weeks", () => {
+  const store = phone(); let now = 1e12; const open = () => createSeas(store, { able: true, now: () => now }), stop = (why = "WebGPU stopped (unknown)") => { const s = open(); assert.equal(s.blood(), true); s.drop(why + "."); assert.equal(s.blood(), false, "not again on this visit"); assert.equal(s.why(), why); };
+  stop(); assert.equal(open().blood(), true, "the next opening tries it again"); assert.equal(open().until(), null); now += day / 8;
+  stop("couldn’t keep up while sailing"); assert.equal(open().blood(), false); assert.equal(open().why(), "couldn’t keep up while sailing"); assert.equal(open().until(), now + day);
+  now += day + 1; stop(); now += 13 * day; assert.equal(open().blood(), false); now += day + 1; stop(); now += 13 * day; assert.equal(open().blood(), false, "after two weeks it gets one try, not three");
+  open().again(); assert.equal(open().blood(), true); assert.equal(open().why(), "");
 });
+
+test("stumbles far apart don't add up, and a good start forgives the bad ones", () => {
+  const store = phone(); let now = 1e12; const open = () => createSeas(store, { able: true, now: () => now });
+  for (let i = 0; i < 6; i++) { open().drop("WebGPU stopped (unknown)"); assert.equal(open().blood(), true); now += 15 * day; }
+  open().drop("too slow here, 20 ms for a picture that may take 13"); open().fine(); open().drop("too slow here, 20 ms for a picture that may take 13"); assert.equal(open().blood(), true);
+  open().drop("too slow here, 20 ms for a picture that may take 13"); assert.equal(open().blood(), false);
+});
+
+test("whoever the old rule switched off for two weeks gets another try", () => {
+  const store = phone(); store.kept.noBlood = { why: "WebGPU stopped (unknown)", at: Date.now() - day }; store.kept.lateBlood = true; const s = createSeas(store, { able: true });
+  assert.equal(s.blood(), true); assert.equal(s.why(), ""); assert.equal(s.until(), null);
+});
+
+test("the phone may take it back while you're away, twice in a visit", () => { const s = createSeas(phone(), { able: true }); assert.deepEqual([s.away(), s.away(), s.away()], [true, true, false]); assert.equal(s.blood(), true); });
 
 test("a file that didn't load counts only until the page is opened again", async () => {
   const store = phone(), s = createSeas(store, { able: true, chip: async () => ({}), open: async () => { throw Error("Failed to fetch"); } });
@@ -30,7 +46,7 @@ test("a file that didn't load counts only until the page is opened again", async
 test("WebGPU without a graphics chip fetches nothing", async () => {
   let asked = 0; const open = async () => { asked++; return {}; };
   for (const chip of [async () => null, async () => ({ info: { isFallbackAdapter: true } })]) await assert.rejects(createSeas(phone(), { able: true, chip, open }).open(), /No WebGPU/);
-  assert.equal(asked, 0);
+  assert.equal(asked, 0); const store = phone(), s = createSeas(store, { able: true, chip: async () => null }); await s.open().catch((e) => s.drop(e.message)); assert.equal(s.blood(), false); assert.deepEqual(store.kept, {}, "it says so at once, so there's nothing to remember");
 });
 
 test("trying one out from the address is never remembered", () => {

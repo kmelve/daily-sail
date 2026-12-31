@@ -101,16 +101,17 @@ html = swap(html, '<dialog id="book"', `<dialog id="crewBox" data-frame="page" t
       <p id="keySay"></p><button id="keyAdd" type="button">Save a passkey</button></section>
     <section><h3>Another phone of yours</h3><p>It shows a square. Scan it with the other phone’s camera, and that phone sails as you too.</p><button id="crewPhone" type="button">Add a phone</button><div id="phoneNew" role="status"></div>
       <p>Lost a phone, or gave one away? Sign it out from here.</p><button id="crewOutAll" type="button">Sign out everywhere else</button></section>
-    <section><h3>Claude</h3><p>Claude can read your crew’s stats and scores, and can’t change them.</p><button id="crewClaude" type="button">Connect Claude</button><div id="claudeNew" role="status"></div></section>
+    <section id="apps"><h3>Claude and other apps</h3><p>An app you connect can read your crew’s log and names. Some can also tell you when somebody finishes a sail. None can change anything.</p>
+      <ul id="appsAll"></ul><p id="appsSay" role="status"></p><button id="crewClaude" type="button">Connect an app</button><div id="claudeNew" role="status"></div></section>
     <details id="crewData"><summary>Your data</summary>
-      <p>Kept on the server: the crew’s first names, what each of you logged, the public half of your passkeys, and the address your phone gets reminders at, if they’re on. Only your crew can see the names and the log. No email, no password, no location and nothing about how you use the app.</p>
+      <p>Kept on the server: the crew’s first names, what each of you logged, the public half of your passkeys, the address your phone gets reminders at, if they’re on, which apps you connected, and the address an app hears at, if it gave one. Only your crew can see the names and the log. No email, no password, no location and nothing about how you use the app.</p>
       <p id="crewIdle">A crew that nobody opens for a year is deleted, after a warning here and two more months. One with a single person and an empty log goes after a week.</p>
       <div class="row"><button id="crewCopy" type="button">Save a copy of my log</button><button id="crewLeave" type="button">Sign out of this phone</button><button id="crewForget" type="button">Delete me and my log</button></div>
       <p id="dataSay" role="status"></p>
     </details>
   </div>
   <div id="crewLost" hidden>
-    <div id="lostWhat"><p>This phone stays signed in. Everything else is signed out: your other phones, and Claude if you connected it. Your log and your crew stay as they are.</p>
+    <div id="lostWhat"><p>This phone stays signed in. Everything else is signed out: your other phones, and any app you connected. Your log and your crew stay as they are.</p>
       <ul>
         <li>Laps that another phone hasn’t sent yet wait on that phone, until you sign in on it again.</li>
         <li>Another phone keeps the copy of the log it has. It gets nothing new.</li>
@@ -120,7 +121,7 @@ html = swap(html, '<dialog id="book"', `<dialog id="crewBox" data-frame="page" t
       <p id="lostKey"></p></div>
     <p id="lostSay" role="status"></p>
     <div id="lostRow" class="row"><button id="lostGo" type="button" class="main">Sign out my other phones</button><button id="lostNot" type="button" class="link">Not now</button></div>
-    <div id="lostDone" role="status" hidden><p>Done. Only this phone is signed in as you.</p><p>Your other phones can’t read or save anything in your crew any more. To use one again, open Daily sail there and tap “Use my passkey”. If Claude was connected, connect it again here.</p><button id="lostOk" type="button" class="main">Back to your crew</button></div>
+    <div id="lostDone" role="status" hidden><p>Done. Only this phone is signed in as you.</p><p>Your other phones can’t read or save anything in your crew any more. To use one again, open Daily sail there and tap “Use my passkey”. Apps you still want, like Claude, you connect again here.</p><button id="lostOk" type="button" class="main">Back to your crew</button></div>
   </div>
 </dialog>
 <dialog id="book"`)
@@ -155,13 +156,14 @@ writeFileSync(join(out, 'app.css'), `/* Only in the app: the crew, the reminder 
 @media(min-width:720px),(min-aspect-ratio:1/1){#stage:not([data-opening]) #hailSays #crewOpen{width:auto;max-width:300px;min-height:44px;padding:4px 14px 4px 6px;border-radius:22px;font-size:16px}}
 #crewBox p{overflow-wrap:anywhere}
 #crewOpen i{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#fffdf6;color:#0e2231;font-style:normal;font-size:16px}#crewOpen span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#crewBox :is(section,form,#install,#crewIs,#crewIn,#inKey,#askNamed,#inviteNew,#phoneNew,#claudeNew,#makeOld,#crewOther,#crewLost,#lostWhat,#lostDone){display:grid;gap:10px;justify-items:start;align-content:start}#crewBox :is(form,#askNamed,#crewLetters){width:100%}#crewBox :is(#install,#crewAsk,#crewMake,#crewIn,#crewLost,section,form){max-width:480px}#crewLost ul{list-style:disc;margin:0;padding-inline-start:1.2em;display:grid;gap:8px}#lostWhat>p:first-child{font-size:18px}#phoneNew+p{margin-top:8px}#crewBox [hidden]{display:none}
+#crewBox :is(section,form,#install,#crewIs,#crewIn,#inKey,#askNamed,#inviteNew,#phoneNew,#claudeNew,#claudeCode,#makeOld,#crewOther,#crewLost,#lostWhat,#lostDone){display:grid;gap:10px;justify-items:start;align-content:start}#crewBox :is(form,#askNamed,#crewLetters){width:100%}#crewBox :is(#install,#crewAsk,#crewMake,#crewIn,#crewLost,section,form){max-width:480px}#crewLost ul{list-style:disc;margin:0;padding-inline-start:1.2em;display:grid;gap:8px}#lostWhat>p:first-child{font-size:18px}#phoneNew+p{margin-top:8px}#crewBox [hidden]{display:none}
 #crewOut,#crewOut .rest{gap:26px var(--gap)}#crewBox #crewIs{grid-template-columns:minmax(0,1fr);gap:26px var(--gap)}@media(min-width:720px){#crewBox #crewIs{grid-template:auto auto 1fr auto/repeat(2,minmax(0,1fr))}#crewIs>section:first-child{grid-row:1/4}}#crewData{grid-column:1/-1;width:100%}#crewData p{max-width:60ch}#crewData[open]>*+*{margin-top:12px}
 #install ol{margin:0;padding-inline-start:1.3em;display:grid;gap:8px}#install p:first-child,#askWhy,#makeWhy,#inWho{font-size:18px}#crewLetters[open] form{margin-top:4px}#makeOld{border-top:1px solid color-mix(in srgb,var(--soft) 40%,transparent);padding-top:14px;width:100%}#crewMake[data-had] #makeOld{order:-1;border-width:0 0 1px;padding:0 0 18px;margin-bottom:8px}#crewStart,#crewStart+section{margin-top:16px}#crewMake[data-had] #makeWhy{order:-2}
 #crewBox label{font-weight:600}#crewBox h3{margin:0}#crewBox input,#nameIs{width:100%;box-sizing:border-box;font:inherit;font-size:18px;font-weight:600;line-height:1.2;padding:12px;border-radius:8px;border:1.5px solid var(--landsoft);background:var(--panel);color:var(--ink)}
 #crewBox #crewCode{font-family:ui-monospace,Menlo,monospace;letter-spacing:.05em;text-transform:uppercase}#crewBox form:not(#crewAsk,#crewMake) .row{flex-wrap:nowrap;width:100%}#crewBox form .row input{flex:1;min-width:0}
 #crewBox :is(p,div):empty{display:none}#crewBox p:is([role=alert],[role=status]):not(#askWhy),#crewBack{font-weight:600}#crewBox [role=alert]{color:var(--wind)}
 #crewAll{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}#crewAll li{padding:6px 12px;border-radius:18px;background:color-mix(in srgb,var(--soft) 18%,transparent);font-weight:600;overflow-wrap:anywhere}
+#appsAll{list-style:none;margin:0;padding:0;width:100%;display:grid;gap:8px}#appsAll li{display:flex;align-items:center;justify-content:space-between;gap:12px}#appsAll li>span{min-width:0;overflow-wrap:anywhere}#appsAll b,#appsAll small{display:block}#appsAll button{flex:none}#appsAll:empty{display:none}#claudeNew :is(ol,details){margin:0;width:100%;overflow-wrap:anywhere}#claudeNew ol{list-style:decimal;padding-inline-start:1.3em;display:grid;gap:8px;box-sizing:border-box}#claudeNew details[open]>*+*{margin-top:10px}#claudeNew pre{margin:0;padding:10px;border-radius:8px;background:color-mix(in srgb,var(--soft) 18%,transparent);font:15px/1.4 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 #crewBox strong.code{font:600 22px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.05em}.scan{width:min(240px,100%);height:auto;border-radius:10px;background:#fff;fill:#0b2436}
 #version button{font:inherit;color:inherit;min-height:44px;padding:0;border:0;margin:0}#upSay:not(:empty){display:block;margin-bottom:8px}
 #remindSet{align-items:center}#remindSet[hidden]{display:none}#remindSay:empty{display:none}#remindSay{font-weight:600}

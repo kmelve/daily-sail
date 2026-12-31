@@ -121,7 +121,18 @@ export function landMesh(spot, green, berth = null) {
       return [a[0] + (b[0] - a[0]) * u - w * (b[1] - a[1]) / d, h, a[1] + (b[1] - a[1]) * u + w * (b[0] - a[0]) / d]
     }, rock)
   }
-  for (let i = 1; i < spot.pier.length; i++) tube([spot.pier[i - 1][0], 5, spot.pier[i - 1][1]], [spot.pier[i][0], 5, spot.pier[i][1]], 1.6, rock)
+  // Richmond's long wharf, more than a kilometre off: a deck on legs, paler with the distance, with the sheds and loading arms that stand on it.
+  const wharf = rock.map((v, i) => i < 3 ? v + ([0.68, 0.74, 0.8][i] - v) * 0.6 : v); let post = 0
+  for (let i = 1; i < spot.pier.length; i++) {
+    const [a, b] = [spot.pier[i - 1], spot.pier[i]], d = hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / d, uz = (b[1] - a[1]) / d
+    slab(a, b, 6, 3.9, 5.1, wharf)
+    along(a, b, 34, (x, z) => {
+      for (const s of [-4, 4]) tube([x - uz * s, -1.5, z + ux * s], [x - uz * s, 4, z + ux * s], 0.7, wharf, 6)
+      const n = post++ % 13
+      if (n === 4) slab([x - ux * 11, z - uz * 11], [x + ux * 11, z + uz * 11], 4, 5.1, 10.5, wharf)
+      else if (n === 8 || n === 9) { tube([x, 5, z], [x, 17, z], 0.6, wharf, 6); tube([x, 17, z], [x - uz * 11, 13, z + ux * 11], 0.5, wharf, 6) }
+    })
+  }
   for (const h of HILLS) hill(...h, grass)
 
   // The skyline: Tiburon, Angel Island, Mount Tamalpais to the west, the East Bay hills behind.

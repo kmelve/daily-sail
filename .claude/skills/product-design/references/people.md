@@ -10,8 +10,9 @@
 - An invite is a link or a square to scan. It says whose it is before anyone joins, and a code for another phone asks “Is this you?” first. Looking uses nothing up.
 - The name and the join button stand on one screen. Right after, once, the app offers to save your place with a passkey, unless you have one.
 - On an iPhone in Safari, the Home Screen comes first and the invite goes along (`app/manifest.mjs`). The letters are shown too, in case it doesn’t.
-- One job, one button: invite someone, add a phone of yours, connect Claude. A code for one is never explained as a code for another.
-- A lost phone is signed out from another one, on a screen of its own that says first what will happen. It takes a passkey: that keeps out whoever found the phone, and nobody can shut themselves out. The phone it's done on stays in. Laps that wait on a phone that was signed out aren't lost, and the first screen there says how many wait.
+- An app that connects opens a page of ours (`server/lib/oauth.ts`). It says which app asks, what it can read and that it can’t change anything, and takes the sign-in you have: one tap where you’re signed in, else your passkey, and a code as the last way. Each connection stands in the crew screen, with the way to end it beside it.
+- One job, one button: invite someone, add a phone of yours, connect an app. A code for one is never explained as a code for another.
+- A lost phone is signed out from another one, and every connected app with it, on a screen of its own that says first what will happen. It takes a passkey: that keeps out whoever found the phone, and nobody can shut themselves out. The phone it's done on stays in. Laps that wait on a phone that was signed out aren't lost, and the first screen there says how many wait.
 - The square is made on the phone (`app/qr.js`), dark on white, also at night.
 
 ## The live race
@@ -30,7 +31,7 @@ Two people in one crew sail today's course at the same moment, each on their own
 
 ## A dare
 
-- After Daily course, “Dare a friend” sends a link with your lap in it (`game/dare.js`). Whoever opens it sails the same course, that day's or an older one, with your boat beside them in blue. No account, no name asked, and nothing on a server: the lap stands after the # in the address.
+- After Daily course, “Send your lap” is the main button. It sends a picture of the lap (`game/lapcard.js`) and a link with the lap in it (`game/dare.js`). The picture has the line you sailed, your time, the wind, the course and the app's address, and never a name, a crew or anyone else's lap. A phone sends both through its own share sheet, and a computer has both to copy. It took the place of “Dare a friend” and, for a daily lap, “Copy result”. Whoever opens it sails the same course, that day's or an older one, with your boat beside them in blue. No account, no name asked, and nothing on a server: the lap stands after the # in the address.
 - It carries the first name you gave the game, if you gave one, and nothing else about you. What comes out of a link is checked before it's shown: a name is letters only, and a lap that came apart says so.
 - A dare is always in daylight, whenever it's opened, because it's the first many see of the game. A lap on another day's course counts for the dare and not for today's log.
 - What a message shows with a link is made in `scripts/build-web.mjs`, one card for each kind: the game at `/`, a dare at `/race`, an invite at `/crew`. “the default OG image is about “joining the race” or something, that’s only relevant when it’s a crew code?” (Dec 31, 2026). The path is all a chat app sees. The lap or the invite stays after the #, so a card never says whose it is.
@@ -52,7 +53,7 @@ Two people in one crew sail today's course at the same moment, each on their own
 - Each badge flies the real signal flag of its first letter (`flags.js`). One you don't have is shown gray with the way to earn it, never as a lock.
 - The jokes are about wind, gear and sailors in general. Getting someone out of the water has no joke in it.
 - The week's goal is shared by whoever is in the log: five days at the goal each picked. Alone it's your own.
-- Points, days in a row and badges are all the scoring there is. The log still keeps how well a lap went as `pennants`, 1 to 3, because old laps have it and the points come from it. The page never says the word.
+- Points, days in a row and badges are all the scoring there is. While you sail there's one number more: at each mark, the gap to the time to beat, for three seconds. It gives no points and isn't kept. The log still keeps how well a lap went as `pennants`, 1 to 3, because old laps have it and the points come from it. The page never says the word.
 - Names and the number of people come from the log.
 
 ## The pelican

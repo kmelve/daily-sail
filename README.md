@@ -1,6 +1,6 @@
 # Daily sail
 
-A small daily sailing game, on the water off Richmond, California, or wherever you are. It runs as an app on the phone's Home Screen and works with no signal and no sign-in. A crew shares one log between its phones, and Claude can read that crew's log over MCP, and only read.
+A small daily sailing game, on the water off Richmond, California, or wherever you are. It runs as an app on the phone's Home Screen and works with no signal and no sign-in. A crew shares one log between its phones. Claude and other apps can read that crew's log over MCP and hear about new results, and only that.
 
 Live at https://daily-sail.knutmelvaer.workers.dev, on [Cloudflare Workers](https://developers.cloudflare.com/workers/). Not for navigation.
 
@@ -8,7 +8,7 @@ Live at https://daily-sail.knutmelvaer.workers.dev, on [Cloudflare Workers](http
 
 - `game/`: the game itself, plain JavaScript with no build step. The private page in Claude uses the same files.
 - `app/`: what only the app has: the shared log and sign-in on the phone, the daily reminder's switch, the service worker, the fonts.
-- `server/`: the server: the log, the wind, sign-in, the reminder and Claude's tools. `worker.ts` is the door, and `routes.ts` has every address.
+- `server/`: the server: the log, the wind, sign-in, the reminder, and what Claude and other apps read and hear. `worker.ts` is the door, and `routes.ts` has every address.
 - `wrangler.jsonc`: how it runs on Cloudflare. `APP_ORIGIN` there is the one place that holds the app's address.
 - `scripts/build.mjs`: the whole build. Cloudflare runs it, and so can you.
 - `bench/`: a page that shows the app in frames of any size and runs the layout check, and `/two`, which lets two phones race each other. Only previews have it.
@@ -41,9 +41,38 @@ Nobody needs a sign-in to sail: the log stays on the phone. A crew is for sharin
 - **From one into another:** somebody alone in a crew can go on to another one with an invite, a code or a passkey. What they logged comes along, never replaces what is there, and the empty crew closes. With anyone else in it, they have to sign out first. Nobody can leave the first crew this way.
 - **Limits:** eight people a crew, a log of 1.5 MB (3.5 MB for the first crew; old tracks go first), three new crews a day from one address, 30 from one IPv6 network, 200 a day and 2,000 in all. A crew of one with nothing in its log goes when nobody has opened it for a week. Crews younger than a month stop saving at half the room, so they can't take the room of the others. A sign-in lasts a year from the last time the app was opened. A crew nobody opens for a year gets a warning in the app, and is deleted 60 days later.
 - **Your own data:** everyone can rename themselves, save a copy, and delete themselves with all they logged. Tap “Your crew” on the first screen.
-- **Strangers:** anyone can start a crew. Take `NEW_CREWS` out of `wrangler.jsonc` and only invites lead in; the crews that are there stay. Everything crews share has an end to it, and the first crew keeps its own part: past 700 MB in all, only the first crew still saves, reminders go to the first crew first and to 40 others a quarter of an hour, and a race room stops at 100,000 messages a day for one crew and 800,000 for all but the first. `test/strangers.test.ts` tries it all on the built server.
+- **Strangers:** anyone can start a crew. Take `NEW_CREWS` out of `wrangler.jsonc` and only invites lead in; the crews that are there stay. Everything crews share has an end to it, and the first crew keeps its own part: past 700 MB in all, only the first crew still saves, reminders go to the first crew first and to 40 others a quarter of an hour, 300 crews at most have an app that listens by webhook, and a race room stops at 100,000 messages a day for one crew and 800,000 for all but the first. `test/strangers.test.ts` tries it all on the built server.
 - **What a limit can't do:** the free plan counts every call to the server, also one that gets a no, and stops at 100,000 a day until midnight UTC. Then the game still opens, and what you log waits on the phone.
 - **The first crew** is the one from before there were crews. Its people have first codes, and it never runs out.
+
+## Claude and other apps
+
+`/mcp` speaks MCP, the newest protocol (2026-07-28) and the ones before it. It has three tools that read, and two events.
+
+**Connecting.** Add `https://daily-sail.knutmelvaer.workers.dev/mcp` in the app. It opens a page of ours, `/oauth/authorize`, where somebody in a crew says yes with one tap if they're signed in there, else with their passkey, else with a code from “Connect an app”. Only Claude, ChatGPT and apps on the same computer get an answer (`allowedRedirect` in `server/lib/oauth.ts`). Each yes is a connection of its own, eight at most for a person (`server/lib/links.ts`). It stands in the crew screen, and “Disconnect” ends it at once. So does leaving the crew. A connection made with a code before this goes on working, and gets its line in the list when its app next renews the sign-in, within an hour of use.
+
+**Listening.** The [Events extension](https://modelcontextprotocol.io/extensions/events/overview), in all three ways: webhook, open line and asking.
+
+| Event | When | What it holds |
+| --- | --- | --- |
+| `crew.result` | somebody in your crew hands in a sail, a lesson or a small game, or a better one. `who: "everyone"` counts your own too, and `what` picks the kinds | the kind, the day, the first name, the time or score, and whether it's the fastest that day |
+| `game.updated` | `game/news.js` has a new entry | its title, words and day. The same for everybody |
+
+- `server/lib/events.ts` reads both from what is kept anyway, from a cursor. Nothing is queued, and somebody who was away gets up to 14 days.
+- Names and entries are other people's words. The descriptions say so, and so does a `note` in each result.
+- Before each message the server looks whether the connection is still there and the person still in the crew. If not, it says `terminated` and stops.
+- A webhook has to answer a challenge first. Only https, only a name that leads to the open internet, never a redirect, signed as Standard Webhooks has it. Five tries in eight minutes, then that one is given up. After three of those it rests until the app subscribes again (`server/lib/listen.ts`, `server/lib/outside.ts`). A Worker can't choose the address it connects to, so the check of the name and the call are two steps. Cloudflare's network doesn't lead to anybody's private one.
+- **What it costs of the free plan's 100,000 calls a day:** a webhook about one a day and one for each result. An open line one each time it opens, and nothing while it's quiet, because `server/lib/door.ts` holds it while the server sleeps. Asking, about 300 a day. An app that asks more often than it's told runs into the limit for `/mcp`.
+- **Limits:** six webhooks and three open lines for a connection, 16 and 12 for a crew, a hundred messages a day for each webhook.
+
+To hear it in Claude Code, which has this in beta (2.1.345 or newer, in a terminal, on a Pro, Max or Ultra plan):
+
+```sh
+claude mcp add --transport http daily-sail https://daily-sail.knutmelvaer.workers.dev/mcp
+CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1 claude
+```
+
+Type `/mcp` to sign in, and ask: “Tell me when somebody in my crew finishes a sail, or when the game gets something new.”
 
 ## The live race
 

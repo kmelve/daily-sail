@@ -2,7 +2,16 @@
 // pull request: what you can do now, in a sailor's words, never how it was built. `on` is the day it goes into the app, Pacific time.
 // Never change an id: a phone remembers the last one it has seen.
 export const NEWS = [
+  { id: 'each-day', on: '2027-01-04', what: 'A daily course that changes', say: 'The wind now runs from light air to fresh, and most days have a twist: puffs, a current, shifts or a longer lap. Everybody gets the same one.' },
   { id: 'lost-phone', on: '2026-12-31', what: 'Sign out a phone you lost', say: 'In “Your crew”, under “Another phone of yours”, you can sign out everywhere else. The phone in your hand stays in. It takes your passkey, so nobody else can do it.' },
+  { id: 'apps', on: '2026-12-31', what: 'Let an assistant follow your crew', say: 'Connect one with the sign-in you have. It can read your crew’s log, and some can tell you when somebody finishes a sail. You find it under your crew, and you can end it there.' },
+  { id: 'clear-start', on: '2026-12-31', what: 'A clear start', say: 'On Thursdays the last buoy stood right under the bow as you started. Now there’s open water around you.' },
+  { id: 'more-sea', on: '2026-12-31', what: 'More sea on a computer', say: 'The controls now stand in the two lower corners, so the boat has nearly the whole height. A tablet on its side gets the same.' },
+  { id: 'unstuck', on: '2026-12-31', what: 'Getting going again in lesson 1', say: 'Point straight at the wind and you stop. Now the crew helps push the bow round, so you’re soon sailing again.' },
+  { id: 'welcome-back', on: '2026-12-31', what: 'Cast off from the first screen', say: 'If you’ve sailed here before, one button takes you straight out on today’s course. The other ways to sail are right beside it.' },
+  { id: 'gap', on: '2026-12-31', what: 'How you’re doing, at each mark', say: 'Round a mark, and for three seconds the clock shows how far ahead of the time to beat you are, or how far behind.' },
+  { id: 'lap-picture', on: '2026-12-31', what: 'Send a picture of your lap', say: 'After the daily course, “Send your lap” gives you a picture of the way you sailed, with a link that lets a friend race it.' },
+  { id: 'long-tiller', on: '2026-12-31', what: 'See the tiller move', say: 'Sail from the cockpit in the new 3D view and the tiller is right in front of you. It swings as you steer.' },
   { id: 'best-kept', on: '2026-12-31', what: 'Your fastest lap and your pennants both stay', say: 'A faster lap no longer costs you points when it’s a messy one. The day keeps your best time and your most pennants, also when you sail on two phones.' },
   { id: 'story', on: '2026-12-31', what: 'How this was built', say: 'Read who made the game, how a change gets in and what it stands on. It’s linked at the bottom of the page, beside this list.' },
   { id: 'reef-words', on: '2026-12-31', what: 'Know when to reef', say: 'To reef is to make the mainsail smaller when the wind picks up. The reef line now tells you when there’s no need yet, when to let the sheet out first, and when to go.' },
@@ -21,6 +30,8 @@ export const NEWS = [
   { id: 'harbors', on: '2026-12-28', what: 'Real harbors, anywhere by the sea', say: 'Pick a town on the coast, sail in the wind it has right now, and tie up at a real dock.' },
   { id: 'first', on: '2026-12-28', what: 'The first version', say: 'Lessons, a course that’s new each day, today’s wind, and a rope to practice knots with.' },
 ]
+/** An entry can stand ready before its day, and nobody sees it until then. */
+export const due = (day) => NEWS.filter((n) => n.on <= day)
 export const TIMES = 3   // how often the line on the page comes back for somebody who leaves it alone
 
 /** What to tell somebody who opens the app. was: what the phone kept from last time, or null. first: nobody has sailed on it yet.

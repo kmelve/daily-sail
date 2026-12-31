@@ -11,7 +11,8 @@ export function installed(on) {
 let big = false
 export function larger(k) {
   big = k > 1
-  for (const r of rules()) if (r.style) {
+  // Words drawn as wide as the water already say so with text-size-adjust: none, and stay as they are.
+  for (const r of rules()) if (r.style && r.style.getPropertyValue('text-size-adjust') !== 'none') {
     for (const p of ['font-size', '--t1', '--t2', '--t3']) {
       const v = r.style.getPropertyValue(p); if (!v || /^0(px)?$|em$|%$|inherit|var\(/.test(v)) continue
       r.style.setProperty(p, `calc((${v})*${k})`, r.style.getPropertyPriority(p))
@@ -111,7 +112,7 @@ export async function honest(where, root) {
     // The sign follows a frame later. On a busy computer that can take a moment, so it gets a few looks, and the last one decides.
     let found = []
     for (const more of [0, 250, 600, 1200]) {
-      if (more) await rest(more)
+      if (more) { box.scrollTo({ top: from + Math.max(0, end() - from) * k, behavior: 'instant' }); await rest(more) }   // a line that came in since moves the end
       found = []; const q = root.getBoundingClientRect(), edge = Math.min(innerHeight, q.bottom, go ? go.getBoundingClientRect().top : Infinity), left = lowest(root, go) - edge
       const cue = [...root.querySelectorAll('.cue')].find(visible), c = cue?.firstElementChild.getBoundingClientRect(), hit = c && document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2)
       if (left > 14 && !(cue && cue.contains(hit) && c.bottom <= innerHeight + 1)) found.push(`${where}: something is cut off below with no sign of it`)
@@ -211,7 +212,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     for (let i = 0; i < 4; i++) { finger(spot(f.left + (g.left - f.left) * (0.2 + 0.2 * i), i % 2 ? 14 : -14)); await rest(110); must('a quick tap on the clock moved the instruments', shown() === open0) }
     finger($('speed')); must('a thumb that slips from the clock moved the instruments', shown() === open0); must('a slip onto the speed counted for blood mode', red() === was); await rest(1100)
     finger($('speed')); must('the speed doesn’t close them for a finger', shown() !== open0); await rest(60); finger($('speed')); must('the speed doesn’t open them again', shown() === open0)
-    for (let i = 0; i < 5; i++) finger($('clock')); must('five on the clock moved the instruments', shown() === open0); for (let i = 0; i < 80 && red() === was; i++) await rest(100); must('five on the clock no longer turn it', red() !== was); await document.fonts.load('80px Oranienbaum'); await at('Instruments, blood mode', stage)   // with its own letters, since a stand-in is taller
+    for (let i = 0; i < 5; i++) finger($('clock')); must('five on the clock moved the instruments', shown() === open0); for (let i = 0; i < 80 && red() === was; i++) await rest(100); must('five on the clock no longer turn it', red() !== was); await document.fonts.load('80px Oranienbaum'); for (let i = 0; i < 80 && !visible($('omen')); i++) await rest(50); must('the big words don’t come up', visible($('omen'))); await at('Instruments, blood mode', stage)   // while the big words show, in their own letters
    ; t.blood(false)
     t.sail('steer'); must('the first lessons have them', !visible($('gauges'))); $('gauge').click(); must('the first lessons can open them', !visible($('gauges')))
     t.sail('daily'); must('they don’t stay as you left them', visible($('gauges'))); $('gauge').click(); must('a second press doesn’t close them', !visible($('gauges'))); t.state('menu')
@@ -243,6 +244,13 @@ export async function walk({ only = '', n = Infinity } = {}) {
       $('begin').click(); for (let i = 0; i < 30 && $('modes').getBoundingClientRect().bottom > innerHeight; i++) await rest(100)
       await rest(300); for (const id of ['modes', 'title', 'start']) { const r = $(id).getBoundingClientRect(); if (!visible($(id)) || r.top < 0 || r.bottom > innerHeight + 1) bad.add(`After “Start sailing”: ${id} isn’t in view`) }
       if (visible($('begin'))) bad.add('After “Start sailing”: the opening’s words are still there')
+      // Somebody who comes back gets the same sea, with today's course and a button that casts off.
+      t.comeback(12); await rest(80); await at('The opening, coming back', $('hail')); t.comeback(12); await rest(80)
+      if (!visible($('castOff')) || !/^Today’s course: \S/.test($('hailDay').textContent) || !/12 days in a row/.test($('hailSay').textContent)) bad.add('The opening, coming back: no name of today’s course, no days in a row or no “Cast off”')
+      for (const el of document.querySelectorAll('#hail :is(h1,p,button)')) if (visible(el)) { const r = el.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight + 1) bad.add(`The opening, coming back: ${nameOf(el)} isn’t in view`) }
+      $('begin').click(); await rest(900); if (!visible($('modes')) || visible($('castOff'))) bad.add('The opening, coming back: “Other ways to sail” doesn’t lead to them')
+      t.comeback(0); if (visible($('castOff'))) bad.add('The opening: “Cast off” shows for somebody who hasn’t sailed')
+      t.fresh(); $('begin').click(); for (let i = 0; i < 30 && visible($('begin')); i++) await rest(100)
     }
     for (const id of ['hello', 'modes', 'start', 'openBook', 'gameList', 'pick', 'days', 'setGo']) if (!visible($(id))) bad.add(`The very first time: ${id} is hidden`)
     await openAll('Page', document.querySelector('main'))
@@ -324,9 +332,10 @@ export async function walk({ only = '', n = Infinity } = {}) {
       const scan = '<svg class="scan" viewBox="0 0 45 45"><path d="M4 4h37v37h-37z"/></svg>'
       $('inviteNew').innerHTML = `<p>Next to each other? Let them scan this with their camera. Otherwise, send the link.</p>${scan}<button class="main">Copy the link</button><p>https://daily-sail.knutmelvaer.workers.dev/crew#join=ABCD-EFGH-JKLM</p><p>It lets one person in, once, within 3 days. The letters, if they need them:</p><strong class="code">ABCD-EFGH-JKLM</strong>`
       $('phoneNew').innerHTML = `${scan}<p>It works once, within 10 minutes, and signs in as ${long}. Keep it to yourself. Without a camera, open Daily sail there and type:</p><strong class="code">ABCD-EFGH</strong>`
-      $('claudeNew').innerHTML = '<p>In Claude’s settings, add a custom connector with this address: https://daily-sail.knutmelvaer.workers.dev/mcp</p><p>Then connect it, and enter this code. It works once, within 10 minutes.</p><strong class="code">ABCD-EFGH</strong>'
-      await show('In a crew', 'crewIs', { crewTitle: 'You and your crew', nameNew: 'A first name, up to 16 letters.', keySay: 'You have a passkey, so you can get back in on any phone of yours. Open Daily sail there and tap “Use my passkey”.', dataSay: 'That didn’t go through. Try again in a minute.', crewBack: 'Nobody had sailed with this crew for a year, so its log was going to be deleted on September 28, 2028. You’re back, so it stays.' }, ['crewBack', 'keyAdd', 'crewOther'])
-      $('crewData').open = false; for (const id of ['inviteNew', 'phoneNew', 'claudeNew', 'crewAll']) $(id).replaceChildren()
+      $('crewClaude').click(); $('claudeNew').querySelector('details').open = true; $('claudeCode').innerHTML = '<p>Type this on that page. It works once, within 10 minutes.</p><strong class="code">ABCD-EFGH</strong>'
+      $('appsAll').innerHTML = ['Claude', 'An assistant with quite a long name'].map((n) => `<li><span><b>${n}</b><small>This computer, since September 28, 2026</small></span><button>Disconnect</button></li>`).join('')
+      await show('In a crew', 'crewIs', { crewTitle: 'You and your crew', nameNew: 'A first name, up to 16 letters.', keySay: 'You have a passkey, so you can get back in on any phone of yours. Open Daily sail there and tap “Use my passkey”.', dataSay: 'That didn’t go through. Try again in a minute.', appsSay: 'We couldn’t check which apps are connected. Open this screen again in a moment.', crewBack: 'Nobody had sailed with this crew for a year, so its log was going to be deleted on September 28, 2028. You’re back, so it stays.' }, ['crewBack', 'keyAdd', 'crewOther'])
+      $('crewData').open = false; for (const id of ['inviteNew', 'phoneNew', 'claudeNew', 'appsAll', 'crewAll']) $(id).replaceChildren()
       const lost = 'This takes a passkey, and this browser can’t keep one. Open Daily sail in another browser or on another phone of yours, and do it there.'
       await show('Sign out everywhere else', 'crewLost', { crewTitle: 'Sign out everywhere else', lostKey: lost, lostSay: 'No passkey was used, so nothing changed. If yours isn’t on this phone, save another one first, on the screen before this.' }, ['lostWhat', 'lostRow']); $('lostWhat').hidden = $('lostRow').hidden = true
       await show('Signed out everywhere else', 'crewLost', { crewTitle: 'Signed out everywhere else', lostSay: '' }, ['lostDone'])
@@ -373,12 +382,14 @@ export async function walk({ only = '', n = Infinity } = {}) {
   if (wants('done')) {   // the same sheets and the water while the sea is blood, and with what runs shown over it
     $('opt-runs').click(); t.blood(true)
     for (const view of ['chart', 'water']) { t.sail('real'); stage.dataset.view = view; $('runs').hidden = false; $('runs').textContent = 'Chart. nalu on WebGL is ready\n60 pictures a second, 1290 × 2796\nNot Blood: this browser has WebGPU, but no graphics chip for it'; await at(`Blood, on the water, ${view}`, $('hud')) }
-    t.state('paused'); await at('Blood, paused', stage); t.done('day0', 0); await at('Blood, done', stage); await edge('Blood, done', $('done')); if (!visible($('omen'))) bad.add('Blood, done: the big time doesn’t show')
+    t.state('paused'); await at('Blood, paused', stage); t.done('day0', 0); await at('Blood, done', stage); await edge('Blood, done', $('done')); for (let i = 0; i < 20 && !visible($('omen')); i++) await rest(50)   // it fades in
+    if (!visible($('omen'))) bad.add('Blood, done: the big time doesn’t show')
     t.blood(false); $('opt-runs').click()
   }
   if (wants('done')) {   // a dare that came with a link: the start, the end, and one that can't be read
     for (const [name, days] of [['Maximiliane Ros', 0], ['', 40], [null, 0]]) { const where = `A dare, ${name === null ? 'broken' : name || 'no name'}`; t.dare(name, days); await at(where, stage); await edge(where, $('menu')); if (!visible($('rival'))) bad.add(`${where}: nothing says so`) }
-    t.dare('Maximiliane Ros'); t.done('day0', 0); await at('Done, a dare', stage); await edge('Done, a dare', $('done')); if (window.dailySail && !visible($('dare'))) bad.add('Done, a dare: no way to send one back'); $('dare').textContent = 'Couldn’t copy it'; await at('Done, a dare that wasn’t copied', stage); t.noDare()
+    t.dare('Maximiliane Ros'); t.done('day0', 0); await at('Done, a dare', stage); await edge('Done, a dare', $('done')); if (window.dailySail && !visible($('dare'))) bad.add('Done, a dare: no way to send one back'); t.noDare()
+    if ($('lapBox')) { t.done('day0', 0); for (let i = 0; i < 200 && !await t.sends(); i++) await rest(50); await at('Send your lap', $('lapBox')); await edge('Send your lap', $('lapBox')); if (!visible($('lapPic'))) bad.add('Send your lap: no picture'); $('lapSay').textContent = 'This browser can’t copy a picture. Press it with the right button to save it.'; await at('A lap that wasn’t copied', $('lapBox')); $('lapBox').close() }
   }
   if (wants('done')) { t.done('day0', 0); for (let i = 0; i < t.badges; i += 2) { t.win(i, i + 2); await at(`Done, new badges ${i + 1}`, stage) } await edge('Done, new badges', $('done')); t.win(0, 1); await at('Done, a first badge', stage) }
   if (wants('done') && $('nameBox')) { t.state('menu'); t.named(); await at('What to call you', $('nameBox')); await edge('What to call you', $('nameBox')); $('nameSay').textContent = 'A first name, up to 16 letters.'; await at('Not a name', $('nameBox')); $('nameBox').close() }
