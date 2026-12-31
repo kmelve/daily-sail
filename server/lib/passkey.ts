@@ -1,12 +1,16 @@
 // A passkey brings somebody back on a new phone. The phone keeps the private half behind Face ID or a fingerprint, and this
 // server keeps the public half in the crew's own file. No password, and nothing here that would let anyone else in.
 import { createHash, createPublicKey, verify } from "node:crypto";
+import { oldOrigin } from "./config";
 import { open, sign } from "./crew";
 import { crewFile, crewOf, dayOf, isCrew, isWho, newIds, type Crew, type Me, type Passkey } from "./crews";
 import { spendOnce, type Store } from "./store";
 
 const KEYS = 6, bytes = (v: unknown, most: number) => { if (typeof v !== "string" || v.length > most * 1.4 || !/^[\w-]+$/.test(v)) return null; return Buffer.from(v, "base64url"); };
 const sha = (v: Buffer | string) => createHash("sha256").update(v).digest(), rp = (origin: string) => new URL(origin).hostname;
+const madeAt = (k: Passkey) => { const old = oldOrigin(); return k.at ?? (old ? rp(old) : null); };
+/** Somebody's passkeys that work at this address. A phone never offers one that was made at another. */
+export const keysAt = (keys: Passkey[] | undefined, origin: string) => (keys ?? []).filter((k) => { const at = madeAt(k); return at === null || at === rp(origin); });
 /** What the phone has to sign. It's a token of ours, good for five minutes and once. */
 export const ask = (origin: string, me: Me | null, what = me ? "add" : "use") => sign("pass", { for: what, at: origin, ...(me ? { crew: me.crew, sub: me.who } : {}) }, 300);
 /** The question for somebody who starts a crew. The crew and the person get their ids here, so the passkey is made before anything else is. */
@@ -28,15 +32,16 @@ function keyOf(b: any, origin: string, now: number): Passkey | null {
   if (!id || !key || !h || !(h.flags & 64) || (b.alg !== -7 && b.alg !== -257) || auth!.length < 55) return null;
   const long = auth!.readUInt16BE(53); if (!auth!.subarray(55, 55 + long).equals(id)) return null;
   try { const k = createPublicKey({ key, format: "der", type: "spki" }); if (k.asymmetricKeyType !== (b.alg === -7 ? "ec" : "rsa")) return null; } catch { return null; }
-  return { id: b.id, key: b.key, alg: b.alg, n: h.n, day: dayOf(now) };
+  return { id: b.id, key: b.key, alg: b.alg, n: h.n, day: dayOf(now), at: rp(origin) };
 }
 /** Keeps a new passkey for somebody who is signed in. */
 export async function addKey(s: Store, me: Me, b: any, origin: string, now = Date.now()) {
   const key = keyOf(b, origin, now); if (!key || !(await answered(s, bytes(b.client, 3000), "webauthn.create", origin, me))) return false;
   return s.change(crewFile(me.crew), { made: "", used: "", members: {} } as Crew, (c) => {
     const m = c.members[me.who]; if (!m) return false;
-    // The first one always stays, so nobody can push somebody's own way in out of the list by saving more.
-    const had = (m.keys ?? []).filter((k) => k.id !== b.id); m.keys = had.length < KEYS ? [...had, key] : [had[0], ...had.slice(2 - KEYS), key]; return true;
+    // The first one at each address always stays, so nobody can push somebody's own way in out of the list by saving more.
+    const had = (m.keys ?? []).filter((k) => k.id !== b.id), extra = had.filter((k) => had.find((x) => madeAt(x) === madeAt(k)) !== k);
+    m.keys = [...(had.length < KEYS ? had : had.filter((k) => k !== extra[0])), key]; return true;
   });
 }
 /** The passkey of somebody who starts a crew, and the ids it was made for. Null when it isn't an answer to our own question. */

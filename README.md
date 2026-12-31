@@ -2,14 +2,14 @@
 
 A small daily sailing game, on the water off Richmond, California, or wherever you are. It runs as an app on the phone's Home Screen and works with no signal and no sign-in. A crew shares one log between its phones. Claude and other apps can read that crew's log over MCP and hear about new results, and only that.
 
-Live at https://daily-sail.knutmelvaer.workers.dev, on [Cloudflare Workers](https://developers.cloudflare.com/workers/). Not for navigation.
+Live at https://dailysail.app, on [Cloudflare Workers](https://developers.cloudflare.com/workers/). Not for navigation.
 
 ## What's where
 
 - `game/`: the game itself, plain JavaScript with no build step. The private page in Claude uses the same files.
 - `app/`: what only the app has: the shared log and sign-in on the phone, the daily reminder's switch, the service worker, the fonts.
 - `server/`: the server: the log, the wind, sign-in, the reminder, and what Claude and other apps read and hear. `worker.ts` is the door, and `routes.ts` has every address.
-- `wrangler.jsonc`: how it runs on Cloudflare. `APP_ORIGIN` there is the one place that holds the app's address.
+- `wrangler.jsonc`: how it runs on Cloudflare. `APP_ORIGIN` there is the one place that holds the app's address, and `scripts/address.mjs` reads it for the build.
 - `scripts/build.mjs`: the whole build. Cloudflare runs it, and so can you.
 - `bench/`: a page that shows the app in frames of any size and runs the layout check, and `/two`, which lets two phones race each other. Only previews have it.
 - `test/`: the tests. They cover the log, two phones saving at once, sign-in, opening with no signal, the daily reminder, and the sound.
@@ -49,7 +49,7 @@ Nobody needs a sign-in to sail: the log stays on the phone. A crew is for sharin
 
 `/mcp` speaks MCP, the newest protocol (2026-07-28) and the ones before it. It has three tools that read, and two events.
 
-**Connecting.** Add `https://daily-sail.knutmelvaer.workers.dev/mcp` in the app. It opens a page of ours, `/oauth/authorize`, where somebody in a crew says yes with one tap if they're signed in there, else with their passkey, else with a code from “Connect an app”. Only Claude, ChatGPT and apps on the same computer get an answer (`allowedRedirect` in `server/lib/oauth.ts`). Each yes is a connection of its own, eight at most for a person (`server/lib/links.ts`). It stands in the crew screen, and “Disconnect” ends it at once. So does leaving the crew. A connection made with a code before this goes on working, and gets its line in the list when its app next renews the sign-in, within an hour of use.
+**Connecting.** Add `https://dailysail.app/mcp` in the app. It opens a page of ours, `/oauth/authorize`, where somebody in a crew says yes with one tap if they're signed in there, else with their passkey, else with a code from “Connect an app”. Only Claude, ChatGPT and apps on the same computer get an answer (`allowedRedirect` in `server/lib/oauth.ts`). Each yes is a connection of its own, eight at most for a person (`server/lib/links.ts`). It stands in the crew screen, and “Disconnect” ends it at once. So does leaving the crew. A connection made with a code before this goes on working, and gets its line in the list when its app next renews the sign-in, within an hour of use.
 
 **Listening.** The [Events extension](https://modelcontextprotocol.io/extensions/events/overview), in all three ways: webhook, open line and asking.
 
@@ -68,7 +68,7 @@ Nobody needs a sign-in to sail: the log stays on the phone. A crew is for sharin
 To hear it in Claude Code, which has this in beta (2.1.345 or newer, in a terminal, on a Pro, Max or Ultra plan):
 
 ```sh
-claude mcp add --transport http daily-sail https://daily-sail.knutmelvaer.workers.dev/mcp
+claude mcp add --transport http daily-sail https://dailysail.app/mcp
 CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1 claude
 ```
 
@@ -114,13 +114,23 @@ You need Node 24 and [pnpm](https://pnpm.io). Its version is in `package.json`, 
 `wrangler.jsonc` holds the ones that are no secret. The server makes its own signing secret on its first run and keeps it in the database. These are optional, and go into the Worker's own settings in Cloudflare, never here:
 
 - `CREW_CODE_<NAME>`: the SHA-256 of a new first code for somebody in the first crew. `scripts/new-codes.mjs` makes one. It signs that person out everywhere.
+- `OLD_SENDS_ON`: `yes` takes people from the old address to the new one. See “The move to dailysail.app”.
 - `NEW_CREWS`: `open` lets anyone start a crew. It stands in `wrangler.jsonc`.
 - `RACE`: `off` switches the live race off.
 - `ACCUWEATHER_API_KEY`: without it the wind comes from the US National Weather Service.
 
-## The move from Vercel
+## The move to dailysail.app
 
-Until December 30, 2026 the app ran at daily-sail.vercel.app. The crews' logs came over that day, and that address now shows a page that points here. `app/bring.js` takes in what a phone kept by itself, from the link on that page. It can go when everyone has moved. The code for the page and the copy is in pull request 45.
+The app has two addresses: `APP_ORIGIN`, and `OLD_ORIGIN`, where it was until it got a domain of its own. Both are the same app with the same database, so crews, logs, invites and codes hold at both. What belongs to one address is a sign-in, a passkey, an icon on a Home Screen, a reminder and a connected app. So the old address goes on working, and **has to stay**: for somebody whose only way in is a passkey from before, it's the way back.
+
+- **`OLD_SENDS_ON`** in `wrangler.jsonc` is the switch. With `no`, the two stand side by side and nobody notices. With `yes`, the old one takes a browser on to the new one, with what the phone keeps and a code that signs in the same person (`app/move.js`, `app/bring.js`). It asks first whether our app answers there, and stays where it is if not.
+- **An app on a Home Screen** can't be sent on. It keeps working, with one line on the page that leads to the steps.
+- **A passkey** says which address it was made at (`at`, in `server/lib/passkey.ts`), and only those from here count here. So somebody who came over is offered a new one. Under “Use my passkey” a link leads to the old address for one from before.
+- **A connected app** goes on at the old `/mcp`. A new connection gets the new one.
+- **To try it on a preview:** open `/old?log=3` on the address Cloudflare gives a single push. That one then plays the old address, and the branch's own address the new one. `/old?off=1` ends it.
+- **Going back:** set `OLD_SENDS_ON` to `no` and merge. Whoever has moved stays signed in at the new address, and the old one opens again as before. Don't roll back to a version from before the move once people have: that one knows only the old address, and nobody could sign in at the new one.
+
+Before December 30, 2026 the app ran at daily-sail.vercel.app. That address shows a page with a link that has the phone's own log in it, to the old address here, and that takes it along.
 
 ## Licenses
 

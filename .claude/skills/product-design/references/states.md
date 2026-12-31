@@ -40,7 +40,8 @@ A new address or service gets a row here and its states in `bench/states.js`, in
 | `/api/unlink` | ending a connection | `#appsSay` |
 | `/api/me`, `/api/passkey` on the page an app opens | who says yes | `#look`, `#why`, `#keyNo` in `server/lib/oauth.ts` |
 | `/api/join`, `/api/crew` | getting into a crew | `#askWhy`, `#askSay`, `#crewSay`, `#startSay` (also when too many were started today) |
-| `/api/invite`, `/api/code` | an invite, a code | the box under the button |
+| `/api/invite`, `/api/code` | an invite, a code | the box under the button, and `#moveSay` when the app has moved |
+| the new address, from the old one | whether the app answers there, before anyone is taken along (`app/move.js`) | `#moveWhy` while it asks, with a way to stay. When it doesn't answer, the game opens as always, and `#moveSay` says so if you asked for it |
 | `/api/name`, `/api/export`, `/api/leave`, `/api/forget` | your own data | `#nameNew`, `#dataSay` |
 | `/api/remind` | the daily reminder | `#remindSay` |
 

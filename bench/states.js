@@ -18,7 +18,7 @@ export async function phone({ kept = {}, answers = {}, offline = false, mute = f
   if (mute) for (const k of ['share', 'clipboard']) Object.defineProperty(W.navigator, k, { value: undefined })   // a browser that can neither send nor copy
   let line = null; W.WebSocket = class { constructor() { line = this; if (!answers.race) setTimeout(() => this.onclose?.({ code: 1006 })) } send() {} close() {} }
   W.fetch = async (url, o) => {
-    const path = new URL(url, W.location.href).pathname, key = path.startsWith('/api/') ? path.slice(5) : path.startsWith('/shore/') ? 'shore' : null, body = o?.body ? JSON.parse(o.body) : {}
+    const path = new URL(url, W.location.href).pathname, key = path.startsWith('/api/') ? path.slice(5) : path.startsWith('/.well-known/') ? 'there' : path.startsWith('/shore/') ? 'shore' : null, body = o?.body ? JSON.parse(o.body) : {}
     if (!key || (key === 'shore' && !answers.shore)) return real(url, o)
     if (offline) throw new TypeError('no signal')
     let is; try { is = await (answers[key] ?? FAILS)(body) } catch (e) { return new W.Response(JSON.stringify({ error: e || 'unavailable' }), { status: e === 'join' ? 401 : 503 }) }
@@ -81,6 +81,10 @@ const STATES = [
   ['log, loading', { kept: crew, answers: { log: NEVER } }, () => {}, '#saving', /^Connecting to your shared log/],
   ['log, failed', { kept: crew }, () => {}, '#saving', /^No connection right now.*wait on this device/],
   ['log, nothing in it yet', {}, () => {}, '#streak', /^Day one is waiting/],
+  ['moved, asking whether the new address answers', { kept: { 'plays-old': true }, answers: { there: NEVER } }, () => {}, '#moveBox', /It’s at .* now\. Taking you there….*Stay here/],
+  ['moved, and you stay', { kept: { 'plays-old': true }, answers: { there: NEVER } }, (p) => p.tap('#moveGo'), '#moved', /^Daily sail has moved\. Take this phone along$/],
+  ['moved, and the new address doesn’t answer', { kept: { 'plays-old': true } }, (p) => p.tap('#movedGo'), '#moveWhy', /What you’ve sailed, your name and your crew come along/],
+  ['moved, and it still doesn’t when you ask', { kept: { 'plays-old': true } }, async (p) => { p.tap('#movedGo'); await p.says('#moveGo', /Take me there/); p.tap('#moveGo') }, '#moveSay', /^The new address didn’t answer\. Everything still works here/],
   ['invite, loading', { answers: { join: NEVER } }, (p) => { p.tap('#crewOpen'); p.type('#crewCode', 'ABCD-EFGH-JKLM'); p.$('#crew').requestSubmit() }, '#askWhy', /^Looking at your invite/],
   ['invite, failed', {}, (p) => { p.tap('#crewOpen'); p.type('#crewCode', 'ABCD-EFGH-JKLM'); p.$('#crew').requestSubmit() }, '#askWhy', /didn’t go through\. Try again/],
   ['starting a crew, too many today', { answers: { passkey: () => { throw 'too_many' } } }, async (p) => { p.tap('#crewOpen'); p.tap('#crewNew'); p.type('#makeName', 'Ada'); await wait(300); p.$('#crewMake').requestSubmit() }, '#startSay', /^Too many crews were started today/],

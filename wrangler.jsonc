@@ -1,4 +1,5 @@
-// The app on Cloudflare. APP_ORIGIN is the one place that holds its address: change it there to move to a domain of your own.
+// The app on Cloudflare. APP_ORIGIN is the one place that holds its address, and "routes" connects the domain. OLD_ORIGIN is where it was until the move:
+// the same app and the same database, so it keeps working. OLD_SENDS_ON says whether it takes people to the new address (app/bring.js).
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "daily-sail",
@@ -8,8 +9,9 @@
   "send_metrics": false,
   "workers_dev": true,
   "preview_urls": true,
+  "routes": [{ "pattern": "dailysail.app", "custom_domain": true }],
   // NEW_CREWS lets anyone start a crew of their own. Take it out, here and in the previews, and only invites lead in.
-  "vars": { "APP_ORIGIN": "https://daily-sail.knutmelvaer.workers.dev", "NEW_CREWS": "open" },
+  "vars": { "APP_ORIGIN": "https://dailysail.app", "OLD_ORIGIN": "https://daily-sail.knutmelvaer.workers.dev", "OLD_SENDS_ON": "no", "NEW_CREWS": "open" },
   // The game's files are sent as they are, and only these addresses start the server.
   "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*", "/oauth/*", "/mcp", "/.well-known/*", "/share/*"] },
   "durable_objects": { "bindings": [{ "name": "APP", "class_name": "App" }] },

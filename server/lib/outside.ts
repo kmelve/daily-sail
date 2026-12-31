@@ -1,5 +1,6 @@
 // Calls to an address that somebody else gave us, for the webhooks. A stranger can start a crew and give any address at all, so
 // here is what an address may be, and how little of its answer anyone gets to know.
+import { appOrigin, oldOrigin } from "./config";
 const V4 = [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.0.2.0", 24], ["192.88.99.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["198.51.100.0", 24], ["203.0.113.0", 24], ["224.0.0.0", 3]] as const;
 const four = (ip: string) => { const p = ip.split(".").map(Number); return p.length === 4 && p.every((n) => Number.isInteger(n) && n >= 0 && n < 256) ? p.reduce((a, n) => a * 256 + n, 0) : null; };
 /** Whether an address belongs to a computer on the open internet. The ranges are IANA's lists of special ones. */
@@ -13,9 +14,9 @@ export function open(ip: string) {
 /** An address we may write to, or null: https, the usual port, a name and not a number, and not ourselves. */
 export function hook(url: unknown, own: string) {
   if (typeof url !== "string" || url.length > 1000 || !URL.canParse(url)) return null;
-  const u = new URL(url), host = u.hostname.toLowerCase().replace(/\.$/, ""), home = new URL(own).hostname, family = home.split(".").slice(-3).join(".");
+  const u = new URL(url), host = u.hostname.toLowerCase().replace(/\.$/, ""), homes = [own, appOrigin(), oldOrigin() ?? own].map((o) => new URL(o).hostname), family = (home: string) => home.split(".").slice(-3).join(".");
   if (u.protocol !== "https:" || u.port || u.username || u.password || u.hash || !/^[a-z0-9.-]+\.[a-z][a-z0-9-]+$/.test(host)) return null;
-  if (/(^|\.)(localhost|local|internal|intranet|lan|home|corp|test|invalid|onion|arpa)$/.test(host) || host === home || host === family || host.endsWith("." + family)) return null;
+  if (/(^|\.)(localhost|local|internal|intranet|lan|home|corp|test|invalid|onion|arpa)$/.test(host) || homes.some((home) => host === home || host === family(home) || host.endsWith("." + family(home)))) return null;
   return u.href;
 }
 const names = new Map<string, { ok: boolean; until: number }>();

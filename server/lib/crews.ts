@@ -4,7 +4,8 @@ import { createHmac, randomBytes } from "node:crypto";
 import { firsts, settings } from "./config";
 import type { Store } from "./store";
 
-export interface Passkey { id: string; key: string; alg: number; n: number; day: string }
+/** `at` is the host it was made at, the only one it works at. One without it is from before the move to an own domain. */
+export interface Passkey { id: string; key: string; alg: number; n: number; day: string; at?: string }
 /** `ep` changes when a person's sign-ins should stop working. Someone from the settings starts without one, because their first code does that too. */
 export interface Member { name: string; since: string; ep?: string; keys?: Passkey[] }
 export interface Crew { made: string; used: string; members: Record<string, Member>; back?: string }

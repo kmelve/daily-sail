@@ -4,13 +4,15 @@
 import { createHash } from "node:crypto";
 import { makeCourse } from "../../game/sim.js";
 import { compassWord } from "../../game/geo.js";
+import { oldOrigin } from "./config";
 import { mark } from "./crew";
 import { FIRST, type Me } from "./crews";
 import { entries, type Entry } from "./log";
 import { newPushKey, push, subscription, type PushKey, type Sent, type Subscription } from "./push";
 import type { Store } from "./store";
 
-interface Phone extends Subscription { crew?: string; who: string; mark: string; hour: number; zone: string; last: string; at: number }
+/** `home` is the address the app was opened at when it signed up. One without it is from before the move (config.ts). */
+interface Phone extends Subscription { home?: string; crew?: string; who: string; mark: string; hour: number; zone: string; last: string; at: number }
 /** Tests are counted per person, so turning the reminder off and on again doesn't start the count over. */
 interface Reminders { key?: PushKey; phones: Record<string, Phone>; tests?: Record<string, { at: number; day: number; n: number }> }
 const FILE = "reminders", empty = (): Reminders => ({ phones: {} }), MOST = 6, LATE = 2, PAUSE = 15_000, TESTS = 20; // a phone that missed its hour gets it up to two hours late
@@ -30,7 +32,7 @@ export async function pushKey(s: Store) {
   const has = (await s.read(FILE, empty())).key; if (has) return has.pub;
   const made = newPushKey(); return s.change(FILE, empty(), (d) => (d.key ??= made).pub);
 }
-export async function turnOn(s: Store, me: Me, body: any, now = Date.now()) {
+export async function turnOn(s: Store, me: Me, body: any, now = Date.now(), home?: string) {
   const sub = subscription(body), hour = body?.hour, zone = body?.zone;
   if (!sub || !Number.isInteger(hour) || hour < 0 || hour > 23 || !isZone(zone)) return false;
   const at = clockIn(zone, now), is = await mark(s, me); if (!is) return false;
@@ -39,7 +41,7 @@ export async function turnOn(s: Store, me: Me, body: any, now = Date.now()) {
     if (!had && me.crew !== FIRST && Object.values(d.phones).filter((p) => (p.crew ?? FIRST) !== FIRST).length >= PHONES) return "full" as const;
     // A new hour that has already come starts tomorrow. A new time zone on a trip never brings a second one on the same day.
     const last = had && had.hour === hour ? had.last : at.hour >= hour ? at.day : "";
-    d.phones[id] = { ...sub, crew: me.crew, who: me.who, mark: is, hour, zone, last, at: now };
+    d.phones[id] = { ...sub, ...(home ? { home } : {}), crew: me.crew, who: me.who, mark: is, hour, zone, last, at: now };
     const mine = Object.entries(d.phones).filter(([, p]) => theirs(p, me)).sort((a, b) => b[1].at - a[1].at);
     for (const [old] of mine.slice(MOST)) delete d.phones[old];
     return true;
@@ -53,6 +55,8 @@ export async function moveAll(s: Store, from: Me, to: Me) { const is = await mar
 /** Every phone of somebody who leaves the crew. */
 export const turnAllOff = (s: Store, me: Me) => s.change(FILE, empty(), (d) => { for (const [id, p] of Object.entries(d.phones)) if (theirs(p, me)) delete d.phones[id]; delete d.tests?.[by(me)]; });
 
+/** A tap has to open the app the reminder came to. One from the old address leads back there, or an iPhone opens a page beside it. */
+const homeOf = (p: Phone, origin: string) => p.home ?? oldOrigin() ?? origin;
 /** What it says: the day's course and what to do in it. It stands on a lock screen, so nothing about scores, people or where anyone is. */
 export function message(day: string, zone: string, origin: string) {
   const course = makeCourse(day);
@@ -81,7 +85,7 @@ export async function remind(s: Store, { origin, now = Date.now(), get }: How) {
   const redo: string[] = [], gone: string[] = [];
   await Promise.all(list.map(async (p) => {
     if (sailed(logs.get(p.crew ?? FIRST) ?? [], p, p.last)) { count.sailed++; return; }
-    const r = await push(first.key!, p, message(p.last, p.zone, origin), { origin, topic: "daily", minutes: 240, get });
+    const r = await push(first.key!, p, message(p.last, p.zone, homeOf(p, origin)), { origin, topic: "daily", minutes: 240, get });
     count[r]++; if (r === "gone") gone.push(p.id); if (r === "later") redo.push(p.id);
   }));
   if (gone.length || redo.length) await s.change(FILE, empty(), (d) => { for (const id of gone) delete d.phones[id]; for (const id of redo) if (d.phones[id]) d.phones[id].last = ""; });
@@ -98,7 +102,7 @@ export async function test(s: Store, me: Me, endpoint: unknown, { origin, now = 
   });
   if (typeof got === "string") return got;
   await new Promise((r) => setTimeout(r, wait));
-  const m = message(clockIn(got.p.zone, now).day, got.p.zone, origin); m.notification.title = "Test. " + m.notification.title;
+  const m = message(clockIn(got.p.zone, now).day, got.p.zone, homeOf(got.p, origin)); m.notification.title = "Test. " + m.notification.title;
   const r = await push(got.key, got.p, m, { origin, topic: "test", minutes: 10, get });
   if (r === "gone") await turnOff(s, me, endpoint);
   return r;
