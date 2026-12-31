@@ -1,5 +1,6 @@
 // The pelican who watches you sail, from a piling. What it looks like, what it says, and when. No page code in here, so the
 // tests can read every line. The rules for what it may say are in DESIGN.md.
+import { count } from './conditions.js'
 export const NAME = 'Brack'   // the one place to change it
 
 // How the eye, the brow and the beak sit. lid: 0 open, 1 shut. mouth: the end of the line behind the bill.
@@ -42,8 +43,8 @@ export const LINES = {
   flutter: { mood: 'unimpressed', say: ['That sail flapped a lot. I flap for a living. It’s tiring.', 'The front edge fluttered. The anchovies took it for applause.', 'Haul in until the flutter stops. Then stop hauling. That’s the whole trick.', 'The mainsail was talking the whole way round. It wanted the sheet in.', 'All that flapping, and nothing took off.', 'The telltales were pointing everywhere except back.', 'A sail makes less noise when it’s working. So do gulls.'] },
   tight: { mood: 'unimpressed', say: ['That sheet was in so tight the sail forgot what wind is.', 'A full sail isn’t always a fast one. Ease until the edge flutters, then take a little back.', 'When in doubt, let it out. The rope won’t mind.', 'The sail looked lovely and pulled like a wet towel. Ease it.', 'Somebody hauled in as if there was a herring on the end.'] },
   slow: { mood: 'unimpressed', say: ['A jellyfish passed. It wasn’t in a hurry either.', 'The clock got bored and started counting buoys.', 'There’s a faster way round. It has fewer corners in it.', 'The tide turned while I was watching. Twice, I think.', 'I had time for a nap. The herring woke me.', 'Bear off a little and the boat speeds up. It’s nearly free.'] },
-  light: { mood: 'unimpressed', say: ['{kn} knots. I’ve had more wind from a mussel.', 'Call that a breeze? The flag’s asleep.', '{kn} knots, and most of it was going somewhere else.', 'Barely any wind. I’d complain, but nothing would carry it.', 'The water’s so flat the fish can see me coming.'] },
-  strong: { mood: 'suspicious', say: ['{kn} knots. My hat has filed a complaint.', 'The fish went downstairs. Sensible animals.', '{kn} knots, straight up the feathers.', 'White caps everywhere. None of them knitted.', 'In this much wind I sit down. Notice that I’m sitting.', 'That’s a proper blow. The pilings are humming.'] },
+  light: { mood: 'unimpressed', say: ['{kn}. I’ve had more wind from a mussel.', 'Call that a breeze? The flag’s asleep.', '{kn}, and most of it was going somewhere else.', 'Barely any wind. I’d complain, but nothing would carry it.', 'The water’s so flat the fish can see me coming.'] },
+  strong: { mood: 'suspicious', say: ['{kn}. My hat has filed a complaint.', 'The fish went downstairs. Sensible animals.', '{kn}, straight up the feathers.', 'White caps everywhere. None of them knitted.', 'In this much wind I sit down. Notice that I’m sitting.', 'That’s a proper blow. The pilings are humming.'] },
   current: { mood: 'suspicious', say: ['The water was going somewhere else. It didn’t ask.', 'Aim above the mark and let the current do the rest. It will anyway.', 'You point one way, the water goes another. That’s ferry business.', 'The current took a herring off me once. I haven’t forgotten.'] },
   night: { mood: 'suspicious', say: ['Lovely night. Can’t see a single fish.', 'Red to port, green to starboard, and dinner nowhere.', 'That buoy flashes all night. Nobody asked the neighbors.', 'It’s dark. The herring know it’s dark.', 'White light means a stern. Or the moon. The moon’s slower.'] },
   called: { mood: 'proud', say: ['Every tack called. They heard it at the fish market.', '“Ready about?”, every time. The cormorants are taking notes.', 'Called, answered, turned. Almost like a crew.'] },
@@ -92,6 +93,6 @@ export function speak(facts, heard = [], random = Math.random) {
   const fresh = topics.flatMap((k) => { const left = LINES[k].say.map((_, i) => `${k}:${i}`).filter((id) => !heard.includes(id)); return left.length ? [left] : [] })[0]
   const last = topics[0], ids = fresh ?? LINES[last].say.map((_, i) => `${last}:${i}`).sort((a, b) => heard.lastIndexOf(a) - heard.lastIndexOf(b)).slice(0, 1)
   const id = ids[Math.floor(random() * ids.length)], [k, i] = id.split(':')
-  return { id, mood: LINES[k].mood, text: LINES[k].say[+i].replace('{kn}', Math.round(facts.kn ?? 10)) }
+  return { id, mood: LINES[k].mood, text: LINES[k].say[+i].replace('{kn}', count(Math.round(facts.kn ?? 10), 'knot')) }
 }
 export const KEEP = 60   // how many of the last lines a phone remembers

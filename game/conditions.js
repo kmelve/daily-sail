@@ -7,6 +7,8 @@ import { sunAt, SET } from './sky.js'
 import { worldSpot, fetchTo } from './world.js'
 
 export const RICHMOND = '337216'      // AccuWeather's number for Richmond, CA
+/** A whole number with its word: 1 knot, 2 knots. With a decimal it's always many: 1.0 knots. */
+export const count = (n, one) => `${n} ${String(n) === '1' ? one : one + 's'}`
 export const KNOT = 1.15078           // miles per hour in a knot
 export const TOP = 22                 // the game's strongest wind, knots
 const HOUR = 3600e3, num = (v) => typeof v === 'number' && Number.isFinite(v) ? v : null
@@ -72,7 +74,7 @@ export function judge(h, w, alerts, sea = seaFor(h.kn, h.from, setOf(w, h.from))
   if (h.gust > 20) return { go: false, why: `The wind is fine at ${h.kn} knots, but gusts to ${h.gust} aren’t. It’s the gusts that knock you over.` }
   if (h.miles != null && h.miles < 2) return { go: false, why: `You’d see less than ${Math.max(1, Math.ceil(h.miles))} ${h.miles <= 1 ? 'mile' : 'miles'}${at ? '' : ', next to a ship channel'}.` }
   if (h.dark || isDark(h.t, at?.lat, at?.lon)) return { go: false, why: 'It’s dark at that hour. Leave night sailing for later.' }
-  if (h.kn < 4) return { go: false, why: `${h.kn} knots will hardly move you, and the current would decide where you go.` }
+  if (h.kn < 4) return { go: false, why: `${count(h.kn, 'knot')} will hardly move you, and the current would decide where you go.` }
   if (sea.rough > 2) return { go: false, why: `The wind alone would be fine, but it blows against the current and the waves stand up. Wait for the current to turn.` }
   if (h.kn > 12) return { go: true, why: `Lively, with ${h.kn} knots. Reef before you leave, and turn back if you see whitecaps.` }
   if (sea.against && sea.rough > 1) return { go: true, why: 'Good wind, but it blows against the current, so the waves will be short and steep.' }
@@ -98,4 +100,4 @@ export function makeReal(h, date, there = null) {
 export const wayWord = (w) => w.slack ? 'slack' : w.way === 'flood' ? 'flooding' : 'ebbing'
 // The waves in words, for the page.
 export const seaWord = (s, metric = false) => s.rough === 0 && s.H < 0.09 ? `${SEA[0]}.` : `${SEA[s.rough]}, about ${heightWord(s.H, metric)} high and ${s.T.toFixed(1)} seconds apart.${s.against && s.rough > 1 ? ' Steep, because the wind blows against the current.' : s.against ? ' A little steeper than usual, because the wind blows against the current.' : ''}`
-export const windWord = (h) => `${h.kn} knots from the ${compassWord(h.from)}`
+export const windWord = (h) => `${count(h.kn, 'knot')} from the ${compassWord(h.from)}`

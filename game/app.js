@@ -19,7 +19,7 @@ import { createKeys, HOLD, LIST, plain, PRESS } from './keys.js'
 import * as P from './points.js'
 import * as Rk from './ranks.js'
 import { flag } from './flags.js'
-import { everyone, nameOf, oneWord, setNames, todayLine } from './people.js'
+import { aName, everyone, nameOf, NOT_A_NAME, setNames, todayLine } from './people.js'
 import * as Pel from './pelican.js'
 import { createEdges } from './edges.js'
 import { createScreens } from './screens.js'
@@ -272,7 +272,7 @@ function askName() {
   $('nameWhy').textContent = `${Pel.NAME}, the pelican with an opinion about every sail, uses it when talking to you. It stays on this phone, and others only see it if you join a crew.`
   $('nameBox').showModal(); if (matchMedia('(pointer: fine)').matches) $('nameIs').focus()
 }
-$('named').onsubmit = (e) => { e.preventDefault(); const n = oneWord($('nameIs').value); if (!n) { $('nameSay').textContent = 'One word, up to 16 letters.'; return } store.set('name', n); $('nameBox').close() }
+$('named').onsubmit = (e) => { e.preventDefault(); const n = aName($('nameIs').value); if (!n) { $('nameSay').textContent = NOT_A_NAME; return } store.set('name', n); $('nameBox').close() }
 $('nameSkip').onclick = $('nameClose').onclick = () => $('nameBox').close()
 $('nameBox').addEventListener('close', () => { if (store.get('name', null) === null) store.set('name', ''); renderCalls() })   // it never asks twice
 $('callsNew').onclick = askName
@@ -491,8 +491,8 @@ function renderReal() {
   // Three numbers to look at. The sentences are under “More about this water”.
   const ft = course.sea.H / 0.3048, tile = (name, value, unit, line, words) => el('div', {}, el('dt', { textContent: name }), el('dd', { title: words }, el('b', { textContent: value }), ' ' + unit, el('small', { textContent: line })))
   $('tiles').replaceChildren(
-    tile('Wind', h.kn, 'knots', `from ${letters(h.from)}`, C.windWord(h)),
-    tile('Gusts', h.gust, 'knots', h.gust > h.kn + 1 ? `${h.gust - h.kn} more` : 'steady', ''),
+    tile('Wind', h.kn, h.kn === 1 ? 'knot' : 'knots', `from ${letters(h.from)}`, C.windWord(h)),
+    tile('Gusts', h.gust, h.gust === 1 ? 'knot' : 'knots', h.gust > h.kn + 1 ? `${h.gust - h.kn} more` : 'steady', ''),
     metric() ? course.sea.H < 0.95 ? tile('Waves', Math.max(5, Math.round(course.sea.H * 20) * 5), 'cm', SEA[course.sea.rough].toLowerCase(), '') : tile('Waves', course.sea.H.toFixed(1), 'meters', SEA[course.sea.rough].toLowerCase(), '')
       : ft < 0.95 ? tile('Waves', Math.max(1, Math.round(ft * 12)), 'inches', SEA[course.sea.rough].toLowerCase(), '') : tile('Waves', ft < 3 ? ft.toFixed(1) : Math.round(ft), 'feet', SEA[course.sea.rough].toLowerCase(), ''))
   $('tiles').classList.toggle('guess', !known); renderFar()
@@ -506,7 +506,7 @@ function renderReal() {
     row('Waves', C.seaWord(course.sea, metric())),
     row('Sun', sunWord(h.t)),
     ...(course.port ? [row('Harbor', harborWord())] : []), row('Boats', boatWord()),
-    ...(h.words ? [row('Sky', `${h.words}${h.miles != null ? `, you can see ${h.miles} miles` : ''}.`)] : []),
+    ...(h.words ? [row('Sky', `${h.words}${h.miles != null ? `, you can see ${C.count(h.miles, 'mile')}` : ''}.`)] : []),
   )
   $('source').textContent = (old && f.source !== 'hand' ? `${getting ? 'Getting newer wind…' : windNote} This forecast is from ${ago(f.at)}.`.trim() : getting ? 'Getting today’s wind…' : windNote ? `${windNote} These numbers are ${known ? `from ${bayTime(f.at)}` : 'a guess'}.` : { AccuWeather: `AccuWeather, ${bayTime(f.at)}.`, NWS: `National Weather Service, ${bayTime(f.at)}.`, hand: `Wind entered by hand${old ? ` ${ago(f.at)}` : `, ${bayTime(f.at)}`}.`, 'Open-Meteo': `Open-Meteo, ${bayTime(f.at)}.`, usual: 'No forecast yet, so the wind is a guess.' }[f.source]) + (there?.note ? ' ' + there.note : '') + unwarned(f) + ' Not for navigation.'
   $('getWind').hidden = !canAsk(); $('getWind').disabled = getting
@@ -538,7 +538,7 @@ function renderTide(list = hours()) {
   const w = course.water
   $('hour').max = list.length - 1; $('hour').value = at; $('hour').disabled = list.length < 2
   $('tide').classList.toggle('one', list.length < 2)
-  $('hour').setAttribute('aria-valuetext', `${at ? bayTime(h.t) : 'Now'}${h.dark ? ', dark' : ''}. Wind ${h.kn} knots, gusts ${h.gust}. ${there ? tideThere(w) : `Tide ${feet(w.height)} feet, ${w.tide?.kind === 'high' ? 'rising' : 'falling'}.`}`)
+  $('hour').setAttribute('aria-valuetext', `${at ? bayTime(h.t) : 'Now'}${h.dark ? ', dark' : ''}. Wind ${C.count(h.kn, 'knot')}, gusts ${h.gust}. ${there ? tideThere(w) : `Tide ${feet(w.height)} feet, ${w.tide?.kind === 'high' ? 'rising' : 'falling'}.`}`)
 }
 // While a finger moves only the pictures and numbers follow. The rest waits until it lets go.
 function pickHour(i, done) {
@@ -605,7 +605,7 @@ function renderMenu() {
   $('openBook').hidden = !course.lesson
   $('openBook').textContent = `All ${LESSONS.length} lessons`
   const best = people().filter((n) => lap(n)?.ms).map((n) => `${nameOf(n)} ${clockText(lap(n).ms / 1000)}${lap(n).two ? ' with both sails' : ''}`)
-  $('target').textContent = `You sail ${course.spot.name}. Wind ${course.wind.speed} knots from the ${compassWord(course.from)}${course.shifty ? ', shifty' : ''}. ${C.seaWord(course.sea)}`
+  $('target').textContent = `You sail ${course.spot.name}. Wind ${C.count(course.wind.speed, 'knot')} from the ${compassWord(course.from)}${course.shifty ? ', shifty' : ''}. ${C.seaWord(course.sea)}`
     + (par ? ` Beat ${clockText(par)}.` : '') + (who === 'both' ? ' One of you steers, the other trims.' : '') + (what === 'daily' && best.length ? ` Today: ${best.join(', ')}.` : '')
   drawMap(); renderScene(); renderStart()
 }
@@ -1095,7 +1095,7 @@ function ask() {
   }))
 }
 $('copy').onclick = () => {
-  const text = `Daily sail, ${course.title.toLowerCase()}: ${clockText(boat.t)} in ${course.wind.speed} knots, sail in trim ${S.trimScore(boat)}%. Your turn.`
+  const text = `Daily sail, ${course.title.toLowerCase()}: ${clockText(boat.t)} in ${C.count(course.wind.speed, 'knot')}, sail in trim ${S.trimScore(boat)}%. Your turn.`
   navigator.clipboard.writeText(text).then(() => { $('copy').textContent = 'Copied' }, () => { $('copy').textContent = 'Couldn’t copy' })
 }
 $('start').onclick = () => { sound.ready(); if (modeNow() === 'race') atStart(); else cast() }

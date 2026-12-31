@@ -54,7 +54,7 @@ test("a link says whose invite it is, asks for a name, and leaves the address at
   const asked: any[] = [], answer = (path: string, b: any) => { if (path !== "/api/join") return {}; asked.push({ ...b }); return b.look ? { is: "invite", from: "Bo", crew: ["Bo", "Cy", "Di"], full: false } : { who: "s1234567", names: { s1234567: "Ada", s2: "Bo" }, passkeys: 0 }; };
   const p = phone({ log: [["2026-12-29-lap-me", lap("2026-12-29", "me")]] }, "#join=ABCD-EFGH-JKLM", {}, answer); assert.equal(p.address, "/"); await new Promise((r) => setTimeout(r, 5));
   assert.equal(p.el("crewTitle").textContent, "Bo invited you"); assert.match(p.el("askWhy").textContent, /^Sail with Bo, Cy and Di\?/); assert.equal(p.el("crewAsk").hidden, false); assert.equal(p.sail.me, null);
-  const go = () => p.el("crewAsk").onsubmit({ preventDefault() {} }); p.el("askName").value = "two words"; await go(); assert.equal(asked.length, 1, "the phone says so itself"); p.el("askName").value = "Ada"; await go();
+  const go = () => p.el("crewAsk").onsubmit({ preventDefault() {} }); p.el("askName").value = "not a name!"; await go(); assert.equal(asked.length, 1, "the phone says so itself"); p.el("askName").value = "Ada"; await go();
   assert.deepEqual(asked, [{ code: "ABCD-EFGH-JKLM", look: true }, { code: "ABCD-EFGH-JKLM", name: "Ada" }]); assert.equal(p.sail.me, "s1234567"); assert.equal(p.ls("queue")[0][0], "2026-12-29-lap-s1234567"); assert.equal(p.ls("name"), "Ada");
   // The next time it opens, it says welcome, once. The invite that an iPhone keeps in the app's address is passed over.
   const later = phone({ crew: "s1234567", names: { s1234567: "Ada", s2: "Bo" }, welcome: p.ls("welcome"), joined: p.ls("joined"), invite: p.ls("invite") }, "#join=ABCD-EFGH-JKLM");
