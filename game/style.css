@@ -177,7 +177,9 @@ grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini task dial shee
 #stage:not([data-shows~=call],[data-shows~=reef],[data-shows~=jib],[data-shows~=again]) #tip{grid-row-end:-1}
 #ropes{align-self:stretch;margin-top:var(--s2)}#tiller{margin-top:var(--s1);grid-template-rows:minmax(80px,1fr) auto;padding-block:var(--s1)}.swing{height:88px}
 }
-@media(max-height:320px) and (min-aspect-ratio:1/1){#stage{--dialsize:56px;--rope:136px}#stage #tiller .hint,#stage[data-first] #acts small{display:none}#stage[data-first] #acts span{grid-row:1/-1;align-self:center}#stage[data-state] #acts button{min-height:48px}#stage[data-state] #acts .line{height:48px}}
+@media(max-height:320px) and (min-aspect-ratio:1/1){#stage{--dialsize:56px;--rope:136px}#stage #tiller .hint,#stage[data-first] #acts small{display:none}#stage[data-first] #acts span{grid-row:1/-1;align-self:center}}
+/* A low phone on its side keeps its height for the words. */
+@media(max-height:380px) and (min-aspect-ratio:1/1){#stage[data-state] #acts button{min-height:48px}#stage[data-state] #acts .line{height:48px}}
 /* Small phones, upright. */
 @media(max-height:600px) and (max-aspect-ratio:1/1){#stage{--dialsize:68px;--ctl:112px;--rope:160px}#task{font-size:16px;padding-block:7px 10px}#coach,#note{font-size:var(--t2)}#stage[data-first] #acts small{display:none}#stage[data-first] #acts span{grid-row:1/-1;align-self:center}}
 @media(prefers-reduced-transparency:reduce){#stage{--glass:rgb(8 26 41/.95)}}

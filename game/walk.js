@@ -106,9 +106,9 @@ export async function honest(where, root) {
   const box = own ? root : page, end = () => own ? root.scrollHeight - root.clientHeight : Math.max(0, root.getBoundingClientRect().bottom + scrollY - innerHeight)   // asked again each time, since a line can still come in
   for (const k of [0, 0.5, 1]) {
     box.scrollTo({ top: end() * k, behavior: 'instant' }); await rest(70)
-    // The sign follows a frame later. On a busy computer that can take a moment, so a second look decides.
+    // The sign follows a frame later. On a busy computer that can take a moment, so it gets a few looks, and the last one decides.
     let found = []
-    for (const more of [0, 250]) {
+    for (const more of [0, 250, 600, 1200]) {
       if (more) await rest(more)
       found = []; const q = root.getBoundingClientRect(), edge = Math.min(innerHeight, q.bottom, go ? go.getBoundingClientRect().top : Infinity), left = lowest(root, go) - edge
       const cue = [...root.querySelectorAll('.cue')].find(visible), c = cue?.firstElementChild.getBoundingClientRect(), hit = c && document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2)
