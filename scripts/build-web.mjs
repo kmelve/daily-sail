@@ -4,17 +4,16 @@ import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFi
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { manifest } from '../app/manifest.mjs'
+import { home, old, preview, sendsOn } from './address.mjs'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), src = join(root, 'app'), out = join(root, 'web')
 const site = join(root, 'game'), icons = join(root, 'icon')
 rmSync(out, { recursive: true, force: true }); mkdirSync(out)
 cpSync(site, out, { recursive: true })
 cpSync(join(src, 'fonts'), join(out, 'fonts'), { recursive: true })
-for (const f of ['bring.js', 'port.js', 'qr.js', 'remind.js', 'wire.js']) cpSync(join(src, f), join(out, f))
+for (const f of ['bring.js', 'move.js', 'port.js', 'qr.js', 'remind.js', 'wire.js']) cpSync(join(src, f), join(out, f))
 cpSync(join(icons, 'icon-512.png'), join(out, 'icon-512.png'))
 cpSync(join(src, 'share'), join(out, 'share'), { recursive: true })   // what a message shows with a link: tools/blood-picture.mjs drew them
-// Other apps want the picture's whole address. A branch has its own (see build.mjs).
-const live = /"APP_ORIGIN": "https:\/\/([^"]+)"/.exec(readFileSync(join(root, 'wrangler.jsonc'), 'utf8'))[1], branch = process.env.WORKERS_CI_BRANCH
-const home = 'https://' + (branch && branch !== 'main' ? branch.toLowerCase().replace(/[^a-z0-9-]+/g, '-') + '-' : '') + live
+// Other apps want the picture's whole address: `home`. A branch has its own (see address.mjs).
 cpSync(join(root, 'shore'), join(out, 'shore'), { recursive: true })   // the world's shoreline: a phone fetches the piece it needs
 
 // What a message shows before anyone opens the link. The apps that ask for it see the path and nothing after the #, so each kind of link
@@ -36,6 +35,7 @@ let html = readFileSync(join(out, 'index.html'), 'utf8')
 html = html.replace(/<meta name="claude:search"[^>]*>\n/, '').replace(/<link rel="stylesheet" href="https:\/\/fonts[^>]*>\n/, '')
 html = swap(html, '<link rel="stylesheet" href="style.css">', `<meta name="description" content="A daily sailing game, alone or with a crew.">
 <meta name="robots" content="noindex, nofollow">
+<meta name="address" content="${home}" data-old="${old}" data-sends="${preview ? 'test' : sendsOn}">
 ${shows(LINKS.index)}
 <link id="manifest" rel="manifest" href="manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
@@ -48,7 +48,22 @@ html = swap(html, '    <div class="row share"><claude-share></claude-share></div
 html = swap(html, 'Realistic uses AccuWeather’s hourly wind for Richmond, or wind you enter yourself.', 'Realistic uses the National Weather Service’s hourly wind for Richmond, or wind you enter yourself.')
 // You and your crew: one button on the first screen opens one screen, and that shows one thing at a time. An invite says whose it is
 // before you join, a crew you're new in offers to save your place, and everything else waits for when you come back.
-html = swap(html, '<dialog id="book"', `<dialog id="crewBox" data-frame="page" tabindex="-1" aria-labelledby="crewTitle">
+// The app moved. On a phone that still has it from the old address, one line on the page leads to a screen that takes the phone along (app/move.js).
+html = swap(html, '  <p id="fresh" hidden>', '  <p id="moved" hidden><button id="movedGo" type="button" class="link"><b>Daily sail has moved.</b> <span>Take this phone along</span></button></p>\n  <p id="fresh" hidden>')
+html = swap(html, '<dialog id="book"', `<dialog id="moveBox" data-frame="page" tabindex="-1" aria-labelledby="moveTitle">
+  <header><strong id="moveTitle">Daily sail has moved</strong><button id="moveClose" type="button"></button></header>
+  <p id="moveWhy" role="status"></p>
+  <ol id="moveSteps" hidden>
+    <li>Open <strong class="home"></strong> in Safari.</li>
+    <li>Tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.</li>
+    <li id="moveLetters">Open the new app and tap “Start or join a crew”, then “Got letters instead?”. Type these: <strong id="moveCode" class="code"></strong></li>
+    <li id="moveBell">Turn the daily reminder on again there, in Settings.</li>
+    <li>Delete this old app.</li>
+  </ol>
+  <p id="moveSay" role="alert"></p>
+  <div class="row"><button id="moveGo" type="button" class="main"></button><button id="moveNot" type="button" class="link">Not now</button></div>
+</dialog>
+<dialog id="crewBox" data-frame="page" tabindex="-1" aria-labelledby="crewTitle">
   <header><strong id="crewTitle"></strong><button id="crewClose" type="button"></button></header>
   <p id="crewBack" hidden></p>
   <div id="install" hidden>
@@ -68,7 +83,7 @@ html = swap(html, '<dialog id="book"', `<dialog id="crewBox" data-frame="page" t
       </section>
     </div>
     <div class="rest">
-      <section id="crewAgain"><h3>Been in a crew before?</h3><p>Your passkey brings back your name, your crew and your log.</p><button id="crewKey" type="button">Use my passkey</button><p id="keyNo" role="alert"></p></section>
+      <section id="crewAgain"><h3>Been in a crew before?</h3><p>Your passkey brings back your name, your crew and your log.</p><button id="crewKey" type="button">Use my passkey</button><p id="keyNo" role="alert"></p><p id="keyOld" hidden>Saved it before Daily sail moved? A passkey only works where it was saved. <a>Use it at the old address</a>, and you’re brought back here.</p></section>
       <section id="crewAlone"><h3>Just you for now?</h3><p>Your name and your log stay on this phone.</p>
         <form id="crewMe"><label for="crewMyName">Your first name</label><div class="row"><input id="crewMyName" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" spellcheck="false" maxlength="16"><button>Save</button></div><p id="crewMeSay" role="status"></p></form>
       </section>
@@ -140,7 +155,7 @@ const made = new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles
 html = swap(html, '<footer>\n', `<footer>
   <p id="version" data-made="${[made, process.env.WORKERS_CI_COMMIT_SHA?.slice(0, 7)].filter(Boolean).join(', ')}">Version from ${made}. <button id="upNow" type="button" class="link">Check for a newer one</button> <span id="upSay" role="status"></span></p>
 `)
-html = swap(html, '<script type="module" src="app.js"></script>', '<script type="module" src="bring.js"></script>\n<script type="module" src="port.js"></script>\n<script type="module" src="app.js"></script>\n<script type="module" src="remind.js"></script>')
+html = swap(html, '<script type="module" src="app.js"></script>', '<script type="module" src="bring.js"></script>\n<script type="module" src="move.js"></script>\n<script type="module" src="port.js"></script>\n<script type="module" src="app.js"></script>\n<script type="module" src="remind.js"></script>')
 writeFileSync(join(out, 'index.html'), html)
 for (const kind of ['race', 'crew']) writeFileSync(join(out, kind + '.html'), swap(html, shows(LINKS.index), shows(LINKS[kind])))   // the same game, with another card
 
@@ -150,7 +165,9 @@ writeFileSync(join(out, 'fonts/fonts.css'), [
   face('Barlow Semi Condensed', 600, 'normal', 'barlow-semi-condensed-latin-600-normal'), face('Barlow Semi Condensed', 700, 'normal', 'barlow-semi-condensed-latin-700-normal'),
   face('Oranienbaum', 400, 'normal', 'oranienbaum-latin-400-normal'),   // the big words while the sea is blood
 ].join('\n') + '\n')
-writeFileSync(join(out, 'app.css'), `/* Only in the app: the crew, the reminder and the version. */
+writeFileSync(join(out, 'app.css'), `/* Only in the app: the crew, the move, the reminder and the version. */
+#moved{margin:0 0 -22px}#moved[hidden]{display:none}#movedGo{min-height:44px;text-align:start;text-decoration:none;font-weight:400}#movedGo b{margin-inline-end:6px}#movedGo span{text-decoration:underline;text-underline-offset:4px}@media(min-width:900px){#moved{grid-column:1/-1}}
+#moveBox>:is(p,ol){max-width:480px;margin:0 0 14px}#moveBox [hidden],#moveBox p:empty{display:none}#moveWhy{font-size:18px}#moveSteps{padding-inline-start:1.3em;display:grid;gap:10px}#moveSay{font-weight:600;color:var(--wind)}#moveBox strong{overflow-wrap:anywhere}#moveBox strong.code{display:block;font:600 22px/1.4 ui-monospace,Menlo,monospace;letter-spacing:.05em}
 /* The way in: the second button of the opening. On a wide screen it stays as a name tag once the card is there. */
 #crewOpen{display:flex;align-items:center;justify-content:center;gap:10px}
 @media(min-width:720px),(min-aspect-ratio:1/1){#stage:not([data-opening]) #hailSays #crewOpen{width:auto;max-width:300px;min-height:44px;padding:4px 14px 4px 6px;border-radius:22px;font-size:16px}}

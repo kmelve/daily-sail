@@ -11,7 +11,7 @@ import { linksOf } from "./lib/links";
 import { changed, takeBack } from "./lib/listen";
 import { entries, since, write } from "./lib/log";
 import { authorize, metadata, register, token } from "./lib/oauth";
-import { addKey, ask, askStart, startKey, useKey } from "./lib/passkey";
+import { addKey, ask, askStart, keysAt, startKey, useKey } from "./lib/passkey";
 import { follow, moveAll, pushKey, test, turnAllOff, turnOff, turnOn } from "./lib/reminders";
 import { raceOn, theRoom, type Line } from "./lib/race";
 import { store } from "./lib/store";
@@ -47,9 +47,9 @@ const mine = (limit: Limit, run: (r: Request, me: Me) => Promise<Response>) => g
   const me = await who(r); return me ? run(r, me) : json({ error: "join" }, 401);
 });
 /** What a phone knows about itself: who it is, and who else is in the crew. */
-async function card(me: Me | null) {
+async function card(r: Request, me: Me | null) {
   const c = me && (await crewOf(store(), me.crew)); if (!me || !c) return { who: null, open: openCrews(), race: raceOn() };
-  return { who: me.who, names: namesIn(c), passkeys: c.members[me.who].keys?.length ?? 0, links: await linksOf(store(), me), open: openCrews(), race: raceOn(), ...(c.back ? { back: c.back } : {}) };
+  return { who: me.who, names: namesIn(c), passkeys: keysAt(c.members[me.who].keys, originOf(r)).length, links: await linksOf(store(), me), open: openCrews(), race: raceOn(), ...(c.back ? { back: c.back } : {}) };
 }
 /** From a crew of one into another. What they logged and their reminders go along, and the crew that's now empty goes. If the log didn't fit, the old crew stays as it was. */
 async function moveOn(from: Me, to: Me) {
@@ -62,14 +62,14 @@ async function moveOn(from: Me, to: Me) {
 async function outEverywhere(me: Me, key: string) {
   await dropCodes(store(), me); await newMark(store(), me, key); await dropCodes(store(), me); await takeBack(me).catch((e) => console.error(e)); await turnAllOff(store(), me); theRoom().drop(me);
 }
-const signedIn = async (r: Request, me: Me) => json(await card(me), 200, { "set-cookie": await phoneCookie(store(), originOf(r), me) });
+const signedIn = async (r: Request, me: Me) => json(await card(r, me), 200, { "set-cookie": await phoneCookie(store(), originOf(r), me) });
 
 const forWhat = (v: unknown) => v === "claude" || v === "phone" ? v : undefined;
 /** The headers that keep somebody signed in for as long as they use the app. */
 const still = async (r: Request, me: Me | null): Promise<Record<string, string>> => { const c = me && await renewed(store(), r, originOf(r), me); return c ? { "set-cookie": c } : {}; };
 
 export const routes: Route[] = [
-  GET("/api/me", guard("look", async (r) => { const me = await who(r); return json(await card(me), 200, await still(r, me)); })),
+  GET("/api/me", guard("look", async (r) => { const me = await who(r); return json(await card(r, me), 200, await still(r, me)); })),
   // A code for your own next phone, or an invite. An invite asks for a name first, and isn't used up by asking. With `look` it only
   // says what it's for, so nobody signs in as someone, or into a crew, without seeing whose it is.
   POST("/api/join", guard("join", async (r) => {
@@ -111,8 +111,8 @@ export const routes: Route[] = [
   POST("/api/invite", mine("code", async (r, me) => json(await newInvite(store(), me)))),
   POST("/api/code", mine("code", async (r, me) => json({ ...(await newCode(store(), me, forWhat((await body(r, 200))?.for))), connector: `${originOf(r)}/mcp` }))),
   // Ends one of your own connections. Its app gets nothing more from that moment on.
-  POST("/api/unlink", mine("code", async (r, me) => { const id = (await body(r, 200))?.id; if (typeof id !== "string") return json({ error: "bad_request" }, 400); await takeBack(me, id); return json(await card(me)); })),
-  POST("/api/name", mine("code", async (r, me) => { const name = nameOf((await body(r, 200))?.name); if (!name) return json({ error: "name" }, 409); await rename(store(), me, name); return json(await card(me)); })),
+  POST("/api/unlink", mine("code", async (r, me) => { const id = (await body(r, 200))?.id; if (typeof id !== "string") return json({ error: "bad_request" }, 400); await takeBack(me, id); return json(await card(r, me)); })),
+  POST("/api/name", mine("code", async (r, me) => { const name = nameOf((await body(r, 200))?.name); if (!name) return json({ error: "name" }, 409); await rename(store(), me, name); return json(await card(r, me)); })),
   // Passkeys: a question to sign, and the answer. Adding one takes somebody who's signed in, and using one signs them in.
   POST("/api/passkey", guard("claude", async (r) => {
     if (!ours(r)) return json({ error: "forbidden" }, 403);
@@ -121,14 +121,14 @@ export const routes: Route[] = [
     if (b?.do === "ask") return json({ challenge: ask(at, null) });
     if (b?.do === "start") return me ? json({ error: "already" }, 409) : !openCrews() ? json({ error: "closed" }, 403) : (await mayMake(store(), caller(r))) ? json(askStart(at)) : json({ error: "too_many" }, 429, { "retry-after": "86400" });
     if (!me) return json({ error: "join" }, 401);
-    if (b?.do === "new") { const c = await crewOf(store(), me.crew), m = c!.members[me.who]; return json({ challenge: ask(at, me), user: `${me.crew}.${me.who}`, name: m.name, have: (m.keys ?? []).map((k) => k.id) }); }
+    if (b?.do === "new") { const c = await crewOf(store(), me.crew), m = c!.members[me.who]; return json({ challenge: ask(at, me), user: `${me.crew}.${me.who}`, name: m.name, have: keysAt(m.keys, at).map((k) => k.id) }); }
     // Out everywhere else. It takes a passkey, so whoever found an unlocked phone can't put its owner out, and the owner is sure to get back in. This phone stays in.
     if (b?.do === "out") {
-      if (!b.id) return json({ challenge: ask(at, me, "out"), have: ((await crewOf(store(), me.crew))!.members[me.who].keys ?? []).map((k) => k.id) });
+      if (!b.id) return json({ challenge: ask(at, me, "out"), have: keysAt((await crewOf(store(), me.crew))!.members[me.who].keys, at).map((k) => k.id) });
       if (!(await useKey(store(), b, at, me))) return json({ error: "wrong_key" }, 401);
       await outEverywhere(me, b.id); return signedIn(r, me);
     }
-    return b?.do === "add" && (await addKey(store(), me, b, at)) ? json(await card(me)) : json({ error: "bad_request" }, 400);
+    return b?.do === "add" && (await addKey(store(), me, b, at)) ? json(await card(r, me)) : json({ error: "bad_request" }, 400);
   })),
   POST("/api/leave", guard("look", async (r) => ours(r) ? json({ who: null }, 200, { "set-cookie": noCookie(originOf(r)) }) : json({ error: "forbidden" }, 403))),
   GET("/api/log", guard("read", async (r) => {
@@ -173,7 +173,7 @@ export const routes: Route[] = [
     if (b?.zone && b.hour === undefined) return json({ on: await follow(store(), me, b.endpoint, b.zone) });
     // The test waits a few seconds, so there's time to lock the phone.
     if (b?.test) return json({ result: await test(store(), me, b.endpoint, { origin: originOf(r), wait: 8000 }) });
-    const on = await turnOn(store(), me, b); return on === true ? json({ on: true }) : json({ error: on || "bad_request" }, on ? 409 : 400);
+    const on = await turnOn(store(), me, b, Date.now(), originOf(r)); return on === true ? json({ on: true }) : json({ error: on || "bad_request" }, on ? 409 : 400);
   })),
   // The free forecast is for anyone who opens the game. The server asks for a new one every half hour at most (wind.ts).
   GET("/api/wind", guard("wind", async (r) => json(await wind(store(), (await who(r)) ? "game" : "open")))),

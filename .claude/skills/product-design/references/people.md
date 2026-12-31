@@ -13,6 +13,7 @@
 - An app that connects opens a page of ours (`server/lib/oauth.ts`). It says which app asks, what it can read and that it can’t change anything, and takes the sign-in you have: one tap where you’re signed in, else your passkey, and a code as the last way. Each connection stands in the crew screen, with the way to end it beside it.
 - One job, one button: invite someone, add a phone of yours, connect an app. A code for one is never explained as a code for another.
 - A lost phone is signed out from another one, and every connected app with it, on a screen of its own that says first what will happen. It takes a passkey: that keeps out whoever found the phone, and nobody can shut themselves out. The phone it's done on stays in. Laps that wait on a phone that was signed out aren't lost, and the first screen there says how many wait.
+- While the app is moving to a new address, the old one goes on working, and nobody is signed out. A browser is taken along by itself, asked once about the log and once “Is this you?”. An app on a Home Screen shows one line on the page, “Daily sail has moved”, and a screen with the steps. A passkey belongs to the address it was made at, so a phone that came over is offered a new one, and “Use my passkey” has a way back to the old address under it.
 - The square is made on the phone (`app/qr.js`), dark on white, also at night.
 
 ## The live race

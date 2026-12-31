@@ -634,6 +634,7 @@ for (const [id, go] of [['wouldGo', true], ['wouldStay', false]]) $(id).onclick 
 
 /* The menu */
 /* A dare: somebody's lap came with the link that opened the page. It stays until you sail something else. */
+const homeNow = () => window.dailySail?.home ?? location.origin   // a phone that still has the app from before it moved sends its friends to the new address
 let dare = null, dareNote = '', dareSide = 1, dareLink = '', dareTime = '', lapPic = null
 const dared = () => dare && !live && (who ? modeNow() : 'daily') === 'daily' ? dare : null
 const dayWord = (date) => new Date(date + 'T12:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' })
@@ -1309,13 +1310,13 @@ function ask() {
 // Your lap goes into the link itself, so the friend who opens it needs no account and no server knows about it.
 function showDare(other, gap, ms) {
   const link = live || !app ? null : Dare.pack({ date: course.date, ms, track: record, name: calledMe() ?? '', two: allTwo })
-  dareLink = link ? `${location.origin}/race#dare=${link}` : ''; dareTime = clockText(boat.t)
+  dareLink = link ? `${homeNow()}/race#dare=${link}` : ''; dareTime = clockText(boat.t)
   $('dare').hidden = !link; $('copy').hidden = !!link; $('dare').textContent = !other ? 'Send your lap' : gap < 0 ? 'Dare them back' : 'Send your lap'
   if (!link) return
   $('again').className = ''
   // Drawn now, because a phone only opens its share sheet right at the tap.
   const mine = dareLink; lapPic = null
-  lapFile({ track: record, marks: course.marks, title: course.title, time: dareTime, wind: C.count(course.wind.speed, 'knot'), place: location.host, red: bled }).then((f) => { if (mine === dareLink) lapPic = f }, () => {})
+  lapFile({ track: record, marks: course.marks, title: course.title, time: dareTime, wind: C.count(course.wind.speed, 'knot'), place: homeNow().replace(/^https?:\/\//, ''), red: bled }).then((f) => { if (mine === dareLink) lapPic = f }, () => {})
 }
 // A phone sends the picture and the link through its own share sheet. On a computer you get both to copy.
 const dareText = () => `I sailed this in ${dareTime} on Daily sail. Can you beat that? My boat sails beside yours. ${dareLink}`

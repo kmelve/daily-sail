@@ -35,6 +35,9 @@ export const openCrews = (env: NodeJS.ProcessEnv = process.env) => env.NEW_CREWS
 
 /** The app's own public address, the one setting APP_ORIGIN in wrangler.jsonc. It is fixed, so a forged Host header can't change it. A preview has none, and goes by the address it was called at. */
 const fixed = (env: NodeJS.ProcessEnv) => env.APP_ORIGIN && !isPreview(env) ? env.APP_ORIGIN.replace(/\/$/, "") : null;
-export const originOf = (request: Request, env: NodeJS.ProcessEnv = process.env) => fixed(env) ?? new URL(request.url).origin;
+/** The address from before the move, if there is one. The same app still answers there, because phones, passkeys and connected apps from then only work there. */
+export const oldOrigin = (env: NodeJS.ProcessEnv = process.env) => env.OLD_ORIGIN && !isPreview(env) ? env.OLD_ORIGIN.replace(/\/$/, "") : null;
+/** Which of our own addresses a request came to: the old one if it says exactly that, and the app's own for anything else. */
+export const originOf = (request: Request, env: NodeJS.ProcessEnv = process.env) => { const at = new URL(request.url).origin, own = fixed(env); return own && at !== oldOrigin(env) ? own : at; };
 /** The same, for work that no request started. */
 export const appOrigin = (env: NodeJS.ProcessEnv = process.env) => fixed(env) ?? "https://localhost";

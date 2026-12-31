@@ -100,7 +100,9 @@ addEventListener('ashore', () => { if (Date.now() - looked > 1e4) again() })
 addEventListener('online', again)
 document.addEventListener('visibilitychange', again)
 
+const home = window.dailySailHome ?? location.origin   // move.js knows when the app has moved on from here
 window.dailySail = {
+  home,
   get me() { return me }, get names() { return names },
   // Before you're in a crew, the game keeps its own log on this phone, and brings it along when you join one.
   async use(name) { return name === 'user' ? { can: async () => true } : name === 'db' && me ? log : null },
@@ -238,7 +240,7 @@ $('inMore').onclick = () => { welcome = null; write('welcome', null); renderCrew
 $('inGo').onclick = () => $('crewBox').close()
 
 /* For somebody else, and for another phone of yours: each has a code of its own that works once. */
-const linkFor = (code) => `${location.origin}/crew#join=${code}`, scan = async (code, says) => { try { return (await import('./qr.js')).picture(linkFor(code), says) ?? '' } catch { return '' } }
+const linkFor = (code) => `${home}/crew#join=${code}`, scan = async (code, says) => { try { return (await import('./qr.js')).picture(linkFor(code), says) ?? '' } catch { return '' } }
 $('crewInvite').onclick = busy($('crewInvite'), async () => {
   const box = $('inviteNew')
   try {
@@ -258,7 +260,7 @@ $('crewPhone').onclick = busy($('crewPhone'), async () => {
 /* Claude and other apps. The app opens a page of ours, and there you say yes with the sign-in you have. A code is for a browser that has neither. */
 let apps = null   // which are connected, or null until the server has said it
 $('crewClaude').onclick = () => {
-  const address = `${location.origin}/mcp`, said = line('p', ''), steps = document.createElement('ol'), first = line('li', 'In Claude’s settings, under Connectors, add a custom connector with this address: '), code = document.createElement('div'); code.id = 'claudeCode'
+  const address = `${home}/mcp`, said = line('p', ''), steps = document.createElement('ol'), first = line('li', 'In Claude’s settings, under Connectors, add a custom connector with this address: '), code = document.createElement('div'); code.id = 'claudeCode'
   first.append(line('strong', address)); steps.append(first, line('li', 'Tap Connect there. A page from Daily sail opens, and you say yes with the sign-in or the passkey you have.'))
   const copy = button('Copy the address', () => navigator.clipboard.writeText(address).then(() => { said.textContent = 'Copied.' }, () => { said.textContent = 'This browser didn’t let us copy it. Press and hold the address instead.' }))
   const get = button('Get a code', async () => {
