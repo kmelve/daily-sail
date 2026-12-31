@@ -1,0 +1,198 @@
+/// What the boat does to the water, and the water to the boat: how she rides the waves, the wake she leaves and the spray off
+/// her bow. Where she is and how fast she goes comes from the game, and nothing here changes it.
+namespace sea
+
+/// How the waves carry the boat: up in metres, then bow up and over to starboard in radians.
+@derive(Copy)
+pub struct Pose {
+    pub up: f32 = 0.0
+    pub trim: f32 = 0.0
+    pub list: f32 = 0.0
+}
+
+@derive(Copy)
+pub struct Hull {
+    pub x: f32 = 0.0
+    pub z: f32 = 0.0
+    /// Radians, 0 toward +z and turning toward +x.
+    pub way: f32 = 0.0
+    /// How far the wind heels her, radians to starboard.
+    pub heel: f32 = 0.0
+    /// Metres a second.
+    pub speed: f32 = 0.0
+}
+
+/// She sits this much deeper than her own zero.
+priv const DEEP: f32 = 0.2
+priv const BOW: f32 = 3.55
+
+priv fn Hull.point(h: Hull, ahead: f32, right: f32) -> (f32, f32) {
+    let (s, c) = std.f32.sin_cos(h.way)
+    (h.x + s * ahead + c * right, h.z + c * ahead - s * right)
+}
+
+/// Follows the water under the bow, the stern and both sides, a little late, because she's heavy.
+pub fn float(s: Sea, h: Hull, was: Pose, dt: f32) -> Pose {
+    let (ax, az) = h.point(3.0, 0.0)
+    let (bx, bz) = h.point(-3.0, 0.0)
+    let (cx, cz) = h.point(0.0, 1.1)
+    let (dx, dz) = h.point(0.0, -1.1)
+    let bow = s.level(ax, az)
+    let stern = s.level(bx, bz)
+    let right = s.level(cx, cz)
+    let left = s.level(dx, dz)
+    let mean = (bow + stern + right + left) * 0.25
+    let k = 1.0 - std.f32.exp(-std.f32.min(dt, 0.25) / 0.16)
+    Pose {
+        up: was.up + (mean - DEEP - was.up) * k
+        trim: was.trim + (std.f32.atan((bow - stern) / 6.0) * 0.85 - was.trim) * k
+        list: was.list + (h.heel + std.f32.atan((left - right) / 2.2) * 0.4 - was.list) * k
+    }
+}
+
+@derive(Copy)
+priv struct Step {
+    x: f32
+    z: f32
+    way: f32
+    speed: f32
+    t: f64
+    run: f32
+}
+
+/// Where she has been, for as long as it shows.
+pub struct Wake {
+    priv steps: Vec<Step> = []
+    /// Two triangles from each step to the next: where, then how far off the middle, how far behind the bow, speed and age.
+    pub points: Vec<f32> = []
+}
+
+pub fn Wake.follow(mut w: Wake, h: Hull, t: f64) {
+    if w.steps.len() > 0 {
+        let last = w.steps[w.steps.len() - 1]
+        let gone = std.f32.hypot(h.x - last.x, h.z - last.z)
+        // Put back for another try, or the clock went back.
+        if gone > 12.0 || t < last.t { w.steps.clear() }
+        else if gone < 0.45 && t - last.t < 0.6 { return }
+        else {
+            w.steps.push(Step { x: h.x, z: h.z, way: h.way, speed: h.speed, t, run: last.run + gone })
+            while w.steps.len() > 2 && (t - w.steps[0].t > 22.0 || w.steps.len() > 130) { let _ = try w.steps.remove(0) }
+            return
+        }
+    }
+    w.steps.push(Step { x: h.x, z: h.z, way: h.way, speed: h.speed, t, run: 0.0 })
+}
+
+priv fn Wake.pair(mut w: Wake, x: f32, z: f32, way: f32, d: f32, speed: f32, age: f32, side: f32) {
+    let wide = (0.45 * d + 2.2) * side
+    let (s, c) = std.f32.sin_cos(way)
+    w.points.push(x + c * wide)
+    w.points.push(z - s * wide)
+    w.points.push(wide)
+    w.points.push(d)
+    w.points.push(speed)
+    w.points.push(age)
+}
+
+/// The strip from the bow back along the way she came.
+pub fn Wake.draw(mut w: Wake, h: Hull, t: f64) -> u32 {
+    w.points.clear()
+    let n = w.steps.len()
+    if n < 1 { return 0 }
+    let last = w.steps[n - 1]
+    let since = std.f32.hypot(h.x - last.x, h.z - last.z)
+    // From the bow to the middle of the boat first, straight, then step by step.
+    let line: Vec<Step> = []
+    for i in 0..7u64 {
+        let (x, z) = h.point(BOW - 0.6 * i.to_f32(), 0.0)
+        line.push(Step { x, z, way: h.way, speed: h.speed, t, run: 0.6 * i.to_f32() })
+    }
+    for i in 0..n {
+        let s = w.steps[n - 1 - i]
+        let d = BOW + since + last.run - s.run
+        if d > 3.7 { line.push(Step { x: s.x, z: s.z, way: s.way, speed: s.speed, t: s.t, run: d }) }
+    }
+    for i in 1..line.len() {
+        let a = line[i - 1]
+        let b = line[i]
+        let pa = (t - a.t).to_f32()
+        let pb = (t - b.t).to_f32()
+        w.pair(a.x, a.z, a.way, a.run, a.speed, pa, -1.0)
+        w.pair(a.x, a.z, a.way, a.run, a.speed, pa, 1.0)
+        w.pair(b.x, b.z, b.way, b.run, b.speed, pb, -1.0)
+        w.pair(b.x, b.z, b.way, b.run, b.speed, pb, -1.0)
+        w.pair(a.x, a.z, a.way, a.run, a.speed, pa, 1.0)
+        w.pair(b.x, b.z, b.way, b.run, b.speed, pb, 1.0)
+    }
+    (w.points.len() / 6).to_u32()
+}
+
+priv struct Bit {
+    p: [f32; 3]
+    v: [f32; 3]
+    age: f32
+    life: f32
+    size: f32
+}
+
+pub const MOST: u64 = 900
+
+/// Drops off the bow. Each one flies by itself: thrown up when the bow meets a wave, slowed and carried off by the wind.
+pub struct Spray {
+    priv bits: Vec<Bit> = []
+    priv seed: u32 = 4711
+    priv high: f32 = 0.0
+    priv owed: f32 = 0.0
+    pub points: Vec<f32> = []
+}
+
+pub fn Spray.fly(mut s: Spray, sea: Sea, h: Hull, pose: Pose, dt: f32, few: bool) {
+    let step = std.f32.min(dt, 0.05)
+    let (bx, bz) = h.point(BOW - 0.35, 0.0)
+    let water = sea.level(bx, bz)
+    let bow = pose.up + DEEP + 3.2 * std.f32.sin(pose.trim)
+    let gap = bow - water
+    // How fast the bow comes down on the water.
+    let hit = if step > 0.0 { std.f32.clamp((s.high - gap) / step, 0.0, 2.5) } else { 0.0 }
+    s.high = gap
+    let fast = std.f32.max(0.0, h.speed - 1.6)
+    let many: f32 = if few { 0.5 } else { 1.0 }
+    s.owed = std.f32.min(60.0, s.owed + (fast * 26.0 + fast * hit * hit * 260.0) * step * many)
+    while s.owed >= 1.0 && s.bits.len() < MOST {
+        s.owed -= 1.0
+        let side: f32 = if roll(mut s.seed) < 0.5 { -1.0 } else { 1.0 }
+        let back = 1.5 * roll(mut s.seed)
+        let (x, z) = h.point(BOW - 0.25 - back, side * (0.10 + 0.36 * back))
+        let out = side * (0.5 + 1.5 * roll(mut s.seed)) * (0.5 + 0.35 * hit)
+        let up = (0.5 + 1.5 * roll(mut s.seed)) * (0.55 + 0.75 * hit)
+        let ahead = h.speed * (0.55 + 0.4 * roll(mut s.seed))
+        let (sn, cs) = std.f32.sin_cos(h.way)
+        let small = roll(mut s.seed)
+        s.bits.push(Bit {
+            p: [x, sea.level(x, z) + 0.03, z], v: [sn * ahead + cs * out, up, cs * ahead - sn * out]
+            age: 0.0, life: 0.5 + 0.9 * roll(mut s.seed), size: 0.010 + 0.045 * small * small * small
+        })
+    }
+    if s.bits.len() >= MOST { s.owed = 0.0 }
+    s.points.clear()
+    let wind = -sea.wind.knots * 0.514
+    let i: u64 = 0
+    while i < s.bits.len() {
+        let drag = std.f32.min(1.0, step * (0.6 + 0.02 / s.bits[i].size))
+        s.bits[i].v[0] -= s.bits[i].v[0] * drag
+        s.bits[i].v[1] -= 9.81 * step + s.bits[i].v[1] * drag
+        s.bits[i].v[2] += (wind - s.bits[i].v[2]) * drag
+        for c in 0..3u64 { s.bits[i].p[c] += s.bits[i].v[c] * step }
+        s.bits[i].age += step
+        if s.bits[i].age > s.bits[i].life || s.bits[i].p[1] < sea.level(s.bits[i].p[0], s.bits[i].p[2]) - 0.05 {
+            let _ = try s.bits.swap_remove(i)
+            continue
+        }
+        let fade = 1.0 - s.bits[i].age / s.bits[i].life
+        for c in 0..3u64 { s.points.push(s.bits[i].p[c]) }
+        s.points.push(s.bits[i].size * (1.0 + 1.2 * s.bits[i].age))
+        for c in 0..3u64 { s.points.push(s.bits[i].v[c]) }
+        s.points.push(0.75 * std.f32.min(1.0, 2.0 * fade))
+        i += 1
+    }
+}

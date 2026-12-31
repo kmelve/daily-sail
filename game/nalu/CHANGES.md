@@ -18,3 +18,5 @@ From https://github.com/kylemcdonald/nalu.js, MIT, Copyright (c) 2026 Kyle McDon
 - shaders.js: the boat's shadow is read from a weighted 4 by 4 patch, so its edge is soft and has no steps.
 - land.js: the training wall is a low heap of rocks.
 - shaders.js, ocean.js: a table of lights drawn as soft glows, and lights that shine on the waves and on the boat (`glow`, `sparkAt`, `lampAt`, `spillAt`).
+- shaders.js, ocean.js: flames among the lights, and a red night with a low moon (`blood`, `embers`). sails.js: torches where the lamps are.
+- shaders.js, ocean.js, sky-link.js: while the sea turns, the blood runs out from the hull over the water (`spill`, `bled`) and the light drains (`dim`).

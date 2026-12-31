@@ -31,6 +31,8 @@ A new address or service gets a row here and its states in `bench/states.js`, in
 | `./shore/` | the shore elsewhere | `#source`, and `#havenSay` for a harbor |
 | `/api/harbors` | harbors and their docks | `#havenSay` |
 | `/api/boats` | real boats | the Boats line in `#water` |
+| `./blood/` | the 3D view for WebGPU | nowhere when it won't start, because the other view opens instead; `#note` when it stops in the middle of a sail |
+| `#dare=` in the address | a friend's lap | `#rival`, also when the link came apart |
 | `/api/log` | the shared log | `#saving` |
 | `/api/race` | the live race | `#liveSay` at the start, one line on the water |
 | `/api/me`, `/api/passkey` | who you are, and a way back in | `#keySay`, `#keyNo` |

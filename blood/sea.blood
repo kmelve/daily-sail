@@ -1,0 +1,463 @@
+/// The waves. Three square patches of sea, from the long waves a boat rides to ripples of a few centimetres, each one a sum
+/// of 16,384 waves worked out again for every picture. The heights are also what the hull floats on (boat.blood).
+namespace sea
+
+pub const N: u64 = 128
+priv const NN: u64 = 16384
+pub const BANDS: u64 = 3
+pub const MIPS: u64 = 8
+
+/// What the wind has made of the water, in metres. caps: how much of it breaks, 0 to 0.8.
+@derive(Copy, Eq)
+pub struct Wind {
+    pub height: f32
+    pub length: f32
+    pub knots: f32
+    pub caps: f32
+}
+
+pub struct Band {
+    pub tile: f32
+    // Each wave's size and place, folded together with the one that runs the other way, and how fast it turns.
+    priv p: Vec<f32>
+    priv q: Vec<f32>
+    priv r: Vec<f32>
+    priv u: Vec<f32>
+    priv turn: Vec<f32>
+    priv kx: Vec<f32>
+    priv kz: Vec<f32>
+    priv ux: Vec<f32>
+    priv uz: Vec<f32>
+    priv k: Vec<f32>
+    priv foam: Vec<f32>
+    priv edge: f32
+}
+
+pub struct Sea {
+    pub bands: Vec<Band>
+    pub wind: Wind
+    priv re: Vec<f32>
+    priv im: Vec<f32>
+    priv re2: Vec<f32>
+    priv im2: Vec<f32>
+    priv hre: Vec<f32>
+    priv him: Vec<f32>
+    priv high: Vec<f32>
+    priv side: Vec<f32>
+    priv squeeze: Vec<f32>
+    priv cosine: Vec<f32>
+    priv sine: Vec<f32>
+    /// Per mip, the bands one after the other, four numbers a point: where the water moves to (x, up, z) and foam.
+    pub moved: Vec<Vec<f32>>
+    /// The slope both ways, how squeezed the surface is, and the slope squared, which the smaller copies turn into roughness.
+    pub slope: Vec<Vec<f32>>
+    pub moved16: Vec<Vec<u8>>
+    pub slope16: Vec<Vec<u8>>
+}
+
+priv fn side(mip: u64) -> u64 { N >> mip }
+
+priv fn zeros(n: u64) -> Vec<f32> { Vec.filled(n, 0.0) }
+
+pub fn Sea.new(wind: Wind) -> Sea {
+    let cosine = zeros(N)
+    let sine = zeros(N)
+    for i in 0..N {
+        let a = std.f32.TAU * i.to_f32() / N.to_f32()
+        cosine[i] = std.f32.cos(a)
+        sine[i] = std.f32.sin(a)
+    }
+    let moved: Vec<Vec<f32>> = []
+    let slope: Vec<Vec<f32>> = []
+    let moved16: Vec<Vec<u8>> = []
+    let slope16: Vec<Vec<u8>> = []
+    for m in 0..MIPS {
+        let n = side(m) * side(m) * 4 * BANDS
+        moved.push(zeros(n))
+        slope.push(zeros(n))
+        moved16.push(Vec.filled(n * 2 + 8, 0))
+        slope16.push(Vec.filled(n * 2 + 8, 0))
+    }
+    let s = Sea {
+        bands: [], wind, re: zeros(NN), im: zeros(NN), re2: zeros(NN), im2: zeros(NN), hre: zeros(NN), him: zeros(NN), high: zeros(NN), side: zeros(NN), squeeze: zeros(NN), cosine: move cosine, sine: move sine,
+        moved: move moved, slope: move slope, moved16: move moved16, slope16: move slope16
+    }
+    s.set(wind)
+    s
+}
+
+/// A small generator, so the same wind always gives the same sea.
+@overflow(wrap)
+priv fn roll(mut state: u32) -> f32 {
+    state ^= state << 13
+    state ^= state >> 17
+    state ^= state << 5
+    (state >> 8).to_f32() / 16777216.0
+}
+
+priv fn bell(mut state: u32) -> f32 {
+    let a = std.f32.max(1.0e-7, roll(mut state))
+    std.f32.sqrt(-2.0 * std.f32.ln(a)) * std.f32.cos(std.f32.TAU * roll(mut state))
+}
+
+/// How much of the sea's energy one wave has. JONSWAP's shape in the direction the wind blows, wider for shorter waves,
+/// and a little extra for the ripples that any wind makes.
+priv fn energy(kx: f32, kz: f32, peak: f32, knots: f32, grown: f32) -> f32 {
+    let k = std.f32.sqrt(kx * kx + kz * kz)
+    if k < 1.0e-5 { return 0.0 }
+    // The wind always comes from the top of the course, so the waves run toward -z.
+    let along = -kz / k
+    let ratio = k / peak
+    let spread = std.f32.max(1.1, 9.0 * std.f32.pow(std.f32.max(ratio, 0.6), -0.8))
+    let half = std.f32.max(0.0, 0.5 + 0.5 * along)
+    let fan = 0.282 * std.f32.sqrt(spread + 0.3) * std.f32.pow(half, spread)
+    let w = std.f32.sqrt(ratio)
+    let wide: f32 = if w < 1.0 { 0.07 } else { 0.09 }
+    let hump = std.f32.exp(-(w - 1.0) * (w - 1.0) / (2.0 * wide * wide))
+    let long = grown * std.f32.exp(-1.25 / (ratio * ratio)) * std.f32.pow(3.3, hump)
+    let short = 0.0011 * std.f32.min(1.6, (knots + 1.0) / 9.0) * std.f32.smoothstep(6.0, 40.0, k)
+    let k2 = k * k
+    let cut = k / 330.0
+    (long + short) * fan / (k2 * k2) * std.f32.exp(-cut * cut)
+}
+
+pub fn Sea.set(mut s: Sea, wind: Wind) {
+    s.wind = wind
+    let length = std.f32.clamp(wind.length, 1.2, 60.0)
+    let peak = std.f32.TAU / length
+    let first = std.f32.clamp(8.5 * length, 26.0, 160.0)
+    let tiles: [f32; 3] = [first, first / 5.31, first / 27.7]
+    let edges: [f32; 4] = [0.0, 0.0, 0.0, 0.0]
+    for b in 0..BANDS { edges[b + 1] = 0.68 * std.f32.PI * N.to_f32() / tiles[b] }
+    edges[3] *= 1.3
+    // First how high it would stand, then the size that makes it as high as the wind says.
+    let sum: f32 = 0.0
+    for b in 0..BANDS {
+        let step = std.f32.TAU / tiles[b]
+        for i in 0..N {
+            for j in 0..N {
+                let kx = signed(i) * step
+                let kz = signed(j) * step
+                let k = std.f32.sqrt(kx * kx + kz * kz)
+                if k < edges[b] || k >= edges[b + 1] { continue }
+                sum += energy(kx, kz, peak, -1.0, 1.0) * step * step
+            }
+        }
+    }
+    let sigma = std.f32.max(0.004, wind.height) / 4.0
+    let grown = sigma * sigma / std.f32.max(1.0e-12, 2.0 * sum)
+    let bands: Vec<Band> = []
+    let seed: u32 = 754
+    for b in 0..BANDS {
+        let step = std.f32.TAU / tiles[b]
+        let ar = zeros(NN)
+        let ai = zeros(NN)
+        let band = Band {
+            tile: tiles[b], p: zeros(NN), q: zeros(NN), r: zeros(NN), u: zeros(NN), turn: zeros(NN), kx: zeros(NN), kz: zeros(NN),
+            ux: zeros(NN), uz: zeros(NN), k: zeros(NN), foam: zeros(NN), edge: 1.0
+        }
+        let squeeze: f32 = 0.0
+        for i in 0..N {
+            for j in 0..N {
+                let at = i * N + j
+                let kx = signed(i) * step
+                let kz = signed(j) * step
+                let k = std.f32.sqrt(kx * kx + kz * kz)
+                let x = bell(mut seed)
+                let y = bell(mut seed)
+                band.kx[at] = kx
+                band.kz[at] = kz
+                band.k[at] = k
+                if k > 0.0 {
+                    band.ux[at] = kx / k
+                    band.uz[at] = kz / k
+                }
+                // In turns a second. Deep water, with the skin of the water pulling on the ripples.
+                band.turn[at] = std.f32.sqrt(9.81 * k + 0.000074 * k * k * k) / std.f32.TAU
+                if k < edges[b] || k >= edges[b + 1] || i == N / 2 || j == N / 2 { continue }
+                let e = energy(kx, kz, peak, wind.knots, grown) * step * step
+                let size = std.f32.sqrt(0.5 * e)
+                ar[at] = size * x
+                ai[at] = size * y
+                squeeze += 2.0 * e * k * k
+            }
+        }
+        for i in 0..N {
+            for j in 0..N {
+                let at = i * N + j
+                let back = ((N - i) % N) * N + (N - j) % N
+                let br = ar[back]
+                let bi = -ai[back]
+                band.p[at] = ar[at] + br
+                band.q[at] = ai[at] - bi
+                band.r[at] = ai[at] + bi
+                band.u[at] = br - ar[at]
+            }
+        }
+        band.edge = std.f32.max(0.02, std.f32.sqrt(squeeze))
+        bands.push(move band)
+    }
+    s.bands = move bands
+}
+
+priv fn signed(i: u64) -> f32 {
+    let x = i.to_f32()
+    if i < N / 2 { x } else { x - N.to_f32() }
+}
+
+/// One pass of the transform, on whole rows at a time (Stockham, so nothing has to be put back in order).
+priv fn columns(mut re: Vec<f32>, mut im: Vec<f32>, mut re2: Vec<f32>, mut im2: Vec<f32>, cosine: [f32], sine: [f32]) {
+    let n: u64 = N
+    let s: u64 = 1
+    while n > 1 {
+        let m = n / 2
+        for p in 0..m {
+            let c = std.simd.f32x4.splat(cosine[p * s])
+            let d = std.simd.f32x4.splat(sine[p * s])
+            for q in 0..s {
+                let a = (q + s * p) * N
+                let b = (q + s * (p + m)) * N
+                let y = (q + s * 2 * p) * N
+                let z = y + s * N
+                let i: u64 = 0
+                while i < N {
+                    let ar = std.simd.f32x4.load_slice(re, a + i)
+                    let ai = std.simd.f32x4.load_slice(im, a + i)
+                    let br = std.simd.f32x4.load_slice(re, b + i)
+                    let bi = std.simd.f32x4.load_slice(im, b + i)
+                    let xr = ar - br
+                    let xi = ai - bi
+                    std.simd.f32x4.store_slice(ar + br, mut re2, y + i)
+                    std.simd.f32x4.store_slice(ai + bi, mut im2, y + i)
+                    std.simd.f32x4.store_slice(xr * c - xi * d, mut re2, z + i)
+                    std.simd.f32x4.store_slice(xr * d + xi * c, mut im2, z + i)
+                    i += 4
+                }
+            }
+        }
+        std.mem.swap(mut re, mut re2)
+        std.mem.swap(mut im, mut im2)
+        n = m
+        s *= 2
+    }
+}
+
+priv fn flip(from: [f32], mut to: [f32]) {
+    let i: u64 = 0
+    while i < N {
+        let j: u64 = 0
+        while j < N {
+            for a in i..i + 8 { for b in j..j + 8 { to[b * N + a] = from[a * N + b] } }
+            j += 8
+        }
+        i += 8
+    }
+}
+
+priv fn transform(mut s: Sea) {
+    columns(mut s.re, mut s.im, mut s.re2, mut s.im2, s.cosine, s.sine)
+    flip(s.re, mut s.re2)
+    flip(s.im, mut s.im2)
+    std.mem.swap(mut s.re, mut s.re2)
+    std.mem.swap(mut s.im, mut s.im2)
+    columns(mut s.re, mut s.im, mut s.re2, mut s.im2, s.cosine, s.sine)
+}
+
+/// Every wave at one moment, before they are added up.
+priv fn moment(b: Band, mut re: [f32], mut im: [f32], t: f64) {
+    // Whole turns drop out, so the clock can run for days.
+    let whole = std.f64.floor(t / 64.0) * 64.0
+    let rest = std.simd.f32x4.splat((t - whole).to_f32())
+    let many = std.simd.f32x4.splat(64.0)
+    let few = std.simd.f32x4.splat(0.015625)
+    let half = std.simd.f32x4.splat(0.5)
+    let quarter = std.simd.f32x4.splat(0.25)
+    let i: u64 = 0
+    while i < NN {
+        // Rounded to a whole number of turns in 64 seconds: nobody sees it, and it never drifts.
+        let a = down(std.simd.f32x4.load_slice(b.turn, i) * many + half) * few * rest
+        let x = a - down(a + half)
+        let c = wave(x + quarter)
+        let d = wave(x)
+        std.simd.f32x4.store_slice(std.simd.f32x4.load_slice(b.p, i) * c + std.simd.f32x4.load_slice(b.q, i) * d, mut re, i)
+        std.simd.f32x4.store_slice(std.simd.f32x4.load_slice(b.r, i) * c + std.simd.f32x4.load_slice(b.u, i) * d, mut im, i)
+        i += 4
+    }
+}
+
+/// What to add up. 0 gives the height and the way it moves in x, 1 the way in z and how squeezed it is, 2 the slopes.
+/// Two answers fit in one transform, because each of them alone would leave half of it empty.
+priv fn ask(b: Band, hre: [f32], him: [f32], mut re: [f32], mut im: [f32], which: u32) {
+    let one = std.simd.f32x4.splat(1.0)
+    let i: u64 = 0
+    while i < NN {
+        let hr = std.simd.f32x4.load_slice(hre, i)
+        let hi = std.simd.f32x4.load_slice(him, i)
+        if which == 0 {
+            let m = one - std.simd.f32x4.load_slice(b.ux, i)
+            std.simd.f32x4.store_slice(hr * m, mut re, i)
+            std.simd.f32x4.store_slice(hi * m, mut im, i)
+        } else if which == 1 {
+            let m = std.simd.f32x4.load_slice(b.uz, i) + std.simd.f32x4.load_slice(b.k, i)
+            std.simd.f32x4.store_slice(std.simd.f32x4.neg(hi * m), mut re, i)
+            std.simd.f32x4.store_slice(hr * m, mut im, i)
+        } else {
+            let x = std.simd.f32x4.load_slice(b.kx, i)
+            let z = std.simd.f32x4.load_slice(b.kz, i)
+            std.simd.f32x4.store_slice(std.simd.f32x4.neg(hi * x + hr * z), mut re, i)
+            std.simd.f32x4.store_slice(hr * x - hi * z, mut im, i)
+        }
+        i += 4
+    }
+}
+
+/// Rounds down. Only for numbers from 0 up.
+@inline
+priv fn down(x: simd<f32, 4>) -> simd<f32, 4> { std.simd.i32x4.to_f32(std.simd.f32x4.to_i32(x)) }
+
+/// The sine of x turns, for x from -0.5 to 0.75. Good to a few parts in ten thousand.
+@inline
+priv fn wave(x: simd<f32, 4>) -> simd<f32, 4> {
+    let half = std.simd.f32x4.splat(0.5)
+    let y = x - down(x + half)
+    let p = y * (std.simd.f32x4.splat(8.0) - std.simd.f32x4.splat(16.0) * std.simd.f32x4.abs(y))
+    p * (std.simd.f32x4.splat(0.775) + std.simd.f32x4.splat(0.225) * std.simd.f32x4.abs(p))
+}
+
+/// Works out the sea t seconds in. dt is the time since the last picture, for the foam, which stays a while.
+pub fn Sea.step(mut s: Sea, t: f64, dt: f32) {
+    let fade = std.simd.f32x4.splat(std.f32.exp(-dt / 2.6))
+    let caps = std.f32.clamp(s.wind.caps, 0.0, 0.8)
+    let none = std.simd.f32x4.splat(0.0)
+    for b in 0..BANDS {
+        let base = b * NN * 4
+        moment(s.bands[b], mut s.hre, mut s.him, t)
+        ask(s.bands[b], s.hre, s.him, mut s.re, mut s.im, 0)
+        transform(mut s)
+        std.mem.swap(mut s.high, mut s.re)
+        std.mem.swap(mut s.side, mut s.im)
+        ask(s.bands[b], s.hre, s.him, mut s.re, mut s.im, 1)
+        transform(mut s)
+        std.mem.swap(mut s.squeeze, mut s.im)
+        // A crest breaks where the surface is squeezed the most. How often that is depends on the wind.
+        let edge = s.bands[b].edge
+        let from = std.simd.f32x4.splat(edge * (3.7 - 2.6 * caps))
+        let most: f32 = if caps <= 0.0 { 0.0 } else if b == 0 { 1.0 } else if b == 1 { 0.6 } else { 0.0 }
+        let over = std.simd.f32x4.splat(1.0 / (0.9 * edge))
+        let i: u64 = 0
+        while i < NN {
+            let now = std.simd.f32x4.clamp((std.simd.f32x4.load_slice(s.squeeze, i) - from) * over, 0.0, 1.0) * std.simd.f32x4.splat(most)
+            let f = std.simd.f32x4.max(std.simd.f32x4.load_slice(s.bands[b].foam, i) * fade, now)
+            std.simd.f32x4.store_slice(f, mut s.bands[b].foam, i)
+            weave(std.simd.f32x4.load_slice(s.side, i), std.simd.f32x4.load_slice(s.high, i), std.simd.f32x4.load_slice(s.re, i), f, mut s.moved[0], base + i * 4)
+            i += 4
+        }
+        ask(s.bands[b], s.hre, s.him, mut s.re, mut s.im, 2)
+        transform(mut s)
+        i = 0
+        while i < NN {
+            let x = std.simd.f32x4.load_slice(s.re, i)
+            let z = std.simd.f32x4.load_slice(s.im, i)
+            weave(x, z, std.simd.f32x4.load_slice(s.squeeze, i), std.simd.f32x4.max(none, x * x + z * z), mut s.slope[0], base + i * 4)
+            i += 4
+        }
+    }
+    shrink(mut s.moved)
+    shrink(mut s.slope)
+    for m in 0..MIPS {
+        halves(s.moved[m], mut s.moved16[m])
+        halves(s.slope[m], mut s.slope16[m])
+    }
+}
+
+/// Four rows of numbers into four points, one number from each row.
+@inline
+priv fn weave(a: simd<f32, 4>, b: simd<f32, 4>, c: simd<f32, 4>, d: simd<f32, 4>, mut to: [f32], at: u64) {
+    let p = std.simd.f32x4.to_array(a)
+    let q = std.simd.f32x4.to_array(b)
+    let r = std.simd.f32x4.to_array(c)
+    let s = std.simd.f32x4.to_array(d)
+    for i in 0..4u64 {
+        std.simd.f32x4.store_slice(std.simd.f32x4.from_array([p[i], q[i], r[i], s[i]]), mut to, at + 4 * i)
+    }
+}
+
+/// Each smaller copy is the mean of four points of the one before.
+priv fn shrink(mut maps: Vec<Vec<f32>>) {
+    for m in 1..MIPS {
+        let to = std.mem.take(mut maps[m])
+        let big = side(m - 1)
+        let n = side(m)
+        let quarter = std.simd.f32x4.splat(0.25)
+        for b in 0..BANDS {
+            for y in 0..n {
+                for x in 0..n {
+                    let a = (b * big * big + 2 * y * big + 2 * x) * 4
+                    let c = a + big * 4
+                    let sum = std.simd.f32x4.load_slice(maps[m - 1], a) + std.simd.f32x4.load_slice(maps[m - 1], a + 4)
+                        + std.simd.f32x4.load_slice(maps[m - 1], c) + std.simd.f32x4.load_slice(maps[m - 1], c + 4)
+                    std.simd.f32x4.store_slice(sum * quarter, mut to, (b * n * n + y * n + x) * 4)
+                }
+            }
+        }
+        maps[m] = move to
+    }
+}
+
+/// Into the 16-bit numbers that every graphics chip can blend between, four at a time. A number times 2^-112 has its
+/// power of two where the short form wants it, so what's left is to drop 13 bits and put the sign back.
+@overflow(wrap)
+priv fn halves(from: [f32], mut to: [u8]) {
+    let tiny = std.simd.f32x4.splat(1.925929944387236e-34)
+    let order = std.simd.u8x16.from_array([0, 1, 4, 5, 8, 9, 12, 13, 255, 255, 255, 255, 255, 255, 255, 255])
+    let raw: [u8; 16] = [0; 16]
+    let i: u64 = 0
+    while i < from.len() {
+        std.simd.f32x4.store(std.simd.f32x4.clamp(std.simd.f32x4.load_slice(from, i), -60000.0, 60000.0) * tiny, mut raw, 0)
+        let bits = std.simd.u32x4.load(raw, 0)
+        let h = ((bits >> std.simd.u32x4.splat(13)) & std.simd.u32x4.splat(0x7fff)) | ((bits >> std.simd.u32x4.splat(16)) & std.simd.u32x4.splat(0x8000))
+        std.simd.u32x4.store(h, mut raw, 0)
+        // Sixteen bytes, of which the last eight are nothing yet: the next four numbers go there.
+        std.simd.u8x16.store_slice(std.simd.u8x16.swizzle(std.simd.u8x16.load_slice(raw, 0), order), mut to, i * 2)
+        i += 4
+    }
+}
+
+/// One number the slow way, to check the fast one against.
+@inline @overflow(wrap)
+priv fn half(x: f32) -> u16 {
+    let bits = std.f32.to_bits(x)
+    let sign = (bits >> 16) & 0x8000
+    let body = bits & 0x7fffffff
+    if body < 0x38800000 { return sign.to_u16() }
+    if body > 0x477fe000 { return (sign | 0x7bff).to_u16() }
+    (sign | (((body - 0x38000000) + 0x1000) >> 13)).to_u16()
+}
+
+/// How high the water stands at a place, from the two longer bands. The surface also moves sideways, so it looks twice.
+pub fn Sea.level(s: Sea, x: f32, z: f32) -> f32 {
+    let first = s.at(x, z)
+    s.at(x - first[0], z - first[2])[1]
+}
+
+priv fn Sea.at(s: Sea, x: f32, z: f32) -> [f32; 3] {
+    let out: [f32; 3] = [0.0; 3]
+    for b in 0..2u64 {
+        let tile = s.bands[b].tile
+        let u = std.f32.rem_euclid(x / tile, 1.0) * N.to_f32()
+        let v = std.f32.rem_euclid(z / tile, 1.0) * N.to_f32()
+        let i = u.to_u64() % N
+        let j = v.to_u64() % N
+        let f = u - std.f32.floor(u)
+        let g = v - std.f32.floor(v)
+        let base = b * NN
+        for c in 0..3u64 {
+            let p = s.moved[0][(base + j * N + i) * 4 + c]
+            let q = s.moved[0][(base + j * N + (i + 1) % N) * 4 + c]
+            let r = s.moved[0][(base + (j + 1) % N * N + i) * 4 + c]
+            let w = s.moved[0][(base + (j + 1) % N * N + (i + 1) % N) * 4 + c]
+            out[c] += (p * (1.0 - f) + q * f) * (1.0 - g) + (r * (1.0 - f) + w * f) * g
+        }
+    }
+    out
+}

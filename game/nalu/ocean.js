@@ -561,6 +561,7 @@ void main(){
       decals: noiseMap,
       displayLut,
       ...NONE,
+      blood: 0, dim: 1, bled: 0, drained: p.dim ?? 1, hullAt: [yacht[0], yacht[1], yacht[2]],
       ...p,
       // Some fits put all short waves in the continuous tail. If the tail
       // is switched off, use its reference slope for the ripple control.
@@ -788,7 +789,12 @@ void main(){
         gl.depthMask(false)
         gl.depthFunc(gl.LEQUAL)
         gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_COLOR, gl.ZERO, gl.ONE)
-        draw(vessel.glow, scene, { sparks: vessel.sparks }, { strips: p.sparks.count, count: 4 })
+        draw(vessel.glow, scene, { sparks: vessel.sparks, fire: 0 }, { strips: p.sparks.count, count: 4 })
+        // Flames hide what's behind them, so they show by day too.
+        if (p.sparks.fire) {
+          gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE)
+          draw(vessel.glow, scene, { sparks: vessel.sparks, fire: 1 }, { strips: p.sparks.count, count: 4 })
+        }
         gl.depthFunc(gl.LESS)
         gl.depthMask(true)
       }

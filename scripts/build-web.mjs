@@ -11,6 +11,10 @@ cpSync(site, out, { recursive: true })
 cpSync(join(src, 'fonts'), join(out, 'fonts'), { recursive: true })
 for (const f of ['bring.js', 'port.js', 'qr.js', 'remind.js', 'wire.js']) cpSync(join(src, f), join(out, f))
 cpSync(join(icons, 'icon-512.png'), join(out, 'icon-512.png'))
+cpSync(join(src, 'share.jpg'), join(out, 'share.jpg'))   // what a message shows with a link to the game: tools/blood-picture.mjs drew it
+// Other apps want the picture's whole address. A branch has its own (see build.mjs).
+const live = /"APP_ORIGIN": "https:\/\/([^"]+)"/.exec(readFileSync(join(root, 'wrangler.jsonc'), 'utf8'))[1], branch = process.env.WORKERS_CI_BRANCH
+const home = 'https://' + (branch && branch !== 'main' ? branch.toLowerCase().replace(/[^a-z0-9-]+/g, '-') + '-' : '') + live
 cpSync(join(root, 'shore'), join(out, 'shore'), { recursive: true })   // the world's shoreline: a phone fetches the piece it needs
 
 const swap = (text, from, to) => { if (text.split(from).length !== 2) throw new Error('Not found once: ' + from.slice(0, 80)); return text.replace(from, () => to) }
@@ -18,6 +22,14 @@ let html = readFileSync(join(out, 'index.html'), 'utf8')
 html = html.replace(/<meta name="claude:search"[^>]*>\n/, '').replace(/<link rel="stylesheet" href="https:\/\/fonts[^>]*>\n/, '')
 html = swap(html, '<link rel="stylesheet" href="style.css">', `<meta name="description" content="A daily sailing game, alone or with a crew.">
 <meta name="robots" content="noindex, nofollow">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Can you beat this lap?">
+<meta property="og:description" content="Daily sail is a small sailing game. A new course every day, no sign-in.">
+<meta property="og:image" content="${home}/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Two sailboats side by side in the evening sun, one with white sails and one with blue.">
+<meta name="twitter:card" content="summary_large_image">
 <link id="manifest" rel="manifest" href="manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -104,7 +116,7 @@ html = swap(html, '<p id="soundWhy" class="small"></p></section>\n', `<p id="sou
 `)
 const made = new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 html = swap(html, '<footer>\n', `<footer>
-  <p id="version">Version from ${made}. <button id="upNow" type="button" class="link">Check for a newer one</button> <span id="upSay" role="status"></span></p>
+  <p id="version"${(branch ? branch !== 'main' : process.env.PREVIEW === 'yes') ? ' data-preview' : ''} data-made="${[made, process.env.WORKERS_CI_COMMIT_SHA?.slice(0, 7)].filter(Boolean).join(', ')}">Version from ${made}. <button id="upNow" type="button" class="link">Check for a newer one</button> <span id="upSay" role="status"></span></p>
 `)
 html = swap(html, '<script type="module" src="app.js"></script>', '<script type="module" src="bring.js"></script>\n<script type="module" src="port.js"></script>\n<script type="module" src="app.js"></script>\n<script type="module" src="remind.js"></script>')
 writeFileSync(join(out, 'index.html'), html)
@@ -113,6 +125,7 @@ const face = (family, weight, style, file) => `@font-face{font-family:"${family}
 writeFileSync(join(out, 'fonts/fonts.css'), [
   face('Barlow', 400, 'normal', 'barlow-latin-400-normal'), face('Barlow', 400, 'italic', 'barlow-latin-400-italic'), face('Barlow', 500, 'normal', 'barlow-latin-500-normal'), face('Barlow', 600, 'normal', 'barlow-latin-600-normal'),
   face('Barlow Semi Condensed', 600, 'normal', 'barlow-semi-condensed-latin-600-normal'), face('Barlow Semi Condensed', 700, 'normal', 'barlow-semi-condensed-latin-700-normal'),
+  face('Oranienbaum', 400, 'normal', 'oranienbaum-latin-400-normal'),   // the big words while the sea is blood
 ].join('\n') + '\n')
 writeFileSync(join(out, 'app.css'), `/* Only in the app: the crew, the reminder and the version. */
 /* The way in: a name tag over the water, on the first screen only. */
@@ -134,11 +147,18 @@ writeFileSync(join(out, 'app.css'), `/* Only in the app: the crew, the reminder 
 #remindSet{align-items:center}#remindSet[hidden]{display:none}#remindSay:empty{display:none}#remindSay{font-weight:600}
 `)
 writeFileSync(join(out, 'manifest.webmanifest'), JSON.stringify(manifest(), null, 2))
-writeFileSync(join(out, 'robots.txt'), 'User-agent: *\nDisallow: /\n')
+writeFileSync(join(out, 'robots.txt'), [
+  // Search engines stay out. The ones that draw the little picture beside a link in a message or a post may come in.
+  ...['Twitterbot', 'facebookexternalhit', 'LinkedInBot', 'Slackbot-LinkExpanding', 'Discordbot', 'TelegramBot', 'WhatsApp'].map((b) => `User-agent: ${b}`), 'Allow: /', '', 'User-agent: *', 'Disallow: /', '',
+].join('\n'))
 
 const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p] })
-const files = walk(out).map((p) => relative(out, p)).filter((f) => !/(\.md|\.txt)$|^shore/.test(f)).sort()
+const files = walk(out).map((p) => relative(out, p)).filter((f) => !/(\.md|\.txt)$|^shore|^share\.jpg/.test(f)).sort()
 const hash = createHash('sha256'); for (const f of files) hash.update(f).update(readFileSync(join(out, f)))
 const version = 'daily-sail-' + hash.digest('hex').slice(0, 12)
-writeFileSync(join(out, 'sw.js'), readFileSync(join(src, 'sw.js'), 'utf8').replace('__VERSION__', version).replace('__FILES__', JSON.stringify(Object.fromEntries(files.map((f) => [f === 'index.html' ? '/' : '/' + f, createHash('sha256').update(readFileSync(join(out, f))).digest('hex').slice(0, 12)])))))
-console.log(version, files.length, 'files,', Math.round(files.reduce((n, f) => n + statSync(join(out, f)).size, 0) / 1024), 'KB')
+const marks = (which) => JSON.stringify(Object.fromEntries(which.map((f) => [f === 'index.html' ? '/' : '/' + f, createHash('sha256').update(readFileSync(join(out, f))).digest('hex').slice(0, 12)])))
+// The view for WebGPU is downloaded by the phones that draw with it, and stays on them from then on.
+const later = files.filter((f) => f.startsWith('blood/')), first = files.filter((f) => !later.includes(f))
+writeFileSync(join(out, 'sw.js'), readFileSync(join(src, 'sw.js'), 'utf8').replace('__VERSION__', version).replace('__FILES__', marks(first)).replace('__LATER__', marks(later)))
+const size = (which) => Math.round(which.reduce((n, f) => n + statSync(join(out, f)).size, 0) / 1024) + ' KB'
+console.log(version, first.length, 'files,', size(first), 'and for WebGPU', size(later))

@@ -1,0 +1,100 @@
+/// One small picture of noise that everything rough is made from: clouds, foam, seams, woods. It joins up with itself.
+/// r soft and uneven, g round holes, b finer holes, a grain.
+namespace sea
+
+pub const NOISE: u64 = 256
+
+@overflow(wrap)
+priv fn mix32(x: u64, y: u64, salt: u32) -> u32 {
+    let h: u32 = x.to_u32() * 0x9e3779b1 ^ y.to_u32() * 0x85ebca77 ^ salt * 0xc2b2ae3d
+    h ^= h >> 15
+    h *= 0x2c1b3c6d
+    h ^= h >> 12
+    h *= 0x297a2d39
+    h ^ (h >> 15)
+}
+
+priv fn unit(x: u64, y: u64, salt: u32) -> f32 { (mix32(x, y, salt) >> 8).to_f32() / 16777216.0 }
+
+/// Slopes on a grid, blended (Perlin). cells: how many across the picture.
+priv fn soft(u: f32, v: f32, cells: u64, salt: u32) -> f32 {
+    let x = u * cells.to_f32()
+    let y = v * cells.to_f32()
+    let i = x.to_u64()
+    let j = y.to_u64()
+    let f = x - i.to_f32()
+    let g = y - j.to_f32()
+    let sum: [f32; 4] = [0.0; 4]
+    for c in 0..4u64 {
+        let a = std.f32.TAU * unit((i + c % 2) % cells, (j + c / 2) % cells, salt)
+        sum[c] = std.f32.cos(a) * (f - (c % 2).to_f32()) + std.f32.sin(a) * (g - (c / 2).to_f32())
+    }
+    let s = f * f * f * (f * (f * 6.0 - 15.0) + 10.0)
+    let t = g * g * g * (g * (g * 6.0 - 15.0) + 10.0)
+    std.f32.lerp(std.f32.lerp(sum[0], sum[1], s), std.f32.lerp(sum[2], sum[3], s), t)
+}
+
+/// How near the closest of some scattered points is (Worley), 1 on the point.
+priv fn holes(u: f32, v: f32, cells: u64, salt: u32) -> f32 {
+    let x = u * cells.to_f32()
+    let y = v * cells.to_f32()
+    let i = x.to_u64()
+    let j = y.to_u64()
+    let best: f32 = 9.0
+    for b in 0..3u64 {
+        for a in 0..3u64 {
+            let p = (i + cells + a - 1) % cells
+            let q = (j + cells + b - 1) % cells
+            let dx = i.to_f32() + a.to_f32() - 1.0 + unit(p, q, salt) - x
+            let dy = j.to_f32() + b.to_f32() - 1.0 + unit(p, q, salt + 7) - y
+            best = std.f32.min(best, dx * dx + dy * dy)
+        }
+    }
+    std.f32.max(0.0, 1.0 - std.f32.sqrt(best))
+}
+
+priv fn byte(x: f32) -> u8 { std.f32.clamp(x * 255.0 + 0.5, 0.0, 255.0).to_u8() }
+
+/// Every size of it, the largest first.
+pub fn noises() -> Vec<Vec<u8>> {
+    let first: Vec<u8> = Vec.with_capacity(NOISE * NOISE * 4)
+    for y in 0..NOISE {
+        for x in 0..NOISE {
+            let u = (x.to_f32() + 0.5) / NOISE.to_f32()
+            let v = (y.to_f32() + 0.5) / NOISE.to_f32()
+            let sum: f32 = 0.0
+            let size: f32 = 1.0
+            let cells: u64 = 5
+            for o in 0..6u32 {
+                sum += soft(u, v, cells, o + 1) * size
+                size *= 0.55
+                cells = cells * 2 + 1
+            }
+            let g = 0.6 * holes(u, v, 13, 21) + 0.28 * holes(u, v, 27, 22) + 0.12 * holes(u, v, 55, 23)
+            let b = 0.55 * holes(u, v, 29, 31) + 0.45 * holes(u, v, 61, 32)
+            first.push(byte(0.5 + 0.52 * sum))
+            first.push(byte(g))
+            first.push(byte(b))
+            first.push(byte(unit(x, y, 77)))
+        }
+    }
+    let all: Vec<Vec<u8>> = [move first]
+    let n = NOISE
+    while n > 1 {
+        let small: Vec<u8> = Vec.with_capacity(n * n)
+        let m = n / 2
+        let last = all.len() - 1
+        for y in 0..m {
+            for x in 0..m {
+                for c in 0..4u64 {
+                    let at = (2 * y * n + 2 * x) * 4 + c
+                    let sum = all[last][at].to_u32() + all[last][at + 4].to_u32() + all[last][at + n * 4].to_u32() + all[last][at + n * 4 + 4].to_u32()
+                    small.push(((sum + 2) / 4).to_u8())
+                }
+            }
+        }
+        all.push(move small)
+        n = m
+    }
+    all
+}

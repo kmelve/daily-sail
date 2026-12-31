@@ -19,10 +19,12 @@
   <canvas id="sea"></canvas>
   <canvas id="chart"></canvas>
   <svg id="scene"></svg>
+  <i id="veil"></i><p id="omen" aria-hidden="true"><small id="omenWhat"></small><b id="omenIs"></b></p>
   <p id="legend" aria-hidden="true"><span class="w">Wind</span><span class="c" id="flowWord"></span></p>
 
   <!-- One grid with named slots: bar, task, map and dial, open water, tip, controls. See DESIGN.md. -->
   <div id="hud">
+    <p id="runs" hidden></p>
     <div id="bar">
       <div id="facts" role="status" aria-live="off">
         <strong id="leg"></strong><span id="clock">0:00</span><span id="speed"></span><span id="how2"></span>
@@ -76,7 +78,7 @@
       <button id="calling" type="button" hidden></button>
       <div id="drill"><p id="kicker"></p><h2 id="title"></h2><button id="whereGo" type="button" class="link" aria-label="Change place" hidden>Change</button><p id="idea"></p></div>
       <p id="needs" class="small" hidden></p>
-      <p id="rival" hidden></p>
+      <p id="rival" hidden></p><button id="dareNot" type="button" class="link" hidden>Sail today’s course instead</button>
       <div id="live" hidden><ul id="liveWho"></ul><p id="liveSay" role="status"></p><button id="liveToo" type="button" hidden></button><p id="liveNote" class="small" role="status" hidden></p></div>
       <div id="real" hidden>
         <dl id="tiles"></dl>
@@ -128,7 +130,7 @@
     </div>
     <div id="quiz" class="step" hidden><h2 tabindex="-1">One quick question</h2><p id="ask"></p><div id="answers"></div><p id="why" role="status"></p></div>
     <div id="how" class="step" hidden><h2 tabindex="-1">How it went</h2><ul id="detail"></ul><button id="copy" type="button">Copy result</button></div>
-    <div class="row go"><button id="next" data-press="Enter" type="button" class="main"></button><button id="again" data-press="Enter" type="button">Sail it again</button><button id="book2" type="button">All lessons</button><button id="ashore" data-press="Escape" type="button">Back to the dock</button><button id="back" data-press="Enter Escape" type="button" hidden>Back to the result</button></div>
+    <div class="row go"><button id="next" data-press="Enter" type="button" class="main"></button><button id="again" data-press="Enter" type="button">Sail it again</button><button id="book2" type="button">All lessons</button><button id="dare" type="button" hidden>Dare a friend</button><button id="ashore" data-press="Escape" type="button">Back to the dock</button><button id="back" data-press="Enter Escape" type="button" hidden>Back to the result</button></div>
   </div>
 </section>
 
@@ -252,6 +254,11 @@
     <label class="check"><input type="checkbox" id="opt-sound"><span>Sound</span></label>
     <label class="check" id="silentBox" hidden><input type="checkbox" id="opt-silent"><span>Play in Silent Mode (stops your own music)</span></label>
     <p id="soundWhy" class="small"></p></section>
+  <section><h3>3D view</h3>
+    <p id="runsNow" role="status"></p>
+    <label for="seaPick">Draw the water with</label><select id="seaPick"><option value="">Whatever works best here</option><option value="blood">Blood, on WebGPU</option><option value="webgl">nalu, on WebGL</option></select>
+    <label class="check"><input type="checkbox" id="opt-runs"><span>Show what runs while you sail</span></label>
+    <div class="row"><button id="runsCopy" type="button">Copy the details</button><button id="bloodAgain" type="button" hidden>Try Blood again</button></div></section>
   </div>
   </div>
 </dialog>

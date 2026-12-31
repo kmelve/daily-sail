@@ -2,14 +2,15 @@
 // and the wind, in the same metres and axes as dory.js: +z forward, +x starboard.
 import { boatMesh } from './boat-mesh.js'
 import { REEF } from '../sim.js'
+import { lampsOn } from '../sky.js'
 
 const white = [0.955, 0.95, 0.92, 2], blue = [0.05, 0.27, 0.55, 2]
 const metal = [0.82, 0.83, 0.84, 7], alloy = [0.8, 0.81, 0.82, 5], rope = [0.41, 0.397, 0.344, 8], teak = [0.42, 0.2, 0.08, 5], points = [0.62, 0.1, 0.07, 8]
-const fender = [0.1, 0.16, 0.3, 6], line = [0.86, 0.84, 0.76, 8]
+const pitch = [0.05, 0.035, 0.03, 8], fender = [0.1, 0.16, 0.3, 6], line = [0.86, 0.84, 0.76, 8]
 const { sin, cos, PI, exp, abs } = Math
 
-// rig: { boom, side, luff, collapsed, reef, jib, backed, tiller, time }. boom and jib in degrees, positive to starboard. reef from 0, full sail, to 1.
-export function sailsFor({ boom, side, luff, collapsed = 0, backed = false, reef = 0, furled = 0, lowered = 0, moor = null, jib: foresail = boom * 0.8 + side * 9, tiller = 0, jibLuff = luff, time, cloth = white }) {
+// rig: { boom, side, luff, collapsed, reef, jib, backed, tiller, torch, time }. boom and jib in degrees, positive to starboard. reef from 0, full sail, to 1.
+export function sailsFor({ boom, side, luff, collapsed = 0, backed = false, reef = 0, furled = 0, lowered = 0, moor = null, torch = 0, jib: foresail = boom * 0.8 + side * 9, tiller = 0, jibLuff = luff, time, cloth = white }) {
   const mesh = boatMesh(), { plus, lerp, surface, tube } = mesh
   const b = boom * PI / 180
   // Slack cloth ripples from the front edge back. A little slack shows only at the front.
@@ -72,6 +73,11 @@ export function sailsFor({ boom, side, luff, collapsed = 0, backed = false, reef
     const X = at * (x + 0.06), y = shown ? 0.98 - 0.42 * shown : 0.3, r = 0.13 * Math.min(1, shown * 2), up = shown ? [at * (x - 0.1), 1.06, z] : inHull
     surface(10, 8, (u, v) => { const a = 2 * PI * u, w = r * Math.sqrt(sin(PI * Math.min(0.97, Math.max(0.03, v)))); return shown ? [X + w * cos(a), y - 0.32 + 0.64 * v, z + w * sin(a)] : inHull }, fender)
     tube(up, shown ? [X, y + 0.3, z] : inHull, 0.012, rope)
+  }
+  // Where her lights are, a torch each: a stick with a dark head. The flame itself is drawn with the lights (lamps.js).
+  for (const l of lampsOn('sloop')) {
+    const [x, y, z] = l.at, p = (up, out = 0) => torch ? [x + Math.sign(x) * 0.05 * out, y + up * torch, z] : inHull
+    tube(p(-0.5), p(0.24, 1), 0.035, teak); tube(p(0.2, 1), p(0.42, 1.2), torch ? 0.07 : 0.035, pitch)
   }
   for (const [k, from] of [[0, [at * 0.42, 1.12, 3.5]], [1, [at * 0.85, 1.05, -3.1]]]) {
     const to = moor?.posts?.[k], p = (s) => to ? plus(lerp(from, to, s), [0, -0.5 * s * (1 - s), 0]) : inHull

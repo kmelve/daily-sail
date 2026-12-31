@@ -1,7 +1,7 @@
 // Measures the real boxes of the sailing screen and fails when two overlap or text is cut off.
 // Runs inside the page, in one go, so nothing of it is ever painted. Only a real browser gives a true answer.
 //   const { failures } = window.layoutCheck()          every state at the window's current size
-const PANELS = ['bar', 'task', 'mini', 'dial', 'note', 'coach', 'tiller', 'sheet', 'which', 'call', 'act', 'flash']
+const PANELS = ['bar', 'task', 'mini', 'dial', 'runs', 'note', 'coach', 'tiller', 'sheet', 'which', 'call', 'act', 'flash']
 const TEXT = ['leg', 'clock', 'speed', 'how2', 'taskText', 'note', 'coach', 'helmName', 'helmHint', 'callWord', 'callWhy', 'actWord', 'actWhy', 'whichMain', 'whichJib', 'view', 'look', 'pause']
 const LONG = {
   task: 'Man overboard! Shout, throw something that floats, and come back to stop beside them, under 1 knot.',

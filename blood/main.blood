@@ -1,0 +1,64 @@
+/// The doors view.js knocks on.
+namespace sea
+
+/// Makes the programs for the graphics chip. 0 when it can't.
+@export("sea_open")
+pub fn open(device: u64, queue: u64, canvas: u32, few: u32) -> u64 needs { sgl.gpu.Driver } {
+    match std.hot.try_box_new(View.new(device, queue, canvas, few != 0)) {
+        .Ok(handle) => handle,
+        .Err(v) => {
+            View.release(move v)
+            0
+        }
+    }
+}
+
+@export("sea_furnish")
+pub fn furnish(view: u64) needs { sgl.gpu.Driver } {
+    let v = std.hot.box_take<View>(view)
+    v.furnish()
+    std.hot.box_put(view, move v)
+}
+
+@export("sea_wind")
+pub fn wind(view: u64, height: f32, length: f32, knots: f32, caps: f32) {
+    let v = std.hot.box_take<View>(view)
+    let next = Wind { height, length, knots, caps }
+    if v.sea.wind != next { v.sea.set(next) }
+    std.hot.box_put(view, move v)
+}
+
+@export("sea_mesh")
+pub fn mesh(view: u64, slot: u32, points: [f32], order: [u32]) needs { sgl.gpu.Driver, Wire } {
+    let v = std.hot.box_take<View>(view)
+    v.mesh(slot.to_u64(), points, order)
+    std.hot.box_put(view, move v)
+}
+
+/// Draws one picture. 0 when the page sent too few numbers.
+@export("sea_draw")
+pub fn draw(view: u64, encoder: u64, page: u64, t: f64, p: [f32], things: [f32], lamps: [f32], sparks: [f32]) -> u32 needs { sgl.gpu.Driver, Wire } {
+    if p.len() < P_COUNT { return 0 }
+    let v = std.hot.box_take<View>(view)
+    v.draw(encoder, page, t, p, things, lamps, sparks)
+    std.hot.box_put(view, move v)
+    1
+}
+
+/// How she rides the waves right now, for a camera that sits in the cockpit.
+@export("sea_pose")
+pub fn pose_now(view: u64, mut out: [f32]) {
+    let v = std.hot.box_take<View>(view)
+    if out.len() >= 3 {
+        out[0] = v.pose.up
+        out[1] = v.pose.trim
+        out[2] = v.pose.list
+    }
+    std.hot.box_put(view, move v)
+}
+
+@export("sea_close")
+pub fn close(view: u64) needs { sgl.gpu.Driver } {
+    // If the page's own code broke off a picture, there's nothing left to give back.
+    if std.hot.try_box_into_inner<View>(view) is .Some(v) { View.release(move v) }
+}

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { LINES, MOODS, NAME, about, pelican, speak } from "../game/pelican.js";
+import { BLUE, LINES, MOODS, NAME, PATIENCE, RED, about, pelican, speak } from "../game/pelican.js";
 import { seeded } from "../game/sim.js";
 
 const all = Object.entries(LINES as Record<string, { mood: string; say: string[] }>), SERIOUS = ["rescue", "broach", "crash"];
@@ -38,3 +38,8 @@ test("praise is rare and lines don't come back quickly", () => {
 test("every mood can be drawn", () => {
   for (const [, m] of readFileSync(join(import.meta.dirname, "../game/app.js"), "utf8").matchAll(/mood: '(\w+)'/g)) assert.ok(m in MOODS, m);
   for (const m of [...Object.keys(MOODS), ...all.map(([, l]) => l.mood)]) { const s = pelican(m); assert.doesNotMatch(s, /undefined|NaN|\$\{/); assert.match(s, /^<svg.*<\/svg>$/s); } });
+
+test("tap it too often and it says so, once each way", () => {
+  assert.ok(PATIENCE >= 4, "a second line is one tap away, and nobody who only wants that gets a red sea");
+  for (const l of [RED, BLUE]) { assert.ok(l.text.length < 90 && l.mood in MOODS); assert.ok(!/blood|dead|hurt/i.test(l.text)); }
+});

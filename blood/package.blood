@@ -1,0 +1,7 @@
+Package {
+    name: "sea"
+    version: "0.1.0"
+    caps: []
+    deps: [Dep { name: "sgl.gpu", allow_ffi: true, source: .Git { url: "https://github.com/stevepryde/sgl-blood.git", rev: "cc0df0a7305591f0e4c7dc42cb688107208d14a7", path: "pkg/gpu" } }]
+    ffi: Ffi { symbols: ["sea_*", "sgl_*"] }
+}

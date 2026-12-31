@@ -57,3 +57,23 @@ test("the lesson shows the lights it talks about", () => {
   });
   assert.deepEqual(seen, ["white", "red", "green red white", "green white white"]);
 });
+
+// ---- while the sea is blood
+const torches = async (over: any = {}, still = false, few = false) => {
+  const { createLamps, MOST } = await import("../game/lamps.js"), c: any = makeLesson("lights", spotFor); c.sky = null;
+  const b: any = { x: 0, z: 0, h: 0, heel: 5, v: 5, t: 0.2, next: 0, others: [{ kind: "sloop", x: -40, z: 40, h: 90 }], ...over }, scene: any = { blood: 1, camera: { pos: [0, -12], height: 4, yaw: 0 } };
+  createLamps()(scene, b, c, few, 3, null, still);
+  const rows = Array.from({ length: scene.sparks.count }, (_, i) => [...scene.sparks.data.slice(i * 12, i * 12 + 12)]);
+  return { rows, flames: rows.filter((r) => r[3] === 4), scene, MOST };
+};
+test("while the sea is blood, a torch burns in the color of each lamp, by day too", async () => {
+  const { flames, rows, scene, MOST } = await torches(), hue = (r: number[]) => (r[5] > r[4] ? "green" : r[5] < 0.3 ? "red" : "fire");
+  assert.deepEqual(flames.filter((r) => Math.hypot(r[0], r[2]) < 7).map(hue).sort(), ["fire", "green", "red"], "her own three");
+  // The other boat sails to the right in front of her: its right side is what she sees.
+  assert.deepEqual(flames.filter((r) => Math.hypot(r[0] + 40, r[2] - 40) < 7).map(hue), ["green"]);
+  assert.ok(rows.length < MOST); assert.ok(scene.lampCount > 0, "they light the water");
+});
+test("with less motion there are no embers, and no flame moves", async () => {
+  const moving = await torches(), still = await torches({}, true);
+  assert.ok(still.rows.length < moving.rows.length - 20); assert.ok(still.flames.every((r) => r[11] < 0)); assert.ok(moving.flames.every((r) => r[11] >= 0));
+});
