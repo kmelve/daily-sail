@@ -199,18 +199,14 @@ grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini gauges dial sh
 }
 /* On the smallest phones the open instruments take the places of the bay map and the small dial, and beside a step to do there's no room for the coach's line. While the app has something to say there, they step aside. */
 @media(max-height:560px) and (min-aspect-ratio:1/1) and (max-width:640px){#gauges{grid-column:1/4}#stage[data-state=race] #hud #gauges:not([hidden])~:is(#mini,#dial){display:none}#hud:has(#task:not([hidden])):has(#gauges:not([hidden])) #coach,#hud:has(#task:not([hidden])):has(#note:not(:empty)) #gauges{display:none}}
-<<<<<<< HEAD
 @media(max-height:320px) and (min-aspect-ratio:1/1){#stage{--dialsize:56px;--rope:136px}#stage #tiller .hint,#stage[data-first] #acts small{display:none}#stage[data-first] #acts span{grid-row:1/-1;align-self:center}}
 /* A low phone on its side keeps its height for the words. */
 @media(max-height:380px) and (min-aspect-ratio:1/1){#stage[data-state] #acts button{min-height:48px}#stage[data-state] #acts .line{height:48px}}
 /* The radio sideways: wide and flat, and on the smallest phones what to do now is worth more than what you said. */
 @media(max-height:560px) and (min-aspect-ratio:1/1){#tip:has(#air:not([hidden])){max-width:560px;width:100%}#air{width:100%;max-width:560px;padding:4px var(--s3) 6px;font-size:15px;line-height:1.22}#air div{margin-top:4px}#air button{min-height:44px;padding-block:2px}#airThen{margin-top:2px}}
 @media(max-height:350px) and (min-aspect-ratio:1/1){#air{font-size:14px}#airSays:has(+#airThen:not(:empty)),#air .on:has(~#airThen:not(:empty)){display:none}}
-=======
-@media(max-height:320px) and (min-aspect-ratio:1/1){#stage{--dialsize:56px;--rope:136px}#stage #tiller .hint,#stage[data-first] #acts small{display:none}}
 /* Sideways, somebody in the water, or a circle to sail, comes before the numbers. */
 @media(max-height:560px) and (min-aspect-ratio:1/1){#stage[data-task=now] #gauges{display:none}}
->>>>>>> origin/instruments
 /* Small phones, upright. */
 @media(max-height:600px) and (max-aspect-ratio:1/1){#stage{--dialsize:68px;--ctl:112px;--rope:160px}#task{font-size:16px;padding-block:7px 10px}#coach,#note{font-size:var(--t2)}#stage[data-first] #acts small{display:none}#stage[data-first] #acts span{grid-row:1/-1;align-self:center}
 #rose,#readings dt::before{display:none!important}#gauges{grid-template-columns:minmax(0,1fr);padding:6px var(--s2) 6px var(--s3)}#readings{grid-template-columns:repeat(3,minmax(0,auto));justify-content:space-between;gap:3px var(--s2)}#readings dt{white-space:nowrap}#readings b{font-size:17px}
