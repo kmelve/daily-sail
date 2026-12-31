@@ -1,11 +1,16 @@
 // Everything that shines at night in the 3D view: the boats' lights, the buoy, the shore, the stars and the moon. Each is one
 // square that the glow shader draws (nalu/shaders.js). The brightest near the water also light the waves, and the boat's own
-// light her rails. No page code in here.
+// light her rails. While the sea is blood, the lamps are torches: a flame each, by day too, in the lamp's own color, so a boat still shows
+// which side you see. No page code in here.
 import { lampsOn, lightsOf, lit, starsAt } from './sky.js'
+import { caught, turning } from './turning.js'
 export const MOST = 460   // squares at a time, the size of the table on the graphics side
-const rad = Math.PI / 180, { sin, cos, hypot, min, max } = Math
+const rad = Math.PI / 180, { sin, cos, hypot, min, max, abs, floor } = Math
 const light = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
 const COLOR = { '#ff3b30': light('#ff2a20'), '#24e06a': light('#12f07a'), '#fff3d6': light('#ffe9bd'), buoy: light('#ffc23d'), warm: light('#ffc27a'), cold: light('#dfe9ff') }
+// A torch burns in the color of the lamp it stands for. Copper in the pitch makes a green one, strontium a red one.
+const FIRE = { '#ff3b30': [1, 0.15, 0.06], '#24e06a': [0.05, 0.74, 0.22], '#fff3d6': [1, 0.45, 0.07], buoy: [1, 0.58, 0.1] }
+const TALL = { sloop: 1.3, motor: 1.3, ferry: 2.8, ship: 7 }   // metres
 const linear = (c) => c.map((v) => v ** 2.2)
 // How strong each light is. A ship's have to be seen from 3 miles away, a small boat's from 1 or 2.
 const POWER = { sloop: 1, motor: 1.2, ferry: 4, ship: 9 }
@@ -31,53 +36,101 @@ export function createLamps() {
   const data = new Float32Array(MOST * 12), lampAt = new Float32Array(32), lampLight = new Float32Array(24), spillAt = new Float32Array(16), spillLight = new Float32Array(12)
   let n = 0, shore = null, shoreOf = null, near = [], nearAt = null, stars = [], starsOf = null
   const put = (x, y, z, kind, [r, g, b], strength, p = 0, q = 0, s = 0, t = 0) => { if (n < MOST) { data.set([x, y, z, kind, r, g, b, strength, p, q, s, t], n * 12); n++ } }
-  /** Fills the scene's tables for one frame. few: a phone that can't keep up gets fewer stars, shore lights and lights on the waves. */
-  return function fill(scene, b, course, few = false) {
-    const sky = course.sky; n = 0
-    Object.assign(scene, { sparks: { data, count: 0 }, lampCount: 0, spill: { spillCount: 0 }, 'lampAt[0]': lampAt, 'lampLight[0]': lampLight })
-    if (!sky || sky.height > 4) return
-    const dark = min(1, max(0, (2 - sky.height) / 10)), [cx, cz] = scene.camera.pos, eye = scene.camera.height, wet = []
+  /** Fills the scene's tables for one frame. scene.turned: how far the sea has turned to blood (turning.js). pose: how she lies on the waves (up, bow up, heel). few: a phone that can't keep up gets fewer stars, shore lights and lights on the waves. */
+  return function fill(scene, b, course, few = false, clock = b.t, pose = null, still = false) {
+    const sky = course.sky, turned = scene.turned ?? turning(scene.blood ?? 0), own = turned.night; n = 0
+    Object.assign(scene, { sparks: { data, count: 0, fire: own }, lampCount: 0, spill: { spillCount: 0 }, 'lampAt[0]': lampAt, 'lampLight[0]': lampLight })
+    const bright = !own && (!sky || sky.height > 4)
+    if (bright) return
+    // While the sea turns, the electric lights go out before the torches catch, and those near the boat catch first.
+    const dark = own ? 1 : sky ? min(1, max(0, (2 - sky.height) / 10)) * turned.lamps : 0, burns = (p, nth = -1) => own ? caught(turned.at, nth, nth < 0 ? hypot(p[0] - b.x, p[2] - b.z) : 0) : 0, on = own || lit(sky), [cx, cz] = scene.camera.pos, eye = scene.camera.height, wet = []
     const at = (o, y, heel, [px, py, pz]) => { const s = sin(o.h * rad), c = cos(o.h * rad), side = px * cos(heel) + py * sin(heel); return [o.x + side * c + pz * s, y + py * cos(heel) - px * sin(heel), o.z - side * s + pz * c] }
     // Boats first: if there were ever too many lights, a far window is the one to miss.
-    const lamp = (p, color, strength, power, size) => {
-      put(...p, 0, color, dark * strength, size, power * strength, 0.82, 0.5)
-      const d2 = (p[0] - cx) ** 2 + (p[2] - cz) ** 2 + (p[1] + eye) ** 2; wet.push({ p, color, power: power * strength * max(1, Math.sqrt(d2) / 30) ** 1.1, e: power * strength / (d2 + 60) })
+    // The air pulls a flame along, seen from where you look. On the boat it's the wind she makes too.
+    const yaw = scene.camera.yaw ?? 0, blow = (vx, vz) => max(-1, min(1, (vx * cos(yaw) - vz * sin(yaw)) / 9)), wind = -(course.wind?.speed ?? 8) * 0.514
+    const flicker = (beat) => still ? 0.9 : 0.86 + 0.14 * sin(clock * 11 + beat * 3) * sin(clock * 6.3 + beat)
+    const flame = (p, hue, tall, strength = 1, lean = blow(0, wind), nth = -1) => { const beat = (abs(p[1]) * 7.3 + hue[1] * 5) % 9, fire = burns(p, nth); if (fire > 0.03) put(...p, 4, hue, min(1, strength * 3) * min(1, fire * 2), tall * fire * (0.45 + 0.55 * strength) * flicker(beat), lean, beat, still ? -dark - 0.001 : dark) }
+    const lamp = (p, color, strength, power, size, torch = false) => {
+      // Near by you see the flame, far off only its light.
+      const fire = own && torch ? burns(p) : 1, far = own && torch ? fire * min(1, max(0, (hypot(p[0] - cx, p[2] - cz) - 60) / 120)) : 1
+      put(...p, 0, color, dark * strength * far, size, power * strength, 0.82, 0.5)
+      const d2 = (p[0] - cx) ** 2 + (p[2] - cz) ** 2 + (p[1] + eye) ** 2; wet.push({ p, color, power: power * strength * fire * max(1, Math.sqrt(d2) / 30) ** 1.1, e: power * strength / (d2 + 60) })
     }
-    if (lit(sky)) {
+    if (on) {
       const show = (o, kind, y, heel) => {
         const toward = Math.atan2(cx - o.x, cz - o.z) / rad, power = POWER[kind] ?? 1
-        for (const l of lightsOf(kind, o.h, toward)) lamp(at(o, y, heel, l.at), COLOR[l.color], l.strength, power, kind === 'ship' ? 0.5 : kind === 'ferry' ? 0.2 : 0.055)
-        if (kind === 'ship') for (const [x, up, z, face] of WINDOWS) if (cos((toward - o.h) * rad) * face > 0.05) put(...at(o, 0, 0, [x, up, z]), 0, COLOR.warm, dark * 0.75, 0.5, 0.12, 0.2, 0.5)
+        for (const l of lightsOf(kind, o.h, toward)) {
+          const p = at(o, y, heel, l.at)
+          lamp(p, COLOR[l.color], l.strength, power, kind === 'ship' ? 0.5 : kind === 'ferry' ? 0.2 : 0.055, true)
+          if (o !== b) flame(p, FIRE[l.color], TALL[kind] ?? 1, l.strength)
+        }
+        if (kind === 'ship') for (const [x, up, z, face] of WINDOWS) if (cos((toward - o.h) * rad) * face > 0.05) put(...at(o, 0, 0, [x, up, z]), 0, COLOR.warm, dark * 0.75 * (own ? burns([o.x, 0, o.z]) : 1), 0.5, 0.12, 0.2, 0.5)
       }
       for (const o of b.others ?? []) show(o, o.kind, 0, 0)
       show(b, 'sloop', 0, (b.heel ?? 0) * rad)
       // The mark you sail for flashes yellow once every 2.5 seconds, as special buoys do.
-      const m = course.marks[b.next], f = (b.t % 2.5) / 0.5, on = f < 1 ? min(1, 5 * f, 4 * (1 - f)) : 0
-      if (m && m.show !== false && on > 0) lamp([m.show?.[0] ?? m.x, 5.3, m.show?.[1] ?? m.z], COLOR.buoy, on, 2.2, 0.12)
-      for (const w of course.spot?.walls ?? []) if (w.kind === 'light' && w.color !== 'white' && (b.t + (w.color === 'red' ? 0 : 1.2)) % 3 < 1.4) lamp([w.line[0][0], 6.9, w.line[0][1]], COLOR[w.color === 'red' ? '#ff3b30' : '#24e06a'], 1, 2.2, 0.12)
+      // Her own torches burn on all sides, because you stand among them.
+      const [up, trim, list] = pose ?? [0, 0, (b.heel ?? 0) * rad], mine = ([x, y, z]) => {
+        const s = sin(b.h * rad), c = cos(b.h * rad), side = x * cos(list) + y * sin(list), high = y * cos(list) - x * sin(list), long = z * cos(trim) - high * sin(trim)
+        return [b.x + side * c + long * s, up + high * cos(trim) + z * sin(trim), b.z - side * s + long * c]
+      }
+      if (own) for (const [nth, l] of lampsOn('sloop').entries()) {
+        const [x, y, z] = l.at, fire = caught(turned.at, nth), p = mine([x + Math.sign(x) * 0.06, y + 0.4, z]), way = (b.v ?? 0) * 0.514
+        flame(p, FIRE[l.color], TALL.sloop, 1, blow(-way * sin(b.h * rad), wind - way * cos(b.h * rad)), nth)
+        if (fire) wet.push({ p, color: FIRE[l.color], power: 2.6 * fire * flicker(z), e: 0.05 })
+        // Embers: they come off the flame, go with the wind and burn out.
+        if (fire > 0.5 && !still) for (let i = 0; i < (few ? 4 : 9); i++) {
+          const life = 1.7 + 0.9 * ((i * 0.37) % 1), at = clock / life + i * 0.618 + z, k = at % 1, r = (j) => { const v = sin(floor(at) * 12.9 + i * 78.2 + j * 37.7) * 43758.5; return v - floor(v) - 0.5 }, t = k * life
+          const drag = 0.62, gone = [-way * sin(b.h * rad) * t * drag, wind * t * drag * 0.8 - way * cos(b.h * rad) * t * drag]
+          put(p[0] + gone[0] + r(1) * 0.9 * t + 0.16 * sin(t * 7 + i), p[1] + 0.7 + t * (1.5 + r(2)), p[2] + gone[1] + r(3) * 0.9 * t, 0, [1, 0.42 - 0.2 * k, 0.08], (1 - k) * min(1, k * 8), 0.015, 0.002 + 0.004 * abs(r(4)), 0.6, 0.5)
+        }
+      }
+      // And some that drift by on their own, from somewhere to windward.
+      if (turned.moon > 0.2 && !still) for (let i = 0; i < (few ? 10 : 26); i++) {
+        const w = 26, wrap = (v, c) => c + ((v - c) % w + 1.5 * w) % w - w / 2, a = i * 2.4
+        put(wrap(i * 7.31 + 1.4 * sin(clock * 0.31 + a), cx), 0.5 + (i * 0.93 + clock * 0.42) % 9, wrap(i * 11.7 + clock * wind * 0.45, cz), 0, [1, 0.34, 0.06], (0.4 + 0.35 * sin(clock * 2.1 + a)) * turned.moon, 0.015, 0.0012 + 0.0024 * ((i * 0.37) % 1), 0.5, 0.5)
+      }
+      const m = course.marks[b.next], f = (b.t % 2.5) / 0.5, flash = f < 1 ? min(1, 5 * f, 4 * (1 - f)) : 0
+      if (m && m.show !== false) {
+        const p = [m.show?.[0] ?? m.x, 5.3, m.show?.[1] ?? m.z]
+        if (flash > 0) lamp(p, COLOR.buoy, flash, 2.2, 0.12, true)
+        // Its torch flares where the lamp flashes.
+        if (!Array.isArray(m.show)) flame(p, FIRE.buoy, 3.2, 0.35 + 0.65 * flash)
+      }
+      for (const w of course.spot?.walls ?? []) if (w.kind === 'light' && w.color !== 'white') {
+        const p = [w.line[0][0], 6.9, w.line[0][1]], hue = w.color === 'red' ? '#ff3b30' : '#24e06a', shows = (b.t + (w.color === 'red' ? 0 : 1.2)) % 3 < 1.4
+        if (shows) lamp(p, COLOR[hue], 1, 2.2, 0.12, true)
+        flame(p, FIRE[hue], 2.4, shows ? 1 : 0.35)
+      }
       // On her own rails, whoever looks, and the compass in the cockpit.
-      const own = [...lampsOn('sloop').map((l) => [at(b, 0, (b.heel ?? 0) * rad, l.at), linear(COLOR[l.color]), 0.075, 0.12]), [at(b, 0, (b.heel ?? 0) * rad, [0, 1.12, -0.75]), [1, 0.16, 0.06], 0.02, 0.06]]
-      own.forEach(([p, c, k, soft], i) => { spillAt.set([...p, soft], i * 4); spillLight.set(c.map((v) => v * k * dark), i * 3) })
-      scene.spill = { spillCount: own.length, 'spillAt[0]': spillAt, 'spillLight[0]': spillLight }
+      const rails = [...lampsOn('sloop').map((l, nth) => { const fire = own ? caught(turned.at, nth) : 0; return [at(b, 0, (b.heel ?? 0) * rad, [l.at[0], l.at[1] + (own ? 0.9 : 0), l.at[2]]), linear(own ? FIRE[l.color] : COLOR[l.color]), own ? fire * (0.075 + 0.1 * flicker(l.at[2])) : 0.075, own ? 0.42 : 0.12] }), [at(b, 0, (b.heel ?? 0) * rad, [0, 1.12, -0.75]), [1, 0.16, 0.06], 0.02, 0.06]]
+      rails.forEach(([p, c, k, soft], i) => { spillAt.set([...p, soft], i * 4); spillLight.set(c.map((v) => v * k * dark), i * 3) })
+      scene.spill = { spillCount: rails.length, 'spillAt[0]': spillAt, 'spillLight[0]': spillLight }
     }
     // The stars come out as it gets dark. The moon washes out the faint ones.
-    const night = min(1, max(0, (-6 - sky.height) / 7)), moon = sky.moon
+    if (own) {
+      const a = 24 * rad, e = (9 - 15 * (1 - turned.moon)) * rad   // the low red moon, where deck.js has its light come from. It comes up out of the sea
+      put(cos(e) * sin(a), sin(e), cos(e) * cos(a), 2, [1, 0.2, 0.09], 0.8, cos(e) * sin(a) * -1, -sin(e), -cos(e) * cos(a), 15)
+    }
+    const night = own || !sky ? 0 : min(1, max(0, (-6 - sky.height) / 7)) * turned.dim, moon = sky?.moon ?? { height: -9 }
     if (night > 0) {
       if (starsOf !== sky) { starsOf = sky; stars = starsAt(sky.t, sky.lat, sky.lon).map((s) => { const a = (s.bearing + sky.north) * rad, e = s.height * rad; return [cos(e) * sin(a), sin(e), cos(e) * cos(a), s.mag, s.height] }).sort((p, q) => p[3] - q[3]).slice(0, 170) }
       const wash = moon.height > 0 ? 0.55 * moon.full : 0
       for (const [x, y, z, mag, h] of few ? stars.slice(0, 60) : stars) { const k = night * min(1, h / 14) * max(0, 1.02 - 0.19 * mag - wash * (mag > 1 ? 1 : 0.4)); if (k > 0.03) put(x, y, z, 1, mag < 0.7 && mag > 0.35 ? [1, 0.86, 0.72] : [0.86, 0.92, 1], min(1, k), 0.5 + 0.28 * max(0, 2 - mag), 0.9 + 0.5 * max(0, 2.2 - mag), 0.7) }
     }
-    if (moon.height > -0.3 && moon.full > 0.02 && sky.height < 2) {
+    if (!own && moon.height > -0.3 && moon.full > 0.02 && sky.height < 2) {
       const a = moon.bearing * rad, e = max(0, moon.height) * rad, s = sky.bearing * rad, se = sky.height * rad
-      put(cos(e) * sin(a), sin(e), cos(e) * cos(a), 2, moon.height < 8 ? [1, 0.86, 0.62] : [1, 0.97, 0.88], 0.35 + 0.65 * moon.full, cos(se) * sin(s), sin(se), cos(se) * cos(s), 5.2)
+      put(cos(e) * sin(a), sin(e), cos(e) * cos(a), 2, moon.height < 8 ? [1, 0.86, 0.62] : [1, 0.97, 0.88], (0.35 + 0.65 * moon.full) * turned.dim, cos(se) * sin(s), sin(se), cos(se) * cos(s), 5.2)
     }
     if (course.spot) {
       if (shoreOf !== course.spot) { shoreOf = course.spot; shore = shoreLights(shoreOf); nearAt = null }
       // The nearest ones, looked up again after 60 metres.
       if (!nearAt || hypot(nearAt[0] - cx, nearAt[1] - cz) > 60) { nearAt = [cx, cz]; near = shore.map((l) => [l, hypot(l[0] - cx, l[2] - cz)]).filter(([, d]) => d < 9500).sort((p, q) => p[1] - q[1]).slice(0, 118) }
       for (const [[x, y, z, power, color, beat], d] of few ? near.slice(0, 40) : near) {
-        put(x, y, z, 0, color, dark, 0.35, power, 0.45, beat)
-        if (d > 160) put(x, y, z, 3, color, dark * min(0.5, 0.16 * power ** 0.5 * (1200 / (d + 400)) ** 0.6), 0.8, 26 + 34 * beat, beat * 900)
+        const near = own && d < 450, shows = own ? burns([x, y, z]) : 1
+        put(x, y, z, 0, own ? color.map((v, i) => v + (FIRE['#fff3d6'][i] - v) * 0.6) : color, near ? 0 : dark * min(1, shows), 0.35, power, 0.45, beat)
+        if (near) flame([x, y, z], FIRE['#fff3d6'], 2.2)
+        if (d > 160) put(x, y, z, 3, color, dark * min(1, shows) * min(0.5, 0.16 * power ** 0.5 * (1200 / (d + 400)) ** 0.6), 0.8, 26 + 34 * beat, beat * 900)
       }
     }
     wet.sort((p, q) => q.e - p.e).slice(0, few ? 3 : 8).forEach(({ p, color, power }, i) => { lampAt.set([...p, 0], i * 4); lampLight.set(linear(color).map((v) => v * power * 6 * dark), i * 3); scene.lampCount = i + 1 })

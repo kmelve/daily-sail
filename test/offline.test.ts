@@ -27,9 +27,26 @@ test("the game opens and every file it imports is there with no signal", async (
   const seen = new Set<string>(), left = ["/port.js", "/app.js", "/style.css", "/app.css", "/fonts/fonts.css", "/manifest.webmanifest"];
   while (left.length) {
     const f = left.pop()!; if (seen.has(f)) continue; seen.add(f); const text = await p.ask(f); assert.ok(text !== undefined, f);
-    for (const [, a, b, c, d] of text.matchAll(/(?:from\s*|import\s*\(?\s*)["'](\.[^"']+)["']|new URL\(\s*["']([^"']+\.\w+)["']\s*,\s*import\.meta\.url|url\(([\w./-]+\.woff2)\)|"src":\s*"([^"]+)"/g)) left.push(new URL(a ?? b ?? c ?? d, "https://sail.test" + f).pathname);
+    // The view for WebGPU is only for the phones that draw with it. The next test follows that one.
+    for (const [, a, b, c, d] of text.replace(/import\('\.\/blood\/view\.js'\)/, "").matchAll(/(?:from\s*|import\s*\(?\s*)["'](\.[^"']+)["']|new URL\(\s*["']([^"']+\.\w+)["']\s*,\s*import\.meta\.url|url\(([\w./-]+\.woff2)\)|"src":\s*"([^"]+)"/g)) left.push(new URL(a ?? b ?? c ?? d, "https://sail.test" + f).pathname);
   }
   assert.ok(seen.size > 35, `${seen.size} files followed`); assert.deepEqual(p.net.asked, []);
+});
+
+test("the view for WebGPU is downloaded only when it's used, and then it stays", async () => {
+  const p = phone(), blood = ["/blood/view.js", "/blood/sgl-gpu.js", "/blood/sea.wgsl", "/blood/sea.wasm"]; await p.run("install"); await p.run("activate");
+  assert.ok(!p.net.asked.some((f) => f.startsWith("/blood/")), "not with the game itself");
+  for (const f of blood) assert.ok(await p.ask(f), f);
+  p.net.up = false; for (const f of blood) assert.ok(await p.ask(f), f + " with no signal");
+  // An update brings along what this phone had, and fetches only the one that changed.
+  p.net.up = true; p.net.asked = []; p.net.change["/blood/sea.wgsl"] = "// newer"; const [, had] = /"\/blood\/sea\.wgsl":"([0-9a-f]+)"/.exec(readFileSync(join(web, "sw.js"), "utf8"))!;
+  p.start(readFileSync(join(web, "sw.js"), "utf8").replace(/daily-sail-[0-9a-f]{12}/, "daily-sail-next").replace(had, mark("// newer"))); await p.run("install"); assert.deepEqual(p.net.asked, ["/blood/sea.wgsl"]);
+  await p.run("activate"); p.net.up = false; assert.equal(await p.ask("/blood/sea.wgsl"), "// newer"); assert.ok(await p.ask("/blood/sea.wasm"));
+});
+
+test("a phone without WebGPU never gets the files for it, also in an update", async () => {
+  const p = phone(), first = readFileSync(join(web, "sw.js"), "utf8"); await p.run("install"); await p.run("activate"); p.start(first.replace(/daily-sail-[0-9a-f]{12}/, "daily-sail-next")); await p.run("install");
+  assert.ok(!p.net.asked.some((f) => f.startsWith("/blood/")));
 });
 
 test("the log, the wind and sign-in never come from the phone's copy", async () => {

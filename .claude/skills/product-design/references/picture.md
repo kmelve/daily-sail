@@ -11,6 +11,17 @@
 - Land abroad comes from the shore line alone (`game/nalu/ground.js`): how high it stands depends on how far it is from the water, and a bank is never deeper than half the land behind it. Never draw a shore as a strip of a fixed depth: in a narrow marina it reaches over the water on the other side.
 - A moving mesh keeps the same number of points whatever the sails do. Hide a part by folding it up, not by leaving it out, or the picture stands still without a word.
 
+## Two views, one sail
+
+- A browser with WebGPU gets the view written in Blood (`game/blood`, its code in `blood/`), every other one the view on WebGL (`game/nalu`). `game/seas.js` picks. The boat, the wind, the course and the clock are the same code for both, so a time means the same on every phone.
+- For now the app itself draws with nalu unless you pick Blood in Settings, because nobody has seen the new view on a real phone yet. A preview picks by itself. That's `auto` in `game/seas.js`, set in `game/app.js`.
+- The new one has to earn its place on each phone: 60 frames a second at half the screen's real pixels or more. If it won't start, is too slow, stops or comes out black, the other one opens by itself, the sail goes on by the chart meanwhile, and the phone waits two weeks before it tries again.
+- Settings has the pick and says what runs and why (`game/runs.js`). There you can also show it over the water, or with `?debug` on the address. `?view=blood` and `?view=webgl` pick one for a single visit.
+- While the sea is blood it's a night of its own, whatever the hour: a low red moon to windward, red haze on the horizon, nearly black water. The lamps are torches in their own colors, so a boat still shows which side you see, and another boat's still go out where its lamp would. With less motion the flames stand still and there are no embers. Both views draw it, and the chart goes as dark.
+- The sea turns in one move from 0 to 1 (`game/turning.js`): blood runs from the hull to the horizon, the daylight drains, the lamps go out, the other sky takes over where it's darkest, the torches catch from near to far and the moon comes up. Turning back is the same move backwards. The sail goes on all the while. Light goes down once and comes up once, so nothing flashes, and with less motion the water only fades to dark and back.
+- A phone that doesn't draw with it never downloads anything under `blood/`. One that does keeps it, so the game still opens with no signal.
+- Whatever `deck.js` puts in the scene has to show in both views. Look at both before a change to the 3D goes out: `tools/blood-picture.mjs` draws the new one without a browser, also in the three harbors (`HARBOR=marina`).
+
 ## The light of the hour
 
 - `sky.js` works out where the sun stands, from the clock and the place. Daily course uses now, Realistic the hour you pick, and lessons keep daylight, except “Lights at night”. “Always daylight” in Settings turns it off.
