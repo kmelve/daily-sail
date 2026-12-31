@@ -33,6 +33,7 @@ test("what's new stands on the page ashore and nowhere on the way to a sail", ()
 });
 test("how this was built credits what the game stands on, and says nothing private", () => {
   const page = /<dialog id="built"[^]*?<\/dialog>/.exec(read("game/index.html"))![0];
+  assert.match(page, /<blockquote id="why"><p>“We’re going to take sailing lessons, and I wanted to put theory into more practice.”<\/p><cite>Knut<\/cite>/); // Knut's own words, Dec 31, 2026: only Knut changes them
   for (const credit of ["Kyle McDonald", "Anomaly", "Stephen Pryde", "National Weather Service", "Open-Meteo", "OpenStreetMap contributors", "Open Database License", "GeoNames", "Open Waters AIS", "AISHub", "Norwegian Coastal Administration", "BarentsWatch", "digitraffic.fi", "The Barlow Project Authors", "Oleg Pospelov", "Emil Kowalski", "Wessel"]) assert.ok(page.includes(credit), credit);
   for (const [, file] of page.matchAll(/href="((?:nalu|blood|fonts)\/[^"]+)"/g)) assert.ok(read((file.startsWith("fonts") ? "app/" : "game/") + file).length > 500, file);
   assert.doesNotMatch(page, /kmelve\/daily-sail|Olga|secret|passkey|CREW|Opus|Sonnet|Fable|Haiku|[—–]/);
