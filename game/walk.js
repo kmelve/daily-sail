@@ -111,7 +111,7 @@ export async function honest(where, root) {
     // The sign follows a frame later. On a busy computer that can take a moment, so it gets a few looks, and the last one decides.
     let found = []
     for (const more of [0, 250, 600, 1200]) {
-      if (more) await rest(more)
+      if (more) { box.scrollTo({ top: from + Math.max(0, end() - from) * k, behavior: 'instant' }); await rest(more) }   // a line that came in since moves the end
       found = []; const q = root.getBoundingClientRect(), edge = Math.min(innerHeight, q.bottom, go ? go.getBoundingClientRect().top : Infinity), left = lowest(root, go) - edge
       const cue = [...root.querySelectorAll('.cue')].find(visible), c = cue?.firstElementChild.getBoundingClientRect(), hit = c && document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2)
       if (left > 14 && !(cue && cue.contains(hit) && c.bottom <= innerHeight + 1)) found.push(`${where}: something is cut off below with no sign of it`)
