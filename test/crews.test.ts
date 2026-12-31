@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, sign as signWith } from "node:crypto";
 import { before, test } from "node:test";
 import { hashCode } from "../server/lib/config";
-import { newCode, newInvite, open, personOf, phoneCookie, phonePerson, readCode, sign, useCode, claimsFor } from "../server/lib/crew";
-import { addMember, alone, crewOf, FIRST, Full, IDLE, leaveForGood, luggage, MADE, makeCrew, mayMake, MEMBERS, nameOf, NOTICE, sweep, touch, UNUSED, type Me } from "../server/lib/crews";
+import { dropCodes, newCode, newInvite, open, personOf, phoneCookie, phonePerson, readCode, sign, useCode, claimsFor } from "../server/lib/crew";
+import { addMember, alone, crewOf, FIRST, Full, IDLE, leaveForGood, luggage, MADE, newMark, makeCrew, mayMake, MEMBERS, nameOf, NOTICE, sweep, touch, UNUSED, type Me } from "../server/lib/crews";
 import { entries, MOST, refuse, since, write } from "../server/lib/log";
+import { reader } from "../server/lib/oauth";
 import { addKey, ask, askStart, startKey, useKey } from "../server/lib/passkey";
 import { ROOM, signIns, spendIn, storeOn, type Store } from "../server/lib/store";
 import { filesOn, fresh } from "./kept";
@@ -120,6 +121,28 @@ test("a passkey brings you back, and only you", async () => {
   for (const junk of [null, {}, { id: 1 }, { ...a, sig: "%%" }, { ...a, auth: "AAAA" }, { ...a, user: "Li4vLi4" }]) assert.equal(await useKey(s, junk, O), null);
   const n = device(); assert.ok(await addKey(s, bo, n.add(ask(O, bo)), O)); assert.ok(await useKey(s, n.use(ask(O, null), bo, { n: 5 }), O)); assert.equal(await useKey(s, n.use(ask(O, null), bo, { n: 5 }), O), null, "a copied key that counts");
   await leaveForGood(s, ana); assert.equal(await useKey(s, k.use(ask(O, null), ana), O), null, "gone is gone");
+});
+
+test("signing out everywhere else ends every sign-in of one person, and nobody else's", async () => {
+  const s = fresh(), [ana, bo] = await crew(s, 2), k = device(), late = device(), ask_ = (c: string) => new Request(O, { headers: { cookie: c.split(";")[0] } }), here = async (c: string) => phonePerson(s, ask_(c), O), [phone, tablet, his] = [await phoneCookie(s, O, ana), await phoneCookie(s, O, ana), await phoneCookie(s, O, bo)];
+  assert.ok(await addKey(s, ana, k.add(ask(O, ana)), O)); assert.ok(await addKey(s, ana, late.add(ask(O, ana)), O)); await write(s, [E("2026-12-29", ana.who)], ana); const aud = `${O}/mcp`, claude = sign("access", { ...(await claimsFor(s, ana)), aud }, 3600), again = open("refresh", sign("refresh", { ...(await claimsFor(s, ana)), aud }, 3600)); assert.deepEqual(await reader(s, claude, O), ana);
+  const next = (await newCode(s, ana)).code, invite = (await newInvite(s, ana)).code, bos = (await newInvite(s, bo)).code;
+  // Only Ana's own passkey, and only as an answer to this question. A sign-in can't be passed off as a sign-out, nor the other way round.
+  for (const [a, me] of [[k.use(ask(O, null), ana), ana], [k.use(ask(O, bo, "out"), ana), ana], [k.use(ask(O, ana, "out"), ana), bo], [device().use(ask(O, ana, "out"), ana), ana], [k.use(ask(O, ana, "out"), ana, { flags: 1 }), ana]] as const) assert.equal(await useKey(s, a, O, me), null); assert.equal(await useKey(s, k.use(ask(O, ana, "out"), ana), O), null);
+  const yes = k.use(ask(O, ana, "out"), ana); assert.deepEqual(await useKey(s, yes, O, ana), ana); assert.equal(await useKey(s, yes, O, ana), null, "once"); await dropCodes(s, ana); assert.equal(await newMark(s, ana, yes.id), true);
+  for (const c of [phone, tablet]) assert.equal(await here(c), null); assert.equal(await reader(s, claude, O), null); assert.equal(await personOf(s, again), null); assert.equal(await readCode(s, next), null); assert.equal(await readCode(s, invite), null);
+  assert.deepEqual(await here(his), bo); assert.ok(await readCode(s, bos), "Bo's invite stands"); assert.equal((await entries(s, ana.crew)).length, 1, "nothing in the log changed"); assert.deepEqual(await here(await phoneCookie(s, O, ana)), ana, "a new sign-in works");
+  assert.deepEqual(await useKey(s, k.use(ask(O, null), ana), O), ana, "the passkey leads back"); assert.equal(await useKey(s, late.use(ask(O, null), ana), O), null, "one that was saved after it doesn't");
+});
+test("a passkey that was saved later can't put out the first one, however many there are", async () => {
+  const s = fresh(), [ana] = await crew(s), mine = device(); assert.ok(await addKey(s, ana, mine.add(ask(O, ana)), O)); let last = device(); for (let i = 0; i < 9; i++) { last = device(); assert.ok(await addKey(s, ana, last.add(ask(O, ana)), O)); }
+  const keys = async () => (await crewOf(s, ana.crew))!.members[ana.who].keys!; assert.equal((await keys()).length, 6); const a = last.use(ask(O, ana, "out"), ana); assert.ok(await useKey(s, a, O, ana)); await newMark(s, ana, a.id); assert.equal((await keys()).length, 6);
+  const b = mine.use(ask(O, ana, "out"), ana); assert.ok(await useKey(s, b, O, ana), "the first one still opens"); await newMark(s, ana, b.id); assert.deepEqual((await keys()).map((x) => x.id), [b.id], "and now it's alone");
+});
+test("in the first crew a new first code and signing out everywhere both end what was before", async () => {
+  const s = fresh(), me: Me = { crew: FIRST, who: "knut" }, c = await phoneCookie(s, O, me), here = (x: string) => phonePerson(s, new Request(O, { headers: { cookie: x.split(";")[0] } }), O); assert.deepEqual(await here(c), me);
+  await newMark(s, me, "none"); assert.equal(await here(c), null); const next = await phoneCookie(s, O, me); assert.deepEqual(await here(next), me); const was = process.env.CREW_CODE_KNUT;
+  try { process.env.CREW_CODE_KNUT = hashCode("KNUT-CODE-3333"); assert.equal(await here(next), null, "a new first code still signs out"); } finally { process.env.CREW_CODE_KNUT = was; } assert.deepEqual(await here(next), me);
 });
 
 test("a crew starts with a name and a passkey, both or neither", async () => {

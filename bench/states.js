@@ -21,7 +21,7 @@ export async function phone({ kept = {}, answers = {}, offline = false, mute = f
     const path = new URL(url, W.location.href).pathname, key = path.startsWith('/api/') ? path.slice(5) : path.startsWith('/shore/') ? 'shore' : null, body = o?.body ? JSON.parse(o.body) : {}
     if (!key || (key === 'shore' && !answers.shore)) return real(url, o)
     if (offline) throw new TypeError('no signal')
-    let is; try { is = await (answers[key] ?? FAILS)(body) } catch (e) { return new W.Response(JSON.stringify({ error: e || 'unavailable' }), { status: 503 }) }
+    let is; try { is = await (answers[key] ?? FAILS)(body) } catch (e) { return new W.Response(JSON.stringify({ error: e || 'unavailable' }), { status: e === 'join' ? 401 : 503 }) }
     return new W.Response(JSON.stringify(is), { status: 200 })
   }
   const $ = (s) => D.querySelector(s), read = (s) => ($(s)?.textContent ?? '').replace(/\s+/g, ' ').trim()
@@ -88,6 +88,10 @@ const STATES = [
   ['passkey, failed', { kept: crew }, (p) => p.tap('#crewOpen'), '#keySay', /^We couldn’t check if you have a passkey/],
   ['passkey, failed, and this phone remembers one', { kept: { ...crew, keys: 1 } }, (p) => p.tap('#crewOpen'), '#keySay', /^You have a passkey/],
   ['passkey, none', { kept: crew, answers: { me: () => ({ who: crew.crew, names: crew.names, passkeys: 0 }) } }, (p) => p.tap('#crewOpen'), '#keySay', /^Save a passkey/],
+  ['sign out everywhere else, loading', { kept: crew, answers: { passkey: (b) => (b.do === 'out' ? NEVER() : {}) } }, (p) => { p.tap('#crewOpen'); p.tap('#crewOutAll') }, '#lostSay', /^Checking if you have a passkey/],
+  ['sign out everywhere else, failed', { kept: crew }, (p) => { p.tap('#crewOpen'); p.tap('#crewOutAll') }, '#crewLost', /didn’t go through\. Try again.*Try again/],
+  ['sign out everywhere else, no passkey yet', { kept: crew, answers: { passkey: () => ({ challenge: 'x', have: [] }) } }, (p) => { p.tap('#crewOpen'); p.tap('#crewOutAll') }, '#crewLost', /^This phone stays signed in.*Save a passkey first/],
+  ['signed out from another phone, with a lap that waits', { kept: { ...crew, rev: 3, queue: [['2026-12-30-rope-s1234567', { date: '2026-12-30', who: 's1234567', kind: 'rope', idea: 'bowline' }]] }, answers: { log: () => { throw 'join' } } }, () => {}, '#saving', /^This phone was signed out\. One thing you logged isn’t in your log yet, and waits here/],
   ['live race, a browser that can’t send or copy', { kept: crew, answers: { race: NEVER }, mute: true }, async (p) => { p.tap('#mode-race'); await p.race({ t: 'room', names: crew.names, here: [{ who: crew.crew, ready: false }], race: null }); await p.says('#liveToo', /Ask them to come/); p.tap('#liveToo') }, '#liveNote', /Tell them yourself: “I’m at the start/],
   ['live race, no signal', { kept: crew, offline: true }, (p) => p.tap('#mode-race'), '#liveSay', /^You need a signal/],
   ['live race, loading', { kept: crew, answers: { race: NEVER } }, (p) => p.tap('#mode-race'), '#liveSay', /^Looking who’s here/],

@@ -4,7 +4,7 @@ import { harborAt, harborOf, harborsNear } from "./lib/harbors";
 import { away, find, placeOf } from "./lib/places";
 import { dayOf, pastDay } from "./lib/days";
 import { countedAs, dropCodes, forOther, newCode, newInvite, noCookie, phoneCookie, phonePerson, readCode, ready, renewed, useCode } from "./lib/crew";
-import { addMember, alone, crewOf, FIRST, Full, leaveForGood, luggage, makeCrew, mayMake, MEMBERS, nameOf, namesIn, rename, told, touch, type Me } from "./lib/crews";
+import { addMember, alone, crewOf, FIRST, Full, leaveForGood, luggage, makeCrew, mayMake, MEMBERS, nameOf, namesIn, newMark, rename, told, touch, type Me } from "./lib/crews";
 import { manifest } from "../app/manifest.mjs";
 import { caller, limiter, type Limit } from "./lib/limit";
 import { entries, since, write } from "./lib/log";
@@ -55,6 +55,10 @@ async function moveOn(from: Me, to: Me) {
   for (let i = 0; i < all.length; i += 200) if ((await write(store(), all.slice(i, i + 200) as never, to)).refused.some((r) => r.why !== "there")) whole = false;
   await moveAll(store(), from, to); if (!whole) return;
   await dropCodes(store(), from); await leaveForGood(store(), from); theRoom().drop(from);
+}
+/** Signs one person out on every phone, and Claude with them. Nothing in the log changes, and nobody else in the crew is touched. Codes go before and after, so none slips through. */
+async function outEverywhere(me: Me, key: string) {
+  await dropCodes(store(), me); await newMark(store(), me, key); await dropCodes(store(), me); await turnAllOff(store(), me); theRoom().drop(me);
 }
 const signedIn = async (r: Request, me: Me) => json(await card(me), 200, { "set-cookie": await phoneCookie(store(), originOf(r), me) });
 
@@ -114,6 +118,12 @@ export const routes: Route[] = [
     if (b?.do === "start") return me ? json({ error: "already" }, 409) : !openCrews() ? json({ error: "closed" }, 403) : (await mayMake(store(), caller(r))) ? json(askStart(at)) : json({ error: "too_many" }, 429, { "retry-after": "86400" });
     if (!me) return json({ error: "join" }, 401);
     if (b?.do === "new") { const c = await crewOf(store(), me.crew), m = c!.members[me.who]; return json({ challenge: ask(at, me), user: `${me.crew}.${me.who}`, name: m.name, have: (m.keys ?? []).map((k) => k.id) }); }
+    // Out everywhere else. It takes a passkey, so whoever found an unlocked phone can't put its owner out, and the owner is sure to get back in. This phone stays in.
+    if (b?.do === "out") {
+      if (!b.id) return json({ challenge: ask(at, me, "out"), have: ((await crewOf(store(), me.crew))!.members[me.who].keys ?? []).map((k) => k.id) });
+      if (!(await useKey(store(), b, at, me))) return json({ error: "wrong_key" }, 401);
+      await outEverywhere(me, b.id); return signedIn(r, me);
+    }
     return b?.do === "add" && (await addKey(store(), me, b, at)) ? json(await card(me)) : json({ error: "bad_request" }, 400);
   })),
   POST("/api/leave", guard("look", async (r) => ours(r) ? json({ who: null }, 200, { "set-cookie": noCookie(originOf(r)) }) : json({ error: "forbidden" }, 403))),

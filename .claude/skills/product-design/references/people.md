@@ -11,6 +11,7 @@
 - The name and the join button stand on one screen. Right after, once, the app offers to save your place with a passkey, unless you have one.
 - On an iPhone in Safari, the Home Screen comes first and the invite goes along (`app/manifest.mjs`). The letters are shown too, in case it doesn’t.
 - One job, one button: invite someone, add a phone of yours, connect Claude. A code for one is never explained as a code for another.
+- A lost phone is signed out from another one, on a screen of its own that says first what will happen. It takes a passkey: that keeps out whoever found the phone, and nobody can shut themselves out. The phone it's done on stays in. Laps that wait on a phone that was signed out aren't lost, and the first screen there says how many wait.
 - The square is made on the phone (`app/qr.js`), dark on white, also at night.
 
 ## The live race

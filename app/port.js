@@ -18,14 +18,17 @@ const keep = () => {
   if (write('shared', [...docs]) && whole) { write('rev', rev); write('whole', true) }
 }
 
+let signs = 0, signing = false   // signing out everywhere else gives this phone a new sign-in
 class Refused extends Error { constructor(code) { super(code); this.code = code } }
 async function call(path, body) {
   // One bar of signal can leave a request hanging for minutes. After 15 seconds it counts as no signal, and the next try is a fresh one.
   // Never for a code or a new crew: a code works once, so its answer is worth waiting for.
-  const signal = !body?.look && /join|code|crew|invite|passkey|forget/.test(path) ? undefined : AbortSignal.timeout?.(/harbors/.test(path) ? 32000 : 15000)
-  const r = await fetch(path, body === undefined ? { cache: 'no-store', signal } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal }).catch(() => { throw new Refused('offline') })
+  const signal = !body?.look && !(body?.do === 'out' && !body.id) && /join|code|crew|invite|passkey|forget/.test(path) ? undefined : AbortSignal.timeout?.(/harbors/.test(path) ? 32000 : 15000)
+  const then = signs, r = await fetch(path, body === undefined ? { cache: 'no-store', signal } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal }).catch(() => { throw new Refused('offline') })
   const answer = await r.json().catch(() => ({}))
-  if (r.status === 401 && answer.error === 'join') { setMe(null); throw new Refused('join') }
+  // Asked with the old sign-in, while this phone was getting a new one: that's no sign-out.
+  if (r.status === 401 && answer.error === 'join' && then === signs && !signing) { setMe(null); throw new Refused('join') }
+  if (r.status === 401 && answer.error === 'join') throw new Refused('unavailable')
   if (!r.ok) throw new Refused(answer.error ?? 'unavailable')
   return answer
 }
@@ -109,7 +112,8 @@ window.dailySail = {
   get waiting() { return waiting }, get canRace() { return canRace },
   race: async (on, off) => (await import('./wire.js')).createWire({ url: location.origin.replace(/^http/, 'ws') + '/api/race', post: (body) => call('/api/race', body), on, off }),
   get saving() {
-    return { device: read('rev', 0) ? 'This phone was signed out. New entries stay on it until you’re back in, with your passkey or a square from a phone that’s signed in as you.' : 'Your log stays on this phone. Start or join a crew to share it.', no: `This phone is signed in as ${names[me] ?? 'you'}, so what you log as someone else stays on this phone.` }
+    const n = read('queue', []).length
+    return { device: read('rev', 0) ? `This phone was signed out.${n ? ` ${n === 1 ? 'One thing you logged isn’t' : `${n} things you logged aren’t`} in your log yet, and ${n === 1 ? 'waits' : 'wait'} here.` : ''} New entries stay on it until you’re back in, with your passkey or a square from a phone that’s signed in as you.` : 'Your log stays on this phone. Start or join a crew to share it.', no: `This phone is signed in as ${names[me] ?? 'you'}, so what you log as someone else stays on this phone.` }
   },
 }
 
@@ -120,17 +124,17 @@ const aName = (v) => { const n = String(v ?? '').normalize('NFC').trim().replace
 const FAILED = () => navigator.onLine === false ? 'You need a connection for this.' : 'That didn’t go through. Try again in a minute.'
 const list = (a) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : a[0] ?? '')
 /* One screen, one thing at a time. Not in a crew: the ways in (crewOut), starting one (crewMake), or whose invite this is (crewAsk). On an iPhone in
-   Safari, first the Home Screen (install). In a crew: a welcome, once (crewIn), and then the crew, your profile and your other phones (crewIs). */
-let stay = read('brought', false), open = read('open', true), keys = read('keys', null), unasked = false, welcome = read('welcome', null), invite = read('invite', null), asked = null, sure = false, making = false, ways = false
+   Safari, first the Home Screen (install). In a crew: a welcome, once (crewIn), then the crew, your profile and your other phones (crewIs), and signing those out (crewLost). */
+let stay = read('brought', false), open = read('open', true), keys = read('keys', null), unasked = false, welcome = read('welcome', null), invite = read('invite', null), asked = null, sure = false, making = false, ways = false, lost = false
 const safari = () => navigator.standalone === false && navigator.maxTouchPoints > 1 && !stay   // Safari and the Home Screen app don't share a sign-in
 const solo = () => !!me && me in names && Object.keys(names).length === 1   // a crew of one: the only kind you can go on from with everything you have
-const panel = () => (me && asked ? 'crewAsk' : me && ways ? 'crewOut' : me ? (welcome ? 'crewIn' : 'crewIs') : safari() ? 'install' : asked ? 'crewAsk' : making ? 'crewMake' : 'crewOut')
+const panel = () => (me && asked ? 'crewAsk' : me && ways ? 'crewOut' : me ? (welcome ? 'crewIn' : lost ? 'crewLost' : 'crewIs') : safari() ? 'install' : asked ? 'crewAsk' : making ? 'crewMake' : 'crewOut')
 // Signs that this phone was in a crew: it had a log from one, or an invite is still waiting. Then a new, empty one is likely a mistake.
 const had = () => read('rev', 0) > 0 || !!read('who', null) && read('who', null) !== 'me' || !!invite
 function renderCrew() {
   if (!$('crew')) return
   const now = panel(), name = names[me] ?? 'you', others = Object.keys(names).filter((id) => id !== me).map((id) => names[id])
-  for (const id of ['install', 'crewOut', 'crewMake', 'crewAsk', 'crewIn', 'crewIs']) $(id).hidden = id !== now
+  for (const id of ['install', 'crewOut', 'crewMake', 'crewAsk', 'crewIn', 'crewIs', 'crewLost']) $(id).hidden = id !== now
   const tag = me ? 'Your crew' : invite ? 'You’re invited' : open ? 'Start or join a crew' : 'Join a crew'
   $('crewOpen').lastElementChild.textContent = tag; $('crewOpen').firstElementChild.textContent = me ? (names[me] ?? '').slice(0, 1).toUpperCase() : '+'; $('crewOpen').ariaLabel = me && names[me] ? `${tag}. This phone sails as ${names[me]}` : tag
   $('crewStart').hidden = !open || !!me; $('crewAlone').hidden = !!me; $('crewAgain').hidden = !canKey()
@@ -151,7 +155,8 @@ function renderCrew() {
     $('crewTitle').textContent = welcome.made ? `Your crew is ready, ${name}` : `You’re in, ${name}`
     $('inWho').textContent = others.length ? `You sail with ${list(others)}.${welcome.along ? ' What you sailed on this phone before is in the log too.' : ''}` : `It’s only you so far. Invite someone now, or later: tap “Your crew” on the first screen.${welcome.keys ? ' Your passkey is saved, so you can get back in on any phone of yours.' : ''}`
     $('inKey').hidden = $('inSave').hidden = !canKey() || !!welcome.keys; $('inMore').hidden = !$('inSave').hidden || others.length > 0
-  } else if (now === 'crewIs') {
+  } else if (now === 'crewLost') $('crewTitle').textContent = $('lostDone').hidden ? 'Sign out everywhere else' : 'Signed out everywhere else'
+  else if (now === 'crewIs') {
     $('crewTitle').textContent = 'You and your crew'
     $('crewAll').replaceChildren(line('li', `${name} (you)`), ...others.map((n) => line('li', n))); $('crewOther').hidden = !solo()
     if (!$('crewBox').open) $('crewNewName').value = names[me] ?? ''
@@ -161,12 +166,13 @@ function renderCrew() {
 /** Into a crew, by a code, an invite, a passkey or a new one. What was sailed here before goes along, unless your log has that already. */
 function arrive(card, greet = false, made = false) {
   const who = card.who, old = me && me !== who ? me : null, mine = (id) => id.endsWith('-' + who) || id.endsWith('-both')
-  const kept = new Map([...read('log', []), ...read('queue', [])])
+  const kept = new Map([...read('log', []), ...read('queue', [])]), unsent = new Set(read('queue', []).map(([id]) => id))
   // What was sailed before you were in this crew only fills gaps. The server never lets it replace what your log has.
   const first = [], alone = new Set(), from = (id) => id.endsWith('-me') ? 2 : old && id.endsWith('-' + old) ? old.length : 0
   for (const [id, e] of [...kept]) if (from(id)) { const own = id.slice(0, -from(id)) + who; if (e && !kept.has(own)) { kept.set(own, { ...e, who }); first.push(own); if (id.endsWith('-me')) alone.add(own) } }
   write('along', first); if (old) forget()
-  write('queue', [...kept].filter(([id, e]) => mine(id) && (alone.has(id) || !(e?.kind === 'lap' && !e.track))))   // a lap without its track was saved before, but not one from before any crew
+  write('queue', [...kept].filter(([id, e]) => mine(id) && (alone.has(id) || unsent.has(id) || !(e?.kind === 'lap' && !e.track))))   // a lap without its track was saved before, but not one from before any crew, or one that waited here while this phone was signed out
+  const bell = read('remind', null); if (bell) write('remind', { ...bell, at: 0 })   // the server may have let go of this phone's reminder, so it signs up again
   if (greet) write('welcome', { keys: card.passkeys ?? 0, along: read('queue', []).length > 0 || !!old, made }); if (asked) write('joined', asked); write('invite', null); setKeys(card.passkeys)
   making = ways = false; setMe(who, card.names); location.reload()
 }
@@ -292,6 +298,36 @@ $('crewKey').onclick = busy($('crewKey'), async () => {
   fresh()
 })
 
+/* A lost phone. Its own screen says what will happen, and then the phone asks for a face, a finger or the screen lock. So it's never one slip, and never
+   somebody who found an unlocked phone. The passkey that says yes is also the way back in, so nobody shuts themselves out. */
+let proof = null   // the question to sign, and which passkeys there are. Null while we ask, false when that failed
+function renderLost(say = '') {
+  const can = canKey(), none = !!proof && !proof.have.length
+  $('lostKey').textContent = !can ? 'This takes a passkey, and this browser can’t keep one. Open Daily sail in another browser or on another phone of yours, and do it there.' : none ? 'Save a passkey first. It shows that it’s you, and it’s your way back in.' : 'Your phone asks for your face, your finger or your screen lock. Whoever finds a phone of yours can’t do this without them.'
+  $('lostGo').hidden = !can; $('lostGo').disabled = can && proof === null; $('lostGo').textContent = proof === false ? 'Try again' : none ? 'Save a passkey' : 'Sign out my other phones'
+  $('lostSay').textContent = say || (can && proof === null ? 'Checking if you have a passkey…' : proof === false ? FAILED() : '')
+}
+async function askLost(say) { proof = null; renderLost(say); if (!canKey()) return; try { proof = { ...await call('/api/passkey', { do: 'out' }), at: Date.now() }; if (!proof.have.length) fresh() } catch { proof = false } if (lost) renderLost(proof ? say : '') }
+$('crewOutAll').onclick = () => { lost = true; $('lostWhat').hidden = $('lostRow').hidden = false; $('lostDone').hidden = true; renderCrew(); askLost(); $('crewBox').scrollTop = 0; $('crewBox').focus?.({ preventScroll: true }) }
+$('lostNot').onclick = $('lostOk').onclick = () => { lost = false; fresh(); renderCrew(); lookUp().catch(() => {}) }
+$('lostGo').onclick = busy($('lostGo'), async () => {
+  if (!proof) return askLost()
+  if (!proof.have.length) { const no = await saveKey(); return askLost(no ?? 'Your passkey is saved. Now you can sign out your other phones.') }
+  if (Date.now() - proof.at > 4 * 6e4) await askLost(); if (!proof) return
+  const q = proof
+  try {
+    const got = await navigator.credentials.get({ publicKey: { challenge: text(q.challenge), rpId: location.hostname, userVerification: 'required', allowCredentials: q.have.map((id) => ({ type: 'public-key', id: raw(id) })), timeout: 12e4 } }), r = got.response
+    signing = true
+    const card = await call('/api/passkey', { do: 'out', id: b64(got.rawId), auth: b64(r.authenticatorData), client: b64(r.clientDataJSON), sig: b64(r.signature) })
+    signs++; signing = false; setKeys(card.passkeys); setNames(card.names); window.dailySail.remind?.again?.()
+    $('lostWhat').hidden = $('lostRow').hidden = true; $('lostDone').hidden = false; $('crewTitle').textContent = 'Signed out everywhere else'; $('lostOk').focus()
+  } catch (e) {
+    signing = false
+    // When the line broke, it may have gone through. Then this phone is out too, and the passkey brings it back.
+    await askLost(e?.name === 'NotAllowedError' ? 'No passkey was used, so nothing changed. If yours isn’t on this phone, save another one first, on the screen before this.' : e?.code === 'wrong_key' ? 'That passkey doesn’t open this crew any more, so nothing changed. Try another one.' : FAILED())
+  }
+})
+
 /* Your data: your name, a copy, signing out and leaving for good */
 $('crewRename').onsubmit = async (e) => {
   e.preventDefault(); const name = aName($('crewNewName').value), say = $('nameNew'); if (!name) { say.textContent = NOT_A_NAME; return }
@@ -333,7 +369,7 @@ function openCrew() {
 }
 $('crewOpen').onclick = openCrew
 $('crewClose').onclick = () => $('crewBox').close()
-$('crewBox').onclose = () => { $('crewBack').hidden = true; asked = null; making = ways = false; $('crewLetters').open = false; for (const id of ['inviteNew', 'phoneNew', 'claudeNew', 'crewMeSay', 'nameNew', 'crewSay', 'keyNo', 'startSay']) $(id).replaceChildren(); if (welcome) { welcome = null; write('welcome', null) } renderCrew() }
+$('crewBox').onclose = () => { $('crewBack').hidden = true; asked = null; making = ways = lost = false; $('crewLetters').open = false; for (const id of ['inviteNew', 'phoneNew', 'claudeNew', 'crewMeSay', 'nameNew', 'crewSay', 'keyNo', 'startSay']) $(id).replaceChildren(); if (welcome) { welcome = null; write('welcome', null) } renderCrew() }
 $('crewHere').onclick = () => { stay = true; if (invite) look(invite); renderCrew() }
 // The code sits after the #, so opening a link tells the server nothing, and it leaves the address at once. The app that an iPhone made
 // from an invite opens with it every time, so one that was used, or was no good, is passed over.

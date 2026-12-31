@@ -83,6 +83,8 @@ if (new URLSearchParams(location.search).has('daily')) { history.replaceState(nu
 window.dailySail.remind = {
   show: () => show(),
   leave: () => end(true),
+  /** This person was signed out everywhere else, and the server let go of all their reminders. This phone signs up again. */
+  again: () => { if (on) { set({ ...on, at: 0 }); return check() } },
   /** For the walk through every screen: each thing it can say, and the longest answers. */
   *every() { const was = on; for (const s of Object.keys(SAYS)) { on = { hour: 12 }; show(s); yield s; say('It’s sent. If you didn’t see it, look in the phone’s Settings, under Notifications, Daily sail, and check that no Focus is on.'); yield s + ', answered'; say('') } on = was; show() },
 }
