@@ -1,5 +1,6 @@
 // A crew's log: the same entries the game has always kept, each with the number of the change that last touched it.
 import { FIRST, Full, isNew, isWho, logFile, type Me } from "./crews";
+import { known } from "./known";
 import type { Store } from "./store";
 import { best } from "../../game/keep.js";
 
@@ -24,7 +25,10 @@ export function refuse(change: unknown, me: string): string | null {
   return null;
 }
 
-interface Log { rev: number; rows: Record<string, { rev: number; entry: Entry | null }> }
+/** `news` says when an entry last said something new, as the number of that change and the time: events.ts tells people about it. What came
+ *  along from before somebody was in the crew has none, and neither has an entry that was only sent again. */
+interface Row { rev: number; entry: Entry | null; news?: [number, number] }
+interface Log { rev: number; rows: Record<string, Row> }
 const EMPTY: Log = { rev: 0, rows: {} };
 /** The most a crew's log may hold, in bytes. A year of daily sailing for eight people is about 300,000. A lap's track is only
  *  raced the same day, so old ones go first. */
@@ -51,7 +55,8 @@ export async function write(s: Store, changes: Change[], me: Me) {
         // A phone that was away can come with a slower lap than the log has. The better of the two stays, and "there" makes the phone look again.
         const entry = sent && was?.entry ? best(sent, was.entry) as Entry : sent; if (JSON.stringify(entry) !== JSON.stringify(sent)) there.add(id);
         if (id in d.rows ? JSON.stringify(d.rows[id].entry) === JSON.stringify(entry) : !entry) continue; // sent twice, or never there
-        d.rows[id] = { rev: ++d.rev, entry }; more = true; // a deleted entry keeps its place, so the other phones hear about it
+        const at = ++d.rev, same = !!entry && !!was?.entry && JSON.stringify(known(entry)) === JSON.stringify(known(was.entry)), news = !entry || add === true ? undefined : same ? was!.news : [at, Date.now()] as [number, number];
+        d.rows[id] = { rev: at, entry, ...(news ? { news } : {}) }; more = true; // a deleted entry keeps its place, so the other phones hear about it
       }
       if (more) trim(d, me.crew === FIRST ? MOST_FIRST : MOST);
     });
@@ -66,4 +71,9 @@ export async function since(s: Store, crew: string, rev: number) {
 export async function entries(s: Store, crew: string, from = "2000-01-01", to = "2100-01-01"): Promise<Entry[]> {
   const d = await read(s, crew);
   return Object.keys(d.rows).sort().flatMap((id) => { const e = d.rows[id].entry; return e && e.date >= from && e.date <= to ? [e] : []; });
+}
+/** What was new after change number `rev`, in order, and how far the log is. */
+export async function newsSince(s: Store, crew: string, rev: number) {
+  const d = await read(s, crew);
+  return { rev: d.rev, list: Object.entries(d.rows).flatMap(([id, r]) => (r.entry && r.news && r.news[0] > rev ? [{ id, entry: r.entry, rev: r.news[0], at: r.news[1] }] : [])).sort((a, b) => a.rev - b.rev) };
 }
