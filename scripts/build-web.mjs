@@ -11,25 +11,32 @@ cpSync(site, out, { recursive: true })
 cpSync(join(src, 'fonts'), join(out, 'fonts'), { recursive: true })
 for (const f of ['bring.js', 'port.js', 'qr.js', 'remind.js', 'wire.js']) cpSync(join(src, f), join(out, f))
 cpSync(join(icons, 'icon-512.png'), join(out, 'icon-512.png'))
-cpSync(join(src, 'share.jpg'), join(out, 'share.jpg'))   // what a message shows with a link to the game: tools/blood-picture.mjs drew it
+cpSync(join(src, 'share'), join(out, 'share'), { recursive: true })   // what a message shows with a link: tools/blood-picture.mjs drew them
 // Other apps want the picture's whole address. A branch has its own (see build.mjs).
 const live = /"APP_ORIGIN": "https:\/\/([^"]+)"/.exec(readFileSync(join(root, 'wrangler.jsonc'), 'utf8'))[1], branch = process.env.WORKERS_CI_BRANCH
 const home = 'https://' + (branch && branch !== 'main' ? branch.toLowerCase().replace(/[^a-z0-9-]+/g, '-') + '-' : '') + live
 cpSync(join(root, 'shore'), join(out, 'shore'), { recursive: true })   // the world's shoreline: a phone fetches the piece it needs
+
+// What a message shows before anyone opens the link. The apps that ask for it see the path and nothing after the #, so each kind of link
+// has a path of its own, and what a lap or an invite holds stays on the phones. Messages plays the video by itself; the others show the picture.
+const LINKS = {
+  index: { title: 'Learn to sail, two minutes a day', say: 'A small sailing game with a new course every day. No sign-in.', picture: 'sail', film: true, alt: 'A sailboat with white sails heels in the evening sun, with hills behind it.', url: true },
+  race: { title: 'Can you beat this lap?', say: 'Sail the same course, with their boat beside yours. No sign-in.', picture: 'race', film: true, alt: 'Two sailboats side by side in the evening sun, one with white sails and one with blue.' },
+  crew: { title: 'You’re invited to a crew', say: 'Sail the same course every day and share one log. Open the link to see whose crew it is.', picture: 'crew', alt: 'Four sailboats with white sails, on their way together over blue water.' },
+}
+// No og:url on a race or an invite: an app that opens that address in place of the link would lose what's after the #.
+const at = (f) => `${home}/share/${f}?v=${createHash('sha256').update(readFileSync(join(src, 'share', f))).digest('hex').slice(0, 8)}`   // a new picture gets a new address, because apps keep the old one
+const shows = ({ title, say, picture, film, alt, url }) => [['og:site_name', 'Daily sail'], ['og:type', 'website'], ['og:title', title], ['og:description', say], url && ['og:url', home + '/'],
+  ['og:image', at(picture + '.jpg')], ['og:image:type', 'image/jpeg'], ['og:image:width', 1200], ['og:image:height', 630], ['og:image:alt', alt],
+  ...film ? [['og:video', at(picture + '.mp4')], ['og:video:secure_url', at(picture + '.mp4')], ['og:video:type', 'video/mp4'], ['og:video:width', 1200], ['og:video:height', 630]] : [],
+].filter(Boolean).map(([name, value]) => `<meta property="${name}" content="${value}">`).join('\n') + '\n<meta name="twitter:card" content="summary_large_image">'
 
 const swap = (text, from, to) => { if (text.split(from).length !== 2) throw new Error('Not found once: ' + from.slice(0, 80)); return text.replace(from, () => to) }
 let html = readFileSync(join(out, 'index.html'), 'utf8')
 html = html.replace(/<meta name="claude:search"[^>]*>\n/, '').replace(/<link rel="stylesheet" href="https:\/\/fonts[^>]*>\n/, '')
 html = swap(html, '<link rel="stylesheet" href="style.css">', `<meta name="description" content="A daily sailing game, alone or with a crew.">
 <meta name="robots" content="noindex, nofollow">
-<meta property="og:type" content="website">
-<meta property="og:title" content="Can you beat this lap?">
-<meta property="og:description" content="Daily sail is a small sailing game. A new course every day, no sign-in.">
-<meta property="og:image" content="${home}/share.jpg">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Two sailboats side by side in the evening sun, one with white sails and one with blue.">
-<meta name="twitter:card" content="summary_large_image">
+${shows(LINKS.index)}
 <link id="manifest" rel="manifest" href="manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -120,6 +127,7 @@ html = swap(html, '<footer>\n', `<footer>
 `)
 html = swap(html, '<script type="module" src="app.js"></script>', '<script type="module" src="bring.js"></script>\n<script type="module" src="port.js"></script>\n<script type="module" src="app.js"></script>\n<script type="module" src="remind.js"></script>')
 writeFileSync(join(out, 'index.html'), html)
+for (const kind of ['race', 'crew']) writeFileSync(join(out, kind + '.html'), swap(html, shows(LINKS.index), shows(LINKS[kind])))   // the same game, with another card
 
 const face = (family, weight, style, file) => `@font-face{font-family:"${family}";font-weight:${weight};font-style:${style};font-display:swap;src:url(${file}.woff2) format("woff2")}`
 writeFileSync(join(out, 'fonts/fonts.css'), [
@@ -151,7 +159,7 @@ writeFileSync(join(out, 'robots.txt'), [
 ].join('\n'))
 
 const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p] })
-const files = walk(out).map((p) => relative(out, p)).filter((f) => !/(\.md|\.txt)$|^shore|^share\.jpg/.test(f)).sort()
+const files = walk(out).map((p) => relative(out, p)).filter((f) => !/(\.md|\.txt)$|^shore|^share\/|^(race|crew)\.html$/.test(f)).sort()
 const hash = createHash('sha256'); for (const f of files) hash.update(f).update(readFileSync(join(out, f)))
 const version = 'daily-sail-' + hash.digest('hex').slice(0, 12)
 const marks = (which) => JSON.stringify(Object.fromEntries(which.map((f) => [f === 'index.html' ? '/' : '/' + f, createHash('sha256').update(readFileSync(join(out, f))).digest('hex').slice(0, 12)])))
