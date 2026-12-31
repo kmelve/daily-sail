@@ -53,7 +53,7 @@ These hold for every screen. Each one comes from something Knut said about this 
 - **Applies to:** every word on a screen, in a reminder and in what Claude reads.
 - **Said:** “we need to rethink that anyways if we are making this for everyone” (Dec 28, 2026), and about a place that only fitted one crew: “do we need to take these assumptions out too?” (Dec 29, 2026)
 - **Why:** the app is for everyone.
-- **Good:** “Good places to sail”. Names and the number of people come from the log. The one name on the page is who made it, once, in the footer: “the footer also need to credit me with links” (Knut, Dec 30, 2026).
+- **Good:** “Good places to sail”. Names and the number of people come from the log. The one name on the page is who made it, in the footer: “the footer also need to credit me with links” (Knut, Dec 30, 2026). The page “How this was built” says it too.
 - **Bad:** any other name, a school, class, trip, home town or number of people written into the app.
 - **Caught by:** `test/screens.test.ts`, which looks for the words we once had. A new kind of assumption is yours to spot.
 
@@ -155,6 +155,15 @@ These hold for every screen. Each one comes from something Knut said about this 
 - **Good:** 3D opens by itself every time the app opens. While it loads, a still picture of it stands in (`game/still`). The chart is for whoever presses “Chart”, and only until the app is opened again. A phone that can't draw 3D keeps the still picture ashore, and a line there says that you sail on the chart.
 - **Bad:** a phone that shows the chart for good after three short visits, and never says why.
 - **Caught by:** `game/walk.js` (“The opening”).
+
+## R18. What's new waits to be opened
+
+- **Applies to:** `game/news.js`, and anything else that tells people about the app itself.
+- **Said:** “we should add a “what’s new” thing too (but don’t let it get in the way of the onboarding/game play) and a “how this was built” page (link from the footer or something)” (Dec 31, 2026)
+- **Why:** it mustn't get in the way of getting started or of the game.
+- **Good:** one line on the page ashore for somebody who has sailed before. It opens the list, comes three times at most, and goes by itself. Someone new gets no line, only the link at the bottom. A change that somebody would notice brings its entry in the same pull request: at the top of `NEWS`, what you can do now, in a sailor's words, with the day it goes in.
+- **Bad:** a pop-up, a dot on a button, a line on the opening, on the sheet or on the water, or an entry made from a commit's title.
+- **Caught by:** `test/news.test.ts` and `game/walk.js`. A change without its entry is yours to spot.
 
 ## Said once
 
