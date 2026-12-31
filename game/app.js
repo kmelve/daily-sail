@@ -1086,6 +1086,7 @@ function hud() {
   put('leg', boat.risk?.rescue ? 'Overboard' : boat.owes ? 'One circle' : course.steps ? `Step ${Math.min(boat.stage + 1, course.steps.length)} of ${course.steps.length}` : course.berth && boat.next === course.marks.length - 1 ? berthLeft() : markLeft())
   renderTask()
   put('clock', live && live.t < 0 ? `−0:${pad(Math.ceil(-live.t))}` : gapSaid && boat.t < gapTill ? gapSaid : clockText(boat.t))
+  $('clock').toggleAttribute('data-gap', !!gapSaid && boat.t < gapTill)
   put('speed', `${Math.max(0, boat.v).toFixed(1)} kn`)
   put('how2', course.strong ? `heel ${Math.round(Math.abs(boat.heel))}°` : S.pointOfSail(boat.a).toLowerCase())
   let [key, line] = S.coach(boat, course)
