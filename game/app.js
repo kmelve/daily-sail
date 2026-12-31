@@ -30,6 +30,7 @@ import { aName, everyone, nameOf, NOT_A_NAME, setNames, todayLine } from './peop
 import * as Pel from './pelican.js'
 import { createEdges } from './edges.js'
 import { createScreens } from './screens.js'
+import { NEWS, byDay, catchUp, headline } from './news.js'
 import * as A from './again.js'
 import { ideasFor, IDEAS, KINDS, LONGER, QUESTIONS } from './ideas.js'
 import { GOOD } from './places.js'
@@ -644,9 +645,19 @@ const lap = (name) => log.get(lapId(name))
 // Nobody has sailed here yet: a line says what this is and where to start. Nothing is kept from you.
 let newHere = !walks
 const isNew = () => newHere === 'test' || newHere && who === 'me' && !entries().length
+/* What's new waits to be opened: one line on the page ashore, never on the opening, on the sheet or on the water. It comes a few times and goes by itself. */
+let caught = catchUp(store.get('news', null), isNew()); store.set('news', caught.keep)
+$('newsList').replaceChildren(...byDay().map(({ on, list }) => el('section', {}, el('h3', { textContent: dayWord(on) }), ...list.map((n) => el('p', {}, el('b', { textContent: n.what }), el('span', { textContent: n.say }))))))
+function openNews() { caught = catchUp(null, true); store.set('news', caught.keep); $('news').showModal(); $('fresh').hidden = true }
+$('freshGo').onclick = openNews; $('newsClose').onclick = () => $('news').close(); $('builtClose').onclick = () => $('built').close()
+// Both have an address of their own, to send to somebody. Pressed here, they open in place.
+$('newsGo').onclick = (e) => { e.preventDefault(); openNews() }; $('builtGo').onclick = (e) => { e.preventDefault(); $('built').showModal() }
+function openRead() { const page = /^#(new|built)$/.exec(location.hash)?.[1]; if (!page) return; history.replaceState(null, '', location.pathname + location.search); page === 'new' ? openNews() : $('built').showModal() }
+addEventListener('hashchange', () => { if (state === 'menu') openRead() })
 $('more').addEventListener('toggle', () => { if ($('more').open && modeNow() === 'real') { renderReal(); renderScene() } })   // the curve and the map need their width
 function renderMenu() {
   if (state !== 'menu') return
+  $('fresh').hidden = isNew() || !caught.list.length; if (caught.list.length) $('freshSay').textContent = headline(caught.list)
   const fresh = isNew(); $('hello').hidden = !fresh || modeNow() !== 'learn'; if (fresh) document.body.dataset.new = ''; else delete document.body.dataset.new
   $('ready').hidden = false
   const what = modeNow(), done = doneLessons()
@@ -1418,6 +1429,7 @@ const known = store.get('keys', {}), counted = new Set(), learned = (name) => { 
 let shifted = false
 createScreens(document.querySelectorAll('dialog[data-frame]'), () => walks)
 createEdges([...document.querySelectorAll('.sheet,dialog')])
+openRead()
 var shortcuts = createKeys({
   state: () => state, held: keys, letters: () => options.letters !== false, list: () => openKeys(), used: (name) => known[name] ?? 0,
   // On the water the tiller and the sheets move for as long as you hold the key. True when the key is taken.
@@ -2009,6 +2021,8 @@ if (walks) {
     /** Somebody who opens the app for the first time. */
     /** The opening again, as when the app opens. */
     opening() { setState('menu'); stage.setAttribute('data-opening', ''); scrollTo({ top: 0, behavior: 'instant' }); rise(); measure() },
+    /** Somebody who comes back, and last saw this entry of what's new. */
+    news(id) { newHere = false; caught = catchUp({ id }, false); renderMenu() },
     fresh() { newHere = 'test'; setState('menu'); lessonKey = 'steer'; set('learn') },
     who(name) { who = name; setState('menu'); setCourse(); renderMenu() },
     show(what) { setState('menu'); set(what) }, state: setState, now: () => state, keys: openKeys,
