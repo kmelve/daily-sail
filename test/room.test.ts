@@ -51,9 +51,11 @@ test("whoever had the left side has the right one the next time, and a second ph
   assert.notEqual(sides[0], sides[1]);
   const again = await phone("ada"); await rest(60); assert.equal(a.closed, 4001); assert.equal((await b.until((m) => m.here.length === 2)).here.length, 2); again.ws.close(1000); b.ws.close(1000); await rest(60);
 });
+/** Waits for the line to close, however slow the machine is, and for three seconds at most. */
+const shut = async (p: { closed: number }) => { for (let i = 0; i < 100 && !p.closed; i++) await rest(30); };
 test("a phone that floods the room is put out, and the other one sails on", async () => {
-  const a = await phone("ada"), b = await phone("bo"); for (let i = 0; i < 200; i++) try { a.tell({ t: "time", c: i }); } catch { break; } await rest(150); assert.equal(a.closed, 1008); await b.until((m) => m.here.length === 1); b.tell({ t: "time", c: 1 }); await b.until(() => true, "time");
-  b.ws.send("x".repeat(500)); await rest(80); assert.equal(b.closed, 1008);
+  const a = await phone("ada"), b = await phone("bo"); for (let i = 0; i < 200; i++) try { a.tell({ t: "time", c: i }); } catch { break; } await shut(a); assert.equal(a.closed, 1008); await b.until((m) => m.here.length === 1); b.tell({ t: "time", c: 1 }); await b.until(() => true, "time");
+  b.ws.send("x".repeat(500)); await shut(b); assert.equal(b.closed, 1008);
 });
 test("a touch counts only when both phones saw it, and then both hear the same answer", async () => {
   const a = await phone("ada"), b = await phone("bo"), n = a.last("room")?.race?.n ?? 0; for (const p of [a, b]) p.tell({ t: "ready", on: true, date: today, risk: true }); const race = (await a.until((m) => (m.race?.n ?? 0) > n)).race; await rest(Math.max(0, race.start - Date.now()) + 50);
