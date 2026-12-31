@@ -35,6 +35,7 @@ import { GOOD } from './places.js'
 import { QUIZ } from './quiz.js'
 import * as Ask from './ask.js'
 import { createGaze } from './gaze.js'
+import { createGauges } from './gauges.js'
 import * as L from './live.js'
 
 const $ = (id) => document.getElementById(id)
@@ -952,7 +953,7 @@ function start() {
   window.getSelection?.()?.removeAllRanges(); fingers.clear(); held = false; steerTo = 0
   if (!course.steps && (live ? live.risk : options.risk !== false)) boat.risk = S.risks(course.date ?? today)
   putBoats(); if (live) putLive()
-  setState('race')
+  showGauges(); setState('race')
   if (!live) flash(course.start.stopped ? 'In irons' : course.lesson ? course.title : 'Cast off')
 }
 function refreshDay(date) { today = date; setCourse(); renderLog(); renderPicks() }
@@ -1303,6 +1304,8 @@ function turnHead(dt) {
     // Said once, in a quiet moment.
     if (!store.get('lookHint', false) && !walks && boat.t > 14 && !$('note').textContent) { store.set('lookHint', true); note(matchMedia('(pointer: fine)').matches ? 'Drag the water, or hold Q or E, to look around. Let go and you look ahead again.' : 'Drag the water to look around. Let go and you look ahead again.', 9) }
   }
+  // The instruments are said once too, some sails later than the look around.
+  if (!options.gauges && !course.steps && !walks && boat.t > 32 && !store.get('gaugeHint', false) && !$('note').textContent) { store.set('gaugeHint', true); note('Tap your speed to see all the instruments.', 7) }
   if (deck) Object.assign(deck.look ?? {}, { yaw: gaze.yaw, pitch: gaze.pitch })
 }
 for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) stage.addEventListener(type, (e) => {
@@ -1528,7 +1531,7 @@ press('mini', turnMap)
    again. The clock is there in every sail and both views, away from the tiller and the sheet, and a tap on it does nothing else. */
 let jabs = 0, jabbed = -9e9
 $('facts').addEventListener('pointerdown', (e) => {
-  if (state !== 'race') return
+  if (state !== 'race' || e.target.closest('#gauge')) return
   const now = e.timeStamp;   // when the finger came down, also where the pictures come slowly
   jabs = now - jabbed > Pel.HASTE ? 1 : jabs + 1; jabbed = now
   if (jabs === 2) document.fonts?.load?.('80px Oranienbaum')
@@ -1536,6 +1539,10 @@ $('facts').addEventListener('pointerdown', (e) => {
   jabs = 0; const line = turnSea(); buzz(30); if (options.brack !== false) note(line.text, 6)
 })
 showMini()
+/* All the instruments, in a panel you open from your speed. It stays as you left it, and the first lessons do without. */
+const gauges = createGauges($('rose'), $('readings'))
+function showGauges() { const on = !!options.gauges && !('first' in stage.dataset); $('gauges').hidden = !on; $('gauge').setAttribute('aria-expanded', String(on)); free = null }
+press('gauge', () => { if ('first' in stage.dataset) return; options.gauges = !options.gauges; store.set('options', options); showGauges(); if (options.gauges) store.set('gaugeHint', true) })
 function switchView() {
   if (deckLoading) return
   resetPace()
@@ -1771,7 +1778,7 @@ const measure = () => {
   }
   left = 0
   // Sideways the water lies between the controls, from the bar down to the buttons.
-  if (sideways.matches && bar.offsetHeight) water = [bar.offsetTop + bar.offsetHeight, $('acts').offsetHeight ? Math.max(14, stage.clientHeight - $('acts').offsetTop) : 14]
+  if (sideways.matches && bar.offsetHeight) water = [$('gauges').offsetHeight ? $('gauges').offsetTop + $('gauges').offsetHeight : bar.offsetTop + bar.offsetHeight, $('acts').offsetHeight ? Math.max(14, stage.clientHeight - $('acts').offsetTop) : 14]
   else if (o.offsetHeight) water = [o.offsetTop, Math.max(0, stage.clientHeight - o.offsetTop - o.offsetHeight)]
 }
 if (typeof ResizeObserver === 'function') { const watch = new ResizeObserver(() => { look(); measure(); if (state === 'menu' && who && modeNow() === 'real') { renderTide(); renderScene() } }); for (const box of [stage, $('open'), $('bar'), $('acts'), $('task'), $('menu'), $('paused'), $('done')]) watch.observe(box) }
@@ -1815,7 +1822,7 @@ function frame(now) {
   if (state === 'race') mini.draw({ ...scene, pal: glass }, miniMode)
   plotted += dt
   if (stage.dataset.view === 'chart' && !covered && (race || plotted > 0.028)) { chart.draw({ ...scene, dt: plotted, turning: turn > 0 && turn < 1 ? { at: turn, pals } : null }); plotted = 0; drawnNow++ }
-  if (state === 'race') { hud(); showInput() }
+  if (state === 'race') { hud(); showInput(); if (!$('gauges').hidden) gauges(boat, stageCourse, { dt, pal: glass, metric: metric() }) }
 }
 
 if (!walks) takeDare()
@@ -1873,6 +1880,8 @@ if (walks) {
     fresh() { newHere = 'test'; setState('menu'); lessonKey = 'steer'; set('learn') },
     who(name) { who = name; setState('menu'); setCourse(); renderMenu() },
     show(what) { setState('menu'); set(what) }, state: setState, now: () => state, keys: openKeys,
+    /** The instruments, open or away, with numbers in them. */
+    gauges(on) { options.gauges = on === true || on === 'true'; showGauges(); if (options.gauges) gauges(boat, stageCourse, { dt: 1, pal: glass, metric: metric() }) },
     /** Blood mode, at once. */
     blood(on) { red = on; turn = +on; bleed(); omen(on) },
     /** A moment of looking round: how far the view is turned, and whether a finger holds it. */
@@ -1904,7 +1913,7 @@ if (walks) {
     noRace() { live = null; room = null; crowd = null; elsewhere = false; mode = 'learn'; setState('menu'); setCourse(); demo(); renderMenu() },
     call(ids) { const real = app.waiting; Object.defineProperty(app, 'waiting', { configurable: true, get: () => ids ?? real }); renderMenu() },
     sail(key) {
-      go(key === 'daily' ? 'day0' : key); applyOptions(); setCourse(); stageCourse = course; place0(); if (shows('both')) input.jib = input.sheet; resetCall(); renderAct(); renderTask(); setState('race'); hud()
+      go(key === 'daily' ? 'day0' : key); applyOptions(); setCourse(); stageCourse = course; place0(); if (shows('both')) input.jib = input.sheet; resetCall(); renderAct(); renderTask(); showGauges(); setState('race'); hud()
       const steps = course.steps ?? []
       return { steps: steps.map((s) => s.say), tips: [...new Set([...steps.flatMap((s) => [...said(s.tip), ...said(s.fail)]), ...(key === 'steer' || key === 'daily' ? said(S.coach) : [])])] }
     },
