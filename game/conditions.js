@@ -22,7 +22,7 @@ export function readForecast(p, now) {
   const alerts = (Array.isArray(p?.alerts) ? p.alerts : []).map((a) => ({ name: String(a?.name ?? '').slice(0, 60), start: ms(a?.startDateTimeEpoch), end: ms(a?.endDateTimeEpoch) })).filter((a) => a.name && a.end).slice(0, 8)
   return { source: 'AccuWeather', at: now, hours, alerts }
 }
-export const byHand = (kn, from, now) => ({ source: 'hand', at: now, hours: [{ t: now, kn, gust: Math.round(kn * 1.25), from }], alerts: [] })
+export const byHand = (kn, from, now) => ({ source: 'hand', at: now, hours: [{ t: now, kn, gust: Math.round(kn * 1.25), from }], alerts: null })
 // What is usual there at this time of year, when nothing better is at hand.
 export function usual(now, from) {
   // By the clock and the calendar in Richmond, wherever the phone is.
@@ -66,7 +66,7 @@ export const isDark = (t, lat = 37.907, lon = -122.363) => sunAt(t, lat, lon).he
 const WIND = /wind|gale|small craft|storm|thunder|hurricane|tornado|marine/i
 // Would a careful skipper take two new sailors out in this?
 export function judge(h, w, alerts, sea = seaFor(h.kn, h.from, setOf(w, h.from)), at = undefined) {
-  const on = alerts.filter((a) => a.start < h.t + HOUR && a.end > h.t), stop = on.find((a) => WIND.test(a.name))
+  const on = (alerts ?? []).filter((a) => a.start < h.t + HOUR && a.end > h.t), stop = on.find((a) => WIND.test(a.name))
   if (stop) return { go: false, why: `There’s a ${stop.name.toLowerCase()} out.` }
   if (h.kn > 15) return { go: false, why: `${h.kn} knots is too much for now. Until you have more experience, stay ashore above 15.` }
   if (h.gust > 20) return { go: false, why: `The wind is fine at ${h.kn} knots, but gusts to ${h.gust} aren’t. It’s the gusts that knock you over.` }

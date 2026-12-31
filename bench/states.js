@@ -6,7 +6,7 @@ const windOf = (hoursOld = 0, source = 'NWS') => ({ source, at: Date.now() - hou
 const KIEL = { name: 'Kiel', where: 'Germany', country: 'DE', lat: 54.42, lon: 10.2 }, crew = { crew: 's1234567', names: { s1234567: 'Ada', s2345678: 'Bo' } }
 
 // A phone in a frame: what it remembers, what its server says, and whether it has a signal.
-async function phone({ kept = {}, answers = {}, offline = false }) {
+async function phone({ kept = {}, answers = {}, offline = false, mute = false }) {
   localStorage.clear(); for (const [k, v] of Object.entries(kept)) localStorage.setItem('daily-sail-' + k, JSON.stringify(v))
   const f = document.createElement('iframe'); f.inert = true; f.style.cssText = 'width:402px;height:874px'; f.src = '/'
   const box = document.createElement('div'); box.attachShadow({ mode: 'closed' }).append(f); document.getElementById('w').replaceChildren(box); const open = new Promise((r) => { f.onload = r })
@@ -14,7 +14,8 @@ async function phone({ kept = {}, answers = {}, offline = false }) {
   while (f.contentWindow.location.href === 'about:blank') await wait(0)
   const W = f.contentWindow, D = W.document, real = W.fetch.bind(W)
   if (offline) Object.defineProperty(W.navigator, 'onLine', { get: () => false })
-  W.WebSocket = class { constructor() { if (!answers.race) setTimeout(() => this.onclose?.({ code: 1006 })) } send() {} close() {} }
+  if (mute) for (const k of ['share', 'clipboard']) Object.defineProperty(W.navigator, k, { value: undefined })   // a browser that can neither send nor copy
+  let line = null; W.WebSocket = class { constructor() { line = this; if (!answers.race) setTimeout(() => this.onclose?.({ code: 1006 })) } send() {} close() {} }
   W.fetch = async (url, o) => {
     const path = new URL(url, W.location.href).pathname, key = path.startsWith('/api/') ? path.slice(5) : path.startsWith('/shore/') ? 'shore' : null, body = o?.body ? JSON.parse(o.body) : {}
     if (!key || (key === 'shore' && !answers.shore)) return real(url, o)
@@ -25,6 +26,8 @@ async function phone({ kept = {}, answers = {}, offline = false }) {
   const $ = (s) => D.querySelector(s), read = (s) => ($(s)?.textContent ?? '').replace(/\s+/g, ' ').trim()
   const p = { $, read, tap: (s) => $(s).click(), type: (s, v) => { $(s).value = v },
     async says(s, words, ms = 5000) { for (const end = Date.now() + ms; Date.now() < end; await wait(60)) if (words.test(read(s))) return true; return false } }
+  // The race room answers with this.
+  p.race = async (says) => { for (let i = 0; i < 60 && !line?.onmessage; i++) await wait(50); line.onopen(); line.onmessage({ data: JSON.stringify({ now: Date.now(), ...says }) }) }
   await open; await wait(400); return p
 }
 const real = (p) => p.tap('#mode-real'), where = async (p) => { real(p); p.tap('#whereGo'); p.type('#whereName', 'Kiel'); p.$('#whereForm').requestSubmit() }, harbor = async (p) => { real(p); await wait(200); p.tap('#toHarbor input') }
@@ -39,8 +42,17 @@ const STATES = [
   ['wind, no signal', { offline: true }, real, '#source', /^No signal right now.*a guess/],
   ['wind, answered', { answers: wind }, real, '#source', /^National Weather Service, \d/],
   ['wind, too old to use', { kept: { forecast: windOf(9) } }, real, '#source', /a guess/],
-  ['wind, hours old and a newer one failed', { kept: { forecast: windOf(5) } }, async (p) => { real(p); await wait(1200) }, '#source', /didn’t answer|couldn’t|hours old|hours ago/, 'old-wind'],
-  ['wind, hours old and no signal', { kept: { forecast: windOf(5) }, offline: true }, async (p) => { real(p); await wait(1200) }, '#source', /signal|couldn’t|hours old|hours ago/, 'old-wind'],
+  ['wind, an hour old isn’t “right now”', { kept: { forecast: windOf(5) } }, real, '#title', /^Richmond$/],
+  ['wind, fresh', { answers: wind }, async (p) => { real(p); await p.says('#source', /^National/) }, '#title', /^Richmond right now$/],
+  ['wind, hours old and a newer one on its way', { kept: { forecast: windOf(5) }, answers: { wind: NEVER } }, real, '#source', /^Getting newer wind… This forecast is from 5 hours ago/],
+  ['wind, hours old and a newer one failed', { kept: { forecast: windOf(5) } }, real, '#source', /^The weather service didn’t answer\. This forecast is from 5 hours ago/],
+  ['wind, hours old and a newer one failed: a way to try again', { kept: { forecast: windOf(5) } }, real, '#askWind', /Try again/],
+  ['wind, hours old and no signal', { kept: { forecast: windOf(5) }, offline: true }, real, '#source', /^No signal right now.*This forecast is from 5 hours ago/],
+  ['wind, the server itself only has an old one', { answers: { wind: () => windOf(3) } }, real, '#source', /^This forecast is from 3 hours ago/],
+  ['warnings, looked for and none', { answers: wind }, real, '#source', /^National Weather Service, \d+:\d\d [AP]M\. Not for navigation/],
+  ['warnings, failed', { answers: { wind: () => ({ ...windOf(), alerts: null }) } }, real, '#source', /Weather warnings couldn’t be loaded/],
+  ['warnings, failed: before you go', { answers: { wind: () => ({ ...windOf(), alerts: null, hours: windOf().hours.map((h) => ({ ...h, kn: 9, gust: 11 })) }) } }, async (p) => { real(p); await p.says('#source', /couldn’t be loaded/); p.tap('#wouldGo') }, '#verdict', /Look for weather warnings first|stay in/i],
+  ['warnings, elsewhere', { kept: { there: { ...KIEL, zone: 'Europe/Berlin', f: null } }, answers: { place: () => ({ ...windOf(), source: 'Open-Meteo', zone: 'Europe/Berlin', level: null, current: null }) } }, real, '#source', /^Open-Meteo.*Weather warnings only cover Richmond/],
   ['search, loading', { answers: { find: NEVER } }, where, '#whereSay', /^Searching/],
   ['search, failed', {}, where, '#whereSay', /didn’t answer\. Try again/],
   ['search, no signal', { offline: true }, where, '#whereSay', /^You need a signal to search/],
@@ -54,13 +66,17 @@ const STATES = [
   ['real boats, loading', { answers: { ...wind, boats: NEVER } }, real, '#water', /Looking for real ones/],
   ['real boats, failed', { answers: wind }, real, '#water', /can’t be reached right now/],
   ['real boats, none near', { answers: boats }, real, '#water', /No boat near you sends a signal/],
-  ['real boats, no signal', { offline: true }, async (p) => { real(p); await wait(800) }, '#water', /can’t be reached right now|need a signal/, 'boats-offline'],
+  ['real boats, no signal', { offline: true }, real, '#water', /needs a signal to look for real ones/],
   ['log, loading', { kept: crew, answers: { log: NEVER } }, () => {}, '#saving', /^Connecting to your shared log/],
   ['log, failed', { kept: crew }, () => {}, '#saving', /^No connection right now.*wait on this device/],
   ['log, nothing in it yet', {}, () => {}, '#streak', /^Day one is waiting/],
   ['invite, loading', { answers: { join: NEVER } }, (p) => { p.tap('#crewOpen'); p.type('#crewCode', 'ABCD-EFGH-JKLM'); p.$('#crew').requestSubmit() }, '#askWhy', /^Looking at your invite/],
   ['invite, failed', {}, (p) => { p.tap('#crewOpen'); p.type('#crewCode', 'ABCD-EFGH-JKLM'); p.$('#crew').requestSubmit() }, '#askWhy', /didn’t go through\. Try again/],
-  ['passkey, failed: we don’t know if there is one', { kept: crew }, async (p) => { p.tap('#crewOpen'); await wait(600) }, '#keySay', /couldn’t|can’t|connection/, 'passkey-unknown'],
+  ['passkey, loading', { kept: crew, answers: { me: NEVER } }, (p) => p.tap('#crewOpen'), '#keySay', /^Checking if you have a passkey/],
+  ['passkey, failed', { kept: crew }, (p) => p.tap('#crewOpen'), '#keySay', /^We couldn’t check if you have a passkey/],
+  ['passkey, failed, and this phone remembers one', { kept: { ...crew, keys: 1 } }, (p) => p.tap('#crewOpen'), '#keySay', /^You have a passkey/],
+  ['passkey, none', { kept: crew, answers: { me: () => ({ who: crew.crew, names: crew.names, passkeys: 0 }) } }, (p) => p.tap('#crewOpen'), '#keySay', /^Save a passkey/],
+  ['live race, a browser that can’t send or copy', { kept: crew, answers: { race: NEVER }, mute: true }, async (p) => { p.tap('#mode-race'); await p.race({ t: 'room', names: crew.names, here: [{ who: crew.crew, ready: false }], race: null }); await p.says('#liveToo', /Ask them to come/); p.tap('#liveToo') }, '#liveNote', /Tell them yourself: “I’m at the start/],
   ['live race, no signal', { kept: crew, offline: true }, (p) => p.tap('#mode-race'), '#liveSay', /^You need a signal/],
   ['live race, loading', { kept: crew, answers: { race: NEVER } }, (p) => p.tap('#mode-race'), '#liveSay', /^Looking who’s here/],
 ]
