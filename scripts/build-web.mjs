@@ -103,7 +103,7 @@ html = swap(html, '<dialog id="book"', `<dialog id="crewBox" data-frame="page" t
     <section id="apps"><h3>Claude and other apps</h3><p>An app you connect can read your crew’s log and names. Some can also tell you when somebody finishes a sail. None can change anything.</p>
       <ul id="appsAll"></ul><p id="appsSay" role="status"></p><button id="crewClaude" type="button">Connect an app</button><div id="claudeNew" role="status"></div></section>
     <details id="crewData"><summary>Your data</summary>
-      <p>Kept on the server: the crew’s first names, what each of you logged, the public half of your passkeys, the address your phone gets reminders at, if they’re on, and which apps you connected. Only your crew can see the names and the log. No email, no password, no location and nothing about how you use the app.</p>
+      <p>Kept on the server: the crew’s first names, what each of you logged, the public half of your passkeys, the address your phone gets reminders at, if they’re on, which apps you connected, and the address an app hears at, if it gave one. Only your crew can see the names and the log. No email, no password, no location and nothing about how you use the app.</p>
       <p id="crewIdle">A crew that nobody opens for a year is deleted, after a warning here and two more months. One with a single person and an empty log goes after a month.</p>
       <div class="row"><button id="crewCopy" type="button">Save a copy of my log</button><button id="crewLeave" type="button">Sign out of this phone</button><button id="crewForget" type="button">Delete me and my log</button></div>
       <p id="dataSay" role="status"></p>
