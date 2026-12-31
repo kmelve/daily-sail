@@ -11,7 +11,8 @@ export function installed(on) {
 let big = false
 export function larger(k) {
   big = k > 1
-  for (const r of rules()) if (r.style) {
+  // Words drawn as wide as the water already say so with text-size-adjust: none, and stay as they are.
+  for (const r of rules()) if (r.style && r.style.getPropertyValue('text-size-adjust') !== 'none') {
     for (const p of ['font-size', '--t1', '--t2', '--t3']) {
       const v = r.style.getPropertyValue(p); if (!v || /^0(px)?$|em$|%$|inherit|var\(/.test(v)) continue
       r.style.setProperty(p, `calc((${v})*${k})`, r.style.getPropertyPriority(p))
@@ -211,7 +212,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     for (let i = 0; i < 4; i++) { finger(spot(f.left + (g.left - f.left) * (0.2 + 0.2 * i), i % 2 ? 14 : -14)); await rest(110); must('a quick tap on the clock moved the instruments', shown() === open0) }
     finger($('speed')); must('a thumb that slips from the clock moved the instruments', shown() === open0); must('a slip onto the speed counted for blood mode', red() === was); await rest(1100)
     finger($('speed')); must('the speed doesn’t close them for a finger', shown() !== open0); await rest(60); finger($('speed')); must('the speed doesn’t open them again', shown() === open0)
-    for (let i = 0; i < 5; i++) finger($('clock')); must('five on the clock moved the instruments', shown() === open0); for (let i = 0; i < 80 && red() === was; i++) await rest(100); must('five on the clock no longer turn it', red() !== was); await document.fonts.load('80px Oranienbaum'); await at('Instruments, blood mode', stage)   // with its own letters, since a stand-in is taller
+    for (let i = 0; i < 5; i++) finger($('clock')); must('five on the clock moved the instruments', shown() === open0); for (let i = 0; i < 80 && red() === was; i++) await rest(100); must('five on the clock no longer turn it', red() !== was); await document.fonts.load('80px Oranienbaum'); for (let i = 0; i < 80 && !visible($('omen')); i++) await rest(50); must('the big words don’t come up', visible($('omen'))); await at('Instruments, blood mode', stage)   // while the big words show, in their own letters
    ; t.blood(false)
     t.sail('steer'); must('the first lessons have them', !visible($('gauges'))); $('gauge').click(); must('the first lessons can open them', !visible($('gauges')))
     t.sail('daily'); must('they don’t stay as you left them', visible($('gauges'))); $('gauge').click(); must('a second press doesn’t close them', !visible($('gauges'))); t.state('menu')
