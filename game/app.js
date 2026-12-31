@@ -2049,6 +2049,9 @@ if (walks) {
       const steps = course.steps ?? []
       return { steps: steps.map((s) => s.say), tips: [...new Set([...steps.flatMap((s) => [...said(s.tip), ...said(s.fail)]), ...(key === 'steer' || key === 'daily' ? said(S.coach) : [])])] }
     },
+    /** Each of the things the reef line can say. */
+    reefs: ['later', 'sheet', 'go', 'in', 'out', 'undo'],
+    reefing(now) { this.sail('reef'); Object.assign(boat, { reef: /in|out|undo/.test(now), fresh: /sheet|go|in/.test(now), drive: /sheet|undo|in/.test(now) ? 0.9 : 0 }); boat.steady = boat.fresh ? 17 : 8; reefIs = S.reefWord(boat).now; renderAct() },
     /** Every note, tip and button that goes with a mistake, one at a time. */
     mistakes() {
       const on = (note, tip, more = {}) => () => { this.sail('real'); boat.risk = S.risks(today); const { someone, warn, owes } = more; if (owes) { boat.owes = { sum: 120, at: 0 }; boat.progress = 0.34 } if (someone) { boat.others = [{ kind: 'person', x: 20, z: 20, h: 0, v: 0 }]; boat.risk.rescue = { t: 0, far: 0 } } boat.risk.warn = !!warn; renderTask(); hud(); $('note').textContent = ''; $('coach').className = ''; $('coach').textContent = note || tip }
