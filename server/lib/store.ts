@@ -13,14 +13,14 @@ export interface Files {
   size?(): number;
 }
 /** The server's database may hold 1 GB on the free plan. Past this much, only the first crew can still add to it, and no new crews are made. */
-export const ROOM = 700_000_000;
+export const ROOM = 700_000_000, FOR_NEW = 0.5; // and crews of the last month stop at this part of it, so new ones can't take the room of the others
 export interface Store {
   read<T>(name: string, empty: T): Promise<T>;
   /** Changes the file in place and returns what `edit` returns. `edit` can run more than once, always on the newest version. */
   change<T, R>(name: string, empty: T, edit: (doc: T) => R): Promise<R>;
   remove(name: string): Promise<void>;
   /** Whether there is room left for the crews of strangers. */
-  room(): boolean;
+  room(young?: boolean): boolean;
 }
 
 const TRIES = 25, pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -48,7 +48,7 @@ export function storeOn(files: Files): Store {
       }
       throw new Error(`${name} kept changing.`);
     },
-    room: () => (files.size?.() ?? 0) < ROOM,
+    room: (young = false) => (files.size?.() ?? 0) < ROOM * (young ? FOR_NEW : 1),
     async remove(name) { drop(name); await files.remove(name); },
   };
 }
@@ -58,7 +58,7 @@ let ours: Store | null = null;
 export const useStore = (s: Store) => { ours = s; };
 export const store = () => { if (!ours) throw new Error("No store yet."); return ours; };
 
-interface SignIns { spent: Record<string, { exp: number; by: string; is?: { crew: string; who: string | null } }>; codes: Record<string, { crew?: string; who: string | null; exp: number; by?: string }> }
+interface SignIns { spent: Record<string, { exp: number; by: string; is?: { crew: string; who: string | null } }>; codes: Record<string, { crew?: string; who: string | null; exp: number; by?: string; for?: "phone" | "claude" }> }
 /** Changes the sign-in file, and clears what ran out. Everyone shares this one file, so nothing in it may stay for long: a stranger could fill it. */
 export const signIns = <R>(s: Store, edit: (d: SignIns) => R) => s.change("sign-ins", { spent: {}, codes: {} } as SignIns, (d) => {
   const now = Date.now() / 1000;
