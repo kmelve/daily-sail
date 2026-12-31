@@ -58,3 +58,10 @@
 - A berth is drawn as an orange edge on the dock and a dashed boat beside it, with its name on the clear side. No buoy and no ring, since those stand where the boat has to go.
 - Arrows drawn on the water move with the water, never with the clock or the zoom, so they can’t jump when you steer.
 - A robot that sails perfectly proves little. `bench/harbor-person.js` steers late and unevenly, and has to get in from every wind.
+
+## The daily course
+
+- It comes from the date alone (`makeCourse` in `game/sim.js`), so everybody gets the same one, offline too. The weekday gives the drill. The date gives how the marks lie, the wind (5 to 18 knots) and one twist: puffs, shifts, a current, a longer lap, or none.
+- A course never changes once its day has come, because laps, links and the log carry the date and nothing else. A new way to make courses gets a day of its own to start from (`NEW_DAYS`), a few days after it goes in, so that phones have the new version by then.
+- `test/days.test.ts` sails every day of a year. Each lap has to finish within the time to beat, clear of the shore.
+- On a preview, `/days` lists three weeks of courses with a link to each.

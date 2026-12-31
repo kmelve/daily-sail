@@ -9,7 +9,7 @@ import { entries, newsSince, type Entry } from "./log";
 import { labels } from "./stats";
 import type { Store } from "./store";
 import { LESSONS } from "../../game/lessons.js";
-import { NEWS } from "../../game/news.js";
+import { due } from "../../game/news.js";
 
 export interface Happened { eventId: string; name: string; timestamp: string; data: Record<string, unknown>; cursor: string }
 /** `skipped`: something came after the cursor and isn't here, because it's too old or the cursor means nothing. */
@@ -66,21 +66,23 @@ const crewResult: Kind = {
 /** When this server first had each entry of game/news.js. A preview and the app each have their own. */
 export interface Seen { top: string; at: Record<string, number> }
 const seen: Seen = { top: "", at: {} };
-/** Notes the entries of game/news.js that came with a new version. True when there are some that weren't here before. The very first time there's nothing to tell. */
-export async function anythingNew(s: Store, now = Date.now(), news = NEWS) {
+/** What the app's own list shows by now. An entry can stand in it before its day, and nobody hears about it until then. */
+const out = (now = Date.now()) => due(new Date(now).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }));
+/** Notes the entries that came with a new version, or whose day has come. True when there are some that weren't here before. The very first time there's nothing to tell. */
+export async function anythingNew(s: Store, now = Date.now(), news = out(now)) {
   if ((await s.read("news", seen)).top === news[0].id) return false;
   return s.change("news", seen, (d) => { const first = !d.top; if (d.top === news[0].id) return false; d.top = news[0].id; for (const n of news) d.at[n.id] ??= first ? Date.parse(n.on + "T20:00:00Z") : now; return !first; });
 }
-export const gameUpdated = (news = NEWS): Kind => ({
+export const gameUpdated = (list = out): Kind => ({
   name: "game.updated", title: "Something new in the game", poll: 3_600_000,
   description: "Daily sail got something new that people will notice, in the words of its “What’s new” list. The same for everybody, and nothing about anyone.",
   input: z.strictObject({}),
   payload: z.object({ id: z.string(), day: z.string().describe("The day it went in, YYYY-MM-DD"), title: z.string(), text: z.string() }),
   async find(s, _me, _args, cursor, oldest, most) {
-    const top = news[0].id, i = cursor === null ? 0 : news.findIndex((n) => n.id === cursor); if (i < 0) return { events: [], cursor: top, skipped: true, more: false };
-    const at = (await s.read("news", seen)).at, when = (n: { id: string; on: string }) => at[n.id] ?? Date.parse(n.on + "T20:00:00Z"), all = news.slice(0, i).reverse(), list = all.filter((n) => when(n) >= oldest);
-    const events = list.slice(0, most).map((n) => ({ eventId: "news_" + n.id, name: this.name, timestamp: new Date(when(n)).toISOString(), data: { id: n.id, day: n.on, title: n.what, text: n.say }, cursor: n.id }));
-    return { events, cursor: list.length > most ? events.at(-1)!.cursor : top, skipped: list.length < all.length, more: list.length > most };
+    const news = list(), top = news[0].id, i = cursor === null ? 0 : news.findIndex((n) => n.id === cursor); if (i < 0) return { events: [], cursor: top, skipped: true, more: false };
+    const at = (await s.read("news", seen)).at, when = (n: { id: string; on: string }) => at[n.id] ?? Date.parse(n.on + "T20:00:00Z"), all = news.slice(0, i).reverse(), fresh = all.filter((n) => when(n) >= oldest);
+    const events = fresh.slice(0, most).map((n) => ({ eventId: "news_" + n.id, name: this.name, timestamp: new Date(when(n)).toISOString(), data: { id: n.id, day: n.on, title: n.what, text: n.say }, cursor: n.id }));
+    return { events, cursor: fresh.length > most ? events.at(-1)!.cursor : top, skipped: fresh.length < all.length, more: fresh.length > most };
   },
 });
 export const KINDS: Kind[] = [crewResult, gameUpdated()];

@@ -69,7 +69,7 @@ grid-template-areas:"runs runs runs" "bar bar bar" "task task task" "gauges gaug
 #gauge{grid-area:1/2/3/3;display:grid;align-content:center;justify-items:start;min-height:var(--tap);padding:0 20px 0 var(--s3);border:0;border-inline-start:1px solid var(--edge);border-radius:0;font:inherit;line-height:1.2;color:inherit;text-align:start;position:relative}
 #gauge::after{content:"";position:absolute;right:5px;top:50%;width:6px;height:6px;margin-top:-5px;border:solid var(--dim);border-width:0 2px 2px 0;transform:rotate(45deg)}#gauge[aria-expanded=true]::after{margin-top:-1px;transform:rotate(-135deg)}
 #stage[data-first] #gauge{pointer-events:none;padding-inline-end:0}#stage[data-first] #gauge::after{display:none}
-#clock,#how2{font-size:var(--t1);color:var(--dim)}
+#clock,#how2{font-size:var(--t1);color:var(--dim)}#clock[data-gap]{color:var(--text);font-weight:600}
 #tools{flex:none;display:flex;margin-inline-start:auto;pointer-events:auto}
 #tools button{border-color:transparent;min-width:var(--tap);min-height:var(--tap);padding:var(--s2) var(--s3);font-size:var(--t2);white-space:nowrap}
 #stage:not([data-view=water]) #look{display:none}
@@ -178,7 +178,7 @@ grid-template-areas:"runs runs runs" "bar bar bar" "task task task" "gauges gaug
 /* Two lines need more room than one, and the tiller can spare it. */
 @media(max-width:719px) and (max-aspect-ratio:1/1){#stage:is([data-shows~=reef],[data-shows~=jib],[data-shows~=again]) #hud{grid-template-columns:minmax(96px,112px) minmax(100px,1fr) 84px}}
 @media(max-width:374px){#rose{width:92px;height:92px}#gauges{gap:var(--s2);padding-inline-end:var(--s1)}#readings b{font-size:17px}#hud{grid-template-areas:"runs runs runs" "bar bar bar" "task task task" "gauges gauges gauges" "mini open dial" "tip tip tip" "call call sheet" "tiller acts sheet"}#stage{--t2:14px;--t1:12px}#facts{column-gap:var(--s2);padding-inline-start:10px}#gauge{padding-inline-start:var(--s2)}#bar{gap:0}#tools button{padding-inline:var(--s2)}#acts button{padding-inline:0;font-size:14px}}
-/* On a wide screen the task, the tips and the controls share one column in the middle. */
+/* On a tablet held upright the task, the tips and the controls share one column in the middle. */
 @media(min-width:720px) and (min-height:561px){
 #hud{grid-template-columns:var(--dialsize) minmax(0,1fr) 170px 180px 110px minmax(0,1fr) var(--dialsize);
 grid-template-areas:"runs runs runs runs runs runs runs" "bar bar bar bar bar bar bar" ". . task task task . ." "gauges gauges gauges gauges gauges gauges gauges" "mini open open open open open dial" ". . tip tip tip . ." ". . call call call . ." ". . tiller acts sheet . ."}
@@ -187,6 +187,14 @@ grid-template-areas:"runs runs runs runs runs runs runs" "bar bar bar bar bar ba
 #gauges{justify-self:start;width:min(100%,476px)}   /* under the speed it opens from */
 }
 @media(min-width:860px) and (min-height:561px){#stage{--dialsize:132px}}
+/* With room for it, the controls stand in the two lower corners and only the tip lies in the middle, so the boat has nearly the whole height. */
+@media(min-width:1000px) and (min-height:561px){
+#hud{grid-template-columns:300px minmax(0,1fr) minmax(0,460px) minmax(0,1fr) 180px 110px;grid-template-rows:auto auto auto auto minmax(calc(var(--dialsize) + var(--s2)),1fr) auto;
+grid-template-areas:"runs runs runs runs runs runs" "bar bar bar bar bar bar" ". . task . . ." "gauges gauges gauges gauges gauges gauges" "mini open open open dial dial" ". . tip . . ."}
+#stage #hud #tiller{grid-area:5/1/-1/2;width:240px}#stage #hud #ropes{grid-area:5/6/-1/7}#stage #hud #sheet{flex:none;height:var(--rope)}#stage #hud #acts{grid-area:5/5/-1/6}
+#stage:not([data-shows~=sheet]) #hud #acts{grid-column:5/-1}#stage[data-state=race] #hud #tip{grid-column:3}
+}
+@media(min-width:1000px) and (min-height:561px) and (max-height:700px){#stage{--dialsize:84px}}
 @media(max-height:560px) and (min-aspect-ratio:1/1){
 #stage{--dialsize:76px;--ctl:108px;--rope:150px;height:max(300px,97svh)}#stage[data-state=race]{height:auto}
 #hud{padding-block:calc(6px + var(--st)) calc(var(--s2) + var(--sb));grid-template-columns:minmax(110px,160px) minmax(0,1fr) var(--dialsize) 88px;grid-template-rows:auto auto minmax(calc(var(--dialsize) + var(--s2)),auto) minmax(0,1fr) auto auto;
@@ -209,6 +217,8 @@ grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini gauges dial sh
 /* The radio sideways: wide and flat, and on the smallest phones what to do now is worth more than what you said. */
 @media(max-height:560px) and (min-aspect-ratio:1/1){#tip:has(#air:not([hidden])){max-width:560px;width:100%}#air{width:100%;max-width:560px;padding:4px var(--s3) 6px;font-size:15px;line-height:1.22}#air div{margin-top:4px}#air button{min-height:44px;padding-block:2px}#airThen{margin-top:2px}}
 @media(max-height:350px) and (min-aspect-ratio:1/1){#air{font-size:14px}#airSays:has(+#airThen:not(:empty)),#air .on:has(~#airThen:not(:empty)){display:none}}
+/* Sideways on a longer phone the instruments lie in one flat row beside the bay map, so the boat has the middle to herself. */
+@media(max-height:560px) and (min-aspect-ratio:1/1) and (min-width:720px){#gauges{width:auto;max-width:none;justify-self:stretch;margin-inline-start:calc(var(--dialsize) + var(--s2) - 160px)}#stage #readings{grid-template-columns:repeat(6,auto);gap:3px var(--s2)}}
 /* Sideways, somebody in the water, or a circle to sail, comes before the numbers. */
 @media(max-height:560px) and (min-aspect-ratio:1/1){#stage[data-task=now] #gauges{display:none}}
 /* Small phones, upright. */
@@ -230,14 +240,16 @@ grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini gauges dial sh
 .go{position:sticky;bottom:0;z-index:2;background:var(--panel);padding:10px 4px max(10px,var(--sb));margin:-4px -4px}.go::before{content:"";position:absolute;inset:-14px 0 100%;background:linear-gradient(transparent,var(--panel));pointer-events:none}
 /* More below: the sign that something goes on past the edge. It sits on the buttons, or at the foot of a window. */
 .cue{display:none;position:absolute;left:50%;bottom:100%;transform:translateX(-50%);min-height:44px;padding:0 4px;border:0;background:none;z-index:1}.cue span{display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:14px;font-weight:600;line-height:1;padding:8px 14px;border-radius:999px;background:var(--ink);color:var(--panel);box-shadow:0 2px 10px rgb(8 20 30/.3)}.cue span::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
-[data-more]>.cue{display:grid;place-items:center}.go[data-more]::before{inset:-56px 0 100%}.foot{position:sticky;bottom:0;height:0;margin-top:-10px;grid-column:1/-1;flex:none;z-index:2}.foot[data-more]::before{content:"";position:absolute;inset:-56px -16px 0;background:linear-gradient(transparent,var(--panel));pointer-events:none}
+[data-more]>.cue{display:grid;place-items:center}.go[data-more]::before{inset:-76px 0 100%;background:linear-gradient(transparent,var(--panel) 34px)}.foot{position:sticky;bottom:0;height:0;margin-top:-10px;grid-column:1/-1;flex:none;z-index:2}.foot[data-more]::before{content:"";position:absolute;inset:-76px -16px 0;background:linear-gradient(transparent,var(--panel) 34px);pointer-events:none}
 @media(min-width:720px) and (min-height:561px){.go{bottom:-14px}}
 /* Upright phones: the picture on top, then the sheet as part of the page. It grows with what's in it, and the
    main button stays under your thumb. */
 @media(max-width:719px) and (max-aspect-ratio:1/1){
 #stage:is([data-state=menu],[data-state=done]){height:auto;display:flow-root;--pic:calc(max(190px,30svh) + var(--st))}
-#stage[data-state=done] :is(canvas#chart,canvas#sea){height:calc(var(--pic) + 22px)}
 #stage:is([data-state=menu],[data-state=done]) .sheet{position:relative;align-content:start;margin-top:var(--pic);max-height:none;overflow:visible;border-radius:20px 20px 0 0;min-height:calc(100svh - var(--pic))}
+/* After a sail the sheet is as high as its words and stands at the foot. The sea has the rest: never less than --pic, and no blank half. */
+#stage[data-state=done]{display:flex;flex-direction:column;min-height:100svh;--pic:calc(110px + var(--st))}#stage[data-state=done] .sheet{margin-top:auto;min-height:0}#stage[data-state=done]::before{content:"";flex:none;height:var(--pic)}
+#stage[data-state=done] :is(canvas#chart,canvas#sea){height:76svh}
 /* The opening is a window full of sea. It stays where it is while the sheet slides up over it, until --pic of it is left. */
 #stage[data-state=menu]{--pic:calc(clamp(108px,100svh - 540px,30svh) + var(--st))}
 #stage[data-state=menu] :is(#still,canvas#sea,canvas#chart){position:sticky;top:0;bottom:auto;height:100vh;height:100lvh;margin-bottom:-100vh;margin-bottom:-100lvh}
@@ -273,7 +285,9 @@ grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini gauges dial sh
 #hailSays{align-self:flex-end;box-sizing:border-box;width:100%;max-width:520px;margin-inline:auto;display:grid;gap:12px;padding:0 max(20px,5vw,var(--sr)) calc(20px + var(--sb)) max(20px,5vw,var(--sl));text-shadow:0 1px 14px rgb(5 20 33/.55)}
 #hailSays p:empty{display:none}#hailSays>p{font-size:19px;line-height:1.35;margin-top:-6px}#hailSays>#hailWhy{font-size:16px;margin:0}
 #hailSays button{pointer-events:auto;width:100%;min-height:54px;padding:8px 18px;border-radius:14px;font-size:19px;text-shadow:none;border:1px solid rgb(255 255 255/.38);background-color:rgb(8 26 41/.55);color:#fff;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
-#hailSays #begin{margin-top:4px;background-color:#fffdf6;border-color:#fffdf6;color:#0e2231}#hailSays #hail3d{min-height:44px;font-size:16px;width:auto;justify-self:start}#hailSays #hailCall{border-color:#7ed6a5}
+#hailSays :is(#castOff,#begin){margin-top:4px;background-color:#fffdf6;border-color:#fffdf6;color:#0e2231}
+/* For somebody who comes back, one button casts off and the other two share a row. */
+#hailSays[data-back]{grid-template-columns:repeat(2,minmax(0,1fr))}#hailSays[data-back]>:not(#begin,#crewOpen),#hailSays[data-back]>#begin:last-child{grid-column:1/-1}#hailSays[data-back] :is(#begin,#crewOpen){margin-top:0;font-size:16px;line-height:1.2;padding-inline:10px;border-color:rgb(255 255 255/.38);background-color:rgb(8 26 41/.55);color:#fff}#hailSays[data-back] #crewOpen span{white-space:normal;text-wrap:balance}@media(max-width:374px){#hailSays[data-back] #crewOpen i{display:none}}#hailSays #hailDay{font-weight:600}#hailSays #hail3d{min-height:44px;font-size:16px;width:auto;justify-self:start}#hailSays #hailCall{border-color:#7ed6a5}
 @media(prefers-contrast:more){#hail::before{background:linear-gradient(transparent,rgb(5 20 33/.95) 40%)!important}#hailSays button{border-color:#fff;background-color:#081a29}}
 /* Wide, and sideways: the words stand where the card will, and the card takes their place. */
 @media(min-width:720px),(min-aspect-ratio:1/1){
@@ -393,7 +407,7 @@ dialog[data-frame=page][open]{display:flex;flex-direction:column}dialog[data-fra
 .f-art{position:relative;min-height:min(150px,22dvh);display:grid;place-items:center}.f-art:empty{min-height:0}.f-art:has(.sum){min-height:auto}.f-art:has(.pictures){min-height:min(33dvh,250px)}.f-art>:is(svg,.knot,.pictures){position:absolute;inset:0;width:100%;height:100%}.f-art svg{display:block;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .f-say{margin:10px 0;min-height:clamp(28px,12dvh - 20px,84px);font-size:17px;line-height:1.4;align-self:start;max-width:60ch;scroll-margin-block:72px 8px}.f-say :is(.yes,.no){font-weight:600}.f-say .yes{color:var(--good)}.f-say .no,.f-say.no{color:var(--wind)}
 .f-keys{display:grid;gap:8px;align-content:end}.f-keys>:is(.main,.link){order:9;min-height:54px;width:100%;font-size:18px}.f-keys>.link{text-decoration:none;border:1.5px solid var(--soft);border-radius:10px;font-weight:600;text-align:center}.f-keys>.row>button{flex:1 1 auto}
-#play .f-keys:has(.choices):not(:has(>.main))::after{content:"";height:54px;order:9}   /* room for the button that comes, so nothing jumps */
+#play:not(:has(.talk)) .f-keys:has(.choices):not(:has(>.main))::after{content:"";height:54px;order:9}   /* room for the button that comes, so nothing jumps */
 @media(max-height:660px) and (max-aspect-ratio:1/1){#play:has(.f-keys>.main):not(:has(.sum),:has(.f-art:empty)) .f-ask{display:none}}   /* answered on a short phone: the reason and the way on need the room */
 /* Nothing to look at but the question: then the question takes the room. */
 [data-frame=task]:has(.f-art:empty) .f-art{display:none}[data-frame=task][open]:has(.f-art:empty){grid-template-rows:auto minmax(auto,1fr) 0 min-content auto}[data-frame=task]:has(.f-art:empty) .f-ask{align-self:center;font-size:clamp(27px,7.6vw,46px)}
@@ -433,6 +447,7 @@ dialog[data-frame]{--gap:20px}dialog[data-frame][open]{padding-bottom:max(10px,v
 [data-frame=form] .f-keys{margin-top:0}[data-frame=form] .row{flex-wrap:nowrap}.pictures.two{grid-template:minmax(0,1fr)/repeat(2,minmax(0,1fr))}.pictures button{padding:3px}
 }
 @media(max-height:340px) and (min-aspect-ratio:1/1){#play .f-say{font-size:14.5px;line-height:1.28;margin-block:2px 6px}}
+#lapPic{display:block;height:clamp(150px,100dvh - 400px,480px);width:auto;aspect-ratio:4/5;border-radius:14px;justify-self:center}#lapBox:has(#lapSay:not(:empty)) #lapPic{height:clamp(110px,100dvh - 540px,480px)}#lapSay:empty{display:none}#lapSay{margin:0}#lapBox .row .main{min-height:54px}@media(max-height:560px) and (min-aspect-ratio:1/1){#lapPic{height:58dvh}#lapBox .row .main{min-height:46px}}
 #nameBox .row .main{flex:1 1 100%;min-height:54px}@media(max-height:560px) and (min-aspect-ratio:1/1){#nameBox .row .main{flex:1;min-height:46px}}
 .boat path,.boat rect,.boat circle{fill:none;stroke:var(--ink);stroke-linejoin:round;stroke-linecap:round}
 .boat .water{fill:var(--water);stroke:none}.boat .hull{fill:var(--hull);stroke-width:2.5}.boat .fin{fill:var(--steel);stroke-width:2}.boat .cabin{fill:var(--hull);stroke-width:2}.boat .dark{fill:var(--soft);stroke-width:1.5}
@@ -499,7 +514,7 @@ dialog[data-frame]{--gap:20px}dialog[data-frame][open]{padding-bottom:max(10px,v
 #veil{position:absolute;inset:0;background:#060001;opacity:0;pointer-events:none;transition:opacity .26s}#stage[data-turn] #veil{opacity:1}
 #omen{position:absolute;margin:0;container-type:size;display:grid;place-content:center;justify-items:center;gap:8px;pointer-events:none;color:#ff4530;background:linear-gradient(transparent,rgb(8 0 1/.68) 32% 68%,transparent);opacity:0}#omen[data-on]{opacity:1}#stage[data-state=race] #omen,#omen[data-on]{transition:opacity .6s}
 #omen small{font:600 clamp(11px,3.2cqw,16px)/1.4 Barlow,sans-serif;letter-spacing:.34em;margin-inline-end:-.34em;text-transform:uppercase;text-shadow:0 0 10px rgb(255 60 30/.8),0 1px 6px #000}
-#omen b{position:relative;font:400 min(21cqw,29cqh,170px)/.9 Oranienbaum,"Bodoni 72",Didot,serif;white-space:nowrap;font-variant-numeric:lining-nums;margin-bottom:.62em;text-shadow:0 0 .05em rgb(255 90 60/.9),0 0 .3em rgb(255 30 10/.75),0 0 .9em rgb(200 10 0/.6)}
+#omen b{position:relative;-webkit-text-size-adjust:none;text-size-adjust:none;font:400 min(21cqw,29cqh,max(90px,16cqw),170px)/.9 Oranienbaum,"Bodoni 72",Didot,serif;white-space:nowrap;font-variant-numeric:lining-nums;margin:.07em 0 .62em;text-shadow:0 0 .05em rgb(255 90 60/.9),0 0 .3em rgb(255 30 10/.75),0 0 .9em rgb(200 10 0/.6)}
 #omen b::before{content:"";position:absolute;left:50%;bottom:-.02em;width:100cqw;height:1.5px;transform:translateX(-50%);background:linear-gradient(90deg,transparent,#ff3a24 22% 78%,transparent);box-shadow:0 0 14px 1px rgb(255 40 20/.7)}
 #omen b::after{content:attr(data-again);position:absolute;left:0;top:100%;transform:scaleY(-.72);transform-origin:50% 50%;margin-top:-.12em;opacity:.42;-webkit-mask:linear-gradient(transparent 25%,#000);mask:linear-gradient(transparent 25%,#000)}
 @property --glass{syntax:"<color>";inherits:true;initial-value:#081a29a3}

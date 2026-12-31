@@ -152,8 +152,8 @@ These hold for every screen. Each one comes from something Knut said about this 
 - **Applies to:** the first screen, every way to sail, and every sail.
 - **Said:** “I always want the 3d view to show since it’s more appealing” and “Let the 3d fill the whole screen and then you can choose “start sailing” that take you down to the 4 modes and “start / join crew”” (Dec 31, 2026)
 - **Why:** the sea is what makes somebody want to sail.
-- **Good:** 3D opens by itself every time the app opens. While it loads, a still picture of it stands in (`game/still`). The chart is for whoever presses “Chart”, and only until the app is opened again. A phone that can't draw 3D keeps the still picture ashore, and a line there says that you sail on the chart.
-- **Bad:** a phone that shows the chart for good after three short visits, and never says why.
+- **Good:** 3D opens by itself every time the app opens. Somebody new gets “Start sailing”, which leads to the four modes. Somebody who has sailed before, and not yet today, gets “Cast off”, straight out on today's course, with “Other ways to sail” right under it. While it loads, a still picture of it stands in (`game/still`). The chart is for whoever presses “Chart”, and only until the app is opened again. A phone that can't draw 3D keeps the still picture ashore, and a line there says that you sail on the chart.
+- **Bad:** a phone that shows the chart for good after three short visits, and never says why. Or a welcome that brings up the days somebody missed.
 - **Caught by:** `game/walk.js` (“The opening”).
 
 ## R18. What's new waits to be opened

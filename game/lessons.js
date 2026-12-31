@@ -49,7 +49,7 @@ const standOn = (turnTo) => ({
 const ALL = ['call', 'sheet']
 export const GROUPS = ['First sail', 'Getting around', 'Good seamanship', 'In and out of the harbor', 'When it gets harder']
 export const LESSONS = [
-  { key: 'steer', group: 0, title: 'Just steer', shows: [], from: 247,
+  { key: 'steer', group: 0, title: 'Just steer', shows: [], from: 247, helped: true,
     idea: 'A tiller works backwards. Push it right and the bow goes left.',
     how: 'The crew looks after the sail. You steer, from one orange mark to the next.',
     marks: [[100, 62], [215, 22], [310, 85]], head: 88, learned: 'You can steer', aboard: 'Pick something on the shore and steer for it. Small, slow moves.',

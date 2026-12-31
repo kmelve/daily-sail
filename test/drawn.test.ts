@@ -63,7 +63,7 @@ test("a reef takes the sail down bit by bit", () => {
 test("one sheet sails as it always did, and two are just as fast when both are right", () => {
   const lap = (date: string, two: boolean) => { const c: any = makeCourse(date), b: any = newBoat(c), helm = autopilot(); while (!b.done && b.t < 420) { const n: any = helm(b, c, 1 / 30); if (two) n.jib = n.sheet; step(b, c, n, 1 / 30); } return b.t; };
   // From before the jib had a sheet of its own. Old times stay comparable only while these stay the same.
-  for (const [date, t] of [["2026-12-28", "103.43"], ["2026-12-30", "139.63"], ["2027-01-01", "192.40"], ["2027-01-03", "148.43"], ["2027-01-05", "140.17"]]) { assert.equal(lap(date, false).toFixed(2), t, date); assert.ok(Math.abs(lap(date, true) / Number(t) - 1) < 0.03, `${date} with two sheets`); }
+  for (const [date, t] of [["2026-12-28", "103.43"], ["2026-12-30", "139.63"], ["2027-01-01", "192.40"], ["2027-01-03", "148.43"], ["2026-12-29", "130.50"]]) { assert.equal(lap(date, false).toFixed(2), t, date); assert.ok(Math.abs(lap(date, true) / Number(t) - 1) < 0.03, `${date} with two sheets`); }
 });
 
 test("each sail turns the boat its own way, and a tight jib makes the mainsail flutter", () => {
@@ -71,4 +71,11 @@ test("each sail turns the boat its own way, and a tight jib makes the mainsail f
   const up = (b: any) => b.turn * Math.sign(b.twa), right = reach(0.44, 0.44), loose = reach(0.44, 1), alone = reach(1, 0.44), tight = reach(0.44, 0);
   assert.ok(up(loose) > up(right) + 1, "the mainsail alone turns the bow into the wind"); assert.ok(up(alone) < up(right) - 1, "the jib alone turns it away");
   assert.ok(right.luff < 0.1 && tight.luff > 0.3, "nobody touched the mainsheet"); assert.ok(right.v > loose.v && right.v > tight.v && right.v > alone.v);
+});
+
+test("in the Blood view the tiller reaches into the cockpit and follows your hand", () => {
+  const mesh = (tiller: number, fine: boolean) => sailsFor({ ...rigOf({ ...settle(newBoat(lesson("trim"))), tiller }, 7), fine } as any).verts, end = (v: number[]) => { let far = -9, x = 0; for (let i = 0; i < v.length; i += 10) if (v[i + 1] > 1.3 && v[i + 1] < 1.7 && Math.abs(v[i]) < 0.7 && v[i + 2] < -1.3 && v[i + 2] > far) { far = v[i + 2]; x = v[i]; } return { x, z: far }; };
+  const [port, middle, starboard] = [-1, 0, 1].map((t) => mesh(t, true)); assert.equal(port.length, starboard.length, "always the same number of points");
+  assert.ok(end(middle).z > -1.5, "in front of whoever steers"); assert.ok(end(port).x < -0.4 && end(starboard).x > 0.4); assert.ok(Math.abs(end(middle).x) < 0.1);
+  assert.notEqual(mesh(0, false).length, middle.length, "the view on WebGL keeps the one it had");
 });
