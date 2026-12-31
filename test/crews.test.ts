@@ -74,7 +74,7 @@ test("leaving for good takes your entries, and the last one out takes the crew",
   await leaveForGood(s, bo); assert.equal(await crewOf(s, bo.crew), null); assert.deepEqual(await entries(s, bo.crew), []);
 });
 
-test("a crew that one person started and never used goes after a month, and any other stays", async () => {
+test("a crew that one person started and never used goes after a week, and any other stays", async () => {
   const s = fresh(), t0 = Date.UTC(2026, 11, 28, 12), [empty, used, two] = [(await makeCrew(s, "Ana", "a", t0))!, (await makeCrew(s, "Bo", "b", t0))!, (await makeCrew(s, "Cy", "c", t0))!];
   await write(s, [E("2026-12-28", used.who)], used); await addMember(s, two.crew, "Di", t0); assert.equal(await sweep(s, t0 + UNUSED * DAY), 0); assert.equal(await sweep(s, t0 + (UNUSED + 1) * DAY), 1);
   assert.equal(await crewOf(s, empty.crew), null); assert.ok(await crewOf(s, used.crew)); assert.ok(await crewOf(s, two.crew)); assert.ok(!(empty.crew in (await s.read("crews/index", { seen: {} })).seen), "and makes room for another");

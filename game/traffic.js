@@ -152,8 +152,11 @@ function meetings(b, me, T) {
     // Onto the other tack, and the rule can turn around. Only whoever overtakes keeps clear until it's done.
     if (n.side !== b.side && b.t - b.lastTurn > 1.5) { n.side = b.side; if (!n.passing) { const was = n.who; [n.who, n.why] = duty(me, o); if (was !== 'you' && n.who === 'you') T.asked++; else if (was === 'you' && n.who !== 'you') T.asked-- } }
     n.near = Math.min(n.near, gap)
+    // Over the line a big one steers, right in front of it: less than 45 seconds before its bow is there. Then there was no giving way.
+    if (big && o.v > 1) { const s = Math.sin(o.h * rad), c = Math.cos(o.h * rad), x = b.x - o.x, z = b.z - o.z, on = Math.sign(x * c - z * s), bow = x * s + z * c - size; if (n.on && on !== n.on && bow > -size && bow < o.v * KN * 45) n.ahead = true; n.on = on }
     if (p.now > n.near + (big ? 30 : 16) + size && !p.closing) {
-      if (n.who === 'you' && !n.hit && !n.dodged && n.near > 16) { T.gave++; if (!b.note || b.t > (T.said ?? -99) + 14) { T.said = b.t; b.note = 'Well done. You gave way and they never had to change course.'; b.events.push('gave-way') } }
+      if (n.who === 'you' && !n.hit && n.ahead) { T.said = b.t; b.note = `You crossed in front of the ${FLEET[o.kind].word.toLowerCase()}, and it can’t stop for you. Turn early, and pass behind it.`; b.events.push('ahead') }
+      else if (n.who === 'you' && !n.hit && !n.dodged && n.near > 16) { T.gave++; if (!b.note || b.t > (T.said ?? -99) + 14) { T.said = b.t; b.note = 'Well done. You gave way and they never had to change course.'; b.events.push('gave-way') } }
       else if (n.who === 'you' && !n.hit) { T.said = b.t; b.note = 'You had to give way there. Turn early, and so much that they can see it.'; b.events.push('forced') }
       T.met.delete(o); (T.log ??= []).push([n.who, o.kind, Math.round(n.near), !!n.hit])
       continue
