@@ -85,6 +85,7 @@ test("wind: units, spans, daylight, one source at a time", async () => {
   assert.equal(isDark(Date.parse("2026-12-29T00:45:00Z")), false, "sunset is about 16:58 in Richmond"); assert.equal(isDark(Date.parse("2026-12-29T01:20:00Z")), true);
   const grid = { properties: { windSpeed: { uom: "wmoUnit:km_h-1", values: v(18.52) }, windGust: { uom: "wmoUnit:km_h-1", values: v(27.78) }, windDirection: { values: v(270) }, visibility: { values: v(16093.44) }, probabilityOfPrecipitation: { values: v(5) } } };
   const f = fromNws(grid, null, now)!; assert.deepEqual([f.hours[0].kn, f.hours[0].gust, f.hours[0].from, f.hours[0].miles, f.hours.length], [10, 15, 270, 10, 13]);
+  assert.equal(f.alerts, null, "no answer about warnings isn't the same as no warnings"); assert.deepEqual(fromNws(grid, { features: [] }, now)!.alerts, []);
   const asked: string[] = [];
   const get = (async (u: string) => { asked.push(new URL(u).host); return Response.json(/\/points\//.test(u) ? { properties: { forecastGridData: "https://api.weather.gov/gridpoints/MTR/85,110" } } : /accuweather/.test(u) ? [{ EpochDateTime: now / 1000, IsDaylight: true, IconPhrase: "Sunny", Wind: { Speed: { Value: 11.5 }, Direction: { Degrees: 250 } }, WindGust: { Speed: { Value: 17.3 } } }] : /alerts/.test(u) ? { features: [] } : grid); }) as typeof fetch;
   const game = await wind(db, "game", { get, key: "k", now }); assert.equal(game.source, "AccuWeather"); assert.equal(game.hours[0].kn, 10);
@@ -95,6 +96,8 @@ test("wind: units, spans, daylight, one source at a time", async () => {
   assert.equal((await wind(db, "claude", { get: down, now: now + 2 * 3_600_000 })).source, "NWS", "an earlier forecast is better than none");
   await assert.rejects(wind(db, "claude", { get: down, now: now + 9 * 3_600_000 }));
   const before = calls; for (let i = 1; i < 6; i++) await assert.rejects(wind(db, "open", { get: down, now: now + 9 * 3_600_000 + i * 5000, pause: 1 })); assert.equal(calls, before, "a service that fails is asked once a minute at most");
+  const half = (async (u: string, o: unknown) => { if (/alerts/.test(u)) throw new Error("down"); return (get as any)(u, o); }) as unknown as typeof fetch;
+  const without = await wind(fresh(), "open", { get: half, now }); assert.equal(without.hours[0].kn, 10); assert.equal(without.alerts, null, "the wind still comes, and says that nobody could look for warnings");
   const s = fresh(), from = asked.length;
   const many = await Promise.all(Array.from({ length: 12 }, () => wind(s, "open", { get, now, pause: 20 }))); assert.ok(many.every((f) => f.source === "NWS")); assert.equal(asked.length - from, 3, "twelve phones at once are one question");
 });

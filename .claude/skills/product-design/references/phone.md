@@ -43,7 +43,7 @@ A desktop browser made narrow is not a phone. Most of what's here can't be seen 
 
 - **Why:** at the end of a list the page behind starts to move, or the browser loads the page again.
 - **Good:** `overscroll-behavior: contain` on everything that scrolls inside the page, and `none` while you sail. On the page itself pulling down to refresh stays, because people use it.
-- **Bad:** stopping `touchmove` in code. It stops all scrolling.
+- **Bad:** stopping `touchmove` in code on a page that scrolls. Only the water does it, while you sail.
 - **Caught by:** `test/phone.test.ts`.
 
 ## E7. Clear of the notch and the bar at the bottom
@@ -70,7 +70,7 @@ A desktop browser made narrow is not a phone. Most of what's here can't be seen 
 ## E10. The keyboard fits the question
 
 - **Why:** the right keyboard saves a tap, and the word on its big key says what happens next.
-- **Good:** `inputmode` for numbers, `enterkeyhint` for the word, `autocapitalize` for names and codes, and no spelling help on either.
+- **Good:** `inputmode` for numbers (an iPhone's number keys have no big key), `enterkeyhint` for the word, `autocapitalize` for names and codes, and no spelling help on either.
 - **Bad:** “return” on a field that searches.
 - **Caught by:** `test/phone.test.ts`.
 

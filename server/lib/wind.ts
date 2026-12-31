@@ -6,7 +6,7 @@
 import type { Store } from "./store";
 
 export interface Hour { t: number; kn: number; gust: number; from: number; miles: number | null; rain: number | null; words: string; dark: boolean }
-export interface Forecast { source: "NWS" | "AccuWeather"; at: number; hours: Hour[]; alerts: { name: string; start: number; end: number }[] }
+export interface Forecast { source: "NWS" | "AccuWeather"; at: number; hours: Hour[]; alerts: { name: string; start: number; end: number }[] | null }   // null when we couldn't look for warnings, or this source has none to give
 
 export const SPOT = { lat: 37.907, lon: -122.363 }; // Richmond Inner Harbor
 const RICHMOND = "337216"; // AccuWeather's number for Richmond, CA
@@ -44,7 +44,7 @@ export function fromNws(grid: any, alerts: any, now: number): Forecast | null {
     hours.push({ t, kn: Math.round(kn), gust: Math.round(Math.max(kn, gust ?? kn)), from: ((Math.round(from) % 360) + 360) % 360, miles: seen === null ? null : Math.round(seen / 160.9344) / 10, rain: valueAt(p.probabilityOfPrecipitation, t), words: "", dark: isDark(t + HOUR / 2) });
   }
   if (!hours.length) return null;
-  const list = (Array.isArray(alerts?.features) ? alerts.features : []).map((f: any) => ({
+  const list = !Array.isArray(alerts?.features) ? null : alerts.features.map((f: any) => ({
     name: String(f?.properties?.event ?? "").slice(0, 60), start: Date.parse(f?.properties?.onset ?? f?.properties?.effective ?? ""), end: Date.parse(f?.properties?.ends ?? f?.properties?.expires ?? ""),
   })).filter((a: any) => a.name && Number.isFinite(a.start) && Number.isFinite(a.end)).slice(0, 8);
   return { source: "NWS", at: now, hours, alerts: list };
@@ -56,7 +56,7 @@ export function fromAccuWeather(list: any, now: number): Forecast | null {
     if (mph === null || from === null || t === null) return [];
     return [{ t: t * 1000, kn: Math.round(mph / MPH), gust: Math.round(Math.max(mph, n(h?.WindGust?.Speed?.Value) ?? mph) / MPH), from: Math.round(from) % 360, miles: n(h?.Visibility?.Value), rain: n(h?.PrecipitationProbability), words: String(h?.IconPhrase ?? "").slice(0, 40), dark: h?.IsDaylight === false }];
   }).slice(0, 13);
-  return hours.length ? { source: "AccuWeather", at: now, hours, alerts: [] } : null;
+  return hours.length ? { source: "AccuWeather", at: now, hours, alerts: null } : null;
 }
 
 // "manual" and not "error", which Cloudflare refuses: a redirect then comes back as it is, isn't ok, and is never followed.

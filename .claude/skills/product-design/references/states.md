@@ -12,7 +12,7 @@ Write down what the screen says in each state, in words, and put the words where
 | Failed | that it didn't work, whose fault it isn't, and the next thing to try | “The weather service didn’t answer. These numbers are a guess.” and “Try again” | silence, an error code, or yesterday's number as if it were now |
 | No signal | the same, and that it's the signal | “You need a signal to search. The places below work without one, once you’ve been there.” | “No harbors here” |
 | Empty | that we looked and there is nothing, and where to go next | “The map has no harbor with a name near here. Try another place.” | the same words as for failed |
-| Old | how old it is, and that a newer one didn't come | “From 4 hours ago. A newer one didn’t load.” | an old number under “right now” |
+| Old | how old it is, and that a newer one didn't come | “The weather service didn’t answer. This forecast is from 4 hours ago.”, and no “right now” | an old number under “right now” |
 
 - **Empty and failed are never the same words.** “None near you” is a fact. “We couldn’t look” is not.
 - **A wait ends.** The phone gives up after 15 seconds, and harbors after 32 (`call` in `app/port.js`). Only a code, an invite or a passkey has no limit, because it works once and its answer is worth waiting for.

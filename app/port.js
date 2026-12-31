@@ -113,7 +113,7 @@ const FAILED = () => navigator.onLine === false ? 'You need a connection for thi
 const list = (a) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : a[0] ?? '')
 /* One screen, one thing at a time. Not in a crew: your name and the ways in (crewOut), or whose invite this is (crewAsk). On an iPhone in
    Safari, first the Home Screen (install). In a crew: a welcome, once (crewIn), and then the crew, your profile and your other phones (crewIs). */
-let stay = read('brought', false), open = false, keys = 0, welcome = read('welcome', null), invite = read('invite', null), asked = null, sure = false
+let stay = read('brought', false), open = false, keys = read('keys', null), unasked = false, welcome = read('welcome', null), invite = read('invite', null), asked = null, sure = false
 const safari = () => navigator.standalone === false && navigator.maxTouchPoints > 1 && !stay   // Safari and the Home Screen app don't share a sign-in
 const panel = () => (me ? (welcome ? 'crewIn' : 'crewIs') : safari() ? 'install' : asked ? 'crewAsk' : 'crewOut')
 function renderCrew() {
@@ -136,7 +136,7 @@ function renderCrew() {
     $('crewTitle').textContent = 'You and your crew'
     $('crewAll').replaceChildren(line('li', `${name} (you)`), ...others.map((n) => line('li', n)))
     if (!$('crewBox').open) $('crewNewName').value = names[me] ?? ''
-    $('keyAdd').hidden = !canKey(); $('keySay').textContent = !canKey() ? 'This browser can’t keep a passkey. To get in on a new phone, use “Add a phone” here.' : keys ? 'You have a passkey, so you can get back in on any phone of yours. Open Daily sail there and tap “Use my passkey”.' : 'Save a passkey, and your face, finger or screen lock gets you back in, also when this phone is gone.'
+    $('keyAdd').hidden = !canKey() || keys === null; $('keyAdd').textContent = keys ? 'Save another passkey' : 'Save a passkey'; $('keySay').textContent = !canKey() ? 'This browser can’t keep a passkey. To get in on a new phone, use “Add a phone” here.' : keys === null ? unasked ? 'We couldn’t check if you have a passkey. Open this screen again in a moment.' : 'Checking if you have a passkey…' : keys ? 'You have a passkey, so you can get back in on any phone of yours. Open Daily sail there and tap “Use my passkey”.' : 'Save a passkey, and your face, finger or screen lock gets you back in, also when this phone is gone.'
   }
 }
 /** Into a crew, by a code, an invite, a passkey or a new one. What was sailed here before goes along, unless your log has that already. */
@@ -145,7 +145,7 @@ function arrive(card, greet = false) {
   const kept = new Map([...read('log', []), ...read('queue', [])])
   for (const [id, e] of [...kept]) if (id.endsWith('-me')) { const own = id.slice(0, -2) + who; if (e && !kept.has(own)) kept.set(own, { ...e, who }) }
   write('queue', [...kept].filter(([id, e]) => mine(id) && !(e?.kind === 'lap' && !e.track)))   // a lap without its track was saved before
-  if (greet) write('welcome', { keys: card.passkeys ?? 0, along: read('queue', []).length > 0 }); if (asked) write('joined', asked); write('invite', null)
+  if (greet) write('welcome', { keys: card.passkeys ?? 0, along: read('queue', []).length > 0 }); if (asked) write('joined', asked); write('invite', null); setKeys(card.passkeys)
   setMe(who, card.names); location.reload()
 }
 const busy = (b, run) => async () => { if (b.disabled) return; b.disabled = true; try { await run() } finally { b.disabled = false } }
@@ -218,6 +218,8 @@ $('crewClaude').onclick = busy($('crewClaude'), async () => {
 })
 
 /* Passkeys. The question to sign is fetched when the panel opens, because a phone only shows its own sheet right after a tap. */
+// How many you have is remembered on this phone, and null until the server has said it once.
+function setKeys(n) { keys = n ?? null; write('keys', keys) }
 const canKey = () => !!window.PublicKeyCredential && !!navigator.credentials?.create, text = (s) => new TextEncoder().encode(s)
 const b64 = (v) => btoa(String.fromCharCode(...new Uint8Array(v))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), raw = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
 let question = null
@@ -229,11 +231,11 @@ async function saveKey() {
     const q = await asking()
     const made = await navigator.credentials.create({ publicKey: { challenge: text(q.challenge), rp: { id: location.hostname, name: 'Daily sail' }, user: { id: text(q.user), name: q.name, displayName: q.name }, pubKeyCredParams: [-7, -257].map((alg) => ({ type: 'public-key', alg })), authenticatorSelection: { residentKey: 'required', requireResidentKey: true, userVerification: 'required' }, excludeCredentials: q.have.map((id) => ({ type: 'public-key', id: raw(id) })), attestation: 'none', timeout: 12e4 } }), r = made.response
     const card = await call('/api/passkey', { do: 'add', id: b64(made.rawId), key: b64(r.getPublicKey()), alg: r.getPublicKeyAlgorithm(), auth: b64(r.getAuthenticatorData()), client: b64(r.clientDataJSON) })
-    keys = card.passkeys; return null
+    setKeys(card.passkeys); return null
   } catch (e) { return e?.name === 'InvalidStateError' ? 'This phone has your passkey already.' : e?.name === 'NotAllowedError' ? 'Nothing was saved. Tap the button to try again.' : FAILED() } finally { fresh() }
 }
 const SAVED = 'Saved. On a new phone, open Daily sail and tap “Use my passkey”.'
-$('keyAdd').onclick = busy($('keyAdd'), async () => { const no = await saveKey(); $('keySay').textContent = no ?? SAVED })
+$('keyAdd').onclick = busy($('keyAdd'), async () => { const no = await saveKey(); renderCrew(); $('keySay').textContent = no ?? SAVED })
 $('inSave').onclick = busy($('inSave'), async () => { const no = await saveKey(); if (no) { $('inSay').textContent = no; return } $('inKey').hidden = $('inSave').hidden = true; $('inWho').textContent = SAVED; $('inGo').className = 'main'; $('inGo').focus() })
 $('crewKey').onclick = busy($('crewKey'), async () => {
   $('keyNo').textContent = ''
@@ -258,9 +260,9 @@ $('crewCopy').onclick = busy($('crewCopy'), async () => {
     $('dataSay').textContent = ''
   } catch { $('dataSay').textContent = FAILED() }
 })
-const forget = () => { docs.clear(); rev = 0; keep() }
+const forget = () => { docs.clear(); rev = 0; keep(); setKeys(null) }
 $('crewLeave').onclick = async () => {
-  if (!confirm(read('queue', []).length ? 'Some entries haven’t been saved yet, and they would stay on this phone only. Sign out anyway?' : keys ? 'Sign out here? Your passkey gets you back in.' : 'Sign out here? You have no passkey, so you’ll need another phone that’s signed in as you to get back in.')) return
+  if (!confirm(read('queue', []).length ? 'Some entries haven’t been saved yet, and they would stay on this phone only. Sign out anyway?' : keys ? 'Sign out here? Your passkey gets you back in.' : keys === null ? 'Sign out here? We couldn’t check if you have a passkey. Without one you’ll need another phone that’s signed in as you to get back in.' : 'Sign out here? You have no passkey, so you’ll need another phone that’s signed in as you to get back in.')) return
   try { await window.dailySail.remind?.leave(); await call('/api/leave', {}) } catch { $('dataSay').textContent = 'You need a connection to sign out.'; return }
   forget(); setMe(null); location.reload()
 }
@@ -277,11 +279,11 @@ function backAgain(day) {   // nobody had opened it for a year
   $('crewBack').textContent = `Nobody had sailed with this crew for a year, so its log was going to be deleted on ${new Date(day + 'T12:00:00').toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })}. You’re back, so it stays.`; $('crewBack').hidden = false
   if (!$('crewBox').open) $('crewBox').showModal(); call('/api/log', { told: true }).catch(() => {})
 }
-const lookUp = async () => { const card = await call('/api/me'); open = !!card.open; if (canRace !== (card.race !== false)) { canRace = !canRace; dispatchEvent(new Event('waiting')) } keys = card.passkeys ?? 0; if (me && !card.who) setMe(null); else if (!me && card.who) arrive(card)   // the browser cleared its storage, and the sign-in is still good
+const lookUp = async () => { const card = await call('/api/me'); open = !!card.open; if (canRace !== (card.race !== false)) { canRace = !canRace; dispatchEvent(new Event('waiting')) } unasked = false; setKeys(card.who ? card.passkeys ?? 0 : null); if (me && !card.who) setMe(null); else if (!me && card.who) arrive(card)   // the browser cleared its storage, and the sign-in is still good
   else if (card.names) setNames(card.names); renderCrew() }
 function openCrew() {
   if (!me) { $('crewMyName').value = read('name', '') || ''; if (invite && !asked && !safari()) look(invite) }
-  renderCrew(); fresh(); lookUp().catch(() => {}); $('crewBox').showModal()
+  renderCrew(); fresh(); lookUp().catch(() => { unasked = true; renderCrew() }); $('crewBox').showModal()
 }
 $('crewOpen').onclick = openCrew
 $('crewClose').onclick = () => $('crewBox').close()
