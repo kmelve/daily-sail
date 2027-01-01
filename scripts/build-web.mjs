@@ -10,7 +10,7 @@ const site = join(root, 'game'), icons = join(root, 'icon')
 rmSync(out, { recursive: true, force: true }); mkdirSync(out)
 cpSync(site, out, { recursive: true })
 cpSync(join(src, 'fonts'), join(out, 'fonts'), { recursive: true })
-for (const f of ['bring.js', 'move.js', 'port.js', 'qr.js', 'remind.js', 'wire.js']) cpSync(join(src, f), join(out, f))
+for (const f of ['bring.js', 'move.js', 'port.js', 'qr.js', 'remind.js', 'tally.js', 'wire.js']) cpSync(join(src, f), join(out, f))
 cpSync(join(icons, 'icon-512.png'), join(out, 'icon-512.png'))
 cpSync(join(src, 'share'), join(out, 'share'), { recursive: true })   // what a message shows with a link: tools/blood-picture.mjs drew them
 // Other apps want the picture's whole address: `home`. A branch has its own (see address.mjs).
@@ -156,8 +156,9 @@ html = swap(html, '<p id="soundWhy" class="small"></p></section>\n', `<p id="sou
 const made = new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 html = swap(html, '<footer>\n', `<footer>
   <p id="version" data-made="${[made, process.env.WORKERS_CI_COMMIT_SHA?.slice(0, 7)].filter(Boolean).join(', ')}">Version from ${made}. <button id="upNow" type="button" class="link">Check for a newer one</button> <span id="upSay" role="status"></span></p>
+  <p id="counts">We count how often Daily sail is opened, and which sails are started and finished. No cookies, no names, and nothing that says it was you.</p>
 `)
-html = swap(html, '<script type="module" src="app.js"></script>', '<script type="module" src="bring.js"></script>\n<script type="module" src="move.js"></script>\n<script type="module" src="port.js"></script>\n<script type="module" src="app.js"></script>\n<script type="module" src="remind.js"></script>')
+html = swap(html, '<script type="module" src="app.js"></script>', '<script type="module" src="bring.js"></script>\n<script type="module" src="move.js"></script>\n<script type="module" src="port.js"></script>\n<script type="module" src="tally.js"></script>\n<script type="module" src="app.js"></script>\n<script type="module" src="remind.js"></script>')
 writeFileSync(join(out, 'index.html'), html)
 for (const kind of ['race', 'crew']) writeFileSync(join(out, kind + '.html'), swap(swap(html, shows(LINKS.index), shows(LINKS[kind])), `<link rel="canonical" href="${home}/">`, '<meta name="robots" content="noindex">'))   // the same game, with another card, and not for search engines
 
