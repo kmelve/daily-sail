@@ -9,7 +9,7 @@ export const AGENTS = (at) => [
     note: 'The free plan has room for one custom connector. On Team and Enterprise an owner adds it first. It belongs to your account, so add it once, not on each device.' },
   { id: 'claude-code', name: 'Claude Code', from: 'https://code.claude.com/docs/en/mcp', steps: [
     'In a terminal:', { run: `claude mcp add --transport http --scope user ${NAME} ${at}` }, 'Start Claude Code, type /mcp, pick daily-sail and sign in.'],
-    note: 'Ask it to tell you when somebody finishes a sail, and it checks now and then while the session is open. To hear at once, start it with CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1 in front (a beta).' },
+    note: 'Ask it to tell you about finished sails, and it checks on a timer while it’s open. On Pro, Max or Ultra it can hear at once: start it with CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1 in front (a beta).' },
   { id: 'chatgpt', name: 'ChatGPT', from: 'https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt', steps: [
     'On the web, open Plugins, press the plus and pick “Add custom MCP server”.', 'Name it Daily sail, paste the address and pick OAuth.', 'In a chat, type @ and pick Daily sail.'],
     note: 'OpenAI lists this for Pro, Business, Enterprise and Edu, on the web only. A workspace can switch it off.' },
