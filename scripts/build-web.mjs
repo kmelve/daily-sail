@@ -187,8 +187,8 @@ writeFileSync(join(out, 'app.css'), `/* Only in the app: the crew, the two addre
 `)
 writeFileSync(join(out, 'manifest.webmanifest'), JSON.stringify(manifest(), null, 2))
 writeFileSync(join(out, 'robots.txt'), [
-  // Search engines stay out. The ones that draw the little picture beside a link in a message or a post may come in.
-  ...['Twitterbot', 'facebookexternalhit', 'LinkedInBot', 'Slackbot-LinkExpanding', 'Discordbot', 'TelegramBot', 'WhatsApp'].map((b) => `User-agent: ${b}`), 'Allow: /', '', 'User-agent: *', 'Disallow: /', '',
+  // Search engines stay out. The ones that draw the little picture beside a link in a message or a post may come in, and agents may read how to connect.
+  ...['Twitterbot', 'facebookexternalhit', 'LinkedInBot', 'Slackbot-LinkExpanding', 'Discordbot', 'TelegramBot', 'WhatsApp'].map((b) => `User-agent: ${b}`), 'Allow: /', '', 'User-agent: *', 'Allow: /.well-known/', 'Allow: /mcp/server-card', 'Disallow: /', '',
 ].join('\n'))
 
 const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p] })

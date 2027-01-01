@@ -260,15 +260,15 @@ $('crewPhone').onclick = busy($('crewPhone'), async () => {
 /* Claude and other apps. The app opens a page of ours, and there you say yes with the sign-in you have. A code is for a browser that has neither. */
 let apps = null   // which are connected, or null until the server has said it
 $('crewClaude').onclick = () => {
-  const address = `${home}/mcp`, said = line('p', ''), steps = document.createElement('ol'), first = line('li', 'In Claude’s settings, under Connectors, add a custom connector with this address: '), code = document.createElement('div'); code.id = 'claudeCode'
-  first.append(line('strong', address)); steps.append(first, line('li', 'Tap Connect there. A page from Daily sail opens, and you say yes with the sign-in or the passkey you have.'))
+  const address = `${home}/mcp`, said = line('p', ''), steps = document.createElement('ol'), first = line('li', 'Add this address in the app you use, where it asks for an MCP server. In Claude that’s a custom connector, in Settings under Connectors: '), code = document.createElement('div'); code.id = 'claudeCode'
+  first.append(line('strong', address)); steps.append(first, line('li', 'Connect there. A page from Daily sail opens and says which app is asking. Say yes with the sign-in or the passkey you have.'))
   const copy = button('Copy the address', () => navigator.clipboard.writeText(address).then(() => { said.textContent = 'Copied.' }, () => { said.textContent = 'This browser didn’t let us copy it. Press and hold the address instead.' }))
   const get = button('Get a code', async () => {
     get.disabled = true
     try { const { code: letters, minutes } = await call('/api/code', { for: 'claude' }); code.replaceChildren(line('p', `Type this on that page. It works once, within ${minutes} minutes.`), strong(letters)) } catch (e) { code.replaceChildren(line('p', WRONG[e.code] ?? FAILED())) }
     get.disabled = false
   }); get.className = 'link'
-  const more = document.createElement('details'); more.append(line('summary', 'Hear when somebody sails'), line('p', 'This is new, and not every app can do it yet. Claude’s own apps can’t. Claude Code can, in a terminal:'), line('pre', `claude mcp add --transport http daily-sail ${address}`), line('pre', 'CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1 claude'), line('p', 'There, type /mcp to sign in. Then ask: “Tell me when somebody in my crew finishes a sail, or when the game gets something new.” It listens until you close it.'))
+  const more = document.createElement('details'); more.append(line('summary', 'Hear when somebody sails'), line('p', 'Not every app can do it. Claude Code can, in a terminal:'), line('pre', `claude mcp add --transport http daily-sail ${address}`), line('pre', 'CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1 claude'), line('p', 'There, type /mcp to sign in. Then ask: “Tell me when somebody in my crew finishes a sail, or when the game gets something new.” It listens until you close it.'))
   $('claudeNew').replaceChildren(steps, copy, said, line('p', 'Not signed in on that page, and no passkey there? Then use a code.'), get, code, more)
 }
 function renderApps() {

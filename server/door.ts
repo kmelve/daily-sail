@@ -12,6 +12,7 @@ import { FIRST, MEMBERS, nameOf, newIds, type Me } from "./lib/crews";
 import { dayOf } from "./lib/days";
 import { harborOf } from "./lib/harbors";
 import { app, codeDesk, startDesk, type CrewAsks, type Env } from "./lib/here";
+import { card, catalog, forPages, mayAsk, OPEN } from "./lib/card";
 import { hold } from "./lib/hold";
 import { caller, ofAddress, type Rate } from "./lib/limit";
 import { authorize, crewOfToken, metadata, noToken, register } from "./lib/oauth";
@@ -130,6 +131,7 @@ const routes: Record<string, Run> = Object.fromEntries([
     const b = await body(r, 200), one = b?.close === true ? harborOf(b) : null, near = one ? null : placeOf(b); if (!one && !near) return bad();
     const a = one ? await outside(env).harbor(one) : await outside(env).harbors(near!); return a ? json(one ? a : { harbors: a }) : json({ error: "busy" }, 429, { "retry-after": "60" });
   }),
+  ["GET /.well-known/ai-catalog.json", guard("SOME", "card", false, async (r) => catalog(r, originOf(r)))], ["GET /mcp/server-card", guard("SOME", "card", false, async (r) => card(r, originOf(r)))],
   ["GET /.well-known/oauth-authorization-server", async (r) => metadata(originOf(r))],
   ["GET /.well-known/oauth-protected-resource", async (r) => resource(originOf(r))], ["GET /.well-known/oauth-protected-resource/mcp", async (r) => resource(originOf(r))],
   // Claude and ChatGPT call from a few addresses that many people share, so those get more.
@@ -137,7 +139,7 @@ const routes: Record<string, Run> = Object.fromEntries([
   ["GET /oauth/authorize", guard("SOME", "authorize", false, yes)], ["POST /oauth/authorize", guard("FEW", "authorize", false, yes)],
   ["POST /oauth/token", async (r, env) => {
     await keys(env); const text = await r.text(), q = new URLSearchParams(text.slice(0, 20_000)), id = crewOfToken(q); if (id) return crew(env, id).fetch(new Request(r.url, { method: "POST", headers: r.headers, body: text }));
-    const wait = await ofAddress(env, "SOME", "token", caller(r)); return wait ? slow(wait) : noToken(q);
+    const wait = await ofAddress(env, "SOME", "token", caller(r)); return wait ? slow(wait) : noToken(q, originOf(r));
   }],
 ] as [string, Run][]);
 /** The page where somebody says yes to an app. Whoever they are, their own crew vouches for them. */
@@ -158,6 +160,7 @@ const SERVER = /^\/(api|oauth|mcp|\.well-known)(\/|$)/;
 /** The answer, or null when the address isn't one of the server's. */
 export async function door(r: Request, env: Env): Promise<Response | null> {
   const { pathname } = new URL(r.url); if (!SERVER.test(pathname)) return null;
+  const page = OPEN.test(pathname) && r.headers.has("origin"); if (page && r.method === "OPTIONS") return mayAsk();
   const run = pathname === "/mcp" ? apps : routes[`${r.method} ${pathname}`]; if (!run) return new Response("Not found", { status: 404 });
-  try { return await run(r, env); } catch (e) { console.error(e); return json({ error: "unavailable" }, 503); }
+  try { const a = await run(r, env); return page ? forPages(a) : a; } catch (e) { console.error(e); return json({ error: "unavailable" }, 503); }
 }
