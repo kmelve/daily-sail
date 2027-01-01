@@ -70,6 +70,13 @@ grid-template-areas:"runs runs runs" "bar bar bar" "task task task" "gauges gaug
 #gauge::after{content:"";position:absolute;right:5px;top:50%;width:6px;height:6px;margin-top:-5px;border:solid var(--dim);border-width:0 2px 2px 0;transform:rotate(45deg)}#gauge[aria-expanded=true]::after{margin-top:-1px;transform:rotate(-135deg)}
 #stage[data-first] #gauge{pointer-events:none;padding-inline-end:0}#stage[data-first] #gauge::after{display:none}
 #clock,#how2{font-size:var(--t1);color:var(--dim)}#clock[data-gap]{color:var(--text);font-weight:600}
+/* Each quick tap on the clock makes it redder. Now and then a red drop swells under its last digit and falls on the water, clear of the
+   other words. With less motion it only hangs there for a while. */
+#clock{justify-self:start;position:relative;transition:color .25s}#clock[data-jabs]{color:color-mix(in srgb,var(--dim),#ff5a45 calc(var(--jabs)*25%))}
+#facts{overflow:clip visible}#clock::after{content:"";position:absolute;right:0;top:calc(100% - .36em);width:10px;height:19px;transform-origin:50% 0;background:radial-gradient(circle at 37% 74%,#ffc2b5 1.1px,transparent 1.8px),radial-gradient(4.5px 5.6px at 50% 70%,#f5402d 90%,transparent),linear-gradient(#f5402d,#f5402d) 50% 0/2px 10px no-repeat;opacity:0;pointer-events:none}
+#facts[data-drip] #clock{color:#ff8a78}#facts[data-drip] #clock::after{opacity:1;transition:opacity .6s}
+@media(prefers-reduced-motion:no-preference){#facts[data-drip] #clock::after{opacity:0;transition:none;animation:drip 3.2s}}
+@keyframes drip{0%{opacity:1;transform:scale(.5,0)}45%{transform:scale(.9,.7)}62%{transform:scale(1,1.1);animation-timing-function:cubic-bezier(.6,0,.9,.5)}64%{transform:scale(1.05,1)}86%{opacity:1}96%,100%{opacity:0;transform:translateY(90px) scale(.9,1.2)}}
 #tools{flex:none;display:flex;margin-inline-start:auto;pointer-events:auto}
 #tools button{border-color:transparent;min-width:var(--tap);min-height:var(--tap);padding:var(--s2) var(--s3);font-size:var(--t2);white-space:nowrap}
 #stage:not([data-view=water]) #look{display:none}
