@@ -45,7 +45,8 @@ ${shows(LINKS.index)}
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="app.css">`)
 html = swap(html, '    <div class="row share"><claude-share></claude-share></div>\n', '')
-html = swap(html, 'Realistic uses AccuWeather’s hourly wind for Richmond, or wind you enter yourself.', 'Realistic uses the National Weather Service’s hourly wind for Richmond, or wind you enter yourself.')
+html = swap(html, 'Realistic uses AccuWeather’s hourly wind for Richmond, or wind you enter yourself. Its tide comes from NOAA’s constants for Richmond, and lands', 'Realistic uses a forecast hour by hour, from the National Weather Service in the US and from Open-Meteo elsewhere, or wind you enter yourself. Within 15 kilometers of a NOAA station, the tide is NOAA’s prediction for that station, and within 8 kilometers the current is too. Everywhere else they come from a model of the sea. Off Richmond your phone works out the tide itself from NOAA’s constants, and it lands')
+html = swap(html, 'Its current is an estimate, fitted', 'The current there is an estimate, fitted')
 // You and your crew: one button on the first screen opens one screen, and that shows one thing at a time. An invite says whose it is
 // before you join, a crew you're new in offers to save your place, and everything else waits for when you come back.
 // At the app's second address, one line on the page leads to a screen that takes the phone along to the first (app/move.js).
