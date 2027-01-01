@@ -51,7 +51,7 @@ export interface OutsideAsks {
   boats(at: Spot): Promise<Around | null>; harbors(at: Spot): Promise<Named[] | null>; harbor(at: Spot): Promise<Harbor | null>;
 }
 export interface AppAsks { keys(): Promise<Keys>; hand(crew: string): Promise<Luggage | null>; drop(crew: string): Promise<void>; tick(): Promise<void> }
-/** Everything the one object from before had of a crew. */
+/** Everything the App object has of a crew. */
 export interface Luggage { files: Record<string, unknown>; count: Carried }
 
 interface Objects<T> { getByName(name: string, how?: { locationHint: string }): T }

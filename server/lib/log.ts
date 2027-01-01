@@ -26,7 +26,7 @@ export function refuse(change: unknown, me: string): string | null {
 }
 
 /** `news` says when an entry last said something new, as the number of that change and the time: events.ts tells people about it. What came
- *  along from before somebody was in the crew has none, and neither has an entry that was only sent again. */
+ *  along by somebody who joins has none, and neither has an entry that was only sent again. */
 interface Row { rev: number; entry: Entry | null; news?: [number, number] }
 interface Log { rev: number; rows: Record<string, Row> }
 const EMPTY: Log = { rev: 0, rows: {} };

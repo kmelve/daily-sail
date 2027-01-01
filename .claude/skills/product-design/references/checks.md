@@ -26,4 +26,4 @@ Every preview has `/bench`, which shows the app in frames of any size:
 
 3D needs a real phone or computer. The cloud browser can't draw it. `&water=1` puts a flat stand-in on the same canvas, so loading, showing and falling back can still be tested. Do that for every change near `loadWater()`: once the canvas stayed hidden, and a lesson ran on an empty view.
 
-How a change goes live is in the README.
+How a change goes live is in `docs/how-it-runs.md`.

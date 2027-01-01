@@ -9,7 +9,7 @@ import { entries, type Entry } from "./log";
 import { push, subscription, type PushKey, type Sent, type Subscription } from "./push";
 import type { Store } from "./store";
 
-/** `home` is the address the app was opened at when it signed up. One without it is from before the move (config.ts). */
+/** `home` is the address the app was opened at when it signed up. One without it signed up at the second address (config.ts). */
 export interface Phone extends Subscription { home?: string; who: string; mark: string; hour: number; zone: string; last: string; at: number }
 /** Tests are counted per person, so turning the reminder off and on again doesn't start the count over. */
 export interface Reminders { phones: Record<string, Phone>; tests?: Record<string, { at: number; day: number; n: number }> }
@@ -60,7 +60,7 @@ export async function nextReminder(s: Store, now = Date.now()) {
   return next;
 }
 
-/** A tap has to open the app the reminder came to. One from the old address leads back there, or an iPhone opens a page beside it. */
+/** A tap has to open the app the reminder came to. One from the second address leads back there, or an iPhone opens a page beside it. */
 const homeOf = (p: Phone, origin: string) => p.home ?? oldOrigin() ?? origin;
 /** What it says: the day's course and what to do in it. It stands on a lock screen, so nothing about scores, people or where anyone is. */
 export function message(day: string, zone: string, origin: string) {

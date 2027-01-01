@@ -1,6 +1,6 @@
 # Every state, not only the good one
 
-The rule is R13 in `rules.md`. This is how to follow it. On December 30, 2026 the wind, other places, boats and harbors all failed at once after a move. The tests were green, because their stand-ins only ever answered well.
+The rule is R13 in `rules.md`. This is how to follow it. Stand-ins that only ever answer well hide all of it, so the tests have some that are slow, fail, or have nothing.
 
 ## Before you draw the good one
 
@@ -41,7 +41,7 @@ A new address or service gets a row here and its states in `bench/states.js`, in
 | `/api/me`, `/api/passkey` on the page an app opens | who says yes | `#look`, `#why`, `#keyNo` in `server/lib/oauth.ts` |
 | `/api/join`, `/api/crew` | getting into a crew | `#askWhy`, `#askSay`, `#crewSay`, `#startSay` (also when too many were started today) |
 | `/api/invite`, `/api/code` | an invite, a code | the box under the button, and `#moveSay` when the app has moved |
-| the new address, from the old one | whether the app answers there, before anyone is taken along (`app/move.js`) | `#moveWhy` while it asks, with a way to stay. When it doesn't answer, the game opens as always, and `#moveSay` says so if you asked for it |
+| the first address, from the second one | whether the app answers there, before anyone is taken along (`app/move.js`) | `#moveWhy` while it asks, with a way to stay. When it doesn't answer, the game opens as always, and `#moveSay` says so if you asked for it |
 | `/api/name`, `/api/export`, `/api/leave`, `/api/forget` | your own data | `#nameNew`, `#dataSay` |
 | `/api/remind` | the daily reminder | `#remindSay` |
 

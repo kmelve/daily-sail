@@ -1,10 +1,10 @@
 # Daily sail: design rules
 
-The rules moved into a skill, so that an agent loads only what a change needs. Start with [SKILL.md](.claude/skills/product-design/SKILL.md). The private page and the app share one set of source files in `game/`, so the rules hold for both.
+The rules are a skill, so that an agent loads only what a change needs. Start with [SKILL.md](.claude/skills/product-design/SKILL.md).
 
 | File | Holds |
 | --- | --- |
-| [rules.md](.claude/skills/product-design/references/rules.md) | Knut's rules, with reasons and examples |
+| [rules.md](.claude/skills/product-design/references/rules.md) | the rules, with reasons and examples |
 | [states.md](.claude/skills/product-design/references/states.md) | loading, failed, empty and old data |
 | [phone.md](.claude/skills/product-design/references/phone.md) | what makes it feel at home on a phone, borrowed from Emil Kowalski |
 | [worst-data.md](.claude/skills/product-design/references/worst-data.md) | short, long, one and very many, borrowed from Emil Kowalski |

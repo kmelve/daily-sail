@@ -7,7 +7,7 @@ const write = (k, v) => { try { localStorage.setItem(key(k), JSON.stringify(v));
 let waiting = [], canRace = true
 let me = read('crew', null), names = read('names', {}), rev = read('rev', 0), pulling = null
 const docs = new Map(read('shared', [])), watchers = new Map(), gone = new Map()   // gone: deleted by somebody while our own word on it still waited here
-// Phones from before this could say they had more of the log than fit on them. So each reads the whole log once.
+// A phone may say it has more of the log than fits on it. So each reads the whole log once.
 let whole = read('whole', false); const upTo = rev; if (!whole) rev = 0
 let cut = read('cut', [])   // what this phone deleted itself, so it can have it back
 // A lap's track is only raced the same day, so the phone keeps the last few and the server keeps them all.
@@ -100,7 +100,7 @@ addEventListener('ashore', () => { if (Date.now() - looked > 1e4) again() })
 addEventListener('online', again)
 document.addEventListener('visibilitychange', again)
 
-const home = window.dailySailHome ?? location.origin   // move.js knows when the app has moved on from here
+const home = window.dailySailHome ?? location.origin   // move.js knows when this is the second address
 window.dailySail = {
   home,
   get me() { return me }, get names() { return names },
@@ -173,7 +173,7 @@ function arrive(card, greet = false, made = false) {
   const first = [], alone = new Set(), from = (id) => id.endsWith('-me') ? 2 : old && id.endsWith('-' + old) ? old.length : 0
   for (const [id, e] of [...kept]) if (from(id)) { const own = id.slice(0, -from(id)) + who; if (e && !kept.has(own)) { kept.set(own, { ...e, who }); first.push(own); if (id.endsWith('-me')) alone.add(own) } }
   write('along', first); if (old) forget()
-  write('queue', [...kept].filter(([id, e]) => mine(id) && (alone.has(id) || unsent.has(id) || !(e?.kind === 'lap' && !e.track))))   // a lap without its track was saved before, but not one from before any crew, or one that waited here while this phone was signed out
+  write('queue', [...kept].filter(([id, e]) => mine(id) && (alone.has(id) || unsent.has(id) || !(e?.kind === 'lap' && !e.track))))   // a lap without its track is saved already, but not one that was sailed without a crew, or one that waited here while this phone was signed out
   const bell = read('remind', null); if (bell) write('remind', { ...bell, at: 0 })   // the server may have let go of this phone's reminder, so it signs up again
   if (greet) write('welcome', { keys: card.passkeys ?? 0, along: read('queue', []).length > 0 || !!old, made }); if (asked) write('joined', asked); write('invite', null); setKeys(card.passkeys)
   making = ways = false; setMe(who, card.names); location.reload()
@@ -260,15 +260,15 @@ $('crewPhone').onclick = busy($('crewPhone'), async () => {
 /* Claude and other apps. The app opens a page of ours, and there you say yes with the sign-in you have. A code is for a browser that has neither. */
 let apps = null   // which are connected, or null until the server has said it
 $('crewClaude').onclick = () => {
-  const address = `${home}/mcp`, said = line('p', ''), steps = document.createElement('ol'), first = line('li', 'In Claude’s settings, under Connectors, add a custom connector with this address: '), code = document.createElement('div'); code.id = 'claudeCode'
-  first.append(line('strong', address)); steps.append(first, line('li', 'Tap Connect there. A page from Daily sail opens, and you say yes with the sign-in or the passkey you have.'))
+  const address = `${home}/mcp`, said = line('p', ''), steps = document.createElement('ol'), first = line('li', 'Add this address in the app you use, where it asks for an MCP server. In Claude that’s a custom connector, in Settings under Connectors: '), code = document.createElement('div'); code.id = 'claudeCode'
+  first.append(line('strong', address)); steps.append(first, line('li', 'Connect there. A page from Daily sail opens and says which app is asking. Say yes with the sign-in or the passkey you have.'))
   const copy = button('Copy the address', () => navigator.clipboard.writeText(address).then(() => { said.textContent = 'Copied.' }, () => { said.textContent = 'This browser didn’t let us copy it. Press and hold the address instead.' }))
   const get = button('Get a code', async () => {
     get.disabled = true
     try { const { code: letters, minutes } = await call('/api/code', { for: 'claude' }); code.replaceChildren(line('p', `Type this on that page. It works once, within ${minutes} minutes.`), strong(letters)) } catch (e) { code.replaceChildren(line('p', WRONG[e.code] ?? FAILED())) }
     get.disabled = false
   }); get.className = 'link'
-  const more = document.createElement('details'); more.append(line('summary', 'Hear when somebody sails'), line('p', 'This is new, and not every app can do it yet. Claude’s own apps can’t. Claude Code can, in a terminal:'), line('pre', `claude mcp add --transport http daily-sail ${address}`), line('pre', 'CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1 claude'), line('p', 'There, type /mcp to sign in. Then ask: “Tell me when somebody in my crew finishes a sail, or when the game gets something new.” It listens until you close it.'))
+  const more = document.createElement('details'); more.append(line('summary', 'Hear when somebody sails'), line('p', 'Not every app can do it. Claude Code can, in a terminal:'), line('pre', `claude mcp add --transport http daily-sail ${address}`), line('pre', 'CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1 claude'), line('p', 'There, type /mcp to sign in. Then ask: “Tell me when somebody in my crew finishes a sail, or when the game gets something new.” It listens until you close it.'))
   $('claudeNew').replaceChildren(steps, copy, said, line('p', 'Not signed in on that page, and no passkey there? Then use a code.'), get, code, more)
 }
 function renderApps() {

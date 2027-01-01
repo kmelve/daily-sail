@@ -1,6 +1,7 @@
 // One address for Claude and other apps that speak MCP: three tools that read, two things to listen to (lib/listen.ts), and nothing
 // that writes. No model runs here. Each connection belongs to one person, and reads that person's crew and no other (lib/whose.ts).
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
+import { ABOUT } from "./lib/card";
 import { originOf } from "./lib/config";
 import { WORDS } from "./lib/known";
 import type { Here } from "./lib/here";
@@ -28,7 +29,7 @@ export const resource = (at: string) => Response.json({ resource: `${at}/mcp`, a
 /** From 2026-07-28 on, what the headers say has to be what the message says. */
 const mixed = (r: Request, m: any) => (r.headers.get("mcp-protocol-version") ?? "") >= "2026-07-28" && (r.headers.get("mcp-method") !== m.method || (m.method !== "events/list" && r.headers.get("mcp-name") !== m.params?.name));
 const MIXED = { error: { code: -32020, message: "The Mcp-Method and Mcp-Name headers must match the message." } }, isAsk = (m: any) => m?.jsonrpc === "2.0" && typeof m.method === "string";
-/** A connection from before connections had a line of their own has none to end, so it can't listen. It gets one within the hour, when its app renews the sign-in. */
+/** A connection without a line in the person's list has none to end, so it can't listen. It gets one when its app renews the sign-in. */
 const NEWER = new No(-32024, "Forbidden", { reason: "Listening works once your app has renewed its sign-in, within an hour." });
 
 export async function mcp(r: Request, h: Here): Promise<Response> {
@@ -43,7 +44,7 @@ export async function mcp(r: Request, h: Here): Promise<Response> {
   if (isAsk(m) && m.method === "subscriptions/listen") return say(m.id, { error: { code: -32601, message: "Method not found" } }, 404);
   const handler = createMcpHandler(() => {
     // ChatGPT looks for `events` beside the tools, everyone else under the extension's name.
-    const server = new McpServer({ name: "daily-sail", version: "2.0.0", title: "Daily sail" }, { instructions: SAYS, capabilities: { tools: { listChanged: false }, events: {} } as object, extensions: [{ id: EVENTS, setup() {} }] });
+    const server = new McpServer(ABOUT, { instructions: SAYS, capabilities: { tools: { listChanged: false }, events: {} } as object, extensions: [{ id: EVENTS, setup() {} }] });
     for (const t of [stats, log, wind]) server.registerTool(t.name, { title: t.title, description: t.description, inputSchema: t.input, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: t.world } },
       async (asked: Record<string, unknown>) => { try { return said(JSON.stringify(await t.run(asked, is.me, h))); } catch (e) { return said((e as Error).message, true); } });
     return server;

@@ -42,7 +42,7 @@ export function fromOpenWaters(answer: any, at: { lat: number; lon: number }, no
   return { boats, from: boats.length ? [...from].sort() : [] };
 }
 
-/** For a phone that still has the game from before it knew these kinds. The word stays right. */
+/** For a phone whose game doesn't know these kinds. The word stays right. */
 const BEFORE: Partial<Record<Boat["kind"], Boat["kind"]>> = { fishing: "motor", tug: "ferry", coaster: "ferry", tanker: "ship", liner: "ship" };
 export const older = (a: Around): Around => ({ ...a, boats: a.boats.map((b) => ({ ...b, kind: BEFORE[b.kind] ?? b.kind })) });
 
