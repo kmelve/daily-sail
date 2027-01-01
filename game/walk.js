@@ -278,7 +278,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     if (!visible($('tell'))) bad.add('The bottom of the page: no way to copy the technical details')
     for (const e of document.querySelectorAll('footer nav :is(a,button)')) { const r = e.getBoundingClientRect(); if (!visible(e) || r.height < 44 || r.width < 44) bad.add(`The bottom of the page: ${words(e.textContent)} is hidden, or smaller than a thumb`) }
     // The badges under the log: each flag says what it takes, and a second press goes back to the one to aim for.
-    const says = () => $('lockerSay').textContent, aim = says(); if (!/^(One to aim for|Nearly yours|None is close yet|All of them)/.test(aim)) bad.add(`Badges under the log: nothing to aim for, “${aim}”`)
+    const says = () => $('lockerSay').textContent, first = $('lockerFlags').firstChild; first.click(); first.click(); const aim = says();   // the walk has filled the log behind its back if (!/^(One to aim for|Nearly yours|None is close yet|All of them)/.test(aim)) bad.add(`Badges under the log: nothing to aim for, “${aim}”`)
     for (const f of $('lockerFlags').children) { f.click(); await at(`Badges under the log, ${f.id}`, $('locker')); if (!says().startsWith(f.getAttribute('aria-label').split(',')[0])) bad.add(`Badges under the log: ${f.id} says nothing about itself`); f.click(); if (says() !== aim) bad.add(`Badges under the log: ${f.id} stays when it’s pressed again`) }
     for (const id of ['badgesGo', 'lockerAll']) { $(id).click(); await rest(60); if (!$('points').open || !visible($('badges'))) bad.add(`Badges: ${id} doesn’t open them`); $('points').close() }
     const set = $('settings'); $('setGo').click(); await at('Settings', set); await edge('Settings', set)
