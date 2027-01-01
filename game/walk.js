@@ -262,6 +262,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     $('freshGo').click(); await at('What’s new', $('news')); await edge('What’s new', $('news')); $('newsClose').click(); if (visible($('fresh'))) bad.add('What’s new: the line stays after it’s read')
     $('newsGo').click(); if (!$('news').open) bad.add('What’s new: the link at the bottom doesn’t open it'); $('news').close()
     $('builtGo').click(); await at('How this was built', $('built')); await edge('How this was built', $('built')); $('builtClose').click(); if ($('built').open) bad.add('How this was built: the cross doesn’t close it')
+    if (!visible($('tell'))) bad.add('The bottom of the page: no way to copy the technical details')
     const set = $('settings'); $('setGo').click(); await at('Settings', set); await edge('Settings', set)
     for (const b of set.querySelectorAll('input')) { b.click(); await at(`Settings, ${b.id} switched`, set); b.click() }
     if ($('remind')) for (const state of window.dailySail.remind.every()) { await at(`Daily reminder, ${state}`, set); await edge(`Daily reminder, ${state}`, set) }

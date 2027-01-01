@@ -27,6 +27,27 @@ export function lines(s) {
   const no = whyNot(s), { stats } = s
   return [headline(s), [s.rate ? many(s.rate, 'picture') + ' a second' : '', s.now && !s.chart && stats?.wide ? `${stats.wide} × ${stats.lines}` : ''].filter(Boolean).join(', '), no ? `Not Blood: ${no}` : ''].filter(Boolean)
 }
+/** How long the pictures took: the middle one, the slowest in twenty and the longest. times: milliseconds between them. */
+export function pace(times) {
+  if (times.length < 20) return ''
+  const t = [...times].sort((a, b) => a - b), at = (p) => `${Math.round(t[Math.min(t.length - 1, Math.floor(t.length * p))])} ms`
+  return `${at(0.5)} usually, ${at(0.95)} for the slowest in twenty, ${at(1)} at most, over the last ${t.length}`
+}
+/** An error in one short line, with the file and line it came from. Addresses, places and long ids stay out. */
+export function plain(e) {
+  const where = String(e?.stack ?? '').split('\n').find((l) => /\.js:\d/.test(l))
+  return [`${e?.name ? `${e.name}: ` : ''}${e?.message ?? e}`, where && `(${where.trim()})`].filter(Boolean).join(' ')
+    .replace(/[^\s()@"']*\/[^\s()"']*/g, (a) => /[\w.-]+\.(js|wgsl|wasm)(:\d+)*$/.exec(a)?.[0] ?? '…')   // of an address only the name of a file of ours
+    .replace(/-?\d+\.\d{2,}|[\w-]{20,}/g, '…').replace(/\s+/g, ' ').slice(0, 180)
+}
+/** What was on the screen, in one line each. Places go as meters on the course, never as a spot on the map. */
+export function scene({ mode, course, boat, view, input }) {
+  const n = (v, d = 0) => Number.isFinite(v) ? (+v.toFixed(d) || 0).toString() : '?'
+  return [`${mode}${course.lesson ? `, lesson ${course.lesson}` : ''}, ${view}`,
+    `Boat at ${n(boat.x)}, ${n(boat.z)} m, heading ${n(((boat.h % 360) + 360) % 360)}°, ${n(boat.v, 1)} knots, heel ${n(boat.heel)}°${boat.reef ? ', reefed' : ''}${boat.tacking || Math.abs(boat.turn ?? 0) > 3 ? ', turning' : ''}, ${n(boat.t)} s in`,
+    `Tiller ${n(input.tiller, 2)}, sheet ${n(input.sheet, 2)}`,
+    `Wind ${n(course.wind.speed)} knots${course.sea ? `, waves ${n(course.sea.H, 1)} m` : ''}`]
+}
 /** Everything worth sending to whoever looks into it. Nothing in it says who you are or where you sail. */
 export function details(s) {
   const { stats } = s, no = whyNot(s), ms = (v) => `${v.toFixed(1)} ms`
@@ -37,5 +58,7 @@ export function details(s) {
     stats?.wide ? `Picture: ${stats.wide} × ${stats.lines}` : '', `Screen: ${s.screen}`,
     stats?.tuned ? `Measured at the start: ${ms(stats.tuned.low)} small, ${ms(stats.tuned.high)} large` : '',
     stats?.steps?.length ? `Changes: ${stats.steps.slice(-8).map((c) => `${c.s} s ${c.why}, ${c.lines} lines, ${c.fps}`).join('; ')}` : '',
-    s.made ? `Version: ${s.made}` : '', `Browser: ${s.browser}`].filter(Boolean).join('\n')
+    s.pace ? `Time between pictures: ${s.pace}` : '', s.limits ? `The chip allows: ${s.limits}` : '',
+    s.scene ? `${s.sailing ? 'On the screen' : 'The last sail'}: ${s.scene.join('. ')}` : '', s.errors?.length ? `Errors: ${s.errors.join(' | ')}` : '',
+    s.opened ? `Opened: ${s.opened}` : '', s.made ? `Version: ${s.made}` : '', `Browser: ${s.browser}`].filter(Boolean).join('\n')
 }
