@@ -317,7 +317,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
       const tag = $('crewOpen').lastElementChild, said = tag.textContent; for (const words of ['Start or join a crew', 'You’re invited', long]) { tag.textContent = words; await at('The first screen, with the crew button') } tag.textContent = said
       $('crewOpen').click(); await at('You and your crew', box)
       await show('Put it on the Home Screen, with an invite', 'install', { crewTitle: 'Your invite goes in the app', installWhy: 'Put Daily sail on your Home Screen and open it there. Your invite comes along.', installCode: 'If the app asks for your invite, it’s ABCD-EFGH-JKLM' }, ['installCode'])
-      await show('Ways in', 'crewOut', { crewTitle: 'Sail with a crew', crewMeSay: 'A first name, up to 16 letters.', crewSay: 'That one isn’t right, it’s too old, or it was used already. Ask for a new one.', keyNo: 'No passkey was used. If you have none on this phone, use an invite, or “Add a phone” on one that’s signed in.', }, ['keyOld', 'crewAgain', 'crewStart', 'crewAlone'])
+      await show('Ways in', 'crewOut', { crewTitle: 'Sail with a crew', crewMeSay: 'A first name, up to 16 letters.', crewSay: 'That one isn’t right, it’s too old, or it was used already. Ask for a new one.', keyNo: 'No passkey was used. If you have none on this phone, use an invite, or “Add a phone” on one that’s signed in.', }, ['crewAgain', 'crewStart', 'crewAlone'])
       $('crewLetters').open = true; await at('Ways in, typing letters', box); $('crewLetters').open = false
       for (const [where, before] of [['Start a crew', false], ['Start a crew, on a phone that was in one', true]]) {
         if (before) $('crewMake').dataset.had = ''
