@@ -121,7 +121,7 @@ function skyOf(c) {
   return skyFor(c.real && (hourAt || past) ? c.hour.t : Date.now(), c.real ? herePlace() : HOME, c.from)
 }
 function showControls() {
-  stage.dataset.shows = (course.shows ?? ['call', 'sheet', ...(course.real && course.wind.speed + (course.wind.puff?.add ?? 0) > 12 || course.twist && course.strong ? ['reef'] : []), ...(options.two ? ['both'] : [])]).join(' ')
+  stage.dataset.shows = (course.shows ?? ['call', 'sheet', ...(course.real || course.twist && course.strong ? ['reef'] : []), ...(options.two ? ['both'] : [])]).join(' ')
 }
 const options = { wheel: false, two: false, risk: true, daylight: false, brack: true, far: 'medium', sound: true, silent: false, ...store.get('options', {}) }
 for (const gone of ['spot', 'mini', 'boats']) delete options[gone]   // no switches: the green mark, the small map and other boats are always there

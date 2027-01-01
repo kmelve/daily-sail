@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { step, newBoat, holdJib, KEEP, makeCourse, autopilot } from "../game/sim.js";
+import { step, newBoat, holdJib, KEEP, makeCourse, autopilot, reefWord } from "../game/sim.js";
 import { makeLesson, LESSONS } from "../game/lessons.js";
+import { makeReal } from "../game/conditions.js";
 import { spotFor } from "../game/geo.js";
 import { rigOf } from "../game/deck.js";
 import { sailsFor } from "../game/nalu/sails.js";
@@ -78,4 +79,14 @@ test("in the Blood view the tiller reaches into the cockpit and follows your han
   const [port, middle, starboard] = [-1, 0, 1].map((t) => mesh(t, true)); assert.equal(port.length, starboard.length, "always the same number of points");
   assert.ok(end(middle).z > -1.5, "in front of whoever steers"); assert.ok(end(port).x < -0.4 && end(starboard).x > 0.4); assert.ok(Math.abs(end(middle).x) < 0.1);
   assert.notEqual(mesh(0, false).length, middle.length, "the view on WebGL keeps the one it had");
+});
+test("a reef in light wind isn't needed, and it says so, costs speed, takes some heel away and comes out again", () => {
+  const course: any = makeReal({ t: Date.UTC(2027, 0, 1, 20), kn: 7, gust: 8, from: 240, flow: 0 }, "2027-01-01"); course.blocked = () => false;
+  const sail = (reef: boolean) => { const b: any = newBoat(course); b.reef = reef; for (let i = 0; i < 1200; i++) { b.h = 100; step(b, course, { tiller: 0, sheet: 0.5 }, 1 / 30); } return b; };
+  const full = sail(false), reefed = sail(true);
+  assert.deepEqual([reefWord(full).now, reefWord(full).why], ["later", "No need yet"]); assert.ok(reefed.v < full.v * 0.95 && Math.abs(reefed.heel) < Math.abs(full.heel), `${reefed.v} and ${full.v} knots, ${reefed.heel} and ${full.heel} degrees`);
+  // Out again: the sheet first, as when it blows, then the line.
+  assert.equal(reefWord(reefed).now, "undo"); for (let i = 0; i < 200; i++) { reefed.h = 100; step(reefed, course, { tiller: 0, sheet: 1 }, 1 / 30); }
+  assert.equal(reefWord({ ...reefed, drive: 0 }).now, "out"); reefed.reef = false; for (let i = 0; i < 1200; i++) { reefed.h = 100; step(reefed, course, { tiller: 0, sheet: 0.5 }, 1 / 30); }
+  assert.equal(reefed.reefing, 0); assert.ok(Math.abs(reefed.v - full.v) < 0.4, `${reefed.v} and ${full.v}`);
 });
