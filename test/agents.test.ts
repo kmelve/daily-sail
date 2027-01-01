@@ -27,6 +27,7 @@ test("agents: the README gives the same commands", () => {
 const ask = (since?: string) => news.run(since ? { since } : {}, null as any, null as any) as Promise<{ news: { day: string; title: string; text: string }[]; older: number; firstVersion: string }>;
 test("sailing_news: the latest, or everything since a day, and nothing ahead of its day", async () => {
   const day = new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), seen = due(day), few = await ask(); assert.equal(few.news.length, 10); assert.equal(few.older, seen.length - 10); assert.equal(few.news[0]!.title, seen[0]!.what); assert.equal(few.firstVersion, "2026-12-28");
+  const at = (after: string) => news.run({ after }, null as any, null as any) as Promise<any>, top = (few as any).latest; assert.equal(top, seen[0]!.id); assert.deepEqual((await at(top)).news, [], "nothing since"); assert.deepEqual((await at(seen[2]!.id)).news.map((n: any) => n.id), [seen[0]!.id, seen[1]!.id]); await assert.rejects(at("no-such"), /latest is/);
   const whole = await ask("2026-01-01"); assert.equal(whole.news.length, seen.length); assert.equal(whole.older, 0); assert.ok(whole.news.every((n) => n.day <= day)); assert.deepEqual((await ask("2999-01-01")).news, []);
   for (const n of NEWS) assert.doesNotMatch(n.what + n.say, /blood/i);
 });

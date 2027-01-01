@@ -56,7 +56,9 @@ claude mcp add --transport http daily-sail https://dailysail.app/mcp
 CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1 claude
 ```
 
-Type `/mcp` to sign in, and ask: “Tell me when somebody in my crew finishes a sail, or when the game gets something new.”
+Type `/mcp` to sign in, and ask: “Subscribe to crew.result and game.updated.” Claude Code asks for your yes, and listens until you close it.
+
+An app that can't listen, or a Claude Code started without that setting, checks now and then instead. `sailing_log` and `sailing_news` are made for that: each answer has a `latest`, and with that as `after` the next answer holds only what's new. Their descriptions say how often is enough: every 15 minutes for the log, once a day for the news.
 
 ## The live race
 

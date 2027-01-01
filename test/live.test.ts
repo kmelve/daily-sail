@@ -52,6 +52,9 @@ test("Claude connects to /mcp with a crew code and can only read", async () => {
   assert.ok(tools.every((t) => t.annotations?.readOnlyHint), "marked as read-only");
   const s = JSON.stringify(await c.callTool({ name: "sailing_stats", arguments: {} })); assert.match(s, /streakDays/);
   const l = JSON.stringify(await c.callTool({ name: "sailing_log", arguments: { from: "2026-12-01", to: "2026-12-31" } })); assert.match(l, /1:31/); assert.ok(!/track/.test(l));
+  // An app that can't listen asks again, with what it had: only what came in since, also when it was sailed on an earlier day.
+  const ask = async (after: number) => JSON.parse(((await c.callTool({ name: "sailing_log", arguments: { after } })) as any).content[0].text), had = JSON.parse(JSON.parse(l).content[0].text).latest as number; assert.equal((await ask(had)).found, 0);
+  await send(olga, [{ id: "2026-12-29-lap-olga", entry: { date: "2026-12-29", who: "olga", kind: "lap", ms: 88_000, track: [1] } }]); const now = await ask(had); assert.equal(now.found, 1); assert.equal(now.entries[0].time, "1:28"); assert.equal((await ask(now.latest)).found, 0);
   await c.close();
 });
 

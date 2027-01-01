@@ -13,7 +13,7 @@ import news from "./tools/sailing_news";
 import stats from "./tools/sailing_stats";
 import wind from "./tools/sailing_wind";
 
-const SAYS = "A private sailing practice log, shared by one crew. Start with sailing_stats for streaks, races and lessons. Use sailing_log for single days. sailing_wind gives the wind for a town by the sea, and is not for navigation. sailing_news says what's new in the game. If you can listen to events, crew.result comes when somebody in the crew finishes a sail, and game.updated when the game gets something new. " + WORDS;
+const SAYS = "A private sailing practice log, shared by one crew. Start with sailing_stats for streaks, races and lessons. Use sailing_log for single days. sailing_wind gives the wind for a town by the sea, and is not for navigation. sailing_news says what's new in the game. If you can listen to events, crew.result comes when somebody in the crew finishes a sail, and game.updated when the game gets something new. If you can't, and somebody asks to be told, check now and then instead: sailing_log and sailing_news both take `after`. Say that you check, and how often. " + WORDS;
 const said = (text: string, isError = false) => ({ content: [{ type: "text" as const, text }], ...(isError ? { isError } : {}) });
 const say = (id: unknown, body: object, status = 200) => Response.json({ jsonrpc: "2.0", id: id ?? null, ...body }, { status, headers: { "cache-control": "no-store" } });
 const refuse = (id: unknown, e: unknown) => { if (e instanceof No) return say(id, { error: { code: e.code, message: e.message, ...(e.data ? { data: e.data } : {}) } }); console.error(e); return say(id, { error: { code: -32603, message: "Internal error" } }); };
