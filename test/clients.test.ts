@@ -39,6 +39,8 @@ test("an app that describes itself: read with care, whole or not at all", async 
   // Kept as long as it asks for, but not for less than five minutes or more than a day. What failed isn't kept.
   const shelf = new Map<string, Response>(), cache = { match: async (k: string) => shelf.get(k)?.clone(), put: async (k: string, r: Response) => void shelf.set(k, r) } as unknown as Cache; let asked = 0; const count = (get: () => Promise<any>) => async () => { asked++; return get(); };
   assert.equal(await describe(ID, O, count(says("{")), cache), null); assert.equal(shelf.size, 0); await describe(ID, O, count(says(doc(), { cache: "max-age=5" })), cache); await describe(ID, O, count(says(doc())), cache); assert.equal(asked, 2); assert.equal([...shelf.values()][0].headers.get("cache-control"), "public, max-age=300");
+  // The kept copy is looked at again each time, so an address we stop allowing is out at once.
+  shelf.set([...shelf.keys()][0], Response.json({ id: ID, name: "Harbor Helper", uris: [BACK, "https://10.0.0.1/cb"] })); assert.deepEqual((await describe(ID, O, says(doc()), cache))!.uris, [BACK]);
 });
 test("the page says who asks by where the answer goes, and wakes nobody's crew before somebody says yes", async () => {
   const q = new URLSearchParams({ client_id: ID, redirect_uri: BACK, response_type: "code", code_challenge_method: "S256", code_challenge: "c".repeat(43), state: "x", resource: O + "/mcp" }), look = async () => ({ id: ID, name: "Claude", uris: [BACK, "http://localhost:3000/callback"] }); let vouched = 0;

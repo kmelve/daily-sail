@@ -34,13 +34,15 @@ const MINUTE = 60, DAY = 86_400;
 /** Reads the description, or keeps to the one read a while ago. A stranger picks the address, so it goes the careful way (outside.ts): only out to the open
  *  internet, no redirects, five seconds, and no more than a page of text. Null when it isn't there or isn't whole. */
 export async function describe(id: string, origin: string, get = read, shelf = (globalThis as { caches?: { default?: Cache } }).caches?.default): Promise<Described | null> {
-  const key = "https://kept.invalid/client/" + encodeURIComponent(id), had = await shelf?.match(key).catch(() => undefined); if (had) return await had.json() as Described;
+  // What's kept is what the app said. Which of its addresses may get an answer is looked at every time, so a change of ours counts at once.
+  const may = (d: Described): Described | null => { const uris = d.uris.filter((u) => allowedRedirect(u, origin, id)); return uris.length ? { ...d, uris } : null; };
+  const key = "https://kept.invalid/described/" + encodeURIComponent(id), had = await shelf?.match(key).catch(() => undefined); if (had) return may(await had.json() as Described);
   const r = await get(id, 20_000); if (!r || r.status !== 200 || !/^application\/([\w.-]+\+)?json\b/i.test(r.type)) return null;
   let d: any; try { d = JSON.parse(r.text); } catch { return null; }
   // It has to say the address it's at, or anybody could put up somebody else's.
   if (d?.client_id !== id || !Array.isArray(d.redirect_uris) || "client_secret" in d || /^client_secret/.test(d.token_endpoint_auth_method ?? "")) return null;
-  const uris = d.redirect_uris.slice(0, 50).filter((u: unknown) => allowedRedirect(u, origin, id)); if (!uris.length) return null;
-  const is = { id, name: tidy(d.client_name) || new URL(id).host, uris }, age = /no-store|no-cache/i.test(r.cache) ? 0 : +(/max-age=(\d{1,9})/i.exec(r.cache)?.[1] ?? 3600);
+  const is: Described = { id, name: tidy(d.client_name) || new URL(id).host, uris: d.redirect_uris.slice(0, 50).filter((u: unknown) => typeof u === "string") }; if (!may(is)) return null;
+  const age = /no-store|no-cache/i.test(r.cache) ? 0 : +(/max-age=(\d{1,9})/i.exec(r.cache)?.[1] ?? 3600);
   await shelf?.put(key, Response.json(is, { headers: { "cache-control": `public, max-age=${Math.min(DAY, Math.max(5 * MINUTE, age))}` } })).catch(() => {});
-  return is;
+  return may(is);
 }
