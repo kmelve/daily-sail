@@ -1,5 +1,5 @@
 // The sounds: wind, water, the sail and short signals, all made here from noise and tones. What you hear only now and then (around.js) is in
-// small files, which are fetched once the sound has started. Without them everything else sounds as it does.
+// small files, each fetched the first time there's a reason to hear it. Without them everything else sounds as it does.
 import { FILES } from './around.js'
 // Nothing is told by sound alone. Every signal also stands on the screen.
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
@@ -109,7 +109,7 @@ export function makeSounds(ctx) {
 /* The live sound. Browsers allow it only after a tap or a key, and it sleeps whenever nothing should be heard. */
 export function createSound({ on = true, loud = false, able = true } = {}) {
   const Make = globalThis.AudioContext ?? globalThis.webkitAudioContext
-  const files = {}; let asked = false
+  const files = {}, asked = new Set()
   let ctx = null, kit = null, ear = null, heard = new Float32Array(1024), peak = 0, playing = false, idle = 0, beat = 0, checking = 0, held = false
   const awake = () => ctx?.state === 'running'
   // iOS has two kinds of sound. 'ambient' goes quiet in Silent Mode and lets your music go on. 'playback' plays in Silent Mode and stops
@@ -120,10 +120,10 @@ export function createSound({ on = true, loud = false, able = true } = {}) {
   function open() {
     try { ctx = new Make({ latencyHint: 'interactive' }); kit = makeSounds(ctx); ear = ctx.createAnalyser(); ear.fftSize = 1024; kit.out.connect(ear) } catch (e) { console.warn('Sound', e); ctx = kit = null; able = false }
   }
-  // The files come once, a moment after the first sail began, and never again if that fails: then you just don't hear them.
-  function fetchFiles() {
-    if (asked || !globalThis.fetch) return
-    asked = true; setTimeout(() => { for (const f in FILES) fetch(`./sounds/${f}.mp3`).then((r) => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).then((b) => { files[f] = b }).catch(() => {}) }, 1500)
+  // A file comes the first time there's a reason to hear it, and never again if that fails: then you just don't hear it.
+  function fetchFile(f) {
+    if (asked.has(f) || !FILES[f] || !globalThis.fetch) return
+    asked.add(f); fetch(`./sounds/${f}.mp3`).then((r) => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).then((b) => { files[f] = b }).catch(() => {})
   }
   // After a call or a locked screen, iOS can say that sound runs while its clock stands still. Then only a new start helps.
   function check() {
@@ -156,12 +156,14 @@ export function createSound({ on = true, loud = false, able = true } = {}) {
     sail(s, dt) {
       if (!on || !kit) return
       if (!s) { if (playing) { playing = false; kit.set(null); sleep(1600) } return }
-      if (!playing) { playing = true; clearTimeout(idle); if (!awake()) wake(); fetchFiles() }
+      if (!playing) { playing = true; clearTimeout(idle); if (!awake()) wake() }
       if ((beat += dt) < 0.05) return
       if (awake()) { kit.set(s, beat); ear.getFloatTimeDomainData(heard); for (const v of heard) peak = Math.max(peak, Math.abs(v)) }
       beat = 0
     },
     play(name) { if (wake()) kit.hit(name) },
+    /* What could be heard from here on, as around.js names it. Only with sound on, so nobody else pays for it. */
+    need(names) { if (on && playing && ctx) for (const n of names) for (const f in FILES) if (f.startsWith(n)) fetchFile(f) },
     /* One of the files. It says whether it could, so that nothing on the screen speaks of a sound you didn't get. */
     far(name) { if (!on || !playing || !files[name] || !awake()) return false; kit.lay(files[name], FILES[name]); return true },
     state: () => !Make ? 'This browser has none' : !on ? 'Off' : !ctx?.currentTime ? 'On, but not started yet' : `On${loud ? ', in Silent Mode too' : ''}, ${Math.round(ctx.currentTime)} seconds so far${peak > 0.003 ? '' : ', nothing heard yet'}`,

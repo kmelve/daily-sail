@@ -35,15 +35,17 @@ test("sound: Silent Mode's switch", async () => {
   p = phone({ session: false }); s = createSound({ loud: true }); assert.equal(s.canLoud, false); s.ready(); s.sail(S, 0.1); s.sail(null, 0.1);
 });
 
-test("sound: the files come after the sail has begun, only with sound on, and a phone without them goes on", async () => {
+test("sound: each file comes when there's a reason to hear it, only with sound on, and a phone without them goes on", async () => {
   await wait(1600);   // the phones of the test before this one have asked by now
   const { createSound } = await import("../game/sound.js"), was = globalThis.fetch, got = { files: [] as string[] }; let up = true;
   globalThis.fetch = (async (f: string) => { got.files.push(f); if (!up) throw new Error("no signal"); return { ok: true, arrayBuffer: async () => new ArrayBuffer(8) }; }) as any;
   try {
     let p = phone(); (globalThis as any).AudioContext.prototype.decodeAudioData = (_: unknown, ok: (b: object) => void) => ok({});
     const s = createSound(), off = createSound({ on: false }); p.tap(); off.sail(S, 0.1); assert.equal(s.far("gull"), false); await wait(20); assert.equal(got.files.length, 0, "not with the page");
-    s.sail(S, 0.1); assert.equal(s.far("gull"), false, "not there yet"); await wait(1700); assert.equal(got.files.length, 5); assert.ok(got.files.includes("./sounds/gull.mp3")); assert.equal(s.far("gull"), true); assert.equal(s.far("parrot"), false);
-    s.sail(null, 0.1); assert.equal(s.far("gull"), false, "only while you sail"); s.sail(S, 0.1); await wait(1700); assert.equal(got.files.length, 5, "once"); s.turn(false); assert.equal(s.far("gull"), false);
-    got.files = []; up = false; p = phone(); const none = createSound(); p.tap(); none.sail(S, 0.1); await wait(1700); assert.equal(got.files.length, 5); assert.equal(none.far("gull"), false); none.sail(S, 0.1); none.sail(null, 0.1);
+    s.need(["gull"]); await wait(20); assert.equal(got.files.length, 0, "not before you sail"); off.need(["gull"]); await wait(20); assert.equal(got.files.length, 0, "not with sound off");
+    s.sail(S, 0.1); await wait(20); assert.equal(got.files.length, 0, "not without a reason"); s.need(["gull", "parrot"]); assert.equal(s.far("gull"), false, "not there yet"); await wait(50); assert.deepEqual(got.files, ["./sounds/gull.mp3"]); assert.equal(s.far("gull"), true); assert.equal(s.far("parrot"), false);
+    s.need(["gull", "hull"]); await wait(50); assert.deepEqual(got.files.slice(1).sort(), ["./sounds/hull-1.mp3", "./sounds/hull-2.mp3"], "each once");
+    s.sail(null, 0.1); assert.equal(s.far("gull"), false, "only while you sail"); s.sail(S, 0.1); s.need(["gull"]); await wait(50); assert.equal(got.files.length, 3, "once"); s.turn(false); assert.equal(s.far("gull"), false);
+    got.files = []; up = false; p = phone(); const none = createSound(); p.tap(); none.sail(S, 0.1); none.need(["gull"]); await wait(50); none.need(["gull"]); assert.equal(got.files.length, 1); assert.equal(none.far("gull"), false); none.sail(S, 0.1); none.sail(null, 0.1);
   } finally { globalThis.fetch = was; }
 });
