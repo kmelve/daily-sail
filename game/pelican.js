@@ -33,10 +33,28 @@ export function pelican(mood) {
 
 /* It talks back when you tap it. Tap it this many times in a row and the sea takes its side: the water turns red, and only looks so. The
    wind, the boats and the clock know nothing about it. As many taps again and it's blue. On the water the clock takes the pokes, when they
-   come fast. Nothing in the game mentions it. */
-export const PATIENCE = 5, HASTE = 900   // milliseconds between two pokes on the water
+   come fast enough: a thumb in no hurry takes about a second between two. */
+export const PATIENCE = 5, HASTE = 1500   // milliseconds between two pokes on the water
 export const RED = { id: 'red', mood: 'suspicious', text: 'Stop poking. Now look what you did to the water.' }
+export const TOLD = { id: 'told', mood: 'suspicious', text: 'I said don’t. Now look what you did to the water.' }
 export const BLUE = { id: 'blue', mood: 'steady', text: 'There. Blue again. Keep your hands on the tiller.' }
+
+/* Nobody finds that by themselves, so it gives the secret away by warning against it: after the third sail, and once more after the tenth.
+   Then it leaves it at that. The clock drops a hint of its own, a red one, every so often from the second sail on. All of it stops for good
+   once the sea has turned. */
+export const WARNINGS = [
+  { id: 'warn:0', mood: 'suspicious', after: 3, text: 'Whatever you do out there, don’t tap the clock five times.' },
+  { id: 'warn:1', mood: 'suspicious', after: 10, text: 'You left the clock alone. Good. Five quick taps, and I’m not cleaning it up.' },
+]
+/** The warning for the end of this sail, if it's time for one. sails: how many you've finished, this one too. warned: how many warnings
+    you've had. It waits for a sail where nothing went wrong, and a landing keeps the last word. */
+export function warning({ sails = 0, warned = 0, found = false, lesson = false, port = false, against = false, mobs = 0, broaches = 0, crashes = 0 } = {}) {
+  const next = WARNINGS[warned]
+  return next && !found && !lesson && !port && !against && !mobs && !broaches && !crashes && sails >= next.after ? next : null
+}
+/** When a red drop falls from the clock, in seconds of the sail. None for somebody new, and none once the sea has turned. */
+export const DRIP = { first: 20, waits: 12, again: 45, lasts: 3.4 }
+export const drips = ({ sails = 0, found = false, lesson = false, against = false } = {}) => sails >= 1 && !found && !lesson && !against
 
 /* What it says. Each line is about what happened in this sail, or about the wind, the fish and the gear. Never about who sailed,
    how long they were away, or how two people compare. {kn} is the wind. */

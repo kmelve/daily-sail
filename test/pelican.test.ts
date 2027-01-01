@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { BLUE, LINES, MOODS, NAME, PATIENCE, RED, about, pelican, speak } from "../game/pelican.js";
+import { BLUE, DRIP, HASTE, LINES, MOODS, NAME, PATIENCE, RED, TOLD, WARNINGS, about, drips, pelican, speak, warning } from "../game/pelican.js";
 import { seeded } from "../game/sim.js";
 
 const all = Object.entries(LINES as Record<string, { mood: string; say: string[] }>), SERIOUS = ["rescue", "broach", "crash"];
@@ -41,5 +41,21 @@ test("every mood can be drawn", () => {
 
 test("tap it too often and it says so, once each way", () => {
   assert.ok(PATIENCE >= 4, "a second line is one tap away, and nobody who only wants that gets a red sea");
-  for (const l of [RED, BLUE]) { assert.ok(l.text.length < 90 && l.mood in MOODS); assert.ok(!/blood|dead|hurt/i.test(l.text)); }
+  for (const l of [RED, BLUE, TOLD]) { assert.ok(l.text.length < 90 && l.mood in MOODS); assert.ok(!/blood|dead|hurt/i.test(l.text)); }
+});
+
+test("it warns against the clock after the third sail, once more after the tenth, and never once the sea has turned", () => {
+  const said: number[] = []; let warned = 0;
+  for (let sails = 1; sails <= 60; sails++) if (warning({ sails, warned })) { said.push(sails); warned++; }
+  assert.deepEqual(said, [3, 10]);
+  const [, second] = WARNINGS; assert.equal(warning({ sails: 20, warned: 1 }), second); assert.equal(warning({ sails: 20, warned: 2 }), null);
+  for (const not of [{ found: true }, { lesson: true }, { port: true }, { against: true }, { mobs: 1 }, { broaches: 1 }, { crashes: 1 }]) assert.equal(warning({ sails: 5, ...not }), null, JSON.stringify(not));
+  // A sail that went wrong only puts it off.
+  assert.equal(warning({ sails: 4 }), WARNINGS[0]);
+  for (const { text, mood } of WARNINGS) { assert.ok(text.length <= 95 && mood in MOODS); assert.match(text, /clock/); assert.match(text, /five/i); assert.doesNotMatch(text, /[—–;!]|blood/i); assert.ok(!text.includes(NAME)); }
+  assert.equal(PATIENCE, 5, "the warning names the number");
+});
+test("the clock drips for those who have sailed, not for somebody new, in a lesson or against somebody, and never once it's found", () => {
+  assert.ok(drips({ sails: 1 })); for (const not of [{ sails: 0 }, { found: true }, { lesson: true }, { against: true }]) assert.ok(!drips({ sails: 9, ...not }), JSON.stringify(not));
+  assert.ok(DRIP.first >= 15 && DRIP.again >= 30 && DRIP.lasts < 5, "now and then"); assert.ok(HASTE >= 1200 && HASTE <= 2000, "a thumb in no hurry can do it, and five taps over a whole sail don't");
 });

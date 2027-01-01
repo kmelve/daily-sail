@@ -292,8 +292,13 @@ function turnSea() {
     clearTimeout(turning); stage.dataset.turn = ''
     turning = setTimeout(() => { turn = +red; bleed(); omen(red); turning = setTimeout(() => { delete stage.dataset.turn }, 160) }, 300)
   }
+  if (red && !found()) { store.set('found', true); delete $('facts').dataset.drip; if (store.get('warned', 0)) return Pel.TOLD }
   return red ? Pel.RED : Pel.BLUE
 }
+// Whether the sea has ever turned on this phone. Before that was kept, the pelican's own list of what it has said knew.
+const found = () => store.get('found', false) || store.get('heard', []).includes('red')
+/** What the warning and the red drop go by (pelican.js). */
+const tempt = () => ({ sails: store.get('sails', 0), warned: store.get('warned', 0), found: found(), lesson: !!(course.lesson || course.steps), port: !!course.port, against: !!live || !!dared() })
 /** A little further, by the clock on the wall. In the dark halfway the one night or day takes over from the other. */
 function turnOn(dt) {
   if (calm || turn === +red) return
@@ -1210,7 +1215,10 @@ function finish() {
   sound.play('done')
   const n = starsNow(), trim = S.trimScore(boat), ms = Math.round(boat.t * 1000)
   hadThen = Rk.badges(entries(), who)
-  brack({ lesson: !!course.lesson, mobs: boat.risk?.mobs, broaches: boat.risk?.broaches, crashes: boat.crashes, aground: boat.aground, touched: boat.circles, port: !!course.port, knocks: boat.knocks, tows: boat.tows, tight: boat.tight > boat.loose, looked: boat.looked, tacks: boat.tacks, called: boat.called, trim, pennants: n, t: boat.t, par, kn: course.hour?.kn ?? course.wind.speed, flow: course.hour ? Math.abs(course.water.v) : 0, night: (course.sky?.height ?? 90) < -6 })
+  if (!course.lesson) store.set('sails', store.get('sails', 0) + 1)
+  const warn = options.brack === false ? null : Pel.warning({ ...tempt(), mobs: boat.risk?.mobs, broaches: boat.risk?.broaches, crashes: boat.crashes })
+  if (warn) store.set('warned', store.get('warned', 0) + 1)
+  brack({ lesson: !!course.lesson, mobs: boat.risk?.mobs, broaches: boat.risk?.broaches, crashes: boat.crashes, aground: boat.aground, touched: boat.circles, port: !!course.port, knocks: boat.knocks, tows: boat.tows, tight: boat.tight > boat.loose, looked: boat.looked, tacks: boat.tacks, called: boat.called, trim, pennants: n, t: boat.t, par, kn: course.hour?.kn ?? course.wind.speed, flow: course.hour ? Math.abs(course.water.v) : 0, night: (course.sky?.height ?? 90) < -6 }, warn ?? undefined)
   const other = dared(), counts = !other || other.date === today   // a lap on another day's course isn't today's
   if (!course.lesson && counts) {   // what this sail showed goes on the day's own line, since a lap that's beaten is replaced
     const id = `${today}-feat-${who}`, did = Rk.shown(boat, { trim, two: allTwo, pennants: n, beat: !!par && boat.t <= par, dark: (course.sky?.height ?? 90) < -6, ...(course.real ? { knots: course.hour.kn, flow: Math.abs(course.water.v) } : {}) }), old = log.get(id)?.did ?? []
@@ -1696,14 +1704,29 @@ function turnMap() { if (state !== 'race') return; miniMode = miniMode === 'bay'
 press('mini', turnMap)
 /* Poke the clock as often and as fast as it takes the pelican, and the sea under the boat turns red in the middle of the sail, or blue
    again. The clock is there in every sail and both views, away from the tiller and the sheet, and a tap on it does nothing else. */
-let jabs = 0, jabbed = -9e9
+let jabs = 0, jabbed = -9e9, jabOver = 0, dripAt = Pel.DRIP.first, dripOver = 0
+function calmDown() { clearTimeout(jabOver); delete $('clock').dataset.jabs }
+/* A tap on the clock answers: it wobbles, a little more each time, and reddens. With less motion it only reddens. */
+function wobble() {
+  const far = 3 + jabs * 3; $('clock').style.setProperty('--jabs', Math.min(jabs, 4)); $('clock').dataset.jabs = ''; clearTimeout(jabOver); jabOver = setTimeout(calmDown, Pel.HASTE)
+  if (!calm) $('clock').animate([0, -1, 0.8, -0.5, 0.25, 0].map((k) => ({ transform: `rotate(${k * far}deg) scale(${1 + Math.abs(k) * 0.03 * jabs})` })), { duration: 340, easing: 'ease-out' })
+}
+function drip() { clearTimeout(dripOver); $('facts').dataset.drip = ''; dripOver = setTimeout(() => { delete $('facts').dataset.drip }, Pel.DRIP.lasts * 1000) }
+/** Once a frame. The drop waits a while for a quiet moment. Then it comes anyway, or somebody who's still learning to trim would never see it,
+   but never over a word on the side, a mistake or somebody in the water. */
+function maybeDrip() {
+  if (boat.t < 1) dripAt = Pel.DRIP.first
+  if (boat.t < dripAt || boat.t < gapTill || walks || $('note').textContent || boat.owes || boat.risk?.rescue || boat.t < scold + 4) return
+  if (boat.t < dripAt + Pel.DRIP.waits && !quietNow() || !Pel.drips(tempt())) return
+  dripAt = boat.t + Pel.DRIP.again; drip()
+}
 $('facts').addEventListener('pointerdown', (e) => {
   if (state !== 'race' || e.target.closest('#gauge')) return
   const now = e.timeStamp;   // when the finger came down, also where the pictures come slowly
-  jabs = now - jabbed > Pel.HASTE ? 1 : jabs + 1; jabbed = now
+  jabs = now - jabbed > Pel.HASTE ? 1 : jabs + 1; jabbed = now; wobble()
   if (jabs === 2) document.fonts?.load?.('80px Oranienbaum')
   if (jabs < Pel.PATIENCE) return
-  jabs = 0; const line = turnSea(); buzz(30); if (options.brack !== false) note(line.text, 6)
+  jabs = 0; calmDown(); const line = turnSea(); buzz(30); if (options.brack !== false) note(line.text, 6)
 })
 showMini()
 /* All the instruments, in a panel you open from your speed. It stays as you left it, and the first lessons do without. */
@@ -1995,7 +2018,7 @@ function frame(now) {
   const dt = Math.min(0.25, ms / 1000)
   if (state !== 'paused' && state !== 'done' && !(calm && state === 'menu' && shown > 2)) advance(dt)
   if (state === 'done' && boat.done && (boat.lowered ?? 1) < 1) { S.settle(boat, calm ? 9 : dt); clock += dt }   // tied up, the sails come down and she stands up
-  turnOn(dt); hear(dt); if (race) reefWord(dt); turnHead(dt); if (live) drawLive(dt)
+  turnOn(dt); hear(dt); if (race) { reefWord(dt); maybeDrip() } turnHead(dt); if (live) drawLive(dt)
   shown++
   const tall = stage.clientHeight, wide = stage.clientWidth
   // Ease towards the free water the layout leaves, so a tip that comes or goes doesn't make the chart jump.
@@ -2176,7 +2199,8 @@ if (walks) {
     airs: Object.keys(FLEET).filter(calls).flatMap((kind) => [-1, 0, 1].map((answer) => ({ kind, answer }))),
     air({ kind, answer }) { this.sail('real'); const o = { kind, x: 60, z: 90, h: 200, v: 5, seed: 1, straight: true }; boat.traffic = { others: [o], met: new Map(), air: { o, at: 20, told: 0, ...talk(o, { x: 0, z: 0, h: 45 }, nameFor(o)) } }; boat.t = 20; scold = 0; $('note').textContent = ''; $('coach').textContent = ''; answer < 0 ? hud() : answerAir(answer) },
     /** Everything the pelican says, one at a time. */
-    lines: Object.entries(Pel.LINES).flatMap(([k, l]) => l.say.map((_, i) => [k, i])), says([k, i]) { const l = Pel.LINES[k]; options.brack = true; brack({ kn: 22 }, { id: `${k}:${i}`, mood: l.mood, text: l.say[i].replace('{kn}', 22) }) },
+    lines: Object.entries(Pel.LINES).flatMap(([k, l]) => l.say.map((_, i) => [k, i])), warnings: [...Pel.WARNINGS, Pel.TOLD], warn(line) { options.brack = true; brack({ kn: 12 }, line) }, drip,
+    says([k, i]) { const l = Pel.LINES[k]; options.brack = true; brack({ kn: 22 }, { id: `${k}:${i}`, mood: l.mood, text: l.say[i].replace('{kn}', 22) }) },
     /** Something missed yesterday, from every game and two lessons. */
     missed() { const d = shift(today, -1), miss = ['lesson:tack', 'lesson:mob', ...new Set(games.tour().games().map((g) => g.id).filter((id, i) => i % 9 === 0))]; for (const k of ['tack', 'mob']) log.set(`${d}-lesson-${k}-ana`, { date: d, kind: 'lesson', who: 'ana', lesson: k }); log.set(`${d}-again-ana`, { date: d, kind: 'again', who: 'ana', miss, ok: [] }); lessonKey = null; this.who('ana'); this.show('learn'); renderGames() },
     /** A harbor nobody has to ask for: open water to the west, two breakwaters and a few docks. */
