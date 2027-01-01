@@ -15,7 +15,7 @@ export function createSeas(store, { asked = null, able = !!globalThis.navigator?
   const wait = () => { const all = fell(), last = all.at(-1); return last ? last.at + WAITS[Math.min(all.length, WAITS.length) - 1] : 0 }
   const no = () => wait() > now() ? fell().at(-1).why : ''
   let taken = 0
-  let off = '', pick = asked ?? store.get('sea', ''), chipIs = ''   // off: since the page was opened
+  let off = '', pick = asked ?? store.get('sea', ''), chipIs = '', may = null   // off: since the page was opened
   return {
     /** Is the new one worth a try? */
     blood: () => pick !== 'webgl' && able && !off && (pick === 'blood' || !no()),
@@ -23,7 +23,7 @@ export function createSeas(store, { asked = null, able = !!globalThis.navigator?
     async open() { try {
       // Some browsers have WebGPU and no graphics chip it can use. They don't need the files either.
       const found = await chip(); if (!found || found.info?.isFallbackAdapter && pick !== 'blood') throw Error('No WebGPU here')
-      chipIs = [found.info?.vendor, found.info?.architecture].filter(Boolean).join(' ')
+      chipIs = [found.info?.vendor, found.info?.architecture].filter(Boolean).join(' '); may = found.limits ?? null
       const { createOcean } = await open(), any = pick === 'blood'; return Object.assign((canvas, o) => createOcean(canvas, { ...o, any }), { any }) } catch (e) { off = String(e?.message ?? e); throw e } },
     /** It didn't work out. lasting: false when that says nothing about this phone, like a file that didn't load. */
     drop(why, lasting = true) {
@@ -35,7 +35,7 @@ export function createSeas(store, { asked = null, able = !!globalThis.navigator?
     /** It started, so the times it didn't are forgiven. */
     fine() { const all = fell(), left = all.filter((f) => !START.test(f.why)); if (left.length < all.length) store.set('bloodFell', left) },
     why: () => off || (pick ? '' : no()),
-    able, get pick() { return pick }, get chip() { return chipIs },
+    able, get pick() { return pick }, get chip() { return chipIs }, get limits() { return may },
     /** '' lets the phone choose. */
     choose(v) { pick = v; off = ''; store.set('sea', v) },
     /** Forget how it went, so that it gets another try now. */
