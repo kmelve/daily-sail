@@ -33,8 +33,9 @@ const shows = ({ title, say, picture, film, alt, url }) => [['og:site_name', 'Da
 const swap = (text, from, to) => { if (text.split(from).length !== 2) throw new Error('Not found once: ' + from.slice(0, 80)); return text.replace(from, () => to) }
 let html = readFileSync(join(out, 'index.html'), 'utf8')
 html = html.replace(/<meta name="claude:search"[^>]*>\n/, '').replace(/<link rel="stylesheet" href="https:\/\/fonts[^>]*>\n/, '')
-html = swap(html, '<link rel="stylesheet" href="style.css">', `<meta name="description" content="A daily sailing game, alone or with a crew.">
-<meta name="robots" content="noindex, nofollow">
+html = swap(html, '<title>Daily sail</title>', '<title>Daily sail: learn to sail, a little every day</title>')
+html = swap(html, '<link rel="stylesheet" href="style.css">', `<meta name="description" content="Learn to sail in your browser: 24 short lessons, a new course every day, and today’s real wind. Sail alone or with a crew. No sign-in.">
+<link rel="canonical" href="${home}/">
 <meta name="address" content="${home}" data-old="${old}" data-sends="${preview ? 'test' : sendsOn}">
 ${shows(LINKS.index)}
 <link id="manifest" rel="manifest" href="manifest.webmanifest">
@@ -158,7 +159,7 @@ html = swap(html, '<footer>\n', `<footer>
 `)
 html = swap(html, '<script type="module" src="app.js"></script>', '<script type="module" src="bring.js"></script>\n<script type="module" src="move.js"></script>\n<script type="module" src="port.js"></script>\n<script type="module" src="app.js"></script>\n<script type="module" src="remind.js"></script>')
 writeFileSync(join(out, 'index.html'), html)
-for (const kind of ['race', 'crew']) writeFileSync(join(out, kind + '.html'), swap(html, shows(LINKS.index), shows(LINKS[kind])))   // the same game, with another card
+for (const kind of ['race', 'crew']) writeFileSync(join(out, kind + '.html'), swap(swap(html, shows(LINKS.index), shows(LINKS[kind])), `<link rel="canonical" href="${home}/">`, '<meta name="robots" content="noindex">'))   // the same game, with another card, and not for search engines
 
 const face = (family, weight, style, file) => `@font-face{font-family:"${family}";font-weight:${weight};font-style:${style};font-display:swap;src:url(${file}.woff2) format("woff2")}`
 writeFileSync(join(out, 'fonts/fonts.css'), [
@@ -187,13 +188,16 @@ writeFileSync(join(out, 'app.css'), `/* Only in the app: the crew, the two addre
 #remindSet{align-items:center}#remindSet[hidden]{display:none}#remindSay:empty{display:none}#remindSay{font-weight:600}
 `)
 writeFileSync(join(out, 'manifest.webmanifest'), JSON.stringify(manifest(), null, 2))
+// Search engines may list the first page of the app's own address, and nothing else: every other page and address says noindex (scripts/build.mjs),
+// which they have to be let in to read. The ones that draw the little picture beside a link in a message or a post may come in everywhere.
 writeFileSync(join(out, 'robots.txt'), [
-  // Search engines stay out. The ones that draw the little picture beside a link in a message or a post may come in, and agents may read how to connect.
-  ...['Twitterbot', 'facebookexternalhit', 'LinkedInBot', 'Slackbot-LinkExpanding', 'Discordbot', 'TelegramBot', 'WhatsApp'].map((b) => `User-agent: ${b}`), 'Allow: /', '', 'User-agent: *', 'Allow: /.well-known/', 'Allow: /mcp/server-card', 'Disallow: /', '',
+  ...['Twitterbot', 'facebookexternalhit', 'LinkedInBot', 'Slackbot-LinkExpanding', 'Discordbot', 'TelegramBot', 'WhatsApp'].map((b) => `User-agent: ${b}`), 'Allow: /', '',
+  'User-agent: *', 'Disallow: /api/', 'Disallow: /mcp', 'Allow: /mcp/server-card', '', ...preview ? [] : [`Sitemap: ${home}/sitemap.xml`, ''],
 ].join('\n'))
+if (!preview) writeFileSync(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${home}/</loc></url></urlset>\n`)
 
 const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p] })
-const files = walk(out).map((p) => relative(out, p)).filter((f) => !/(\.md|\.txt)$|^shore|^share\/|^(race|crew)\.html$/.test(f)).sort()
+const files = walk(out).map((p) => relative(out, p)).filter((f) => !/(\.md|\.txt|\.xml)$|^shore|^share\/|^(race|crew)\.html$/.test(f)).sort()
 const hash = createHash('sha256'); for (const f of files) hash.update(f).update(readFileSync(join(out, f)))
 const version = 'daily-sail-' + hash.digest('hex').slice(0, 12)
 const marks = (which) => JSON.stringify(Object.fromEntries(which.map((f) => [f === 'index.html' ? '/' : '/' + f, createHash('sha256').update(readFileSync(join(out, f))).digest('hex').slice(0, 12)])))
