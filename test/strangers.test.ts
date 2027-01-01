@@ -26,6 +26,8 @@ test("three crews a day from one address, and it says so before anyone shows a f
 });
 
 test("one address that calls and calls gets a no, and everyone else goes on", async () => {
+  // The count starts over with every minute on the clock, so this waits for the next one when this one is nearly out.
+  const gone = Date.now() % 60_000; if (gone > 50_000) await new Promise((r) => setTimeout(r, 60_500 - gone));
   const codes: number[] = []; for (let i = 0; i < 260; i++) codes.push((await on.get("/api/me", "", "9.2.2.2")).status); assert.ok(codes.filter((c) => c === 200).length >= 240); assert.equal(codes.at(-1), 429); assert.equal((await on.get("/api/me", "", "9.2.2.3")).status, 200);
   // Signed in, a person counts too, so a new address for each call doesn't help.
   const eve = await start("Eve", "9.2.2.4"); let last = 0; for (let i = 0; i < LIMITS.code + 2; i++) last = (await on.say("/api/invite", {}, eve.cookie, "9.3.0." + i)).status; assert.equal(last, 429);

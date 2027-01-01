@@ -1,7 +1,7 @@
 // What a sailor hears now and then, beside the wind and the water: the hull when she's pressed, a gull near the shore, a foghorn when you
 // can't see far, thunder when the forecast has it. Seldom, never two at once, and never the only sign of anything. Only numbers and names here.
 /* The files, and how loud each one is among the other sounds. Made with blood-sound: see tools/sounds/. */
-export const FILES = { 'hull-1': 0.5, 'hull-2': 0.5, gull: 0.16, foghorn: 0.3, thunder: 0.55 }
+export const FILES = { 'hull-1': 0.65, 'hull-2': 0.65, gull: 0.2, foghorn: 0.3, thunder: 0.55 }
 /* Seconds before the first one, and between two: the least and the most. */
 export const GAPS = { hull: [2, 5, 16, 38], gull: [15, 60, 80, 200], foghorn: [6, 14, 45, 75], thunder: [5, 20, 30, 80] }
 export const PRESSED = 20, FOG = 2   // degrees of heel, and miles

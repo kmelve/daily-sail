@@ -5,6 +5,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; repo="$(cd "$here/../.." && pwd)"; work="${1:?a folder to work in}"; mkdir -p "$work/raw"; work="$(cd "$work" && pwd)"
 [[ -d "$work/blood-sound" ]] || git clone -q https://github.com/anomalyco/blood-sound "$work/blood-sound"
+export BLOOD_DB="$work/db"; mkdir -p "$BLOOD_DB"
 cd "$work/blood-sound"; git checkout -q b7840fcd1deeb9f53a4afe86058187c212bd5c28
 # Three that its own command line has.
 ./scripts/sounds sfx seagull_cry "$work/raw/seagull_cry-1.wav" --seed 1
