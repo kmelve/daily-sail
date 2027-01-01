@@ -83,7 +83,7 @@ test("each kind of link shows what it is, and an invite or a lap never leaves th
   assert.doesNotMatch(JSON.stringify(plain), /race|beat|crew|invite/i); assert.match(race["og:title"], /beat this lap/); assert.match(crew["og:title"], /invited to a crew/); assert.equal(crew["og:video"], undefined);
   for (const c of [plain, race, crew]) { assert.equal(c["og:site_name"], "Daily sail"); assert.ok(c["og:title"].length < 45 && c["og:description"].length < 95 && !/Daily sail/.test(c["og:title"])); }
   assert.ok(plain["og:url"]); assert.equal(race["og:url"], undefined, "an app that opens og:url would lose the lap"); assert.equal(crew["og:url"], undefined);
-  const said = (f: string) => page(f).toString().replace(/<meta property="og:[^>]*>\n/g, ""); assert.equal(said("race.html"), said("/")); assert.equal(said("crew.html"), said("/"));   // the same game behind each
+  const said = (f: string) => page(f).toString().replace(/<meta property="og:[^>]*>\n/g, "").replace(/<(link rel="canonical"|meta name="robots")[^>]*>\n/, ""); assert.equal(said("race.html"), said("/")); assert.equal(said("crew.html"), said("/"));   // the same game behind each, apart from the line for search engines (found.test.ts)
   assert.match(readFileSync(join(web, "app.js"), "utf8"), /\/race#dare=\$/); assert.match(readFileSync(join(web, "port.js"), "utf8"), /\/crew#join=\$/);
   const p = phone(); await p.run("install"); p.net.up = false; for (const f of ["/race", "/crew"]) assert.match(await p.ask(f, "navigate"), /<title>/, f);
 });

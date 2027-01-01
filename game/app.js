@@ -298,7 +298,7 @@ function turnSea() {
 // Whether the sea has ever turned on this phone. The pelican's own list of what it has said knows too.
 const found = () => store.get('found', false) || store.get('heard', []).includes('red')
 /** What the warning and the red drop go by (pelican.js). */
-const tempt = () => ({ sails: store.get('sails', 0), warned: store.get('warned', 0), found: found(), lesson: !!(course.lesson || course.steps), port: !!course.port, against: !!live || !!dared() })
+const tempt = () => ({ sails: store.get('finished', 0), warned: store.get('warned', 0), found: found(), lesson: !!(course.lesson || course.steps), port: !!course.port, against: !!live || !!dared() })
 /** A little further, by the clock on the wall. In the dark halfway the one night or day takes over from the other. */
 function turnOn(dt) {
   if (calm || turn === +red) return
@@ -1222,7 +1222,7 @@ function finish() {
   sound.play('done')
   const n = starsNow(), trim = S.trimScore(boat), ms = Math.round(boat.t * 1000)
   hadThen = Rk.badges(entries(), who)
-  if (!course.lesson) store.set('sails', store.get('sails', 0) + 1)
+  if (!course.lesson) store.set('finished', store.get('finished', 0) + 1)
   const warn = options.brack === false ? null : Pel.warning({ ...tempt(), mobs: boat.risk?.mobs, broaches: boat.risk?.broaches, crashes: boat.crashes })
   if (warn) store.set('warned', store.get('warned', 0) + 1)
   brack({ lesson: !!course.lesson, mobs: boat.risk?.mobs, broaches: boat.risk?.broaches, crashes: boat.crashes, aground: boat.aground, touched: boat.circles, port: !!course.port, knocks: boat.knocks, tows: boat.tows, tight: boat.tight > boat.loose, looked: boat.looked, tacks: boat.tacks, called: boat.called, trim, pennants: n, t: boat.t, par, kn: course.hour?.kn ?? course.wind.speed, flow: course.hour ? Math.abs(course.water.v) : 0, night: (course.sky?.height ?? 90) < -6 }, warn ?? undefined)

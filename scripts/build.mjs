@@ -20,5 +20,7 @@ if (preview) {
   createRequire(realpathSync(at('node_modules/tsx/package.json')))('esbuild').buildSync({ entryPoints: [at('bench/listen.js')], outfile: out + '/listen.js', bundle: true, format: 'esm', platform: 'browser', minify: true, allowOverwrite: true, logLevel: 'error' })
   headers['content-security-policy'] = headers['content-security-policy'].replace("frame-ancestors 'none'", `frame-ancestors 'self' https://*.${beside}`).replace("default-src 'self'", `default-src 'self'; frame-src 'self' https://*.${beside}`)
 }
-writeFileSync(out + '/_headers', '/*\n' + Object.entries(headers).map(([k, v]) => `  ${k}: ${v}\n`).join(''))
+writeFileSync(out + '/_headers', '/*\n' + Object.entries(headers).map(([k, v]) => `  ${k}: ${v}\n`).join('')
+  // Only the first page of the app's own address may be found by a search engine. The second address, previews and links to a crew or a race may not.
+  + (preview ? '' : `${live}/\n  ! x-robots-tag\n`))
 console.log('Built', preview ? 'a preview, with the test bench' : 'the app')

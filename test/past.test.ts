@@ -1,5 +1,6 @@
 // Another day: the weather of a day that has been, and your own sails, sailed again.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import * as Past from "../game/past.js";
 import * as C from "../game/conditions.js";
@@ -54,4 +55,10 @@ test("ten sails stay, a long way is thinned, and the faster one of two stays", (
   assert.equal(Past.withSail(all, { id: 99, ms: 1 }, 8).find((s: any) => s.id === 8).ms, 1); assert.equal(Past.withSail(all, { id: 99, ms: 100 }, 8).find((s: any) => s.id === 8).ms, 8);
   const long = Past.sailOf({ course: { date: "2026-12-31", hour: { t: 1 } }, f: {}, there: null, track: Array.from({ length: 12_000 }, (_, i) => i), ms: 1, two: false }); assert.ok(long.track.length <= 4800 && long.track.length % 3 === 0); assert.equal(long.step, 2);
   assert.deepEqual(Past.cleanSails([null, 4, { id: 1 }, "x"]), []); assert.deepEqual(Past.cleanSails("no"), []);
+});
+test("no two things are kept under one name on a phone, so a count never takes the place of your sails", () => {
+  const app = readFileSync(new URL("../game/app.js", import.meta.url), "utf8"), kinds = new Map<string, Set<string>>();
+  const kind = (or: string) => /^\[/.test(or) ? "a list" : /^\{/.test(or) ? "an object" : /^\d/.test(or) ? "a number" : "";
+  for (const [, key, or] of app.matchAll(/store\.get\('([\w-]+)', ([^)]*)\)/g)) { const k = kind(or); if (k) kinds.set(key, (kinds.get(key) ?? new Set()).add(k)); }
+  assert.ok(kinds.size > 5 && kinds.has("sails")); for (const [key, k] of kinds) assert.equal(k.size, 1, `${key}: ${[...k].join(" and ")}`);
 });
