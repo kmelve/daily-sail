@@ -3,7 +3,7 @@
 // person. From the cockpit that's you, so there it's only your own arm.
 const { sin, cos, PI, sqrt, hypot, min, max, abs, sign } = Math
 const navy = [0.13, 0.2, 0.3, 8], vest = [0.93, 0.27, 0.07, 8], trousers = [0.27, 0.3, 0.33, 8], boot = [0.93, 0.9, 0.82, 6], sole = [0.2, 0.2, 0.21, 8]
-const skin = [0.7, 0.49, 0.37, 6], glove = [0.62, 0.63, 0.62, 8], hair = [0.2, 0.13, 0.08, 8], cap = [0.94, 0.92, 0.86, 8], glass = [0.04, 0.045, 0.05, 10], strap = [0.9, 0.9, 0.86, 8]
+const skin = [0.7, 0.49, 0.37, 6], glove = [0.62, 0.63, 0.62, 8], grey = [0.2, 0.21, 0.23, 8], hair = [0.2, 0.13, 0.08, 8], cap = [0.94, 0.92, 0.86, 8], glass = [0.04, 0.045, 0.05, 10], strap = [0.9, 0.9, 0.86, 8]
 
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], less = (a, b) => add(a, b, -1), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const long = (a) => hypot(...a), unit = (a) => { const l = long(a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
@@ -15,6 +15,8 @@ export function joint(a, b, p, q, toward) {
 }
 /** From a set of widths down a line to the width at t. */
 const run = (list) => (t) => { let i = 0; while (i < list.length - 2 && t > list[i + 1][0]) i++; const [p, a] = list[i], [q, b] = list[i + 1]; return mix(a, b, soft((t - p) / (q - p))) }
+
+const BROAD = run([[0, 0.027], [0.35, 0.036], [0.75, 0.0475], [1, 0.046]]), THICK = run([[0, 0.0195], [0.5, 0.02], [1, 0.0125]])   // the back of a hand, from the wrist to the knuckles
 
 /** A patch of n by m, like surface() in boat-mesh.js, but each point is worked out once and the way it faces comes from the points
     beside it. That's a fifth of the work, and this is done for every picture. */
@@ -39,31 +41,44 @@ export function sailor(mesh, { sits = 1, tiller = 0, heel = 0, aboard = false, t
   // A sleeve or a leg: from a round the bend at k to b.
   const limb = (a, k, b, wide, color, n = 8, m = 10, from = 0, to = 1) => {
     const at = (t) => { const r = 0.16; if (t < 0.5 - r) return mix(a, k, t * 2); if (t > 0.5 + r) return mix(k, b, t * 2 - 1); const w = (t - 0.5 + r) / (2 * r), p = mix(a, k, 1 - 2 * r), q = mix(k, b, 2 * r); return mix(mix(p, k, w), mix(k, q, w), w) }
-    const side = unit(cross(less(b, a), less(k, a)))
-    surface(n, m, (u, v) => { const t = from + (to - from) * v, along = unit(less(at(min(1, t + 0.01)), at(max(0, t - 0.01)))), up = cross(along, side), r = wide(t), c = 2 * PI * u; return add(add(at(t), side, r * cos(c)), up, r * sin(c)) }, color)
+    const bent = cross(less(b, a), less(k, a)), side = unit(long(bent) > 1e-6 ? bent : cross(less(b, a), [0, 1, 0]))   // straight or not
+    surface(n, m, (u, v) => { const t = from + (to - from) * v, along = unit(less(at(min(1, t + 0.01)), at(max(0, t - 0.01)))), up = cross(along, side), c = 2 * PI * u, r = wide(t, c); return add(add(at(t), side, r * cos(c)), up, r * sin(c)) }, color)
   }
   const ball = (at, [x, y, z], color, X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], from = 0, to = 1, n = 10, m = 6) =>
     surface(n, m, (u, v) => { const a = 2 * PI * u, b = PI * (from + (to - from) * v); return add(add(add(at, X, x * cos(a) * sin(b)), Y, y * cos(b)), Z, z * sin(a) * sin(b)) }, color)
-  // A gloved hand round the tiller, its fingertips bare. from: where the arm comes from.
+  // A gloved hand round the tiller, its fingertips bare. from: where the arm comes from. The back of the hand comes over the top, and the
+  // fingers go down the far side and round. Back comes the wrist.
   const grip = (t, from, size = 1) => {
-    const at = tillerAt(tiller, t), along = unit(less(tillerAt(tiller, t + 0.01), tillerAt(tiller, t - 0.01))), toArm = less(from, at), rod = 0.052 - 0.022 * t
-    const n = unit(add(add(toArm, along, -dot(toArm, along)), [0, 1, 0], 0.55 * long(toArm))), b0 = cross(along, n), b = b0.map((v) => dot(b0, toArm) <= 0 ? v : -v)   // over the top and down the far side
-    const curl = (c, start, end, r, wide) => surface(aboard ? 8 : 5, aboard ? 11 : 6, (u, v) => {
-      const a = start + (end - start) * v, out = add(n.map((x) => x * cos(a)), b, sin(a)), w = wide * sqrt(max(0.02, 1 - max(0, (v - 0.86) / 0.14) ** 2)), s = 2 * PI * u
-      return add(add(add(at, along, c), out, r + w * cos(s)), along, w * sin(s))
-    }, (u, v) => v > 0.62 ? skin : glove)
-    for (let i = 0; i < 4; i++) curl((i - 1.5) * 0.0235 * size, -0.35, 3.5 - 0.12 * abs(i - 1.2), rod + 0.0115 * size, 0.0122 * size)
-    curl(-0.056 * size, 0.3, -2.3, rod + 0.013 * size, 0.0138 * size)
-    const palm = add(at, n, rod + 0.021 * size); ball(palm, [0.052 * size, 0.024 * size, 0.042 * size], glove, along, n, b)
-    return add(palm, unit(less(from, palm)), 0.022 * size)
+    const at = tillerAt(tiller, t), along = unit(less(tillerAt(tiller, t + 0.01), tillerAt(tiller, t - 0.01))), toArm = less(from, at), rod = 0.052 - 0.022 * t, fine = aboard ? 1 : 0
+    const n = unit(add(add(toArm, along, -dot(toArm, along)), [0, 1, 0], 0.55 * long(toArm))), b0 = cross(along, n), b = b0.map((v) => dot(b0, toArm) <= 0 ? v : -v)
+    const round = (a, r) => add(add(at, n, r * cos(a)), b, r * sin(a))
+    const curl = (c, start, end, r, wide, lean = 0) => surface(fine ? 8 : 5, fine ? 10 : 6, (u, v) => {
+      // Two joints, a little thicker than the parts between them, and a round tip.
+      const a = start + (end - start) * v, w = wide * (1 + 0.09 * cos(v * 4 * PI)) * sqrt(max(0.02, 1 - max(0, (v - 0.88) / 0.12) ** 2)), q = 2 * PI * u
+      return add(round(a, r + w * cos(q)), along, (c + lean * v + w * sin(q)) )
+    }, (u, v) => v > 0.6 ? skin : glove)
+    for (let k = 0; k < 4; k++) curl((k - 1.5) * 0.0238 * size, 0.3, 3.75 - 0.16 * abs(k - 1.2), rod + 0.0112 * size, (0.0121 - 0.0008 * abs(k - 1)) * size)
+    curl(-0.05 * size, -0.35, -2.5, rod + 0.0125 * size, 0.0138 * size, -0.012 * size)
+    // The back of the hand, from the wrist to the knuckles.
+    const wrist = add(round(-0.95, rod + 0.036 * size), unit(toArm), 0.03 * size), P = [wrist, round(-0.5, rod + 0.03 * size), round(0.42, rod + 0.0135 * size)]
+    surface(fine ? 16 : 10, fine ? 9 : 5, (u, v) => {
+      const k = mix(mix(P[0], P[1], v), mix(P[1], P[2], v), v), up = unit(mix(unit(less(wrist, at)), n, v)), q = 2 * PI * u, end = sqrt(max(0.03, 1 - max(0, (v - 0.9) / 0.1) ** 2)), x = cos(q)
+      const wide = BROAD(v) * size * end, thick = THICK(v) * size * end
+      return add(add(k, along, wide * x), up, (thick + 0.0036 * size * soft((v - 0.5) * 2.2) * cos(x * 4 * PI) * (sin(q) > 0 ? 1 : 0)) * sin(q))
+    }, (u, v) => v < 0.1 ? grey : glove)
+    return wrist
   }
 
   if (aboard) {
-    // Your own arm, from the shoulder below your eye. It reaches as far as it has to, since you only see the end of it.
-    const shoulder = [sits * 0.62, 1.66, -3.02], t = 0.79, wrist = grip(t, add(shoulder, [sits * 0.05, -0.34, 0.2]), 1.3), l = max(0.36, long(less(wrist, shoulder)) * 0.55)
-    const elbow = joint(shoulder, wrist, l, l, [sits, -0.9, 0])
-    const sleeve = run([[0, 0.075], [0.5, 0.056], [0.9, 0.042], [1, 0.04]]), folds = (t) => sleeve(t) * (1 + 0.035 * sin(44 * t + 3 * sin(9 * t)) * (0.3 + t)), cuff = (t) => sleeve(t) + 0.003
-    limb(shoulder, elbow, wrist, folds, navy, 12, 44, 0, 0.92); limb(shoulder, elbow, wrist, cuff, vest, 12, 2, 0.89, 0.925); limb(shoulder, elbow, wrist, () => 0.036, glove, 12, 2, 0.92, 1)
+    // Your own arm, as you see it: the upper arm comes forward past the lower edge, and from the elbow the forearm goes in to the tiller.
+    const shoulder = [sits * 0.66, 1.6, -2.9], elbow = [sits * 0.52 + 0.1 * tiller, 1.27, -2.2], wrist = grip(0.79, elbow, 1.25), fore = less(wrist, elbow), out = unit(fore), cuffs = add(wrist, out, -0.055)
+    // A sailing jacket: wide and creased at the elbow, where the cloth has to go somewhere, and gathered again above the cuff.
+    const girth = run([[0, 0.07], [0.42, 0.062], [0.52, 0.063], [0.66, 0.055], [0.9, 0.043], [1, 0.0415]]), creased = (t) => 0.35 + 1.1 * Math.exp(-(((t - 0.52) / 0.11) ** 2)) + 0.5 * Math.exp(-(((t - 0.93) / 0.06) ** 2))
+    const cloth = (t, c) => { const w = 46 * t + 1.5 * sin(c + 5 * t) + 0.9 * sin(2 * c - 11 * t); return girth(t) * (1 + 0.085 * creased(t) * (1 - 1.6 * abs(sin(w)) ** 0.7) + 0.02 * sin(3 * c + 19 * t)) }
+    limb(shoulder, elbow, cuffs, cloth, navy, 14, 46, 0.18)
+    const sleeve = (from, to, r, color, m = 2) => limb(elbow, add(elbow, fore, 0.5), wrist, r, color, 16, m, from, to), end = 1 - 0.055 / long(fore)
+    sleeve(end - 0.05, end + 0.012, () => 0.0448, navy, 3); sleeve(end - 0.036, end - 0.022, () => 0.0458, vest); sleeve(end + 0.011, end + 0.012, (t) => t > end + 0.0115 ? 0.03 : 0.0448, grey)   // the cuff, and the dark inside it
+    sleeve(end - 0.03, 1, () => 0.0285, skin, 3); sleeve(1 - 0.02 / long(fore), 1.0, () => 0.0325, grey)
     return
   }
 
