@@ -389,7 +389,7 @@ summary small{font-weight:400;font-size:14px;color:var(--landsoft);flex:none;mar
 #groups details p{padding-bottom:14px}
 #groups h3{margin-bottom:8px}
 footer{border-top:1px solid var(--rule);padding:18px max(16px,5vw,var(--sr)) calc(32px + var(--sb)) max(16px,5vw,var(--sl));font-size:14px;color:var(--landsoft)}footer p{max-width:80ch;margin:auto 0}
-#by,#by span{display:flex;flex-wrap:wrap;align-items:center;column-gap:18px;color:var(--ink)}#read{display:flex;flex-wrap:wrap;column-gap:18px}:is(#by,#read) a{display:inline-flex;align-items:center;min-width:44px;min-height:44px}
+#by,#by span{display:flex;flex-wrap:wrap;align-items:center;column-gap:18px;color:var(--ink)}#read{display:flex;flex-wrap:wrap;column-gap:18px}#tell{padding:0;border:0;border-radius:0;font:inherit;color:inherit;text-decoration:underline;text-underline-offset:3px}:is(#by,#read) a,#tell{display:inline-flex;align-items:center;min-width:44px;min-height:44px}
 /* Phones, upright or sideways: the water gets the screen, and the controls stay under your thumbs. */
 @media(prefers-reduced-motion:reduce){#flash,#coach{transition:none}#scene .flow:not(.slack){animation:none}}
 

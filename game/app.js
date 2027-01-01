@@ -1613,6 +1613,25 @@ let safe = false, other = false, drawnNow = 0, rate = 0, work = 0
 const debug = new URLSearchParams(location.search).has('debug')
 const running = () => ({ now: deck ? deck.blood ? 'blood' : 'webgl' : '', loading: deckLoading, chart: stage.dataset.view !== 'water' && state !== 'menu', able: seas.able, pick: seas.pick, why: seas.why(), safe, chip: seas.chip, rate, work,
   until: seas.until() && dayWords(new Date(seas.until())), gone: water3d, stats: deck?.stats() ?? null, screen: `${innerWidth} × ${innerHeight}, ${Math.round(devicePixelRatio * 100) / 100} dots a point`, made: $('version')?.dataset.made ?? '', browser: navigator.userAgent })
+/* For the copy only: the last errors, how long the pictures took, and what was on the screen while you last sailed. */
+const errors = [], times = []
+let seenLast = null, timed = false
+for (const [on, of] of [['error', (e) => e.error ?? e.message], ['unhandledrejection', (e) => e.reason]]) addEventListener(on, (e) => { const said = of(e); if (said) { errors.push(Runs.plain(said)); errors.splice(0, errors.length - 5) } })
+const onScreen = () => Runs.scene({ mode: modeNow(), course, boat, input, view: stage.dataset.view !== 'water' ? 'chart' : `3D ${atHelm ? 'from the cockpit' : 'from behind'}${red ? ', blood mode' : ''}` })
+function chipAllows() {
+  const m = seas.limits; if (deck?.blood && m) return `textures of ${m.maxTextureDimension2D}, buffers of ${Math.round(m.maxBufferSize / 1048576)} MB`
+  const gl = deck && !deck.blood && $('sea').getContext('webgl2'); if (!gl) return ''
+  const named = gl.getExtension('WEBGL_debug_renderer_info')
+  return `textures of ${gl.getParameter(gl.MAX_TEXTURE_SIZE)}, on ${gl.getParameter(named ? named.UNMASKED_RENDERER_WEBGL : gl.RENDERER)}`
+}
+/** Copies it as text, for pasting wherever you want. Nothing is sent from here. */
+async function copyRuns(button) {
+  const sailing = ['race', 'paused', 'done'].includes(state), was = button.dataset.says ??= button.textContent
+  const text = Runs.details({ ...running(), pace: Runs.pace(times), limits: chipAllows(), sailing, scene: sailing ? onScreen() : seenLast, errors,
+    opened: [matchMedia('(display-mode: standalone)').matches ? 'from the Home Screen' : 'in a browser', calm ? 'with less motion' : ''].filter(Boolean).join(', ') })
+  let say = 'Copied'; try { await navigator.clipboard.writeText(text) } catch { say = 'Couldn’t copy it' }
+  button.textContent = say; clearTimeout(button.back); button.back = setTimeout(() => { button.textContent = was }, 2500)
+}
 const dayWords = (d) => d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })
 function showRuns() {
   const on = options.runs || debug, s = running(), no = Runs.whyNot(s)
@@ -1620,7 +1639,7 @@ function showRuns() {
   $('runsNow').textContent = `Now: ${Runs.headline(s)}.${no ? ` Not Blood: ${no}.` : ''}${s.until ? ` It gets another try on ${s.until}.` : ''}`
   $('bloodAgain').hidden = !(seas.able && s.now !== 'blood' && !s.loading && seas.pick !== 'webgl' && (s.why || safe))
 }
-setInterval(() => { rate = drawnNow; drawnNow = 0; if (!document.hidden && ((options.runs || debug) && state === 'race' || $('settings').open)) showRuns() }, 1000)
+setInterval(() => { rate = drawnNow; drawnNow = 0; if (state === 'race') seenLast = onScreen(); if (!document.hidden && ((options.runs || debug) && state === 'race' || $('settings').open)) showRuns() }, 1000)
 /** Draws with the one you picked, right away, also in the middle of a sail. */
 function otherSea() {
   store.set('tries3d', 0); if (deckLoading) { other = true; return }
@@ -1631,10 +1650,7 @@ $('seaPick').value = ['blood', 'webgl'].includes(seas.pick) ? seas.pick : ''
 $('seaPick').onchange = () => { seas.choose($('seaPick').value); otherSea() }
 $('bloodAgain').onclick = () => { seas.again(); otherSea() }
 $('opt-runs').checked = !!options.runs; $('opt-runs').onchange = () => { options.runs = $('opt-runs').checked; store.set('options', options); showRuns() }
-$('runsCopy').onclick = async () => {
-  const text = Runs.details(running()), say = (t) => { $('runsCopy').textContent = t; setTimeout(() => { $('runsCopy').textContent = 'Copy the details' }, 2500) }
-  try { await navigator.clipboard.writeText(text); say('Copied') } catch { say('Couldn’t copy it') }
-}
+for (const id of ['runsCopy', 'tell']) $(id).onclick = (e) => copyRuns(e.currentTarget)
 const wants3d = () => store.get('tries3d', 0) < 3
 /* Everything opens in 3D. The chart is for whoever presses it: 'visit' until the app is opened again, 'sail' for this sail only. */
 let flat = ''
@@ -2041,6 +2057,7 @@ function frame(now) {
       deck.turn = turn
       deck.whole = state === 'menu' || state === 'done'   // ashore you see the whole boat, from the side
       const from = performance.now(); deck.draw({ ...scene, dt: Math.min(0.25, drew ? (now - drew) / 1000 : dt) })
+      if (race && !timed) { timed = true; times.length = 0 } if (race || !timed) { times.push(ms); if (times.length > 300) times.shift() }   // ashore only until the first sail
       drawnNow++; work += (performance.now() - from - work) * 0.05
       if (race) tagBoats(top, bottom)
       // Never sail on an empty view: look at what was really drawn, now and again.
