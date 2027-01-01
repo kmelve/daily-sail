@@ -85,7 +85,7 @@ const routes: Record<string, Run> = Object.fromEntries([
   }),
   write("/api/invite", "FEW"), write("/api/code", "FEW"), write("/api/unlink", "FEW"), write("/api/name", "FEW"), read("/api/export", "FEW"), write("/api/forget", "FEW"),
   // Passkeys: a question to sign, and the answer. Saving one takes somebody who's signed in, and using one signs them in.
-  write("/api/passkey", "SOME", async (r, env) => {
+  write("/api/passkey", "MANY", async (r, env) => {
     const at = originOf(r), b = await body(r.clone() as Request, 8000);
     if (b?.do === "ask") { await keys(env); return json({ challenge: ask(at, null) }); }
     if (b?.do === "use") {
