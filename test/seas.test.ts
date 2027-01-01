@@ -69,3 +69,9 @@ test("sea.wasm was made from the Blood code that's here", () => {
   for (const f of ["package.blood", "main.blood", "view.blood", "draw.blood", "sea.blood", "boat.blood", "noise.blood"]) hash.update(readFileSync(at("blood/" + f)));
   assert.equal(readFileSync(at("blood/made-from.txt"), "utf8").trim(), hash.digest("hex"), "run blood/build.sh after a change");
 });
+test("Blood cuts the water by the hull's own shape, so no sky shows through beside the stern", () => {
+  const numbers = (s: string) => [...s.matchAll(/-?\d+\.?\d*/g)].map(Number);
+  const hull = /const table = \[([\s\S]*?)\n  \]/.exec(readFileSync(new URL("../game/nalu/dory.js", import.meta.url), "utf8"))![1]!;
+  const cut = /const STATIONS = array<vec4f, 12>\(([\s\S]*?)\);/.exec(readFileSync(new URL("../game/blood/sea.wgsl", import.meta.url), "utf8"))![1]!.replaceAll("vec4f", "");
+  assert.equal(numbers(hull).length, 48); assert.deepEqual(numbers(cut), numbers(hull));
+});
