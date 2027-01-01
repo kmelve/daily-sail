@@ -13,6 +13,8 @@ http.createServer(async (q, a) => {
   try {
     const find = async (from) => { const file = normalize(join(from, path === '/' ? 'index.html' : /^\/(race|crew)$/.test(path) ? path + '.html' : path)); if (!file.startsWith(from)) throw 0; return readFile(file) }
     const data = await find(web).catch((e) => { if (bench) return find(bench); throw e })
-    a.writeHead(200, { ...HEADERS, 'content-type': TYPE[extname(path) || '.html'] ?? 'application/octet-stream', 'cache-control': 'no-cache' }); a.end(data)
+    // The bench plays the old address as well (bench/states.js), and like a preview it may: app/bring.js.
+    const page = bench && /^<!doctype html/i.test(data.subarray(0, 20)) ? String(data).replace(/(<meta name="address"[^>]* data-sends=")[^"]*/, '$1test') : data
+    a.writeHead(200, { ...HEADERS, 'content-type': TYPE[extname(path) || '.html'] ?? 'application/octet-stream', 'cache-control': 'no-cache' }); a.end(page)
   } catch { a.writeHead(404); a.end('Not found') }
 }).listen(port, () => console.log(`http://localhost:${port}`))

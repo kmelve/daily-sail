@@ -75,7 +75,12 @@ try {
   // Ada lost a phone. From the new one she signs out everywhere else. Her other phones are out, Bo isn't, and what waited on one of them still does.
   const out = (p) => p.says('it’s signed out', `document.readyState === 'complete' && window.dailySail && !window.dailySail.me`), look_ = (p) => p.js(`dispatchEvent(new Event('online'))`)
   const reads = () => fetch(O + '/mcp', { method: 'POST', headers: { authorization: `Bearer ${adas}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) }).then((r) => r.status); assert.equal(await reads(), 200)
- 
+  // Chrome's stand-in counts on each phone by itself, where a real passkey that's on two phones doesn't count at all. So each one starts above the last.
+  const counts = async (p, signCount) => { await p.tell('WebAuthn.clearCredentials', { authenticatorId: p.authenticatorId }); await p.tell('WebAuthn.addCredential', { authenticatorId: p.authenticatorId, credential: { ...credentials[0], signCount } }) }; await counts(later, 100)
+  await opens(later); await later.tap('crewOpen'); await later.tap('crewOutAll'); await later.says('what will happen', `!document.getElementById('crewLost').hidden && document.getElementById('lostGo').textContent === 'Sign out my other phones' && !document.getElementById('lostGo').disabled`)
+  await later.tell('WebAuthn.setUserVerified', { authenticatorId: later.authenticatorId, isUserVerified: false }); await later.tap('lostGo'); await later.says('a no changes nothing', `/nothing changed/.test(document.getElementById('lostSay').textContent)`); await later.tell('WebAuthn.setUserVerified', { authenticatorId: later.authenticatorId, isUserVerified: true }); await look_(ada); await wait(500); assert.equal(await ada.me(), id)
+  await later.tap('lostGo'); await later.says('done', `!document.getElementById('lostDone').hidden`); for (const p of [ada, oops]) { await look_(p); await out(p) } await look_(later); await look_(bo); await wait(500); assert.equal(await later.me(), id); assert.equal(await reads(), 401, 'her app is out too'); assert.notEqual(await bo.me(), ''); await later.tap('lostOk'); await later.says('back at the crew', `!document.getElementById('crewIs').hidden`); await later.tap('crewClose')
+  if (await ada.js(`document.getElementById('crewBox').open`)) await ada.tap('crewClose');
   await counts(ada, 200)
   await ada.tap('crewOpen'); await wait(800); await ada.tap('crewKey'); await ada.says('the passkey brings it back', `window.dailySail?.me === ${JSON.stringify(id)}`); await opens(ada)
   // Bo has no passkey yet, so that comes first. Then the tablet is out.
