@@ -48,7 +48,7 @@ test("Claude connects to /mcp with a crew code and can only read", async () => {
   const yes = await fetch(O + "/oauth/authorize", { method: "POST", redirect: "manual", headers: { origin: O }, body: new URLSearchParams([...going!.searchParams, ["crew_code", next.code]]).toString() });
   assert.equal(yes.status, 303); await first.finishAuth(new URL(yes.headers.get("location")!).searchParams.get("code")!);
   const c = new Client({ name: "t", version: "1" }); await c.connect(new StreamableHTTPClientTransport(new URL(O + "/mcp"), { authProvider: auth }));
-  const { tools } = await c.listTools(); assert.deepEqual(tools.map((t) => t.name).sort(), ["sailing_log", "sailing_stats", "sailing_wind"]);
+  const { tools } = await c.listTools(); assert.deepEqual(tools.map((t) => t.name).sort(), ["sailing_log", "sailing_news", "sailing_stats", "sailing_wind"]);
   assert.ok(tools.every((t) => t.annotations?.readOnlyHint), "marked as read-only");
   const s = JSON.stringify(await c.callTool({ name: "sailing_stats", arguments: {} })); assert.match(s, /streakDays/);
   const l = JSON.stringify(await c.callTool({ name: "sailing_log", arguments: { from: "2026-12-01", to: "2026-12-31" } })); assert.match(l, /1:31/); assert.ok(!/track/.test(l));

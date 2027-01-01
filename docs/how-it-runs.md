@@ -29,7 +29,7 @@ Nobody needs a sign-in to sail: the log stays on the phone. A crew is for sharin
 
 ## Claude and other apps
 
-`/mcp` speaks MCP, the newest protocol (2026-07-28) and the ones before it. It has three tools that read, and two events.
+`/mcp` speaks MCP, the newest protocol (2026-07-28) and the ones before it. It has four tools that read (`sailing_stats`, `sailing_log`, `sailing_wind` and `sailing_news`), and two events. People find the steps for their app at `/#agents`, which `app/agents.js` holds.
 
 **Connecting.** Add `https://dailysail.app/mcp` in the app. It opens a page of ours, `/oauth/authorize`, where somebody in a crew says yes with one tap if they're signed in there, else with their passkey, else with a code from “Connect an app”. Any app may ask (`server/lib/clients.ts`). The page names it by the address the answer goes to, because an app can call itself anything. That address is on the open internet or on the same device, and matches what the app registered to the letter. Each yes is a connection of its own, eight at most for a person (`server/lib/links.ts`). It stands in the crew screen, and “Disconnect” ends it at once. So does leaving the crew.
 

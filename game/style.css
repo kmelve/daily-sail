@@ -359,7 +359,7 @@ main{padding:14px max(16px,5vw,var(--sr)) 40px max(16px,5vw,var(--sl));max-width
 @media(min-width:900px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:clamp(40px,6vw,88px)}#fresh,#small,#rest{grid-column:1/-1}}
 /* What's new: one quiet line, and two pages to read. */
 #fresh{margin:0 0 -22px}#fresh[hidden]{display:none}#freshGo{min-height:44px;text-align:start;text-decoration:none;font-weight:400}#freshGo b{margin-inline-end:6px}#freshGo span{text-decoration:underline;text-underline-offset:4px}
-#newsList{gap:26px}#newsList section{display:grid;gap:14px}#newsList h3{margin:0;color:var(--soft)}#newsList p{margin:0;max-width:60ch}#newsList b{display:block}
+#newsList{gap:0}#newsList :is(section,details>div){display:grid;gap:14px;padding-bottom:22px}#newsList details{border-top:1px solid var(--hair,currentColor)}#newsList summary{min-height:56px}#newsList h3{margin:0;color:var(--soft)}#newsList p{margin:0;max-width:60ch}#newsList b{display:block}
 #built .rest{gap:26px}#builtWhy{margin:0;display:grid;gap:6px}#builtWhy p{margin:0;font:700 22px/1.25 "Barlow Semi Condensed",Barlow,sans-serif;text-wrap:balance}#builtWhy cite{font-style:normal;color:var(--soft)}#builtWhy+p{font-size:18px}#built section{display:grid;gap:10px;max-width:64ch}#built :is(h3,p){margin:0}#builtFrom ul{margin:0;padding:0;list-style:none;display:grid;gap:14px}#builtFrom a{overflow-wrap:anywhere}
 section h2{margin-bottom:10px}#log h3{font-size:20px;margin-bottom:4px}
 ol,ul{list-style:none;margin:0;padding:0}
