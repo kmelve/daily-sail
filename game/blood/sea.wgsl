@@ -219,10 +219,20 @@ fn other(p: vec2f) -> f32 {
 }
 fn away(p: vec2f) -> vec2f { return turn(0.61, p) * 0.87 + vec2f(37.0, 11.0); }
 
-fn hullWide(z: f32) -> f32 {
-  var w = array<f32, 16>(0.0, 0.62, 0.86, 1.02, 1.13, 1.17, 1.19, 1.19, 1.17, 1.12, 1.0, 0.83, 0.62, 0.37, 0.05, 0.0);
-  let k = clamp((z + 4.5) / 0.6, 0.0, 14.99); let i = u32(k);
-  return mix(w[i], w[i + 1u], k - f32(i));
+/// Whether a point of the water, in metres from the middle of the boat, lies inside her hull. The same stations as the hull itself
+/// (capeDory in dory.js): how far along, half the width, and where her side begins and ends. The stern hangs over the water, so the
+/// cut has to go by her width right there, as she rides and heels: anything wider is a hole with the sky in it. It stays a little
+/// inside her side, where the hull covers the edge.
+const STATIONS = array<vec4f, 12>(
+  vec4f(-4.115, 0.764, 0.935, 0.32), vec4f(-3.76, 0.89, 0.892, 0.055), vec4f(-3.32, 1.005, 0.852, -0.25), vec4f(-2.61, 1.139, 0.822, -0.59),
+  vec4f(-1.76, 1.243, 0.802, -0.79), vec4f(-0.7, 1.295, 0.802, -0.905), vec4f(0.5, 1.253, 0.837, -0.93), vec4f(1.45, 1.089, 0.89, -0.746),
+  vec4f(2.28, 0.84, 0.976, -0.47), vec4f(2.92, 0.606, 1.066, -0.21), vec4f(3.55, 0.31, 1.17, 0.23), vec4f(4.115, 0.014, 1.286, 1.2));
+fn inHull(l: vec2f, up: f32) -> bool {
+  let b = turn(-F.pose.y, vec2f(up - F.pose.x, l.y)); let p = vec3f(turn(-F.pose.z, vec2f(l.x, b.x)), b.y);
+  var at = STATIONS; var i = 0u; while (i < 10u && p.z > at[i + 1u].x) { i++; }
+  let s = mix(at[i], at[i + 1u], clamp((p.z - at[i].x) / (at[i + 1u].x - at[i].x), 0.0, 1.0));
+  let v = max(0.0, (s.z - p.y) / (s.z - s.w));
+  return v < 0.97 && p.z > -4.1 && p.z < 4.1 && abs(p.x) < s.y * sqrt(1.0 - v * v) * (1.0 - 0.055 * v) - 0.05;
 }
 fn aboard(p: vec2f) -> vec2f { return turn(-F.boat.z, p - F.boat.xy); }   // x to starboard, y toward the bow
 fn wakeUV(p: vec2f) -> vec2f { return (p - F.wake.xy) / (2.0 * F.wake.z) + 0.5; }
@@ -253,12 +263,6 @@ struct Sea { @builtin(position) pos: vec4f, @location(0) p: vec3f, @location(1) 
   var p = vec3f(rest.x + m.x, m.y * far, rest.y + m.z);
   let uv = wakeUV(p.xz);
   if (all(uv > vec2f(0.0)) && all(uv < vec2f(1.0))) { p.y += textureSampleLevel(wakes, edge_, uv, 0.0).g; }
-  // Under the hull the water makes way.
-  let l = aboard(p.xz);
-  if (abs(l.y) < 4.4 && F.pose.w > -5.0) {
-    let inside = fall(-0.12, 0.12, abs(l.x) - hullWide(l.y));
-    p.y = mix(p.y, min(p.y, F.pose.x - 0.45), inside);
-  }
   // The earth is round.
   p.y -= r * r / 12742000.0;
   return Sea(project(p), p, rest);
@@ -319,7 +323,7 @@ fn stain(p: vec3f, l: vec2f) -> vec2f {
   let bubble = textureSample(noise, smooth_, v.p.xz * 1.9 - vec2f(F.eye.w * 0.02, 0.0));
   // Inside the hull there is no water.
   let own = F.pose.w > -5.0;
-  if (own && abs(l.y) < 4.2 && abs(l.x) < hullWide(l.y) - 0.10 && v.p.y < F.pose.x + 1.0) { discard; }
+  if (own && abs(l.y) < 4.4 && abs(l.x) < 1.8 && v.p.y < F.pose.x + 1.0 && inHull(l, v.p.y)) { discard; }
   let inMap = all(uv > vec2f(0.01)) && all(uv < vec2f(0.99));
   var lace = 0.0;
   if (inMap) { s += vec2f(wx, wz) / (2.0 * cell); lace = w0.r; }

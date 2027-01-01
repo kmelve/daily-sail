@@ -210,7 +210,8 @@ export async function walk({ only = '', n = Infinity } = {}) {
     must('the clock’s side isn’t all the clock’s', [6, 0.25, 0.5, 0.75, 0.97].every((k) => [-18, 0, 18].every((dy) => { const el = spot(k === 6 ? f.left + 6 : f.left + (g.left - f.left) * k, dy); return $('facts').contains(el) && !$('gauge').contains(el) })))
     must('the speed’s side isn’t all the speed’s', [0.05, 0.5, 0.95].every((k) => [-18, 0, 18].every((dy) => $('gauge').contains(spot(g.left + g.width * k, dy)))))
     for (let i = 0; i < 4; i++) { finger(spot(f.left + (g.left - f.left) * (0.2 + 0.2 * i), i % 2 ? 14 : -14)); await rest(110); must('a quick tap on the clock moved the instruments', shown() === open0) }
-    finger($('speed')); must('a thumb that slips from the clock moved the instruments', shown() === open0); must('a slip onto the speed counted for blood mode', red() === was); await rest(1100)
+    finger($('speed')); must('a thumb that slips from the clock moved the instruments', shown() === open0); must('a slip onto the speed counted for blood mode', red() === was); must('the clock doesn’t answer a tap', 'jabs' in $('clock').dataset); await rest(1800); must('the clock stays red', !('jabs' in $('clock').dataset))
+    const wide = $('facts').offsetWidth; t.drip(); await rest(700); must('the red drop doesn’t show', 'drip' in $('facts').dataset && getComputedStyle($('clock'), '::after').opacity > 0.5); must('the red drop moves the instruments', $('facts').offsetWidth === wide)
     finger($('speed')); must('the speed doesn’t close them for a finger', shown() !== open0); await rest(60); finger($('speed')); must('the speed doesn’t open them again', shown() === open0)
     for (let i = 0; i < 5; i++) finger($('clock')); must('five on the clock moved the instruments', shown() === open0); for (let i = 0; i < 80 && red() === was; i++) await rest(100); must('five on the clock no longer turn it', red() !== was); await document.fonts.load('80px Oranienbaum'); for (let i = 0; i < 80 && !visible($('omen')); i++) await rest(50); must('the big words don’t come up', visible($('omen'))); await at('Instruments, blood mode', stage)   // while the big words show, in their own letters
    ; t.blood(false); for (let i = 0; i < 60 && visible($('omen')); i++) await rest(50)   // the words fade out, and would lie over the next screen
@@ -400,7 +401,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
   }
   if (wants('done')) { t.done('day0', 0); for (let i = 0; i < t.badges; i += 2) { t.win(i, i + 2); await at(`Done, new badges ${i + 1}`, stage) } await edge('Done, new badges', $('done')); t.win(0, 1); await at('Done, a first badge', stage) }
   if (wants('done') && $('nameBox')) { t.state('menu'); t.named(); await at('What to call you', $('nameBox')); await edge('What to call you', $('nameBox')); $('nameSay').textContent = 'A first name, up to 16 letters.'; await at('Not a name', $('nameBox')); $('nameBox').close() }
-  if (wants('done')) { t.done('day0', 0); for (const line of t.lines) { t.says(line); await at(`Done, the pelican, ${line.join(' ')}`, stage) } }
+  if (wants('done')) { t.done('day0', 0); for (const line of t.lines) { t.says(line); await at(`Done, the pelican, ${line.join(' ')}`, stage) } for (const line of t.warnings) { t.warn(line); await at(`Done, the pelican, ${line.id}`, stage) } }
   if (wants('games')) {
     const box = $('play')
     for (const { key, name, item, go } of t.games()) for (const [k, wrong] of [['wrong', true], ['right', false]]) {

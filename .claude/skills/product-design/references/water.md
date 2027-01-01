@@ -29,6 +29,7 @@ Whatever a crew does with a line looks and moves like one. `game/lines.js` draws
 
 - **“Ready about?”** is the jib sheet in its cam cleat. It comes off the cleat the moment you touch it, follows your finger, and falls back into the cleat when the call has run out. That's what the crew does on a real boat: they make the sheet ready, and let go as the bow turns. A jib you leave made fast stays in its cleat, also when you call.
 - **The reef** is a line you haul down through its cleat, down like the mainsheet hauls in. Past halfway it stays, and a green mark on the line comes out of the cleat, as sailors mark a real one. With a full mainsail it jams, and a note says to let the sheet out first.
+- In Realistic the reef line always shows, also in light wind, because a real boat always has one. The daily course has it on the days it blows, and the lessons where it's taught.
 - The reef always says whether it's time for it. “No need yet” in light wind, “Let out first” when it blows and the sail is full, and “Reef now” in green, with moving arrows, when a haul works. `reefWord()` in `sim.js` goes by the wind of the last few seconds, so one puff doesn't call for a reef.
 - **“Leave the jib”** is the same jib sheet on a horn cleat: one turn, or crossed over and made fast.
 - One tap, the key and a screen reader still do the whole job. A pull is a nicer way, never the only one.
