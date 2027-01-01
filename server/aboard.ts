@@ -44,7 +44,7 @@ const tell = (h: Here) => (hash: string, exp: number) => codeDesk(h.env, hash).p
 async function outEverywhere(h: Here, me: Me, key: string) {
   await dropCodes(h.s, me); await newMark(h.s, me, key); await dropCodes(h.s, me); await h.ears.takeBack(me).catch((e) => console.error(e)); await turnAllOff(h.s, me); h.room.drop(me);
 }
-/** What the crew had in the object from before (lib/before.ts) goes with the first person who wants something deleted. */
+/** What the crew has in the App object (lib/before.ts) goes with the first person who wants something deleted. */
 async function forgetBefore(h: Here) { if (await h.s.read("moved", null)) { await app(h.env).drop(h.id); await h.s.remove("moved"); } }
 async function goForGood(h: Here, me: Me) { await forgetBefore(h); await turnAllOff(h.s, me); await dropCodes(h.s, me); await h.ears.takeBack(me); await leaveForGood(h.s, me); h.room.drop(me); }
 const wakeForReminder = async (h: Here) => { const at = await nextReminder(h.s); if (at) h.wake(at); };

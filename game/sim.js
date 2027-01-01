@@ -104,7 +104,7 @@ export function makeCourse(date) {
   const flip = random() < 0.5 ? -1 : 1
   const { at, head, stopped = false, marks } = drill.lay(flip, random())
   const shifty = random() < 0.35
-  if (drill.extra) random()   // one throw that isn't used any more, so a Friday keeps the wind it always had
+  if (drill.extra) random()   // one throw to spare, which gives a Friday its wind
   const course = {
     date, key: drill.key, title: drill.title, goal: drill.goal,
     start: { x: at[0], z: at[1], h: head, stopped },

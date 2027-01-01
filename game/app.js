@@ -124,7 +124,7 @@ function showControls() {
   stage.dataset.shows = (course.shows ?? ['call', 'sheet', ...(course.real && course.wind.speed + (course.wind.puff?.add ?? 0) > 12 || course.twist && course.strong ? ['reef'] : []), ...(options.two ? ['both'] : [])]).join(' ')
 }
 const options = { wheel: false, two: false, risk: true, daylight: false, brack: true, far: 'medium', sound: true, silent: false, ...store.get('options', {}) }
-for (const gone of ['spot', 'mini', 'boats']) delete options[gone]   // switches from before: the green mark, the small map and other boats are always there now
+for (const gone of ['spot', 'mini', 'boats']) delete options[gone]   // no switches: the green mark, the small map and other boats are always there
 const sound = createSound({ on: options.sound, loud: options.silent, able: !asks })
 let water = [72, 170], free = null   // the open water above and below, as the layout leaves it
 let state = 'menu', boat, helm, input, trail, ghost, record, last = 0, clock = 100, pal, deck = null, deckLoading = false
@@ -634,7 +634,7 @@ for (const [id, go] of [['wouldGo', true], ['wouldStay', false]]) $(id).onclick 
 
 /* The menu */
 /* A dare: somebody's lap came with the link that opened the page. It stays until you sail something else. */
-const homeNow = () => window.dailySail?.home ?? location.origin   // a phone that still has the app from before it moved sends its friends to the new address
+const homeNow = () => window.dailySail?.home ?? location.origin   // at the app's second address, friends still get the first
 let dare = null, dareNote = '', dareSide = 1, dareLink = '', dareTime = '', lapPic = null
 const dared = () => dare && !live && (who ? modeNow() : 'daily') === 'daily' ? dare : null
 const dayWord = (date) => new Date(date + 'T12:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' })
@@ -2084,7 +2084,8 @@ if (walks) {
     /** Somebody who sailed the last n days, and not yet today: their opening has Cast off. */
     comeback(n = 4) { for (const id of [...log.keys()]) log.delete(id); for (let i = 1; i <= +n; i++) { const date = new Date(Date.parse(today) - i * 864e5).toISOString().slice(0, 10); log.set(`${date}-lap-${who}`, { date, kind: 'lap', who, ms: 9e4, pennants: 2 }) } this.opening(); renderMenu() },
     /** Somebody who comes back, and last saw this entry of what's new. */
-    news(id) { newHere = false; caught = catchUp({ id }, false, news); renderMenu() },
+    /** As for somebody who was here before the newest entry. */
+    news() { newHere = false; caught = catchUp({ id: 'seen' }, false, [news[0], { ...news[0], id: 'seen' }]); renderMenu() },
     fresh() { newHere = 'test'; setState('menu'); lessonKey = 'steer'; set('learn') },
     who(name) { who = name; setState('menu'); setCourse(); renderMenu() },
     show(what) { setState('menu'); set(what) }, state: setState, now: () => state, keys: openKeys,

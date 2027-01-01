@@ -5,7 +5,7 @@ The server, the crews, the checks and how a change goes live. For the game itsel
 ## How a change goes live
 
 1. Make a branch and open a pull request. Cloudflare builds a preview at `https://<branch>-daily-sail.knutmelvaer.workers.dev`, which opens for anyone, with no key and no sign-in.
-2. Wait for the three checks. `phones` runs the real server and lets five Chromes start a crew, join by a link, come back with a passkey, and leave a crew that was started by mistake. `tests` runs the tests, the types and the whole build. `walk` opens every panel, answers every question at 11 screen sizes and again with larger letters, and fails when something is cut off or covered. Then it opens the screens once more with a server that is slow, fails, has nothing or has only something old, and fails when they don't say so (`bench/states.js`, or `/bench?states=1` on a preview). Last, it tries the least kind data that's still real, such as one knot of wind or a year of sailing for eight people (`bench/worst.js`, or `/bench?worst=1`). It can't draw the 3D view, and it isn't an iPhone.
+2. Wait for the three checks. `phones` runs the real server and lets five Chromes start a crew, join by a link, come back with a passkey, and leave a crew that was started by mistake. `tests` runs the tests, the types and the whole build. `walk` opens every panel, answers every question at 13 screen sizes and again with larger letters, and fails when something is cut off or covered. Then it opens the screens once more with a server that is slow, fails, has nothing or has only something old, and fails when they don't say so (`bench/states.js`, or `/bench?states=1` on a preview). Last, it tries the least kind data that's still real, such as one knot of wind or a year of sailing for eight people (`bench/worst.js`, or `/bench?worst=1`). It can't draw the 3D view, and it isn't an iPhone.
 3. Look at the changed screens on `/bench` of that preview, for example `/bench?s=402x874,375x667&check=1&ls.who="ada"`.
 4. After a change to the live race, `PREVIEW=yes pnpm build && node tools/race.mjs lie:20:ada ram:20:bo` lets two robots race and touch on your own computer. Then let two phones race on the preview itself: `/two?go=1&b=https://<another address of the preview>`. `bench/two.js` says how to add a lost signal, a pause or a closed app. Cloudflare gives every push an address of its own, and its comment on the pull request has the newest.
 5. If people would notice it, its entry stands at the top of `game/news.js`, with the day it goes in. That is what “What’s new” shows.
@@ -22,17 +22,16 @@ Nobody needs a sign-in to sail: the log stays on the phone. A crew is for sharin
 - **Starting one:** a first name and a passkey, in one call. The server picks the ids and signs them into the question, so nobody chooses their own, and without a yes on the phone nothing is made. It works without a passkey too, on a browser that can’t keep one.
 - **In:** an invite is for somebody new (12 letters, once, three days). A code is for another phone of yours, or for Claude (8 letters, once, ten minutes). A passkey brings you back when your phone is gone. No emails, no passwords. Both codes travel as `/#join=CODE`, in a link or a square to scan, and `/api/join` with `look` says whose it is without using it up.
 - **Out, everywhere else:** `/api/passkey` with `out`, for a lost phone. Every sign-in carries a mark of its person (`mark` in `server/lib/crew.ts`), and this gives them a new one (`newMark`), so all their phones, their open codes and invites, and whatever they connected are out at once. The phone that asks gets a new sign-in. It takes a passkey of theirs, and passkeys saved after that one go. Nothing in the log changes. A phone that's out keeps what it had, and what it hadn't sent yet goes to the log when the same person signs in there again.
-- **From one into another:** somebody alone in a crew can go on to another one with an invite, a code or a passkey. What they logged comes along, never replaces what is there, and the empty crew closes. With anyone else in it, they have to sign out first. Nobody can leave the first crew this way.
+- **From one into another:** somebody alone in a crew can go on to another one with an invite, a code or a passkey. What they logged comes along, never replaces what is there, and the empty crew closes. With anyone else in it, they have to sign out first.
 - **Limits:** eight people a crew, a log of 1.5 MB (old tracks go first), three new crews a day from one address and 30 from one network. There's no limit on how many crews there are, only on how fast they can be made: about 3,000 a day. A crew of one with nothing in its log goes when nobody has opened it for a week. A sign-in lasts a year from the last time the app was opened. A crew nobody opens for a year gets a warning in the app, and is deleted 60 days later.
 - **Your own data:** everyone can rename themselves, save a copy, and delete themselves with all they logged. Tap “Your crew” on the first screen.
 - **Strangers:** anyone can start a crew. Take `NEW_CREWS` out of `wrangler.jsonc` and only invites lead in; the crews that are there stay. Whatever one crew does, it does in its own object, so a busy or a rude one slows down nobody else. A race room stops at 100,000 messages a day. `test/strangers.test.ts` tries it all on the built server.
-- **The first crew** is the one from before there were crews. Its people have first codes, and it never runs out.
 
 ## Claude and other apps
 
 `/mcp` speaks MCP, the newest protocol (2026-07-28) and the ones before it. It has three tools that read, and two events.
 
-**Connecting.** Add `https://dailysail.app/mcp` in the app. It opens a page of ours, `/oauth/authorize`, where somebody in a crew says yes with one tap if they're signed in there, else with their passkey, else with a code from “Connect an app”. Only Claude, ChatGPT and apps on the same computer get an answer (`allowedRedirect` in `server/lib/oauth.ts`). Each yes is a connection of its own, eight at most for a person (`server/lib/links.ts`). It stands in the crew screen, and “Disconnect” ends it at once. So does leaving the crew. A connection made with a code before this goes on working, and gets its line in the list when its app next renews the sign-in, within an hour of use.
+**Connecting.** Add `https://dailysail.app/mcp` in the app. It opens a page of ours, `/oauth/authorize`, where somebody in a crew says yes with one tap if they're signed in there, else with their passkey, else with a code from “Connect an app”. Only Claude, ChatGPT and apps on the same computer get an answer (`allowedRedirect` in `server/lib/oauth.ts`). Each yes is a connection of its own, eight at most for a person (`server/lib/links.ts`). It stands in the crew screen, and “Disconnect” ends it at once. So does leaving the crew.
 
 **Listening.** The [Events extension](https://modelcontextprotocol.io/extensions/events/overview), in all three ways: webhook, open line and asking.
 
@@ -81,8 +80,6 @@ A call comes in at `server/door.ts`, which runs wherever the phone is. It finds 
 
 **What still has an end to it** is what other services allow: Open-Meteo 10,000 calls a day for everyone together, and the boats and the harbors 12 new areas a minute each. `server/lib/places.ts`, `boats.ts` and `harbors.ts` stay below that, and say so on the phone when it's used up.
 
-**The move, January 2027.** Until then one `App` object had every crew. A crew's own object gets what was there the first time it's called, or within 15 minutes, and compares the counts (`server/lib/before.ts`). The old copy stays for 30 days as a way back. To go back, roll back to the version before the change: it reads the old copy, as it was at the move. What came after stays in the crews' objects, and is there again when the new version is.
-
 ## The daily reminder
 
 Each crew's object sets its own alarm for the next hour one of its phones asked for, to the quarter of an hour. `server/lib/reminders.ts` picks the phones whose hour it is, skips whoever has already logged something that day, and `server/lib/push.ts` seals and signs the message with nothing but Node.
@@ -99,21 +96,8 @@ There are two counts. Cloudflare counts calls a minute from one address, in each
 
 `wrangler.jsonc` holds the ones that are no secret. The server makes its own signing secret on its first run and keeps it in the `App` object. These are optional, and go into the Worker's own settings in Cloudflare, never here:
 
-- `CREW_CODE_<NAME>`: the SHA-256 of a new first code for somebody in the first crew. `scripts/new-codes.mjs` makes one. It signs that person out everywhere.
-- `OLD_SENDS_ON`: `yes` takes people from the old address to the new one. See “The move to dailysail.app”.
+- `CREW_CODE_<NAME>`: for a crew that is there from the start, the SHA-256 of a first code for each person in it. `scripts/new-codes.mjs` makes one. A new one signs that person out everywhere.
+- `OLD_ORIGIN` and `OLD_SENDS_ON`: a second address for the same app and the same database, and whether it takes a browser on to the first. Passkeys, reminders and connected apps belong to the address they were made at, so each works at its own.
 - `NEW_CREWS`: `open` lets anyone start a crew. It stands in `wrangler.jsonc`.
 - `RACE`: `off` switches the live race off.
 - `ACCUWEATHER_API_KEY`: without it the wind comes from the US National Weather Service.
-
-## The move to dailysail.app
-
-The app has two addresses: `APP_ORIGIN`, and `OLD_ORIGIN`, where it was until it got a domain of its own. Both are the same app with the same database, so crews, logs, invites and codes hold at both. What belongs to one address is a sign-in, a passkey, an icon on a Home Screen, a reminder and a connected app. So the old address goes on working, and **has to stay**: for somebody whose only way in is a passkey from before, it's the way back.
-
-- **`OLD_SENDS_ON`** in `wrangler.jsonc` is the switch. With `no`, the two stand side by side and nobody notices. With `yes`, the old one takes a browser on to the new one, with what the phone keeps and a code that signs in the same person (`app/move.js`, `app/bring.js`). It asks first whether our app answers there, and stays where it is if not.
-- **An app on a Home Screen** can't be sent on. It keeps working, with one line on the page that leads to the steps.
-- **A passkey** says which address it was made at (`at`, in `server/lib/passkey.ts`), and only those from here count here. So somebody who came over is offered a new one. Under “Use my passkey” a link leads to the old address for one from before.
-- **A connected app** goes on at the old `/mcp`. A new connection gets the new one.
-- **To try it on a preview:** open `/old?log=3` on the address Cloudflare gives a single push. That one then plays the old address, and the branch's own address the new one. `/old?off=1` ends it.
-- **Going back:** set `OLD_SENDS_ON` to `no` and merge. Whoever has moved stays signed in at the new address, and the old one opens again as before. Don't roll back to a version from before the move once people have: that one knows only the old address, and nobody could sign in at the new one.
-
-Before December 30, 2026 the app ran at daily-sail.vercel.app. That address shows a page with a link that has the phone's own log in it, to the old address here, and that takes it along.

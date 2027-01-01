@@ -257,7 +257,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     // One settings screen, from the page and from Pause. A switch works at once.
     // The two pages to read. Someone new gets no line about what's new, and somebody who comes back gets one that's gone once it's opened.
     if (visible($('fresh'))) bad.add('The very first time: a line about what’s new')
-    t.news('dare'); t.show('real'); await at('A line about what’s new', $('fresh')); if (!visible($('fresh'))) bad.add('What’s new: no line for somebody who comes back')
+    t.news(); t.show('real'); await at('A line about what’s new', $('fresh')); if (!visible($('fresh'))) bad.add('What’s new: no line for somebody who comes back')
     $('freshGo').click(); await at('What’s new', $('news')); await edge('What’s new', $('news')); $('newsClose').click(); if (visible($('fresh'))) bad.add('What’s new: the line stays after it’s read')
     $('newsGo').click(); if (!$('news').open) bad.add('What’s new: the link at the bottom doesn’t open it'); $('news').close()
     $('builtGo').click(); await at('How this was built', $('built')); await edge('How this was built', $('built')); $('builtClose').click(); if ($('built').open) bad.add('How this was built: the cross doesn’t close it')

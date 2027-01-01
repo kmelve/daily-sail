@@ -146,7 +146,7 @@ export async function token(request: Request, origin: string, s: Store) {
   }
   if (q.get("grant_type") === "refresh_token") {
     const c = open("refresh", q.get("refresh_token")), person = await personOf(s, c);
-    // One from before connections had a line of their own gets it now, and shows up in the person's list like any other.
+    // One that has no line in the person's list gets it here.
     if (!person || !c || c.client !== client.jti || c.aud !== `${origin}/mcp` || (c.link !== undefined && !(await linked(s, person, c.link))) || !(await spendIn(s, claudeFile(person.crew), c.jti, c.exp))) return fail("invalid_grant", "Connect Daily sail again.");
     const uri = String((client.uris as string[] | undefined)?.[0] ?? ""), known = allowedRedirect(uri), link = typeof c.link === "string" ? c.link : await newLink(s, person, known ? nameFor(uri, String(client.name)) : String(client.name), known ? hostFor(uri) : ""); await usedToday(s, person, link);
     return grant(await claimsFor(s, person), link, client.jti, origin);

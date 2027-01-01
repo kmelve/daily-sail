@@ -9,7 +9,7 @@ const DAY = 864e5, WAITS = [0, DAY, 14 * DAY], OLD = 14 * DAY, START = /^(too sl
     With either, how it went is never remembered. */
 /** @param {{get: (key: string, or: any) => any, set: (key: string, value: any) => void}} store @param {{asked?: string | null, able?: boolean, chip?: () => Promise<any>, now?: () => number, open?: () => Promise<any>}} [_] */
 export function createSeas(store, { asked = null, able = !!globalThis.navigator?.gpu, chip = () => navigator.gpu.requestAdapter(), now = Date.now, open = () => import('./blood/view.js') } = {}) {
-  // Kept as 'bloodFell', a list of { why, at }. The rule before this one kept 'noBlood', and whoever it switched off gets another try.
+  // Kept as 'bloodFell', a list of { why, at }.
   // After a long wait it gets one try, not three, as long as that comes within two weeks.
   const fell = () => { const all = (store.get('bloodFell', null) ?? []).filter((f) => f.at <= now()), last = all.at(-1); return all.length >= WAITS.length && now() - last.at < 2 * OLD ? all : all.filter((f) => now() - f.at < OLD) }
   const wait = () => { const all = fell(), last = all.at(-1); return last ? last.at + WAITS[Math.min(all.length, WAITS.length) - 1] : 0 }

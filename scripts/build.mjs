@@ -10,7 +10,7 @@ if (spawnSync(process.execPath, [at('scripts/build-web.mjs')], { cwd: at(''), st
 const out = at('dist'), headers = { ...HEADERS }
 for (const d of ['dist', '.wrangler/deploy']) rmSync(at(d), { recursive: true, force: true })   // older builds left a settings file there
 cpSync(at('web'), out, { recursive: true })
-// The race's live line, named in full: older Safaris don't count it as 'self'. And at the old address, a look whether the new one answers (app/move.js).
+// The race's live line, named in full: older Safaris don't count it as 'self'. And at the second address, a look whether the first one answers (app/move.js).
 const lines = preview ? `wss://*.${beside} https://*.${beside}` : [live, old].map((o) => o.replace('https', 'wss')).join(' ') + ' ' + live
 headers['content-security-policy'] = headers['content-security-policy'].replace("connect-src 'self'", `connect-src 'self' ${lines}`)
 if (preview) {

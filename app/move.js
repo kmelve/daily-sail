@@ -1,9 +1,9 @@
-// At the old address only. The app still runs here in full, because an app on a Home Screen, a passkey and a connected assistant all
-// belong to the address they were made at. A browser is taken on to the new address, with what it keeps (bring.js). An app on a
+// At the second address only (OLD_ORIGIN in wrangler.jsonc). The app runs here in full, because an app on a Home Screen, a passkey and a connected
+// assistant all belong to the address they were made at. A browser is taken on to the first address, with what it keeps (bring.js). An app on a
 // Home Screen can't be: there one line on the page leads to a screen that says how.
 import { here, pack, take, unpack } from './bring.js'
 const at = here(), $ = (id) => document.getElementById(id), key = (k) => 'daily-sail-' + k, read = (k) => { try { return JSON.parse(localStorage.getItem(key(k))) } catch { return null } }
-/** Whether it's really our app that answers at the new address. If not, everything stays as it was. */
+/** Whether it's really our app that answers at the first address. If not, everything stays as it is. */
 export async function answers(home, get = fetch) {
   try { const r = await get(home + '/.well-known/oauth-authorization-server', { cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout?.(5000) }); return r.ok && (await r.json()).issuer === home } catch { return false }
 }
@@ -12,19 +12,16 @@ export async function code(get = fetch) {
   const r = await get('/api/code', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"for":"phone"}', signal: AbortSignal.timeout?.(8000) }); if (!r.ok) throw new Error(r.status)
   return (await r.json()).code
 }
-/** The same link at the new address, with what this phone keeps and who it is. `asked` is the address as it was opened. */
+/** The same link at the first address, with what this phone keeps and who it is. `asked` is the address as it was opened. */
 export async function link(home, asked, { store = localStorage, get = fetch } = {}) {
   const u = new URL(asked), page = u.pathname + u.search, came = u.hash.startsWith('#bring=') ? u.hash.slice(7).split('&')[0] : ''; let from = store
-  // Somebody comes from the address before this one, with a bag of their own. What this phone has goes in with it.
+  // Somebody comes from a third address, with a bag of their own. What this phone has goes in with it.
   if (came) { const both = new Map(), over = { getItem: (k) => both.get(k) ?? store.getItem(k), setItem: (k, v) => void both.set(k, v) }; try { (await unpack(came, over)).keep(); from = over } catch { /* it came apart on the way */ } }
   const { text } = await pack(from).catch(() => ({ text: '' })), as = store.getItem(key('crew')) && store.getItem(key('crew')) !== 'null' ? await code(get).catch(() => '') : ''
   if (!text && !as) return home + page + (came ? '' : u.hash)
   return `${home}${page}#bring=${text}${as ? '&as=' + as : ''}${u.hash && !came ? '&to=' + encodeURIComponent(u.hash) : ''}`
 }
 
-if (at && !at.old && at.sends !== 'no' && location.origin === at.home) {   // the new address: a passkey from before still opens the way back
-  const p = $('keyOld'); p.hidden = false; p.querySelector('a').href = (at.sends === 'test' ? '' : at.was) + '/#passkey'
-}
 if (at?.old) {
   window.dailySailHome = at.home
   const asked = location.href, name = new URL(at.home).host, box = $('moveBox'), signed = () => !!read('crew')
@@ -36,7 +33,7 @@ if (at?.old) {
   } else if (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) line()
   else if (navigator.onLine !== false) {
     words(`It’s at ${name} now. Taking you there…`, 'Stay here'); $('moveGo').className = ''; $('moveNot').hidden = true
-    // Not one of the game's own steps: going back from the new address mustn't stop here.
+    // Not one of the game's own steps: going back from there mustn't stop here.
     let stay = false; const staying = () => { stay = true; box.close(); line() }; $('moveGo').onclick = $('moveClose').onclick = staying; box.showModal()
     // What the link itself opens (an invite, “What’s new”) comes up while we wait. It waits underneath, and is there if you stay.
     const above = new MutationObserver((l) => { if (box.open && l.some((m) => m.target !== box && m.target.localName === 'dialog' && m.target.open)) { box.close(); box.showModal() } })
