@@ -1494,7 +1494,7 @@ for (const type of ['touchstart', 'touchmove', 'touchend', 'selectstart', 'conte
   document.addEventListener(type, (e) => { if (playing(e) && e.cancelable) e.preventDefault() }, { passive: false })
 /* ZOOM. The chart and the open map: two fingers, the wheel, or plus and minus. On a Mac Safari tells of two fingers on the trackpad in its own way. */
 function zoomChart(by) { if (state !== 'race' || stage.dataset.view !== 'chart') return; chart.zoom(by); store.get('zoomHint', false) || store.set('zoomHint', true); showLoose() }
-function zoomMap(by) { mapSpan = spanFor(spanFor(mapSpan, course.spot) / by, course.spot); showMap(); clearTimeout(mapSaved); mapSaved = setTimeout(() => store.set('mapSpan', Math.round(mapSpan)), 400) }
+function zoomMap(by) { mapSpan = spanFor(spanFor(mapSpan, course.spot) / by, course.spot); mapEnds(); clearTimeout(mapSaved); mapSaved = setTimeout(() => store.set('mapSpan', Math.round(mapSpan)), 400) }
 function zoomAt(target, by) { if ($('map').contains(target)) zoomMap(by); else if (target.tagName === 'CANVAS' || target === stage || target.id === 'hud') zoomChart(by) }
 function showLoose() { const on = state === 'race' && stage.dataset.view === 'chart' && chart.held; if ($('loose').hidden === on) $('loose').hidden = !on }
 press('loose', () => { chart.loose(); showLoose() })
@@ -1741,7 +1741,7 @@ function calmCast() { if (casting) { clearTimeout(casting); casting = 0; for (co
 /* The small map: a wide view, or close up. */
 let atHelm = store.get('helm', false) === true   // looking from the helm in 3D, or from behind the boat
 let mapSpan = +store.get('mapSpan', 0) || (store.get('mini', 'bay') === 'near' ? 4400 : 24500), mapSaved = 0
-function showMap() { const [near, far] = reach(course.spot), at = spanFor(mapSpan, course.spot); $('mapIn').setAttribute('aria-disabled', String(at <= near)); $('mapOut').setAttribute('aria-disabled', String(at >= far)) }
+function mapEnds() { const [near, far] = reach(course.spot), at = spanFor(mapSpan, course.spot); $('mapIn').setAttribute('aria-disabled', String(at <= near)); $('mapOut').setAttribute('aria-disabled', String(at >= far)) }
 press('mapIn', () => zoomMap(1.6)); press('mapOut', () => zoomMap(1 / 1.6))
 /* What opens in place: the instruments from under the wind dial, to the left and down, and the map from under the small one, to the right and
    down. Each goes back the same way, and a press on the way turns it round. */
@@ -1760,7 +1760,7 @@ function opens(round, box, inner, clip, fill) {
     },
   }
 }
-const mapOpens = opens($('mini'), $('map'), $('map').lastElementChild, (d) => `inset(0 calc(100% - ${d}px) calc(100% - ${d}px) 0 round ${d / 2}px)`, showMap)
+const mapOpens = opens($('mini'), $('map'), $('map').lastElementChild, (d) => `inset(0 calc(100% - ${d}px) calc(100% - ${d}px) 0 round ${d / 2}px)`, mapEnds)
 /* On a small screen there's room for one of the two, so the one you open folds the other. */
 const touching = () => { const a = $('map').getBoundingClientRect(), b = $('gauges').getBoundingClientRect(); return a.width && b.width && a.right > b.left && a.bottom > b.top }
 function foldMap() {
