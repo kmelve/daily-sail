@@ -19,6 +19,8 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["App"] }, { "tag": "v2", "new_sqlite_classes": ["Crew", "Desk", "Outside"] }],
   // Calls a minute from one address, for each kind of call. People who are signed in are counted by their crew as well (server/lib/limit.ts).
   "ratelimits": [{ "name": "FEW", "namespace_id": "4101", "simple": { "limit": 12, "period": 60 } }, { "name": "SOME", "namespace_id": "4102", "simple": { "limit": 40, "period": 60 } }, { "name": "MANY", "namespace_id": "4103", "simple": { "limit": 240, "period": 60 } }],
+  // How often the app is opened and sailed (server/lib/tally.ts). Previews have no such line, so they count nothing.
+  "analytics_engine_datasets": [{ "binding": "TALLY", "dataset": "daily_sail" }],
   "triggers": { "crons": ["*/15 * * * *"] },
   // Errors are kept for a few days. What was asked, and from which address, is not.
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },

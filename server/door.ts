@@ -19,6 +19,7 @@ import { authorize, crewOfToken, metadata, noToken, register } from "./lib/oauth
 import { ask, askStart, crewOfKey, startKey } from "./lib/passkey";
 import { placeOf } from "./lib/places";
 import { raceOn } from "./lib/race";
+import { asksNot, lineOf, tally } from "./lib/tally";
 import { bearer, resource, stranger } from "./mcp";
 
 type Run = (r: Request, env: Env) => Promise<Response>;
@@ -127,6 +128,8 @@ const routes: Record<string, Run> = Object.fromEntries([
     const b = await body(r, 200), at = placeOf(b); if (!at) return bad();
     const a = await outside(env).boats(at); return a ? json(b.kinds ? a : older(a)) : json({ error: "busy" }, 429, { "retry-after": "60" });
   }),
+  // What was opened, started or finished, as one word from a list. Who it was isn't asked, and isn't kept (lib/tally.ts).
+  write("/api/tally", "MANY", async (r, env) => { const line = lineOf(await body(r, 200)); if (!line) return bad(); if (!asksNot(r)) tally(env.TALLY, line); return new Response(null, { status: 204 }); }),
   // Harbors near a rounded place, and one of them up close.
   write("/api/harbors", "SOME", async (r, env) => {
     const b = await body(r, 200), one = b?.close === true ? harborOf(b) : null, near = one ? null : placeOf(b); if (!one && !near) return bad();
