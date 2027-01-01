@@ -113,7 +113,7 @@ A day at a glance, in California time, with Cloudflare's [SQL API](https://devel
 SELECT blob1 AS did, blob2 AS what, SUM(_sample_interval) AS times,
   SUM(IF(blob3 = 'yes', _sample_interval, 0)) AS first_of_a_visit
 FROM daily_sail
-WHERE toDate(timestamp, 'America/Los_Angeles') = toDate(NOW(), 'America/Los_Angeles')
+WHERE formatDateTime(timestamp, '%Y-%m-%d', 'America/Los_Angeles') = formatDateTime(NOW(), '%Y-%m-%d', 'America/Los_Angeles')
 GROUP BY did, what ORDER BY did, times DESC
 ```
 
