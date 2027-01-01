@@ -52,7 +52,7 @@ input{font:600 20px/1 ui-monospace,monospace;letter-spacing:.06em;width:100%;box
 button{font:600 17px/1.2 system-ui;min-height:48px;padding:8px 14px;border:1.5px solid light-dark(#17283a,#e3edf3);border-radius:10px;background:none;color:inherit}button.main{background:light-dark(#17283a,#e3edf3);color:light-dark(#fff,#0e2231)}button.link{border-color:transparent;text-decoration:underline;text-underline-offset:3px}button:disabled{opacity:.6}summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}a{color:inherit}.bad{font-weight:600;color:light-dark(#9c2464,#ef8abb)}</style>
 <main><img src="/icon-192.png" width="64" height="64" alt="">${inside}</main>${script ? `<script nonce="${nonce}">${script}</script>` : ""}</html>`;
   // same-origin and not no-referrer: with that one a browser says "null" where this page's own address should stand, and then our own form is turned away.
-  return new Response(html, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY", "referrer-policy": "same-origin",
+  return new Response(html, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY", "x-robots-tag": "noindex", "referrer-policy": "same-origin",
     "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; ${script ? `script-src 'nonce-${nonce}'; ` : ""}base-uri 'none'; frame-ancestors 'none'; form-action 'self'${goes ? " " + goes : ""}` } });
 }
 /** Three ways to say yes, on one page: as whoever is signed in here, with a passkey, or with a code from a phone that's signed in. The
