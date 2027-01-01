@@ -1,27 +1,18 @@
-// Just enough of OAuth 2.1 for Claude, and other apps that speak MCP, to connect to /mcp: the app registers itself, somebody in a crew
+// Just enough of OAuth 2.1 for any app that speaks MCP to connect to /mcp: the app registers or describes itself (clients.ts), somebody in a crew
 // says yes on a page of ours, and the app gets a token that can only read. Each yes becomes a connection the person can end (links.ts).
 import { createHash, randomBytes } from "node:crypto";
 import { spendIn, spendOnce, type Store } from "./store";
 import { claimsFor, crewIn, forOther, open, personOf, phonePerson, readCode, useCode, sign, type Claims } from "./crew";
-import { isPreview } from "./config";
 import { claudeFile, type Me } from "./crews";
 import { linked, newLink, usedToday } from "./links";
 import { useKey } from "./passkey";
+import { allowedRedirect, describe, hostFor, isAddress, known, nameFor, onDevice, sameRedirect, tidy } from "./clients";
 
 export const SCOPE = "log:read";
-const HOSTED: Record<string, string> = { "https://claude.ai/api/mcp/auth_callback": "Claude", "https://claude.com/api/mcp/auth_callback": "Claude", "https://chatgpt.com/connector_platform_oauth_redirect": "ChatGPT" };
-/** Where an answer may go: Claude's own addresses, ChatGPT's, or an app on the same computer, on any port. Nothing else gets one. */
-export function allowedRedirect(uri: unknown): uri is string {
-  if (typeof uri !== "string" || uri.length > 300) return false;
-  if (Object.hasOwn(HOSTED, uri) || /^https:\/\/chatgpt\.com\/connector\/oauth\/[\w-]{1,100}$/.test(uri)) return true;
-  try { const u = new URL(uri); return u.protocol === "http:" && ["localhost", "127.0.0.1"].includes(u.hostname) && /^\/[\w/-]{1,60}$/.test(u.pathname) && !u.search && !u.hash && !u.username; } catch { return false; }
-}
-/** On a preview, our own test page may connect too (bench/listen.html). The app has no such page. */
-const testPage = (uri: unknown, origin: string) => isPreview() && uri === `${origin}/listen`;
-/** Who's asking. An app says its own name, so that one counts only where the answer stays on this computer, and then the page says that too. */
-const nameFor = (redirect: string, own: string) => HOSTED[redirect] ?? (redirect.startsWith("https://chatgpt.com/") ? "ChatGPT" : own);
-const hostFor = (redirect: string) => { const u = new URL(redirect); return u.protocol === "http:" ? "a computer" : u.host; };
-const sameRedirect = (a: string, b: string) => { if (a === b) return true; const x = new URL(a), y = new URL(b); return x.protocol === "http:" && y.protocol === "http:" && x.hostname === y.hostname && x.pathname === y.pathname; };
+/** An app that asks: one that registered here, or one whose id is the address of its own description. */
+type Client = { jti: string; uris: string[]; name: string; at: string | null };
+/** The app behind an id, as far as a token needs it. What a description says was read when somebody said yes, and the code holds to that. */
+const clientOf = (id: string | null, origin: string): Client | null => { const c = open("client", id) as (Claims & { uris: string[]; name: string }) | null; return c ? { jti: c.jti, uris: c.uris, name: c.name, at: null } : isAddress(id, origin) ? { jti: id, uris: [], name: new URL(id).host, at: id } : null; };
 
 const json = (body: unknown, status = 200, extra: Record<string, string> = {}) => Response.json(body, { status, headers: { "cache-control": "no-store", ...extra } });
 const fail = (error: string, text: string, status = 400) => json({ error, error_description: text }, status);
@@ -29,22 +20,24 @@ const fail = (error: string, text: string, status = 400) => json({ error, error_
 export const metadata = (origin: string) => json({
   issuer: origin, authorization_endpoint: `${origin}/oauth/authorize`, token_endpoint: `${origin}/oauth/token`, registration_endpoint: `${origin}/oauth/register`,
   response_types_supported: ["code"], grant_types_supported: ["authorization_code", "refresh_token"], code_challenge_methods_supported: ["S256"],
-  token_endpoint_auth_methods_supported: ["none"], scopes_supported: [SCOPE, "offline_access"], authorization_response_iss_parameter_supported: true,
+  token_endpoint_auth_methods_supported: ["none"], scopes_supported: [SCOPE, "offline_access"], authorization_response_iss_parameter_supported: true, client_id_metadata_document_supported: true,
 }, 200, { "access-control-allow-origin": "*" });
 
 /** The client's id is its own signed registration, so there is nothing to store. */
 export async function register(request: Request, origin = "") {
   const body = await request.json().catch(() => null) as { redirect_uris?: unknown; client_name?: unknown } | null, uris = body?.redirect_uris;
-  if (!Array.isArray(uris) || !uris.length || uris.length > 5 || !uris.every((u) => allowedRedirect(u) || testPage(u, origin))) return fail("invalid_redirect_uri", "Only Claude, ChatGPT or an app on the same computer can connect here.");
-  const name = String(body?.client_name ?? "Claude").replace(/[^\w .-]/g, "").slice(0, 40) || "Claude";
-  return json({ client_id: sign("client", { uris, name }, 5 * 365 * 86400), client_name: name, redirect_uris: uris, grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" }, 201);
+  // An app may bring several. Those we can't send an answer to are left out, and the answer says which are in.
+  const good = Array.isArray(uris) ? uris.slice(0, 10).filter((u) => allowedRedirect(u, origin)) : []; if (!good.length) return fail("invalid_redirect_uri", "An answer can go to an https address, or to an app on the same computer.");
+  const name = tidy(body?.client_name) || "An app";
+  return json({ client_id: sign("client", { uris: good, name }, 5 * 365 * 86400), client_name: name, redirect_uris: good, grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" }, 201);
 }
 
-interface Ask { client: Claims & { uris: string[]; name: string }; redirect: string; state: string; challenge: string; raw: URLSearchParams }
-function readAsk(q: URLSearchParams, origin: string): Ask | string {
-  const client = open("client", q.get("client_id")) as Ask["client"] | null, redirect = q.get("redirect_uri") ?? "";
-  if (!client) return "This link is from a connection that no longer works. Remove Daily sail in your app and add it again.";
-  if (!(allowedRedirect(redirect) || testPage(redirect, origin)) || !client.uris.some((u) => sameRedirect(u, redirect))) return "This link doesn’t lead back to an app we know, so it was stopped.";
+interface Ask { client: Client; redirect: string; state: string; challenge: string; raw: URLSearchParams }
+async function readAsk(q: URLSearchParams, origin: string, look: typeof describe): Promise<Ask | string> {
+  const client = clientOf(q.get("client_id"), origin), redirect = q.get("redirect_uri") ?? "";
+  if (!client) return "We don’t know this connection. Remove Daily sail in your app and add it again.";
+  if (client.at) { const d = await look(client.at, origin); if (!d) return `We couldn’t read what the app says about itself at ${esc(client.name)}. Try again in a while.`; client.uris = d.uris; client.name = d.name; }
+  if (!allowedRedirect(redirect, origin, client.at) || !client.uris.some((u) => sameRedirect(u, redirect))) return "This link doesn’t lead back to the app that asked, so it was stopped.";
   if (q.get("response_type") !== "code" || q.get("code_challenge_method") !== "S256" || !/^[\w-]{43}$/.test(q.get("code_challenge") ?? "")) return "The app’s request was incomplete. Try connecting again.";
   if (q.has("resource") && q.get("resource")!.replace(/\/$/, "") !== `${origin}/mcp`) return "This link was made for another app.";
   return { client, redirect, state: (q.get("state") ?? "").slice(0, 1000), challenge: q.get("code_challenge")!, raw: q };
@@ -79,11 +72,13 @@ const got=await navigator.credentials.get({publicKey:{challenge:new TextEncoder(
 $('passkey').value=JSON.stringify({id:b64(got.rawId),user:r.userHandle?b64(r.userHandle):'',auth:b64(r.authenticatorData),client:b64(r.clientDataJSON),sig:b64(r.signature)});$('keyForm').submit();
 }catch(e){$('keyNo').textContent=e?.name==='NotAllowedError'?'No passkey was used. If you have none here, use a code from a phone that’s signed in.':'That didn’t go through. Try again in a minute.';b.disabled=false;ask()}};`;
 const askPage = (a: Ask, bad?: "code" | "key" | "phone") => {
-  const app = esc(nameFor(a.redirect, a.client.name)), here = a.redirect.startsWith("http:"), carry = [...a.raw].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join(""), form = (id: string, inside: string) => `<form method="post" action="/oauth/authorize" id="${id}">${carry}${inside}</form>`;
+  const own = esc(a.client.name), host = esc(hostFor(a.redirect)), sure = known(a.redirect), here = onDevice(a.redirect), app = esc(sure ?? (here ? a.client.name : hostFor(a.redirect))), carry = [...a.raw].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join(""), form = (id: string, inside: string) => `<form method="post" action="/oauth/authorize" id="${id}">${carry}${inside}</form>`;
+  // Anybody can take any name, so an app we don't know stands here by its address, and its name is what it calls itself.
+  const who = here ? `An app on this computer that calls itself <strong>${own}</strong>${a.client.at ? `, from ${esc(new URL(a.client.at).host)},` : ""}` : sure ? `<strong>${app}</strong>, at ${host},` : `<strong>${app}</strong>, which calls itself “${own}”,`;
   return page("Connect to Daily sail", `<h1>Let ${app} follow your crew?</h1>
-<p>${here ? `An app on this computer that calls itself <strong>${app}</strong>` : `<strong>${app}</strong>, at ${esc(new URL(a.redirect).host)},`} will be able to:</p>
+<p>${who} will be able to:</p>
 <ul><li>read your crew’s first names, laps, scores and lessons</li><li>hear when somebody in the crew finishes a sail</li></ul>
-<p>It can’t change anything. You can end this any time in Daily sail, under your crew. Only say yes if you just asked for this yourself.</p>
+<p>It can’t change anything. You can end this any time in Daily sail, under your crew. Only say yes if you just asked for this yourself${sure || here ? "" : `, in an app at ${host}`}.</p>
 ${bad === "phone" ? `<p class="bad" role="alert">You’re not signed in here any more.</p>` : bad === "key" ? `<p class="bad" role="alert">That passkey doesn’t open a crew here.</p>` : ""}
 <p id="look" role="status" hidden>Looking up who’s signed in here…</p>
 <section id="here" hidden><p id="as"></p>${form("asPhone", `<input type="hidden" name="as" value="phone"><button class="main">Yes, connect</button>`)}<button id="other" type="button" class="link">That’s not me</button></section>
@@ -92,7 +87,7 @@ ${bad === "phone" ? `<p class="bad" role="alert">You’re not signed in here any
 <label for="code">Code</label><input id="code" name="crew_code" autocomplete="off" autocapitalize="characters" spellcheck="false" required maxlength="40">
 ${bad === "code" ? `<p class="bad" role="alert" id="codeNo">That code isn’t right, or it ran out. Make a new one and try again.</p>` : ""}<button>Connect</button>`)}</details>
 <p>Not in a crew yet? <a href="/" target="_blank" rel="noopener">Open Daily sail</a> and start one. Then come back here.</p></section>
-${form("noForm", `<input type="hidden" name="as" value="no"><button class="link">No, don’t connect</button>`)}`, bad ? 401 : 200, new URL(a.redirect).origin, SCRIPT);
+${form("noForm", `<input type="hidden" name="as" value="no"><button class="link">No, don’t connect</button>`)}`, bad ? 401 : 200, /^https?:/.test(a.redirect) ? new URL(a.redirect).origin : new URL(a.redirect).protocol, SCRIPT);
 };
 
 /** The three ways to say yes. Each asks the crew it leads to, and answers what goes into that person's tokens, or null. */
@@ -109,13 +104,13 @@ export async function vouch(s: Store, yes: Yes, request: Request, origin: string
   return me ? claimsFor(s, me) : null;
 }
 /** The page that asks, and what happens after the answer. It needs no crew of its own, only somebody who vouches. */
-export async function authorize(request: Request, origin: string, vouch: Vouch) {
+export async function authorize(request: Request, origin: string, vouch: Vouch, look = describe) {
   const posted = request.method === "POST";
   // Only this page may say yes for somebody. A browser always says where a form comes from.
   if (posted && request.headers.get("origin") !== origin) return page("Stopped", "<h1>That didn’t come from this page</h1>", 403);
   const sent = posted ? await request.text() : new URL(request.url).search; if (sent.length > 20_000) return page("Can’t connect", "<h1>Can’t connect</h1><p>That was too much.</p>", 400);
   const q = new URLSearchParams(sent), code = q.get("crew_code"), as = q.get("as"), key = q.get("passkey"); for (const k of ["crew_code", "as", "passkey"]) q.delete(k);
-  const a = readAsk(q, origin);
+  const a = await readAsk(q, origin, look);
   if (typeof a === "string") return page("Can’t connect", `<h1>Can’t connect</h1><p>${a}</p>`, 400);
   if (!posted) return askPage(a);
   const to = new URL(a.redirect), back = (more: Record<string, string>) => { for (const [k, v] of Object.entries({ ...more, ...(a.state ? { state: a.state } : {}), iss: origin })) to.searchParams.set(k, v); return new Response(null, { status: 303, headers: { location: to.href, "cache-control": "no-store", "referrer-policy": "no-referrer" } }); };
@@ -134,9 +129,9 @@ const grant = (is: Awaited<ReturnType<typeof claimsFor>>, link: string, client: 
 /** Which crew a request for a token belongs to. Null when it holds nothing of ours. */
 export const crewOfToken = (q: URLSearchParams) => { const c = open("code", q.get("code")) ?? open("refresh", q.get("refresh_token")); return c ? crewIn(q.get(c.kind === "code" ? "code" : "refresh_token")) : null; };
 /** The answer to one that holds nothing of ours. */
-export const noToken = (q: URLSearchParams) => open("client", q.get("client_id")) ? fail("invalid_grant", "Connect Daily sail again.") : fail("invalid_client", "Unknown client.", 401);
+export const noToken = (q: URLSearchParams, origin: string) => clientOf(q.get("client_id"), origin) ? fail("invalid_grant", "Connect Daily sail again.") : fail("invalid_client", "Unknown client.", 401);
 export async function token(request: Request, origin: string, s: Store) {
-  const q = new URLSearchParams(await request.text()), client = open("client", q.get("client_id"));
+  const q = new URLSearchParams(await request.text()), client = clientOf(q.get("client_id"), origin);
   if (!client) return fail("invalid_client", "Unknown client.", 401);
   if (q.get("grant_type") === "authorization_code") {
     const c = open("code", q.get("code")), person = await personOf(s, c), verifier = q.get("code_verifier") ?? "";
@@ -148,7 +143,7 @@ export async function token(request: Request, origin: string, s: Store) {
     const c = open("refresh", q.get("refresh_token")), person = await personOf(s, c);
     // One that has no line in the person's list gets it here.
     if (!person || !c || c.client !== client.jti || c.aud !== `${origin}/mcp` || (c.link !== undefined && !(await linked(s, person, c.link))) || !(await spendIn(s, claudeFile(person.crew), c.jti, c.exp))) return fail("invalid_grant", "Connect Daily sail again.");
-    const uri = String((client.uris as string[] | undefined)?.[0] ?? ""), known = allowedRedirect(uri), link = typeof c.link === "string" ? c.link : await newLink(s, person, known ? nameFor(uri, String(client.name)) : String(client.name), known ? hostFor(uri) : ""); await usedToday(s, person, link);
+    const uri = client.uris[0] ?? "", link = typeof c.link === "string" ? c.link : await newLink(s, person, uri ? nameFor(uri, client.name) : client.name, uri ? hostFor(uri) : ""); await usedToday(s, person, link);
     return grant(await claimsFor(s, person), link, client.jti, origin);
   }
   return fail("unsupported_grant_type", "Only codes and refresh tokens work here.");

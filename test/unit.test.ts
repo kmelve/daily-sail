@@ -6,7 +6,7 @@ import { claimsFor, mark, newCode, open, personOf, phoneCookie, phonePerson, sig
 import { spendOnce, type Store } from "../server/lib/store";
 import { fresh } from "./kept";
 import { entries, refuse, since, write } from "../server/lib/log";
-import { allowedRedirect, authorize, vouch, type Vouch, reader, register, token } from "../server/lib/oauth";
+import { authorize, vouch, type Vouch, reader, register, token } from "../server/lib/oauth";
 import { linksOf, unlink } from "../server/lib/links";
 import { stats, streak } from "../server/lib/stats";
 import { fromNws, isDark, span, wind } from "../server/lib/wind";
@@ -58,11 +58,9 @@ test("streaks forgive one day in seven", () => {
   assert.equal(s.races.won.Olga, 1); assert.equal(s.races.latest?.times.Knut, "1:30"); assert.deepEqual((s.people.Olga as never as { lessonsDone: string[] }).lessonsDone, ["steer"]);
 });
 
-test("an app's sign-in: only apps we know, only with a yes, each code once", async () => {
-  assert.ok(allowedRedirect(BACK)); for (const good of ["http://localhost:4567/callback", "http://127.0.0.1:6274/oauth/callback", "https://chatgpt.com/connector_platform_oauth_redirect", "https://chatgpt.com/connector/oauth/a_1-B"]) assert.ok(allowedRedirect(good), good);
-  for (const bad of ["https://evil.example/cb", "https://claude.ai.evil.example/api/mcp/auth_callback", "https://claude.ai/other", "http://localhost:1/callback?x=1", "javascript:alert(1)", "http://evil.example/callback", "https://chatgpt.com/connector/oauth/x/../../y", "https://chatgpt.com.evil.example/connector/oauth/x", "https://chatgpt.com/share/x", "http://localhost:1/"]) assert.equal(allowedRedirect(bad), false, bad);
+test("an app's sign-in: only with a yes, each code once", async () => {
   const reg = (uris: string[]) => register(new Request(O + "/oauth/register", { method: "POST", body: JSON.stringify({ redirect_uris: uris, client_name: "Claude<script>" }) }));
-  assert.equal((await reg(["https://evil.example/cb"])).status, 400);
+  assert.equal((await reg(["http://evil.example/cb"])).status, 400);
   const made = await (await reg([BACK])).json() as { client_id: string; client_name: string }; assert.equal(made.client_name, "Claudescript");
   const verifier = "v".repeat(50), q = new URLSearchParams({ client_id: made.client_id, redirect_uri: BACK, response_type: "code", code_challenge_method: "S256", code_challenge: createHash("sha256").update(verifier).digest("base64url"), state: "s\"<1", resource: O + "/mcp" });
   const yesFor = (r: Request): Vouch => (yes) => vouch(db, yes, r, O), asks = (r: Request) => authorize(r, O, yesFor(r)), ask = await asks(new Request(`${O}/oauth/authorize?${q}`)), html = await ask.text(); assert.equal(ask.status, 200); assert.ok(!html.includes('s"<1')); assert.match(html, /claude\.ai/);

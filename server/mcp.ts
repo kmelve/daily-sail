@@ -1,6 +1,7 @@
 // One address for Claude and other apps that speak MCP: three tools that read, two things to listen to (lib/listen.ts), and nothing
 // that writes. No model runs here. Each connection belongs to one person, and reads that person's crew and no other (lib/whose.ts).
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
+import { ABOUT } from "./lib/card";
 import { originOf } from "./lib/config";
 import { WORDS } from "./lib/known";
 import type { Here } from "./lib/here";
@@ -43,7 +44,7 @@ export async function mcp(r: Request, h: Here): Promise<Response> {
   if (isAsk(m) && m.method === "subscriptions/listen") return say(m.id, { error: { code: -32601, message: "Method not found" } }, 404);
   const handler = createMcpHandler(() => {
     // ChatGPT looks for `events` beside the tools, everyone else under the extension's name.
-    const server = new McpServer({ name: "daily-sail", version: "2.0.0", title: "Daily sail" }, { instructions: SAYS, capabilities: { tools: { listChanged: false }, events: {} } as object, extensions: [{ id: EVENTS, setup() {} }] });
+    const server = new McpServer(ABOUT, { instructions: SAYS, capabilities: { tools: { listChanged: false }, events: {} } as object, extensions: [{ id: EVENTS, setup() {} }] });
     for (const t of [stats, log, wind]) server.registerTool(t.name, { title: t.title, description: t.description, inputSchema: t.input, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: t.world } },
       async (asked: Record<string, unknown>) => { try { return said(JSON.stringify(await t.run(asked, is.me, h))); } catch (e) { return said((e as Error).message, true); } });
     return server;

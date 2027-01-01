@@ -1,4 +1,4 @@
-// Calls to an address that somebody else gave us, for the webhooks. A stranger can start a crew and give any address at all, so
+// Calls to an address that somebody else gave us: for the webhooks, and where an app describes itself (clients.ts). A stranger can start a crew and give any address at all, so
 // here is what an address may be, and how little of its answer anyone gets to know.
 import { appOrigin, oldOrigin } from "./config";
 const V4 = [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.0.2.0", 24], ["192.88.99.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["198.51.100.0", 24], ["203.0.113.0", 24], ["224.0.0.0", 3]] as const;
@@ -39,4 +39,14 @@ export async function post(url: string, headers: Record<string, string>, body: s
     while (reader && n < 2000) { const { done, value } = await reader.read(); if (done) break; bits.push(value); n += value.length; }
     await reader?.cancel().catch(() => {}); return { status: r.status, text: Buffer.concat(bits).subarray(0, 2000).toString() };
   } catch (e) { const why = String((e as Error)?.name) + String((e as Error)?.message); return { error: /timeout|abort/i.test(why) ? "timeout" : /tls|ssl|certificate|525|526/i.test(why) ? "tls_error" : "connection_refused" }; }
+}
+/** One GET, as careful as the POST. Null when it leads nowhere, when it sends us elsewhere, or when there's more than `most` letters. */
+export async function read(url: string, most: number): Promise<{ status: number; type: string; cache: string; text: string } | null> {
+  try {
+    if (!(await leadsOut(new URL(url).hostname))) return null;
+    const r = await fetch(url, { redirect: "manual", headers: { accept: "application/json" }, signal: AbortSignal.timeout(5000) }), reader = r.body?.getReader(), bits: Uint8Array[] = []; let n = 0;
+    while (reader && n <= most) { const { done, value } = await reader.read(); if (done) break; bits.push(value); n += value.length; }
+    if (n > most) { await reader?.cancel().catch(() => {}); return null; }
+    return { status: r.status, type: r.headers.get("content-type") ?? "", cache: r.headers.get("cache-control") ?? "", text: Buffer.concat(bits).toString() };
+  } catch { return null; }
 }
