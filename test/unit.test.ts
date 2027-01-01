@@ -6,7 +6,7 @@ import { claimsFor, mark, newCode, open, personOf, phoneCookie, phonePerson, sig
 import { spendOnce, type Store } from "../server/lib/store";
 import { fresh } from "./kept";
 import { entries, refuse, since, write } from "../server/lib/log";
-import { allowedRedirect, authorize, reader, register, token } from "../server/lib/oauth";
+import { allowedRedirect, authorize, vouch, type Vouch, reader, register, token } from "../server/lib/oauth";
 import { linksOf, unlink } from "../server/lib/links";
 import { stats, streak } from "../server/lib/stats";
 import { fromNws, isDark, span, wind } from "../server/lib/wind";
@@ -65,8 +65,8 @@ test("an app's sign-in: only apps we know, only with a yes, each code once", asy
   assert.equal((await reg(["https://evil.example/cb"])).status, 400);
   const made = await (await reg([BACK])).json() as { client_id: string; client_name: string }; assert.equal(made.client_name, "Claudescript");
   const verifier = "v".repeat(50), q = new URLSearchParams({ client_id: made.client_id, redirect_uri: BACK, response_type: "code", code_challenge_method: "S256", code_challenge: createHash("sha256").update(verifier).digest("base64url"), state: "s\"<1", resource: O + "/mcp" });
-  const ask = await authorize(new Request(`${O}/oauth/authorize?${q}`), O, db), html = await ask.text(); assert.equal(ask.status, 200); assert.ok(!html.includes('s"<1')); assert.match(html, /claude\.ai/);
-  const post = (code: string, origin = O, p = q) => authorize(new Request(O + "/oauth/authorize", { method: "POST", headers: { origin }, body: new URLSearchParams([...p, ["crew_code", code]]).toString() }), O, db);
+  const yesFor = (r: Request): Vouch => (yes) => vouch(db, yes, r, O), asks = (r: Request) => authorize(r, O, yesFor(r)), ask = await asks(new Request(`${O}/oauth/authorize?${q}`)), html = await ask.text(); assert.equal(ask.status, 200); assert.ok(!html.includes('s"<1')); assert.match(html, /claude\.ai/);
+  const post = (code: string, origin = O, p = q) => asks(new Request(O + "/oauth/authorize", { method: "POST", headers: { origin }, body: new URLSearchParams([...p, ["crew_code", code]]).toString() }));
   assert.equal((await post("wrong")).status, 401); assert.equal((await post("OLGACODE2222", "https://evil.example")).status, 403);
   const away = new URLSearchParams(q); away.set("redirect_uri", "https://claude.com/api/mcp/auth_callback"); assert.equal((await post("OLGACODE2222", O, away)).status, 400, "a redirect the client didn't register");
   const yes = await post("OLGACODE2222"), to = new URL(yes.headers.get("location")!); assert.equal(yes.status, 303); assert.equal(to.searchParams.get("state"), 's"<1');
@@ -81,7 +81,7 @@ test("an app's sign-in: only apps we know, only with a yes, each code once", asy
   const now = await (await swap({ grant_type: "refresh_token", refresh_token: sign("refresh", olds, 60) })).json() as { access_token: string; refresh_token: string }, all = await linksOf(db, is("olga")); assert.equal(all.length, 2); assert.equal((await reader(db, now.access_token, O))?.link, all[0].id);
   assert.equal(await unlink(db, is("knut"), all[0].id), false, "nobody ends somebody else's"); assert.equal(await unlink(db, is("olga"), all[0].id), true); assert.equal(await reader(db, now.access_token, O), null); assert.equal((await swap({ grant_type: "refresh_token", refresh_token: now.refresh_token })).status, 400);
   // Saying yes as whoever is signed in takes the cookie and our own page. No leads back, and says so.
-  const say = (more: [string, string][], h: Record<string, string>) => authorize(new Request(O + "/oauth/authorize", { method: "POST", headers: h, body: new URLSearchParams([...q, ...more]).toString() }), O, db), cookie = (await phoneCookie(db, O, is("knut"))).split(";")[0];
+  const say = (more: [string, string][], h: Record<string, string>) => asks(new Request(O + "/oauth/authorize", { method: "POST", headers: h, body: new URLSearchParams([...q, ...more]).toString() })), cookie = (await phoneCookie(db, O, is("knut"))).split(";")[0];
   assert.equal((await say([["as", "phone"]], { origin: O })).status, 401); assert.equal((await say([["as", "phone"]], { cookie })).status, 403); assert.equal((await say([["as", "phone"]], { cookie, origin: "null" })).status, 403); assert.equal((await say([["passkey", "{}"]], { cookie, origin: O })).status, 401);
   const phone = await say([["as", "phone"]], { cookie, origin: O }); assert.equal(phone.status, 303); assert.match(phone.headers.get("location")!, /^https:\/\/claude\.ai\/api\/mcp\/auth_callback\?code=[^&]+&state=s/);
   const no = new URL((await say([["as", "no"]], { origin: O })).headers.get("location")!).searchParams; assert.deepEqual([no.get("error"), no.get("code"), no.get("iss")], ["access_denied", null, O]);

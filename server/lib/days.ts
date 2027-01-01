@@ -5,8 +5,8 @@ import type { Store } from "./store";
 import { hoursOf, waterOf, zoneOf, type Away } from "./places";
 
 export const FIRST_DAY = "1940-01-02", FIRST_TIDE = "2022-01-02";
-export const NEW_DAYS = 60; // in an hour, for everyone together. Each takes two of the 10,000 calls a day that Open-Meteo allows.
-const HOUR = 3_600_000, DAY = 24 * HOUR, KEPT = 24;
+export const NEW_DAYS = 35; // in an hour, for everyone together. Each takes two of the 10,000 calls a day that Open-Meteo allows (places.ts).
+const HOUR = 3_600_000, DAY = 24 * HOUR, KEPT = 400;
 type Fetch = typeof fetch;
 
 /** A real date that has a wind to give: not before the records start, and not after today, wherever today is furthest along. */
@@ -27,10 +27,11 @@ async function json(get: Fetch, url: string): Promise<any> {
   if (!r.ok) throw new Error(`${new URL(url).host} answered ${r.status}`);
   return r.json();
 }
-interface Kept { hour?: number; asked?: number; list?: { key: string; f: Away }[] }
+interface Kept { hour?: number; asked?: number; list?: string[] }
+const fileOf = (key: string) => `day/${key}`;
 /** null when the limit for this hour is used up. */
 export async function pastDay(s: Store, at: { lat: number; lon: number }, day: string, { get = fetch, now = Date.now() }: { get?: Fetch; now?: number } = {}): Promise<Away | null> {
-  const key = `${at.lat},${at.lon},${day}`, kept = (await s.read("days", {} as Kept)).list?.find((d) => d.key === key)?.f;
+  const key = `${at.lat},${at.lon},${day}`, kept = await s.read<Away | null>(fileOf(key), null);
   // A day that's over doesn't change any more. Of the last few days a better answer comes later.
   if (kept && (Date.parse(day) < now - 10 * DAY || now - kept.at < 3 * HOUR)) return kept;
   const may = await s.change("days", {} as Kept, (d) => {
@@ -48,7 +49,7 @@ export async function pastDay(s: Store, at: { lat: number; lon: number }, day: s
       day < FIRST_TIDE ? null : json(get, `https://marine-api.open-meteo.com/v1/marine?${where}&hourly=sea_level_height_msl,ocean_current_velocity,ocean_current_direction&start_date=${shift(day, -1)}&end_date=${shift(day, 1)}&cell_selection=sea`).catch(() => null),
     ]);
     const f = fromDay(wind, sea, at, now); if (!f) throw new Error("No wind for that day in the answer.");
-    await s.change("days", {} as Kept, (d) => { d.list = [...(d.list ?? []).filter((q) => q.key !== key), { key, f }].slice(-KEPT); });
-    return f;
+    await s.write(fileOf(key), f); const gone = await s.change("days", {} as Kept, (d) => { const all = [...(d.list ?? []).filter((q) => q !== key), key]; d.list = all.slice(-KEPT); return all.slice(0, -KEPT); });
+    for (const k of gone) await s.remove(fileOf(k)); return f;
   } catch (e) { if (kept) return kept; throw e; }
 }

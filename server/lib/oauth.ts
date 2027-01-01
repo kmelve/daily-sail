@@ -2,7 +2,7 @@
 // says yes on a page of ours, and the app gets a token that can only read. Each yes becomes a connection the person can end (links.ts).
 import { createHash, randomBytes } from "node:crypto";
 import { spendIn, spendOnce, type Store } from "./store";
-import { claimsFor, forOther, open, personOf, phonePerson, readCode, useCode, sign, type Claims } from "./crew";
+import { claimsFor, crewIn, forOther, open, personOf, phonePerson, readCode, useCode, sign, type Claims } from "./crew";
 import { isPreview } from "./config";
 import { claudeFile, type Me } from "./crews";
 import { linked, newLink, usedToday } from "./links";
@@ -95,7 +95,21 @@ ${bad === "code" ? `<p class="bad" role="alert" id="codeNo">That code isn’t ri
 ${form("noForm", `<input type="hidden" name="as" value="no"><button class="link">No, don’t connect</button>`)}`, bad ? 401 : 200, new URL(a.redirect).origin, SCRIPT);
 };
 
-export async function authorize(request: Request, origin: string, s: Store) {
+/** The three ways to say yes. Each asks the crew it leads to, and answers what goes into that person's tokens, or null. */
+export type Yes = { phone: true } | { passkey: unknown } | { code: string };
+export type Vouch = (yes: Yes) => Promise<Awaited<ReturnType<typeof claimsFor>> | null>;
+/** In the crew: whether this yes is one of theirs. */
+export async function vouch(s: Store, yes: Yes, request: Request, origin: string) {
+  let me: Me | null = null;
+  if ("phone" in yes) me = await phonePerson(s, request, origin);
+  else if ("passkey" in yes) me = await useKey(s, yes.passkey, origin);
+  else {   // An invite is for a person, not for an app, so it isn’t used up here.
+    const is = await readCode(s, yes.code), used = is?.who && !forOther(is, "claude") ? await useCode(s, yes.code) : null; me = used?.who ? { crew: used.crew, who: used.who } : null;
+  }
+  return me ? claimsFor(s, me) : null;
+}
+/** The page that asks, and what happens after the answer. It needs no crew of its own, only somebody who vouches. */
+export async function authorize(request: Request, origin: string, vouch: Vouch) {
   const posted = request.method === "POST";
   // Only this page may say yes for somebody. A browser always says where a form comes from.
   if (posted && request.headers.get("origin") !== origin) return page("Stopped", "<h1>That didn’t come from this page</h1>", 403);
@@ -106,20 +120,21 @@ export async function authorize(request: Request, origin: string, s: Store) {
   if (!posted) return askPage(a);
   const to = new URL(a.redirect), back = (more: Record<string, string>) => { for (const [k, v] of Object.entries({ ...more, ...(a.state ? { state: a.state } : {}), iss: origin })) to.searchParams.set(k, v); return new Response(null, { status: 303, headers: { location: to.href, "cache-control": "no-store", "referrer-policy": "no-referrer" } }); };
   if (as === "no") return back({ error: "access_denied" });
-  let person: Me | null = null;
-  if (as === "phone") { person = await phonePerson(s, request, origin); if (!person) return askPage(a, "phone"); }
-  else if (key !== null) { let b: unknown = null; try { b = JSON.parse(key); } catch { /* no passkey */ } person = b ? await useKey(s, b, origin) : null; if (!person) return askPage(a, "key"); }
-  else {   // An invite is for a person, not for an app, so it isn’t used up here.
-    const is = await readCode(s, code), used = is?.who && !forOther(is, "claude") ? await useCode(s, code) : null; person = used?.who ? { crew: used.crew, who: used.who } : null;
-    if (!person) { await new Promise((r) => setTimeout(r, 400)); return askPage(a, "code"); }
-  }
-  return back({ code: sign("code", { ...(await claimsFor(s, person)), redirect: a.redirect, challenge: a.challenge, client: a.client.jti, app: nameFor(a.redirect, a.client.name), host: hostFor(a.redirect) }, 90) });
+  let is: Awaited<ReturnType<Vouch>> = null;
+  if (as === "phone") { is = await vouch({ phone: true }); if (!is) return askPage(a, "phone"); }
+  else if (key !== null) { let b: unknown = null; try { b = JSON.parse(key); } catch { /* no passkey */ } is = b ? await vouch({ passkey: b }) : null; if (!is) return askPage(a, "key"); }
+  else { is = code ? await vouch({ code }) : null; if (!is) { await new Promise((r) => setTimeout(r, 400)); return askPage(a, "code"); } }
+  return back({ code: sign("code", { ...is, redirect: a.redirect, challenge: a.challenge, client: a.client.jti, app: nameFor(a.redirect, a.client.name), host: hostFor(a.redirect) }, 90) });
 }
 
 const grant = (is: Awaited<ReturnType<typeof claimsFor>>, link: string, client: string, origin: string) => json({
   access_token: sign("access", { ...is, link, aud: `${origin}/mcp` }, 3600), token_type: "Bearer", expires_in: 3600, scope: SCOPE,
   refresh_token: sign("refresh", { ...is, link, client, aud: `${origin}/mcp` }, 60 * 86400),
 });
+/** Which crew a request for a token belongs to. Null when it holds nothing of ours. */
+export const crewOfToken = (q: URLSearchParams) => { const c = open("code", q.get("code")) ?? open("refresh", q.get("refresh_token")); return c ? crewIn(q.get(c.kind === "code" ? "code" : "refresh_token")) : null; };
+/** The answer to one that holds nothing of ours. */
+export const noToken = (q: URLSearchParams) => open("client", q.get("client_id")) ? fail("invalid_grant", "Connect Daily sail again.") : fail("invalid_client", "Unknown client.", 401);
 export async function token(request: Request, origin: string, s: Store) {
   const q = new URLSearchParams(await request.text()), client = open("client", q.get("client_id"));
   if (!client) return fail("invalid_client", "Unknown client.", 401);

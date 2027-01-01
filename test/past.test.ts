@@ -5,10 +5,10 @@ import * as Past from "../game/past.js";
 import * as C from "../game/conditions.js";
 import { stretch } from "../game/routes.js";
 import { dayOf, FIRST_TIDE, fromDay, NEW_DAYS, pastDay } from "../server/lib/days";
-import { storeOn } from "../server/lib/store";
+import { fresh } from "./kept";
 
 const H = 3_600_000, NOW = Date.UTC(2026, 11, 31, 6), at = { lat: 43.4, lon: -3 };
-const memory = () => { const m = new Map<string, Buffer>(), tags = new Map<string, string>(); let n = 0; return storeOn({ async get(k: string) { return m.has(k) ? { etag: tags.get(k)!, body: m.get(k)! } : null; }, async put(k: string, b: Buffer, e: string | null) { if ((tags.get(k) ?? null) !== (e ?? null)) return false; m.set(k, b); tags.set(k, String(++n)); return true; } } as any); };
+const memory = fresh;
 const answer = (asked: string[], tide = true) => (async (u: any) => {
   const url = new URL(String(u)); asked.push(String(u)); const from = Date.parse(url.searchParams.get("start_date") + "T00:00Z") / 1000, n = (Date.parse(url.searchParams.get("end_date") + "T00:00Z") / 1000 - from) / 3600 + 24, time = Array.from({ length: n }, (_, i) => from + i * 3600);
   return Response.json(/marine/.test(url.host) ? { hourly: { time, sea_level_height_msl: time.map((_, i) => tide ? Math.sin(i / 2) : null), ocean_current_velocity: time.map(() => tide ? 1.852 : null), ocean_current_direction: time.map(() => 90) } }

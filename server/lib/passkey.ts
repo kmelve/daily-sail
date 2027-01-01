@@ -16,13 +16,14 @@ export const ask = (origin: string, me: Me | null, what = me ? "add" : "use") =>
 /** The question for somebody who starts a crew. The crew and the person get their ids here, so the passkey is made before anything else is. */
 export function askStart(origin: string) { const me = newIds(); return { challenge: sign("pass", { for: "start", at: origin, crew: me.crew, sub: me.who }, 300), user: `${me.crew}.${me.who}` }; }
 /** Reads what the browser says it signed, and checks that it was our question, on our page. */
-async function answered(s: Store, client: Buffer | null, type: string, origin: string, me: Me | null, what = me ? "add" : "use"): Promise<Me | null> {
+function question(client: Buffer | null, type: string, origin: string, me: Me | null, what: string) {
   let c: any; try { c = JSON.parse(client!.toString()); } catch { return null; }
   if (c?.type !== type || c.origin !== origin || c.crossOrigin === true || typeof c.challenge !== "string") return null;
   const t = open("pass", Buffer.from(c.challenge, "base64url").toString());
-  if (!t || t.at !== origin || t.for !== what || (me && (t.crew !== me.crew || t.sub !== me.who))) return null;
-  return (await spendOnce(s, t.jti, t.exp)) ? { crew: String(t.crew), who: String(t.sub) } : null;
+  return !t || t.at !== origin || t.for !== what || (me && (t.crew !== me.crew || t.sub !== me.who)) ? null : t;
 }
+/** The same, and that it wasn't answered before. */
+async function answered(s: Store, client: Buffer | null, type: string, origin: string, me: Me | null, what = me ? "add" : "use") { const t = question(client, type, origin, me, what); return !!t && spendOnce(s, t.jti, t.exp); }
 /** The first 37 bytes: which site it's for, whether the person was there and proved it, and a counter. */
 const head = (auth: Buffer | null, origin: string) => auth && auth.length >= 37 && auth.subarray(0, 32).equals(sha(rp(origin))) && (auth[32] & 5) === 5 ? { flags: auth[32], n: auth.readUInt32BE(33) } : null;
 
@@ -44,11 +45,14 @@ export async function addKey(s: Store, me: Me, b: any, origin: string, now = Dat
     m.keys = [...(had.length < KEYS ? had : had.filter((k) => k !== extra[0])), key]; return true;
   });
 }
-/** The passkey of somebody who starts a crew, and the ids it was made for. Null when it isn't an answer to our own question. */
-export async function startKey(s: Store, b: any, origin: string, now = Date.now()) {
-  const key = keyOf(b, origin, now), me = key && (await answered(s, bytes(b.client, 3000), "webauthn.create", origin, null, "start"));
-  return me ? { me, key } : null;
+/** The passkey of somebody who starts a crew, and the ids it was made for. Null when it isn't an answer to our own question. Nobody has to note that the
+ *  question is used: it names the crew, and a crew is made once. */
+export function startKey(b: any, origin: string, now = Date.now()) {
+  const key = keyOf(b, origin, now), t = key && question(bytes(b.client, 3000), "webauthn.create", origin, null, "start");
+  return key && t ? { me: { crew: String(t.crew), who: String(t.sub) }, key } : null;
 }
+/** Which crew a passkey says it belongs to, before anybody checks a thing. */
+export const crewOfKey = (b: any) => { const crew = (bytes(b?.user, 64)?.toString() ?? "").split(".")[0]; return isCrew(crew) ? crew : null; };
 /** Who this passkey belongs to, or null. With `me` it has to be theirs, and an answer to the question for signing out everywhere else. */
 export async function useKey(s: Store, b: any, origin: string, me: Me | null = null): Promise<Me | null> {
   const auth = bytes(b?.auth, 3000), client = bytes(b?.client, 3000), sig = bytes(b?.sig, 1200), h = head(auth, origin), [crew, who] = me ? [me.crew, me.who] : (bytes(b?.user, 64)?.toString() ?? "").split(".");

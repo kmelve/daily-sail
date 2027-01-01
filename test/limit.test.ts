@@ -7,7 +7,7 @@ const from = (h: Record<string, string>) => caller(new Request("https://sail.exa
 test("ten tries at a code, and the next ones wait their turn", () => {
   const allow = limiter(), t = 1_000_000;
   for (let i = 0; i < LIMITS.join; i++) assert.equal(allow("join", "1.2.3.4", t + i), 0);
-  assert.equal(allow("join", "1.2.3.4", t + 60_000), 540, "says how long to wait"); assert.equal(allow("join", "1.2.3.5", t + 60_000), 0, "someone else isn't held up"); assert.equal(allow("wind", "1.2.3.4", t + 60_000), 0, "nor the wind");
+  assert.equal(allow("join", "1.2.3.4", t + 60_000), 540, "says how long to wait"); assert.equal(allow("join", "1.2.3.5", t + 60_000), 0, "someone else isn't held up"); assert.equal(allow("read", "1.2.3.4", t + 60_000), 0, "nor the log");
   assert.equal(allow("join", "1.2.3.4", t + 600_000), 0, "and then it works again");
 });
 test("many addresses can't fill the memory, and the ones just seen still count", () => {
