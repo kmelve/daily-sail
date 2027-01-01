@@ -201,11 +201,11 @@ export async function walk({ only = '', n = Infinity } = {}) {
     const must = (what, ok) => { places++; if (!ok) bad.add(`Instruments: ${what}`) }, red = () => 'blood' in stage.dataset, was = red(), shown = () => !$('gauges').hidden
     const gone = async () => { for (let i = 0; i < 40 && visible($('gauges')); i++) await rest(50); return !shown() && !visible($('gauges')) }   // it folds first
     const finger = (el) => { el?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })); el?.click() }, where = () => ['dial', 'mini', 'bar', 'tiller', 'acts', 'ropes'].map((id) => { const r = $(id).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round).join() }).join(' ')
-    t.sail('daily'); t.gauges(false); must('they show before you ask', !visible($('gauges'))); const before = where()
-    $('dial').click(); await rest(360); must('a press on the dial doesn’t open them', visible($('gauges')) && $('dial').getAttribute('aria-expanded') === 'true'); must('something else moved when they opened', where() === before); t.gauges(true); await at('Instruments, open', stage)
+    t.sail('daily'); t.gauges(false); must('they show before you ask', !visible($('gauges'))); const still = (press) => { const before = where(); press(); return where() === before }   // in one go, since a tip may come or go by itself
+    must('something else moved when they opened', still(() => $('dial').click())); await rest(360); must('a press on the dial doesn’t open them', visible($('gauges')) && $('dial').getAttribute('aria-expanded') === 'true'); t.gauges(true); await at('Instruments, open', stage)
     must('a number is missing', [...$('readings').querySelectorAll('b')].length === 6 && [...$('readings').querySelectorAll('b')].every((b) => b.textContent.trim() && !/NaN|undefined/.test(b.textContent)))
     finger($('dial')); await rest(40); finger($('dial')); await rest(360); must('a second press on the way doesn’t turn them round', shown() && visible($('gauges')))
-    finger($('dial')); must('a finger doesn’t fold them', await gone()); must('something else moved when they folded', where() === before); finger($('dial')); await rest(800)
+    must('something else moved when they folded', still(() => finger($('dial')))); must('a finger doesn’t fold them', await gone()); finger($('dial')); await rest(800)
     $('dial').focus(); $('dial').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); must('Escape on the dial doesn’t fold them', await gone() && t.now() === 'race'); $('dial').click(); await rest(360); document.activeElement?.blur()
     // The clock and the speed beside it do one thing only, and never move the instruments.
     const f = $('facts').getBoundingClientRect(), spot = (k, dy) => document.elementFromPoint(f.left + f.width * k, (f.top + f.bottom) / 2 + dy); must('the clock is too small for a thumb', f.width >= 44 && f.height >= 44)

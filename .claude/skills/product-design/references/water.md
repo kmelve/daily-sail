@@ -13,7 +13,7 @@
 ## Instruments
 
 - The wind dial in the upper right corner is the button. A press opens one panel in place: it comes out from under the dial, to the left and down, and the dial turns into the one at the top of a mast, with six numbers beside it. Another press folds it back, and so does Escape while the dial has the focus. Nothing else on the screen moves, the bay map least of all. With less motion it's simply there.
-- It stays as you left it. The first lessons have none, and there's no key for it. What says that it opens is the small corner at the dial's edge, and one line in a quiet moment. Where the open panel reaches past the middle, the boat keeps clear below it.
+- It stays as you left it. The first lessons have none, and there's no key for it. What says that it opens is the small corner at the dial's edge, and one line in a quiet moment. Where the open panel reaches past the middle, the boat keeps clear below it. On a small phone only the first numbers stay while there's something you have to do.
 - The solid needle, A, is the wind you feel on board. The hollow one, T, is the true wind. Both point to where the wind comes from, with the bow up. Red and green mark close-hauled on port and starboard.
 - Everything comes from the boat in `sim.js`, through `readings` in `gauges.js`. What the game doesn't know isn't shown and isn't guessed, so there is no depth.
 - Headings and bearings are true. Where the water moves, the speed shows through the water and over the ground.

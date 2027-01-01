@@ -221,6 +221,9 @@ grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini . dial sheet" 
 /* The radio sideways: wide and flat, and on the smallest phones what to do now is worth more than what you said. */
 @media(max-height:560px) and (min-aspect-ratio:1/1){#tip:has(#air:not([hidden])){max-width:560px;width:100%}#air{width:100%;max-width:560px;padding:4px var(--s3) 6px;font-size:15px;line-height:1.22}#air div{margin-top:4px}#air button{min-height:44px;padding-block:2px}#airThen{margin-top:2px}}
 @media(max-height:350px) and (min-aspect-ratio:1/1){#air{font-size:14px}#airSays:has(+#airThen:not(:empty)),#air .on:has(~#airThen:not(:empty)){display:none}}
+/* Where height is scarce, what you have to do now comes before the numbers: only the first ones stay, beside the dial. */
+@media(max-height:560px) and (min-aspect-ratio:1/1){#stage[data-task=now] #readings div:nth-child(n+4){display:none}}
+@media(max-height:650px) and (max-aspect-ratio:1/1){#hud:has(#task:not([hidden])) #readings div:nth-child(n+3){display:none}}
 /* Small phones, upright. */
 @media(max-height:600px) and (max-aspect-ratio:1/1){#stage{--dialsize:68px;--ctl:112px;--rope:160px}#task{font-size:16px;padding-block:7px 10px}#coach,#note{font-size:var(--t2)}#stage[data-first] #acts small{display:none}#stage[data-first] #acts span{grid-row:1/-1;align-self:center}
 #readings{gap:3px var(--s2);padding-block:6px}#readings dt{white-space:nowrap}#readings b{font-size:17px}}
