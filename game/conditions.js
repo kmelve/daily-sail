@@ -52,11 +52,13 @@ export function nextTurn(list, from) {
   for (let t = from; t < Math.min(from + 14 * HOUR, list.at(-1).t - HOUR); t += step) { const c = levelAt(list, t + step), kind = b > a && b >= c ? 'high' : b < a && b <= c ? 'low' : ''; if (kind) return { t, v: b, kind }; a = b; b = c }
   return null
 }
+/** The next high or low water: from NOAA's own table where there is one, or read off the curve. */
+export const turnAfter = (f, t) => { const n = f.turns?.find((p) => p.t > t); return n ? { t: n.t, v: n.m, kind: n.kind } : nextTurn(f.level, t) }
 export function waterThere(f, t) {
   const c = f?.current && between(f.current, t), rad = Math.PI / 180
   const e = c ? (c[0].kn * Math.sin(c[0].to * rad)) * (1 - c[2]) + c[1].kn * Math.sin(c[1].to * rad) * c[2] : 0, n = c ? (c[0].kn * Math.cos(c[0].to * rad)) * (1 - c[2]) + c[1].kn * Math.cos(c[1].to * rad) * c[2] : 0
   const v = Math.hypot(e, n)
-  return { there: true, v, slack: v < 0.15, known: !!c, to: ((Math.atan2(e, n) / rad) + 360) % 360, height: f?.level ? levelAt(f.level, t) : null, tide: f?.level ? nextTurn(f.level, t) : null, peak: null }
+  return { there: true, v, slack: v < 0.15, known: !!c, to: ((Math.atan2(e, n) / rad) + 360) % 360, height: f?.level ? levelAt(f.level, t) : null, tide: f?.level ? turnAfter(f, t) : null, peak: null }
 }
 
 // The current as the boat meets it: across the wind, and up into it. Knots.
@@ -65,7 +67,7 @@ export const setOf = (w, from) => { const a = (w.to - from) * Math.PI / 180, v =
 // Is the sun down off Richmond? The server works out the same (server/lib/wind.ts).
 export const isDark = (t, lat = 37.907, lon = -122.363) => sunAt(t, lat, lon).height < SET
 
-const WIND = /wind|gale|small craft|storm|thunder|hurricane|tornado|marine/i
+const WIND = /wind|gale|small craft|storm|thunder|hurricane|tornado|marine|seas|fog|tsunami|freezing spray/i
 // Would a careful skipper take two new sailors out in this?
 export function judge(h, w, alerts, sea = seaFor(h.kn, h.from, setOf(w, h.from)), at = undefined) {
   const on = (alerts ?? []).filter((a) => a.start < h.t + HOUR && a.end > h.t), stop = on.find((a) => WIND.test(a.name))

@@ -1,19 +1,25 @@
 // Wind, tide and current for any place, from Open-Meteo (CC BY 4.0, free for non-commercial use), and place names from its search (GeoNames, CC BY 4.0).
 // A phone sends a place to the nearest tenth of a degree, about 10 km, and nothing about who asks is kept with it. Everyone who asks for the
 // same place shares one answer, and there's a limit on how many new places the whole app asks for in an hour. Nothing here is written to the logs.
+import { share, type Kind } from "./share";
 import type { Store } from "./store";
-import { isDark, type Hour } from "./wind";
+import { isDark, type Forecast, type Hour } from "./wind";
 
+/** The place where a tide or a current was worked out: its name and where it is. */
+export interface Gauge { name: string; lat: number; lon: number }
 export interface Away {
-  source: "Open-Meteo"; at: number; hours: Hour[]; alerts: null; zone: string;
-  /** Metres above mean sea level, and the current in knots with where it goes to. Left out where the sea model has nothing. */
+  source: "Open-Meteo" | "NWS"; at: number; hours: Hour[]; alerts: Forecast["alerts"]; zone: string;
+  /** Meters above mean sea level, or above the chart's zero when NOAA worked it out at a station, and the current in knots with where it goes to. Null where nobody knows. */
   level: { t: number; m: number }[] | null; current: { t: number; kn: number; to: number }[] | null;
+  /** NOAA's station for each, and its own times of high and low water. Left out when it's from the sea model. */
+  tideAt?: Gauge; currentAt?: Gauge; turns?: { t: number; m: number; kind: "high" | "low" }[];
 }
 export interface Place { name: string; where: string; country: string; lat: number; lon: number }
 type Fetch = typeof fetch;
-const HOUR = 3_600_000, FRESH = 45 * 60_000, OLD = 6 * HOUR, KEPT = 800;
+const HOUR = 3_600_000;
 /** In an hour, for everyone together. Open-Meteo allows 10,000 calls a day: each place takes two, a day that has been too (days.ts), and a name one. */
 export const NEW_PLACES = 120, NEW_NAMES = 90;
+const PLACES: Kind = { folder: "place", list: "places", fresh: 45 * 60_000, old: 6 * HOUR, kept: 800, hour: NEW_PLACES };
 const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 /** Only a place that's already rounded gets in, so a phone can't send more than it should by mistake. */
@@ -50,39 +56,14 @@ async function json(get: Fetch, url: string): Promise<any> {
   if (!r.ok) throw new Error(`${new URL(url).host} answered ${r.status}`);
   return r.json();
 }
-/** Which places were asked for lately. Each has its answer in a file of its own, so a busy day doesn't write all of them every time. */
-interface Kept { hour?: number; asked?: number; list?: { key: string; tried: number }[] }
-const fileOf = (key: string) => `place/${key}`;
 /** null when the limit for this hour is used up and there's nothing recent to give. */
-export async function away(s: Store, at: { lat: number; lon: number }, { get = fetch, now = Date.now(), pause = 500 }: { get?: Fetch; now?: number; pause?: number } = {}): Promise<Away | null> {
-  const key = `${at.lat},${at.lon}`, look = () => s.read<Away | null>(fileOf(key), null);
-  const kept = await look(), good = (f: Away | null | undefined, age: number) => (f && now - f.at < age && f.at <= now + 60_000 ? f : null);
-  const fresh = good(kept, FRESH); if (fresh) return fresh;
-  const old = good(kept, OLD), gone: string[] = [], mine = await s.change("places", {} as Kept, (d) => {
-    const hour = Math.floor(now / HOUR), list = (d.list ??= []), p = list.find((q) => q.key === key);
-    if (d.hour !== hour) { d.hour = hour; d.asked = 0; }
-    if (p && now - p.tried < 60_000 && p.tried <= now) return "wait";
-    if (d.asked! >= NEW_PLACES) return "full";
-    d.asked!++;
-    if (p) p.tried = now; else list.push({ key, tried: now });
-    // Only the latest, and nothing older than this evening's sail.
-    d.list = list.filter((q) => q.key === key || now - q.tried < OLD).slice(-KEPT); gone.push(...list.filter((q) => !d.list!.includes(q)).map((q) => q.key));
-    return "ask";
-  });
-  for (const k of new Set(gone)) await s.remove(fileOf(k));
-  if (mine === "full") return old;
-  if (mine === "wait") { for (let i = 0; !old && i < 8; i++) { const f = good(await look(), FRESH); if (f) return f; await new Promise((r) => setTimeout(r, pause)); } if (old) return old; throw new Error("No forecast for this place right now."); }
-  const where = `latitude=${at.lat}&longitude=${at.lon}&timeformat=unixtime&timezone=auto`;
-  try {
-    const [wind, sea] = await Promise.all([
-      json(get, `https://api.open-meteo.com/v1/forecast?${where}&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,visibility,precipitation_probability,weather_code&wind_speed_unit=kn&past_hours=1&forecast_hours=15`),
-      json(get, `https://marine-api.open-meteo.com/v1/marine?${where}&hourly=sea_level_height_msl,ocean_current_velocity,ocean_current_direction&past_hours=4&forecast_hours=30&cell_selection=sea`).catch(() => null),
-    ]);
-    const f = fromOpenMeteo(wind, sea, at, now);
-    if (!f) throw new Error("No wind in the answer.");
-    await s.write(fileOf(key), f); return f;
-  } catch (e) { if (old) return old; throw e; }
-}
+export const away = (s: Store, at: { lat: number; lon: number }, { get = fetch, now = Date.now(), pause = 500 }: { get?: Fetch; now?: number; pause?: number } = {}) => share<Away>(s, PLACES, `${at.lat},${at.lon}`, now, async () => {
+  const where = `latitude=${at.lat}&longitude=${at.lon}&timeformat=unixtime&timezone=auto`, [wind, sea] = await Promise.all([
+    json(get, `https://api.open-meteo.com/v1/forecast?${where}&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,visibility,precipitation_probability,weather_code&wind_speed_unit=kn&past_hours=1&forecast_hours=15`),
+    json(get, `https://marine-api.open-meteo.com/v1/marine?${where}&hourly=sea_level_height_msl,ocean_current_velocity,ocean_current_direction&past_hours=4&forecast_hours=30&cell_selection=sea`).catch(() => null),
+  ]), f = fromOpenMeteo(wind, sea, at, now);
+  if (!f) throw new Error("No wind in the answer."); return f;
+}, pause);
 
 /** Places with a name like this. The answers stay in the server's memory and in Cloudflare's cache (ask.ts) for a day at most, with nothing about who asked. */
 const known = new Map<string, Place[]>(); let hour = 0, names = 0;

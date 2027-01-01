@@ -106,6 +106,6 @@ test("wind: units, spans, daylight, one source at a time", async () => {
   const before = calls; for (let i = 1; i < 6; i++) await assert.rejects(wind(db, "open", { get: down, now: now + 9 * 3_600_000 + i * 5000, pause: 1 })); assert.equal(calls, before, "a service that fails is asked once a minute at most");
   const half = (async (u: string, o: unknown) => { if (/alerts/.test(u)) throw new Error("down"); return (get as any)(u, o); }) as unknown as typeof fetch;
   const without = await wind(fresh(), "open", { get: half, now }); assert.equal(without.hours[0].kn, 10); assert.equal(without.alerts, null, "the wind still comes, and says that nobody could look for warnings");
-  const s = fresh(), from = asked.length;
-  const many = await Promise.all(Array.from({ length: 12 }, () => wind(s, "open", { get, now, pause: 20 }))); assert.ok(many.every((f) => f.source === "NWS")); assert.equal(asked.length - from, 3, "twelve phones at once are one question");
+  const s = fresh(), once: string[] = [], list = (async (u: string, o: unknown) => { once.push(u); return (get as any)(u, o); }) as unknown as typeof fetch;
+  const many = await Promise.all(Array.from({ length: 12 }, () => wind(s, "open", { get: list, now, pause: 20 }))); assert.ok(many.every((f) => f.source === "NWS")); assert.equal(new Set(once).size, once.length, "twelve phones at once are one question"); assert.ok(once.some((u) => /alerts\/active\?point/.test(u)));
 });

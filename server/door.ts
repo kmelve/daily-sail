@@ -5,7 +5,7 @@ import { manifest } from "../app/manifest.mjs";
 import { nobody } from "./aboard";
 import { body, json, slow } from "./answers";
 import { older } from "./lib/boats";
-import { outside } from "./lib/ask";
+import { outside, weatherFor } from "./lib/ask";
 import { firsts, hashCode, haveKeys, isPreview, openCrews, originOf, plain, useKeys } from "./lib/config";
 import { crewAsking, crewIn, forOther, noCookie, open } from "./lib/crew";
 import { FIRST, MEMBERS, nameOf, newIds, type Me } from "./lib/crews";
@@ -112,8 +112,9 @@ const routes: Record<string, Run> = Object.fromEntries([
   read("/api/wind", "SOME", async (r, env) => json(await outside(env).wind(crewAsking(r, originOf(r)) ? "game" : "open"))),
   // Weather for a place anywhere, and places by name. Sent in the body and not in the address, so a place never lands in a log.
   write("/api/place", "SOME", async (r, env) => {
-    const at = placeOf(await body(r, 200)); if (!at) return bad();
-    const f = await outside(env).away(at); return f ? json(f) : json({ error: "busy" }, 429, { "retry-after": "1800" });
+    // An app from before January 2027 doesn't say `best`, and knows Open-Meteo's answer only.
+    const b = await body(r, 200), at = placeOf(b); if (!at) return bad();
+    const f = b.best === true ? await weatherFor(env, at) : await outside(env).away(at); return f ? json(f) : json({ error: "busy" }, 429, { "retry-after": "1800" });
   }),
   // The same for a day that has been.
   write("/api/day", "SOME", async (r, env) => {

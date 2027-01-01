@@ -497,7 +497,8 @@ function cleanForecast(f, most = 14) {
 // A newer forecast that arrives by itself leaves the hour you picked and your answer alone.
 function useForecast(f, quiet = false) {
   const t = quiet && hourAt ? hours()[hourAt]?.t : null
-  if (there) { there.f = { ...f, level: f.level ?? there.f?.level ?? null, current: f.current ?? there.f?.current ?? null }; keepThere() } else forecast = f
+  // Wind entered by hand, or an answer without water, leaves the water that was there.
+  if (there) { const o = there.f ?? {}, tide = f.level ? f : o, flow = f.current ? f : o; there.f = { ...f, level: tide.level ?? null, tideAt: tide.tideAt, turns: tide.turns, current: flow.current ?? null, currentAt: flow.currentAt }; keepThere() } else forecast = f
   hourAt = 0
   if (t) hourAt = Math.max(0, hours().findIndex((h) => h.t === t))
   if (!quiet) call = null
@@ -581,7 +582,7 @@ function renderReal() {
 // A day that has been: where its wind comes from, and what the water rests on.
 const pastWord = (f) => `${past.sail ? `Your own sail, in the same wind and water${past.sail.track && course.far === past.sail.far ? '. The way you went then sails beside you' : ''}.` : 'Open-Meteo’s wind for that day, hour by hour.'} ${Past.waterWord(past.day, there, f)}${there?.note ? ' ' + there.note : ''} Not for navigation.`
 // Warnings we couldn't look for are said, or the page would sound as if there were none.
-const unwarned = (f) => f.source === 'usual' || f.alerts ? '' : there ? ' Weather warnings only cover Richmond.' : f.source === 'NWS' ? ' Weather warnings couldn’t be loaded.' : ' Weather warnings aren’t included.'
+const unwarned = (f) => f.source === 'usual' || f.alerts ? '' : f.source === 'NWS' || f.source === 'Open-Meteo' && inUs() ? ' Weather warnings couldn’t be loaded.' : f.source === 'Open-Meteo' ? ' Weather warnings aren’t included, because we only have them for the US.' : ' Weather warnings aren’t included.'
 // When it gets dark, or light again, at the place you sail.
 function sunWord(t) {
   const next = crossing(t, herePlace().lat, herePlace().lon)
@@ -594,7 +595,7 @@ function renderTide(list = hours()) {
   const at = Math.min(hourAt, list.length - 1), art = $('tide').firstElementChild, h = list[at]
   const f = wind0(), level = heard()?.level, per = metric() ? 1 : 1 / 0.3048
   // Somewhere else the curve comes from the sea model, and where that has nothing it shows the wind.
-  const other = !there ? {} : level ? { level: (t) => C.levelAt(level, t) * per, next: (t) => { const n = C.nextTurn(level, t); return n && { ...n, v: n.v * per } }, unit: metric() ? 'm' : 'ft' } : { level: (t) => windAt(f.hours, t), next: () => null }
+  const other = !there ? {} : level ? { level: (t) => C.levelAt(level, t) * per, next: (t) => { const n = C.turnAfter(heard(), t); return n && { ...n, v: n.v * per } }, unit: metric() ? 'm' : 'ft' } : { level: (t) => windAt(f.hours, t), next: () => null }
   const day = tideDay({ now: past ? list[0].t : Date.now(), whole: !!past, hours: list, at, width, time: (t) => bayTime(t).replace(':00', ''), ...other })
   art.setAttribute('viewBox', `0 0 ${width} ${day.tall}`); art.replaceChildren(...day.kids); nearest = day.nearest
   const w = course.water
@@ -789,17 +790,23 @@ addEventListener('crew', () => { setNames(app?.names); renderPicks(); renderIdea
 addEventListener('waiting', () => { if (state === 'menu') renderMenu() })
 
 /* Somewhere else. The phone works out the shore and the water itself, and asks the server only for the weather. */
-const metric = () => !!there && there.country !== 'US'
+/** The US and its islands, as far as its Weather Service goes. */
+const inUs = () => ['US', 'PR', 'VI', 'GU', 'MP', 'AS'].includes(there?.country) || there?.f?.source === 'NWS'
+const metric = () => !!there && !inUs()
 const windAt = (list, t) => { const later = list.findIndex((h) => h.t > t), i = later < 0 ? list.length : Math.max(1, later), a = list[Math.min(i, list.length) - 1], b = list[Math.min(i, list.length - 1)]; return a.kn + (b.kn - a.kn) * S.clamp((t - a.t) / (b.t - a.t || 1), 0, 1) }
 const tall = (m) => metric() ? `${Math.abs(m).toFixed(1)} meters` : `${Math.abs(m / 0.3048).toFixed(1)} feet`
-const tideThere = (w) => w.height === null ? 'Not known here.' : `${tall(w.height)} ${w.height < 0 ? 'below' : 'above'} the middle of the sea level${w.tide ? `, ${w.tide.kind === 'high' ? 'rising' : 'falling'}. ${w.tide.kind === 'high' ? 'High' : 'Low'} water about ${bayTime(w.tide.t)}` : ''}. From a model, not a tide table.`
-const currentThere = (w) => !w.known ? 'Not known here, so it’s left out.' : (w.slack ? 'Hardly any.' : `${w.v.toFixed(1)} knots to the ${compassWord(w.to)}.`) + ' A rough estimate: the model’s points are 5 miles apart.'
+/** Which of NOAA's stations it's worked out for, and how far that is from where you sail. */
+const gauge = (g) => { const away = Math.hypot((g.lon - there.world.here.lon) * Math.cos(g.lat * Math.PI / 180), g.lat - there.world.here.lat) * (metric() ? 111.2 : 69.1); return `NOAA’s, for ${g.name}, ${away < 1 ? `less than a ${metric() ? 'kilometer' : 'mile'}` : C.count(Math.round(away), metric() ? 'kilometer' : 'mile')} away.` }
+const size = (m) => metric() ? `${m.toFixed(1)} meters` : `${(m / 0.3048).toFixed(1)} feet`
+const tideThere = (w, f = heard()) => w.height === null ? 'Not known here.' : f?.tideAt ? `${size(w.height)}${w.tide ? ` and ${w.tide.kind === 'high' ? 'rising' : 'falling'}. ${w.tide.kind === 'high' ? 'High' : 'Low'} water ${bayTime(w.tide.t)}, ${size(w.tide.v)}` : ''}. ${gauge(f.tideAt)}` : `${tall(w.height)} ${w.height < 0 ? 'below' : 'above'} the middle of the sea level${w.tide ? `, ${w.tide.kind === 'high' ? 'rising' : 'falling'}. ${w.tide.kind === 'high' ? 'High' : 'Low'} water about ${bayTime(w.tide.t)}` : ''}. From a model, not a tide table.`
+const currentThere = (w, f = heard()) => !w.known ? 'Not known here, so it’s left out.' : (w.slack ? 'Hardly any.' : `${w.v.toFixed(1)} knots to the ${compassWord(w.to)}.`) + (f?.currentAt ? ` ${gauge(f.currentAt)}` : ' A rough estimate: the model’s points are 5 miles apart.')
 const num = (v) => typeof v === 'number' && Number.isFinite(v)
 function cleanAway(f, most) {
   const own = cleanForecast(f, most); if (!own) return null
   const list = (v, keys) => Array.isArray(v) && v.length > 12 && v.length < 60 && v.every((p) => p && keys.every((k) => num(p[k]))) ? v.map((p) => Object.fromEntries(keys.map((k) => [k, p[k]]))) : null
   let zone = f.zone; try { new Intl.DateTimeFormat('en-US', { timeZone: zone }) } catch { zone = 'UTC' }
-  return { ...own, zone, level: list(f.level, ['t', 'm']), current: list(f.current, ['t', 'kn', 'to']) }
+  const level = list(f.level, ['t', 'm']), current = list(f.current, ['t', 'kn', 'to'])
+  return { ...own, zone, level, current, ...Past.stationsOf(f, level, current) }
 }
 // Kept on this phone only: the place, rounded where it came from the phone itself, and its last forecast.
 const keepThere = () => store.set('there', there && { name: there.name, lat: there.lat, lon: there.lon, country: there.country, zone: there.zone, f: there.f })

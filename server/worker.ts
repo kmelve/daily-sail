@@ -17,7 +17,8 @@ import { part } from "./lib/part";
 import { away, find } from "./lib/places";
 import type { Line } from "./lib/race";
 import { storeOn, type Store } from "./lib/store";
-import { wind } from "./lib/wind";
+import { waterNear } from "./lib/tides";
+import { usWind, wind } from "./lib/wind";
 
 type Context = ConstructorParameters<typeof DurableObject>[0];
 
@@ -62,6 +63,8 @@ export class Outside extends DurableObject<Env> implements OutsideAsks {
   private s: Store;
   constructor(ctx: Context, env: Env) { super(ctx, env); this.s = storeOn(objectFiles(ctx.storage.sql)); }
   wind(use: Parameters<OutsideAsks["wind"]>[0]) { return wind(this.s, use); }
+  us(at: Parameters<OutsideAsks["us"]>[0]) { return usWind(this.s, at); }
+  water(at: Parameters<OutsideAsks["water"]>[0]) { return waterNear(this.s, at); }
   away(at: Parameters<OutsideAsks["away"]>[0]) { return away(this.s, at); }
   day(at: Parameters<OutsideAsks["day"]>[0], day: string) { return pastDay(this.s, at, day); }
   find(name: string) { return find(name); }

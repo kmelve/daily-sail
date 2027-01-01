@@ -19,7 +19,8 @@ import type { Away, Place } from "./places";
 import type { Room } from "./race";
 import type { Phone } from "./reminders";
 import type { Store } from "./store";
-import type { Forecast } from "./wind";
+import type { Water } from "./tides";
+import type { Forecast, UsWind } from "./wind";
 
 type Spot = { lat: number; lon: number };
 /** What somebody takes along from one crew to another. */
@@ -47,6 +48,10 @@ export interface CrewAsks {
 export interface Carried { people: number; entries: number; phones: number }
 export interface DeskAsks { put(hash: string, crew: string, exp: number): Promise<void>; crewOf(hash: string): Promise<string | null>; mayMake(address: string): Promise<boolean>; countMade(address: string): Promise<boolean> }
 export interface OutsideAsks {
+  /** The US Weather Service's forecast, or null where it has none. */
+  us(at: Spot): Promise<UsWind | null>;
+  /** Tide and current from NOAA's nearest stations. */
+  water(at: Spot): Promise<Water | null>;
   wind(use: "game" | "claude" | "open"): Promise<Forecast>; away(at: Spot): Promise<Away | null>; day(at: Spot, day: string): Promise<Away | null>; find(name: string): Promise<Place[] | null>;
   boats(at: Spot): Promise<Around | null>; harbors(at: Spot): Promise<Named[] | null>; harbor(at: Spot): Promise<Harbor | null>;
 }
