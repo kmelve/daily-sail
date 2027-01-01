@@ -295,7 +295,7 @@ function turnSea() {
   if (red && !found()) { store.set('found', true); delete $('facts').dataset.drip; if (store.get('warned', 0)) return Pel.TOLD }
   return red ? Pel.RED : Pel.BLUE
 }
-// Whether the sea has ever turned on this phone. Before that was kept, the pelican's own list of what it has said knew.
+// Whether the sea has ever turned on this phone. The pelican's own list of what it has said knows too.
 const found = () => store.get('found', false) || store.get('heard', []).includes('red')
 /** What the warning and the red drop go by (pelican.js). */
 const tempt = () => ({ sails: store.get('sails', 0), warned: store.get('warned', 0), found: found(), lesson: !!(course.lesson || course.steps), port: !!course.port, against: !!live || !!dared() })

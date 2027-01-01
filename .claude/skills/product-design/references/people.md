@@ -60,7 +60,7 @@ Two people in one crew sail today's course at the same moment, each on their own
 ## The pelican
 
 - Tapping it gives another line. Five taps in a row turn the sea to blood, and five more turn it back. On the water five quick taps on the clock do the same. It changes only how things look, never wind, boats or time. A nightly picture from it doesn't count for a badge about sailing in the dark.
-- People may find it: “it’s ok that they can find blood mode - in fact, we need to find a way to make it a bit more “discoverable”” (Knut, Jan 1, 2027). So the pelican gives it away by warning against it, after the third sail and once more after the tenth, and a red drop falls from the clock now and then, from the second sail on. Nothing explains it: no help text, no button, no entry in What's new.
+- People may find it, and it should be fun to. So the pelican gives it away by warning against it, after the third sail and once more after the tenth, and a red drop falls from the clock now and then, from the second sail on. Nothing explains it: no help text, no button, no entry in What's new.
 - The hints stay out of lessons, a live race, a dare and a sail where something went wrong, and a landing keeps the pelican's last word. They stop for good on a phone where the sea has turned once.
 - A tap on the clock wobbles and reddens it, a little more each time, so people see that they're on to something. The taps may come a second and a half apart. With less motion it only reddens, and the drop hangs still.
 - What it says has to be true of this sail and of how it ended. Each subject in `about()` rests on something the sail measured, and in a harbor the landing gets the last word. A line that names a cause (a gust, a call, a flutter) needs a fact for that cause.
