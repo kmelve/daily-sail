@@ -4,6 +4,7 @@
 // and gaps.md.
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), HOUR = 36e5, NEVER = () => new Promise(() => {}), FAILS = () => { throw 0 }
 export const windOf = (hoursOld = 0, now = {}) => ({ source: 'NWS', at: Date.now() - hoursOld * HOUR, alerts: [], hours: Array.from({ length: 12 }, (_, i) => ({ t: (Math.floor(Date.now() / HOUR) + i) * HOUR, kn: 11, gust: 15, from: 290, miles: 9, rain: 0, words: '', dark: false, ...now })) })
+const NEWPORT = { name: 'Newport', where: 'Rhode Island, USA', country: 'US', lat: 41.486, lon: -71.327 }, sea = (f) => Array.from({ length: 34 }, (_, i) => ({ t: (Math.floor(Date.now() / 36e5) - 4 + i) * 36e5, ...f(i) }))
 const KIEL = { name: 'Kiel', where: 'Germany', country: 'DE', lat: 54.42, lon: 10.2 }, crew = { crew: 's1234567', names: { s1234567: 'Ada', s2345678: 'Bo' } }
 
 // A phone in a frame: what it remembers, what its server says, and whether it has a signal.
@@ -55,7 +56,10 @@ const STATES = [
   ['warnings, looked for and none', { answers: wind }, real, '#source', /^National Weather Service, \d+:\d\d [AP]M\. Not for navigation/],
   ['warnings, failed', { answers: { wind: () => ({ ...windOf(), alerts: null }) } }, real, '#source', /Weather warnings couldn’t be loaded/],
   ['warnings, failed: before you go', { answers: { wind: () => ({ ...windOf(), alerts: null, hours: windOf().hours.map((h) => ({ ...h, kn: 9, gust: 11 })) }) } }, async (p) => { real(p); await p.says('#source', /couldn’t be loaded/); p.tap('#wouldGo') }, '#verdict', /Look for weather warnings first|stay in/i],
-  ['warnings, elsewhere', { kept: { there: { ...KIEL, zone: 'Europe/Berlin', f: null } }, answers: { place: () => ({ ...windOf(), source: 'Open-Meteo', zone: 'Europe/Berlin', level: null, current: null }) } }, real, '#source', /^Open-Meteo.*Weather warnings only cover Richmond/],
+  ['warnings, elsewhere', { kept: { there: { ...KIEL, zone: 'Europe/Berlin', f: null } }, answers: { place: () => ({ ...windOf(), source: 'Open-Meteo', zone: 'Europe/Berlin', level: null, current: null }) } }, real, '#source', /^Open-Meteo.*Weather warnings aren’t included, because we only have them for the US/],
+  ['warnings, another place in the US', { kept: { there: { ...NEWPORT, zone: 'America/New_York', f: null } }, answers: { place: () => ({ ...windOf(), alerts: [{ name: 'Gale Warning', start: Date.now() - 36e5, end: Date.now() + 6 * 36e5 }], zone: 'America/New_York', level: null, current: null }) } }, async (p) => { real(p); await p.says('#source', /^National/); p.tap('#wouldGo') }, '#verdict', /There’s a gale warning out/],
+  ['warnings, another place in the US and its service is down', { kept: { there: { ...NEWPORT, zone: 'America/New_York', f: null } }, answers: { place: () => ({ ...windOf(), source: 'Open-Meteo', zone: 'America/New_York', level: null, current: null }) } }, real, '#source', /^Open-Meteo.*Weather warnings couldn’t be loaded/],
+  ['tide, from a station nearby', { kept: { there: { ...NEWPORT, zone: 'America/New_York', f: null } }, answers: { place: () => ({ ...windOf(), zone: 'America/New_York', level: sea((i) => ({ m: 0.6 + Math.sin(i / 2) / 2 })), tideAt: { name: 'Newport', lat: 41.505, lon: -71.327 }, turns: [{ t: Date.now() + 2 * 36e5, m: 1.1, kind: 'high' }], current: null }) } }, real, '#water', /High water.*NOAA’s, for Newport, 1 mile away/],
   ['another day, loading', { answers: { ...wind, day: NEVER } }, old, '#daySay', /^Getting that day’s wind…/],
   ['another day, failed', { answers: wind }, old, '#daySay', /archive didn’t answer\. Try again/],
   ['another day, no signal', { offline: true }, old, '#daySay', /^You need a signal for another day\. Your own sails below/],

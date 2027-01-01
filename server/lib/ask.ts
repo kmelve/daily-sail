@@ -2,6 +2,8 @@
 // each counts our calls, and only one place can stay below a limit. In front of it is Cloudflare's cache, in each of its places, so a question
 // that many phones ask comes there once. Nothing about who asks goes along.
 import type { Env, OutsideAsks } from "./here";
+import type { Away } from "./places";
+import { maybeUs } from "./wind";
 
 interface Shelf { match(r: Request): Promise<Response | undefined>; put(r: Request, a: Response): Promise<void> }
 const shelf = () => (globalThis as { caches?: { default?: Shelf } }).caches?.default;
@@ -16,11 +18,24 @@ export function outside(env: Env): OutsideAsks {
   const of = (service: string) => env.OUTSIDE.getByName(service);
   return {
     wind: (use) => kept(`wind/${use}`, 5 * MINUTE, () => of("weather").wind(use)),
+    us: async (at) => maybeUs(at) ? kept(`us/${spot(at)}`, 10 * MINUTE, () => of("weather").us(at)) : null,
+    water: (at) => kept(`water/${spot(at)}`, HOUR, () => of("noaa").water(at)),
     away: (at) => kept(`away/${spot(at)}`, 10 * MINUTE, () => of("open-meteo").away(at)),
     day: (at, day) => kept(`day/${spot(at)}/${day}`, HOUR, () => of("open-meteo").day(at, day)),
     find: (name) => kept(`find/${encodeURIComponent(name.trim().toLowerCase())}`, DAY, () => of("open-meteo").find(name)),
     boats: (at) => kept(`boats/${spot(at)}`, 30, () => of("open-waters").boats(at)),
     harbors: (at) => kept(`harbors/${spot(at)}`, DAY, () => of("overpass").harbors(at)),
     harbor: (at) => kept(`harbor/${spot(at)}`, DAY, () => of("overpass").harbor(at)),
+  };
+}
+
+/** The weather and the water for a place, each from the source that knows it best there: the US Weather Service where it has a forecast, NOAA where it
+ *  has a station near enough, and Open-Meteo for the rest. Null when the limits for this hour are used up and there's nothing recent. */
+export async function weatherFor(env: Env, at: { lat: number; lon: number }): Promise<Away | null> {
+  const from = outside(env), quiet = <T>(p: Promise<T>) => p.catch((e) => { console.warn(String(e)); return null; }), [us, sea] = await Promise.all([quiet(from.us(at)), quiet(from.water(at))]);
+  const rest = us && sea?.level && sea.current ? null : await (us ? quiet(from.away(at)) : from.away(at)), wind = us ?? rest; if (!wind) return null;
+  const { source, hours, alerts, zone } = wind; return {
+    source, at: wind.at, hours, alerts, zone, level: sea?.level ?? rest?.level ?? null, current: sea?.current ?? rest?.current ?? null,
+    ...(sea?.level ? { tideAt: sea.tideAt, turns: sea.turns } : {}), ...(sea?.current ? { currentAt: sea.currentAt } : {}),
   };
 }

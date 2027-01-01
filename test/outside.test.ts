@@ -9,8 +9,13 @@ const HOUR = 3_600_000, asked: string[] = []; let app: any, moved = "";
 const first = Math.floor(Date.now() / HOUR), all = (v: number, n = 40) => Array(n).fill(v), times = (back: number) => Array.from({ length: 40 }, (_, i) => (first - back + i) * 3600);
 const long = (value: number, uom?: string) => ({ uom, values: [{ validTime: `${new Date((first - 1) * HOUR).toISOString()}/PT20H`, value }] });
 const ANSWERS: Record<string, (u: URL) => unknown> = {
-  "api.weather.gov": (u) => u.pathname.startsWith("/points") ? { properties: { forecastGridData: "https://api.weather.gov/gridpoints/MTR/86,112" } } : u.pathname.startsWith("/alerts") ? { features: [] }
+  "api.weather.gov": (u) => u.pathname.startsWith("/points") ? { properties: { forecastGridData: "https://api.weather.gov/gridpoints/MTR/86,112", timeZone: "America/New_York" } } : u.pathname.startsWith("/alerts") ? { features: [] }
     : { properties: { windSpeed: long(18.52, "wmoUnit:km_h-1"), windGust: long(27.78, "wmoUnit:km_h-1"), windDirection: long(290) } },
+  "api.tidesandcurrents.noaa.gov": (u) => {
+    if (u.pathname.endsWith("/stations.json")) return { stations: u.searchParams.get("type") === "tidepredictions" ? Array.from({ length: 120 }, (_, i) => ({ id: String(8000000 + i), name: `STATION ${i}`, lat: i ? 30 + i / 100 : 41.5, lng: i ? -80 : -71.33, type: "R" })) : [] };
+    const from = Date.parse(u.searchParams.get("begin_date")!.replace(/(....)(..)(..) /, "$1-$2-$3T") + "Z"), at = (h: number) => new Date(from + h * HOUR).toISOString().slice(0, 16).replace("T", " ");
+    return { predictions: u.searchParams.get("interval") === "h" ? Array.from({ length: 36 }, (_, i) => ({ t: at(i), v: "0.5" })) : Array.from({ length: 11 }, (_, i) => ({ t: at(i * 6), v: i % 2 ? "1.1" : "0.1", type: i % 2 ? "H" : "L" })) };
+  },
   "api.open-meteo.com": () => ({ timezone: "Europe/Madrid", hourly: { time: times(1), wind_speed_10m: all(12), wind_gusts_10m: all(16), wind_direction_10m: all(300), weather_code: all(2) } }),
   "marine-api.open-meteo.com": () => ({ hourly: { time: times(4), sea_level_height_msl: all(0.4), ocean_current_velocity: all(1.852), ocean_current_direction: all(90) } }),
   "geocoding-api.open-meteo.com": () => ({ results: [{ name: "Bilbao", country: "Spain", country_code: "ES", latitude: 43.26, longitude: -2.92 }] }),
@@ -34,6 +39,8 @@ test("a service that sends us elsewhere isn't followed", async () => {
 test("today's wind, a place anywhere, its name, boats and harbors all come through", async () => {
   const wind = await app.dispatchFetch(O + "/api/wind"), w = await wind.json(); assert.equal(wind.status, 200, JSON.stringify(w)); assert.equal(w.source, "NWS"); assert.deepEqual([w.hours[0].kn, w.hours[0].gust, w.hours[0].from], [10, 15, 290]);
   const at = { lat: 43.4, lon: -3 }, place = await post("/api/place", at), p = await place.json(); assert.equal(place.status, 200, JSON.stringify(p)); assert.equal(p.hours[0].kn, 12); assert.ok(p.level.length > 12 && p.current.length > 12, "the sea's own answer too");
+  const us = { lat: 41.5, lon: -71.3 }, n = await (await post("/api/place", { ...us, best: true })).json(); assert.deepEqual([n.source, n.hours[0].kn, n.zone, n.alerts, n.tideAt?.name, n.level[0].m], ["NWS", 10, "America/New_York", [], "Station 0", 0.5], JSON.stringify(n).slice(0, 400)); assert.equal(n.current[0].kn, 1, "the current from the sea model, where no station is near");
+  const old = await (await post("/api/place", us)).json(); assert.equal(old.source, "Open-Meteo", "an app from before asks for what it knows"); assert.equal(old.alerts, null);
   const find = await post("/api/find", { name: "Bilbao" }), f = await find.json(); assert.equal(f.places?.[0]?.name, "Bilbao", JSON.stringify(f));
   const boats = await post("/api/boats", at), b = await boats.json(); assert.equal(boats.status, 200, JSON.stringify(b));
   const near = await post("/api/harbors", at), h = await near.json(); assert.equal(h.harbors?.[0]?.name, "Test Harbor", JSON.stringify(h));

@@ -7,6 +7,8 @@
 - The phone does the geography: it fetches one piece of `shore/` (a 5 by 5 degree square), finds the nearest water with room (`world.js`), and turns it the way `spotFor()` does for Richmond. Anything that draws or steers by the shore handles both, by `spot.world`.
 - Never make up a shore, a depth or a hill. What we don't know is left out, and the page says so.
 - A position leaves the phone rounded to a tenth of a degree, in the body of a request, and only for the weather. It's never in an address, a log line, an error or the shared log. `test/places.test.ts` watches this.
+- Which warnings we have depends on the country: the US ones, and none elsewhere. The page says which, so no warning never looks like good news.
+- A tide or a current from a station says which one and how far away it is.
 - Place names, weather and shore each have a credit in the "Where do you want to sail?" window.
 
 ## Land stops you
