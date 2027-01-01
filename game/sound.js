@@ -1,4 +1,6 @@
-// The sounds: wind, water, the sail and short signals. All made here from noise and tones, so there are no files to load.
+// The sounds: wind, water, the sail and short signals, all made here from noise and tones. What you hear only now and then (around.js) is in
+// small files, which are fetched once the sound has started. Without them everything else sounds as it does.
+import { FILES } from './around.js'
 // Nothing is told by sound alone. Every signal also stands on the screen.
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
 
@@ -62,6 +64,8 @@ export function makeSounds(ctx) {
       go(flapG.gain, l ? (1.1 + 0.6 * l) * Math.min(1, 0.45 + l * 3) * push * (s.sail ?? 1) : 0, 0.07); go(flapH.frequency, 420 - 370 * l, 0.1); go(flapL.frequency, 2600 - 1100 * l, 0.1)
       go(flaps.playbackRate, clamp(0.72 + s.wind / 32 + 0.18 * (1 - l), 0.7, 1.5), 0.2)
     },
+    /* One of the files, already decoded. The wind stays over it, as it would. */
+    lay(buffer, loud = 1, at = ctx.currentTime + 0.01) { const s = ctx.createBufferSource(); s.buffer = buffer; s.connect(gain(loud, all)); s.start(at) },
     /* A short signal by name. */
     hit(name, at = ctx.currentTime + 0.01) {
       const tone = (f, when, long, loud, type = 'sine', to = f) => {
@@ -105,6 +109,7 @@ export function makeSounds(ctx) {
 /* The live sound. Browsers allow it only after a tap or a key, and it sleeps whenever nothing should be heard. */
 export function createSound({ on = true, loud = false, able = true } = {}) {
   const Make = globalThis.AudioContext ?? globalThis.webkitAudioContext
+  const files = {}; let asked = false
   let ctx = null, kit = null, ear = null, heard = new Float32Array(1024), peak = 0, playing = false, idle = 0, beat = 0, checking = 0, held = false
   const awake = () => ctx?.state === 'running'
   // iOS has two kinds of sound. 'ambient' goes quiet in Silent Mode and lets your music go on. 'playback' plays in Silent Mode and stops
@@ -114,6 +119,11 @@ export function createSound({ on = true, loud = false, able = true } = {}) {
   const sleep = (after) => { clearTimeout(idle); idle = setTimeout(() => { if (!playing) rest() }, after) }
   function open() {
     try { ctx = new Make({ latencyHint: 'interactive' }); kit = makeSounds(ctx); ear = ctx.createAnalyser(); ear.fftSize = 1024; kit.out.connect(ear) } catch (e) { console.warn('Sound', e); ctx = kit = null; able = false }
+  }
+  // The files come once, a moment after the first sail began, and never again if that fails: then you just don't hear them.
+  function fetchFiles() {
+    if (asked || !globalThis.fetch) return
+    asked = true; setTimeout(() => { for (const f in FILES) fetch(`./sounds/${f}.mp3`).then((r) => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).then((b) => { files[f] = b }).catch(() => {}) }, 1500)
   }
   // After a call or a locked screen, iOS can say that sound runs while its clock stands still. Then only a new start helps.
   function check() {
@@ -146,12 +156,14 @@ export function createSound({ on = true, loud = false, able = true } = {}) {
     sail(s, dt) {
       if (!on || !kit) return
       if (!s) { if (playing) { playing = false; kit.set(null); sleep(1600) } return }
-      if (!playing) { playing = true; clearTimeout(idle); if (!awake()) wake() }
+      if (!playing) { playing = true; clearTimeout(idle); if (!awake()) wake(); fetchFiles() }
       if ((beat += dt) < 0.05) return
       if (awake()) { kit.set(s, beat); ear.getFloatTimeDomainData(heard); for (const v of heard) peak = Math.max(peak, Math.abs(v)) }
       beat = 0
     },
     play(name) { if (wake()) kit.hit(name) },
+    /* One of the files. It says whether it could, so that nothing on the screen speaks of a sound you didn't get. */
+    far(name) { if (!on || !playing || !files[name] || !awake()) return false; kit.lay(files[name], FILES[name]); return true },
     state: () => !Make ? 'This browser has none' : !on ? 'Off' : !ctx?.currentTime ? 'On, but not started yet' : `On${loud ? ', in Silent Mode too' : ''}, ${Math.round(ctx.currentTime)} seconds so far${peak > 0.003 ? '' : ', nothing heard yet'}`,
   }
 }

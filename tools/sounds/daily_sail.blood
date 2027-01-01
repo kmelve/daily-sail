@@ -1,0 +1,29 @@
+/// The ship sounds that blood-sound has renderers for but leaves out of its command line, for Daily sail.
+/// blood-sound (MIT, © its authors) makes the sound. This file only asks it for four names with a seed, and writes them down.
+namespace sounds_examples.daily_sail
+
+priv fn keep(dir: str, name: str, seed: u64, raw: sounds.AudioBuffer) -> bool needs { std.sys.Fs, std.sys.Stdio } {
+    let even = sounds.normalize_sfx_peak_rms(raw, -17.5, -2.4)
+    sounds.apply_tail_fade(mut even, 8.0)
+    let path = "${dir}/${name}-${seed}.wav"
+    try { sounds.io.write_wav(path, even)?; true } catch {
+        sounds.SoundError { detail } => { std.sys.Stdio.eprintln("${path}: ${detail}"); false }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.SystemFs, std.sys.SystemStdio, std.sys.SystemEnv } {
+        let args = std.os.args()
+        let dir = if args.len() >= 1 { args[0].clone() } else { "target" }
+        let rate = sounds.SampleRate.studio()
+        let ok = true
+        for i in 1..4 {
+            let seed: u64 = i
+            ok = keep(dir, "ship_hull_groan", seed, sounds.render_suspense(sounds.SuspenseSpec { preset: .ShipHullGroan, seed }, rate)) && ok
+            ok = keep(dir, "ship_bell", seed, sounds.render_transit(sounds.TransitSpec { preset: .ShipBell, seed }, rate)) && ok
+            ok = keep(dir, "anchor_chain", seed, sounds.render_transit(sounds.TransitSpec { preset: .AnchorChain, seed }, rate)) && ok
+            ok = keep(dir, "drawbridge_winch", seed, sounds.render_medieval(sounds.MedievalSpec { preset: .DrawbridgeWinch, seed }, rate)) && ok
+        }
+        if ok { 0u8 } else { 1u8 }
+    }
+}
