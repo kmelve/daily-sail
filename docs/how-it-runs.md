@@ -80,6 +80,8 @@ A call comes in at `server/door.ts`, which runs wherever the phone is. It finds 
 
 `server/lib/store.ts` keeps small files in an object's database. Two phones never write to a crew at the same moment, because there's only one of it. Cloudflare can put a database back to any moment in the last 30 days.
 
+**Whose weather it is** (`server/lib/ask.ts`). The US National Weather Service comes first, with its alerts on land and at sea. It answers for the US and its islands. Where it has no forecast, or is down, Open-Meteo has the wind, and the page says that there are no warnings. Tide comes from NOAA's nearest station within 15 km and current from one within 8 km (`server/lib/tides.ts`), and from Open-Meteo's sea model where there's none that near. Past days are always Open-Meteo's.
+
 **What still has an end to it** is what other services allow: Open-Meteo 10,000 calls a day for everyone together, and the boats and the harbors 12 new areas a minute each. `server/lib/places.ts`, `boats.ts` and `harbors.ts` stay below that, and say so on the phone when it's used up.
 
 ## The daily reminder
