@@ -36,6 +36,11 @@ export class App extends DurableObject<Env> {
   async webSocketClose(line: Line) { if (isEvents(line)) return; try { await this.room.gone(line); } catch (e) { console.error(e); } }
   async webSocketError(line: Line) { if (isEvents(line)) return; try { await this.room.gone(line); } catch (e) { console.error(e); } }
 }
+/** Still empty. The next version gives each crew an object of its own. Cloudflare can't roll back past the version that adds a kind of object, so this
+ *  one goes in first, by itself, and is the one to go back to. */
+export class Crew extends DurableObject<Env> {}
+export class Desk extends DurableObject<Env> {}
+export class Outside extends DurableObject<Env> {}
 /** Its place is picked once, when it's first used: the west coast of North America. */
 const app = (env: Env) => env.APP.getByName("app", { locationHint: "wnam" });
 const SERVER = /^\/(api|oauth|mcp|\.well-known)(\/|$)/;
