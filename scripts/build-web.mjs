@@ -152,7 +152,7 @@ html = swap(html, '<p id="soundWhy" class="small"></p></section>\n', `<p id="sou
   </section>
 `)
 const made = new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-html = swap(html, '      <button id="setGo" type="button">', '      <button id="crewGo" type="button">Your crew</button>\n      <button id="setGo" type="button">')
+html = swap(html, '      <button id="setGo" type="button">', '      <button id="crewToo" type="button">Your crew</button>\n      <button id="setGo" type="button">')
 html = swap(html, '  <div id="fine">\n', `  <div id="fine">
     <p id="version" data-made="${[made, process.env.WORKERS_CI_COMMIT_SHA?.slice(0, 7)].filter(Boolean).join(', ')}">Version from ${made}. <button id="upNow" type="button" class="link">Check for a newer one</button> <span id="upSay" role="status"></span></p>
 `)
