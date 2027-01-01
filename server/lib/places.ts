@@ -84,7 +84,7 @@ export async function away(s: Store, at: { lat: number; lon: number }, { get = f
   } catch (e) { if (old) return old; throw e; }
 }
 
-/** Places with a name like this. The answers stay in this server's memory for a while, and nowhere else. */
+/** Places with a name like this. The answers stay in the server's memory and in Cloudflare's cache (ask.ts) for a day at most, with nothing about who asked. */
 const known = new Map<string, Place[]>(); let hour = 0, names = 0;
 export async function find(words: unknown, { get = fetch, now = Date.now() }: { get?: Fetch; now?: number } = {}): Promise<Place[] | null> {
   const q = typeof words === "string" ? words.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase() : "";

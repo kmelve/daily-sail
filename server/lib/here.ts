@@ -2,7 +2,7 @@
 // one of each name in the world (https://developers.cloudflare.com/durable-objects/). There are four kinds, and worker.ts makes them:
 //
 //   Crew      one for each crew: who is in it, its log, its race, its reminders and its connected apps
-//   Desk      32 of them: which crew a typed code belongs to, and how many crews were started today
+//   Desk      16 know which crew a typed code belongs to, and 16 how many crews an address started today
 //   Outside   one for each service we ask for weather, boats and harbors, because each of those counts our calls
 //   App       one: the keys everything is signed with. Each crew asks for them once
 import type { Around } from "./boats";
