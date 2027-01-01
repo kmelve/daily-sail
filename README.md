@@ -8,7 +8,7 @@ Live at https://dailysail.app, on [Cloudflare Workers](https://developers.cloudf
 
 - `game/`: the game itself, plain JavaScript with no build step. The private page in Claude uses the same files.
 - `app/`: what only the app has: the shared log and sign-in on the phone, the daily reminder's switch, the service worker, the fonts.
-- `server/`: the server: the log, the wind, sign-in, the reminder, and what Claude and other apps read and hear. `worker.ts` is the door, and `routes.ts` has every address.
+- `server/`: the server: the log, the wind, sign-in, the reminder, and what Claude and other apps read and hear. `door.ts` is where every call comes in, and `aboard.ts` is one crew's own part. See [Where it’s kept](#where-its-kept).
 - `wrangler.jsonc`: how it runs on Cloudflare. `APP_ORIGIN` there is the one place that holds the app's address, and `scripts/address.mjs` reads it for the build.
 - `scripts/build.mjs`: the whole build. Cloudflare runs it, and so can you.
 - `bench/`: a page that shows the app in frames of any size and runs the layout check, and `/two`, which lets two phones race each other. Only previews have it.
@@ -27,22 +27,21 @@ Live at https://dailysail.app, on [Cloudflare Workers](https://developers.cloudf
 5. If people would notice it, its entry stands at the top of `game/news.js`, with the day it goes in. That is what “What’s new” shows.
 6. Merge to `main`. That goes live, and phones pick up the new version the next time their menu shows.
 
-If something breaks, open the Worker in Cloudflare, go to Deployments and roll back to the last good version, then fix it in a new pull request. The next merge goes live again. A rollback changes the code and never the logs.
+If something breaks, open the Worker in Cloudflare, go to Deployments and roll back to the last good version, then fix it in a new pull request. The next merge goes live again. A rollback changes the code and never the logs. Cloudflare doesn't roll back past a version that added or removed a kind of object (`migrations` in `wrangler.jsonc`), so that goes in first, in a pull request of its own.
 
 A preview is open, so it holds nothing real. It has a database of its own, no timer and no secrets, and it never touches the real log or a real phone. Its first codes are `PREVIEW-ADA` and `PREVIEW-BO`. They work on every preview, more than once, and nowhere else.
 
 ## Crews
 
-Nobody needs a sign-in to sail: the log stays on the phone. A crew is for sharing one. `server/lib/crews.ts` keeps each crew in files of its own, `crews/<id>/crew` with the names and `crews/<id>/log`, and `server/lib/passkey.ts` checks passkeys without a library.
+Nobody needs a sign-in to sail: the log stays on the phone. A crew is for sharing one. `server/lib/crews.ts` keeps each crew in files of its own, in that crew's own database: `crews/<id>/crew` with the names and `crews/<id>/log`, and `server/lib/passkey.ts` checks passkeys without a library.
 
 - **Starting one:** a first name and a passkey, in one call. The server picks the ids and signs them into the question, so nobody chooses their own, and without a yes on the phone nothing is made. It works without a passkey too, on a browser that can’t keep one.
 - **In:** an invite is for somebody new (12 letters, once, three days). A code is for another phone of yours, or for Claude (8 letters, once, ten minutes). A passkey brings you back when your phone is gone. No emails, no passwords. Both codes travel as `/#join=CODE`, in a link or a square to scan, and `/api/join` with `look` says whose it is without using it up.
 - **Out, everywhere else:** `/api/passkey` with `out`, for a lost phone. Every sign-in carries a mark of its person (`mark` in `server/lib/crew.ts`), and this gives them a new one (`newMark`), so all their phones, their open codes and invites, and whatever they connected are out at once. The phone that asks gets a new sign-in. It takes a passkey of theirs, and passkeys saved after that one go. Nothing in the log changes. A phone that's out keeps what it had, and what it hadn't sent yet goes to the log when the same person signs in there again.
 - **From one into another:** somebody alone in a crew can go on to another one with an invite, a code or a passkey. What they logged comes along, never replaces what is there, and the empty crew closes. With anyone else in it, they have to sign out first. Nobody can leave the first crew this way.
-- **Limits:** eight people a crew, a log of 1.5 MB (3.5 MB for the first crew; old tracks go first), three new crews a day from one address, 30 from one IPv6 network, 200 a day and 2,000 in all. A crew of one with nothing in its log goes when nobody has opened it for a week. Crews younger than a month stop saving at half the room, so they can't take the room of the others. A sign-in lasts a year from the last time the app was opened. A crew nobody opens for a year gets a warning in the app, and is deleted 60 days later.
+- **Limits:** eight people a crew, a log of 1.5 MB (old tracks go first), three new crews a day from one address and 30 from one network. There's no limit on how many crews there are, only on how fast they can be made: about 3,000 a day. A crew of one with nothing in its log goes when nobody has opened it for a week. A sign-in lasts a year from the last time the app was opened. A crew nobody opens for a year gets a warning in the app, and is deleted 60 days later.
 - **Your own data:** everyone can rename themselves, save a copy, and delete themselves with all they logged. Tap “Your crew” on the first screen.
-- **Strangers:** anyone can start a crew. Take `NEW_CREWS` out of `wrangler.jsonc` and only invites lead in; the crews that are there stay. Everything crews share has an end to it, and the first crew keeps its own part: past 700 MB in all, only the first crew still saves, reminders go to the first crew first and to 40 others a quarter of an hour, 300 crews at most have an app that listens by webhook, and a race room stops at 100,000 messages a day for one crew and 800,000 for all but the first. `test/strangers.test.ts` tries it all on the built server.
-- **What a limit can't do:** the free plan counts every call to the server, also one that gets a no, and stops at 100,000 a day until midnight UTC. Then the game still opens, and what you log waits on the phone.
+- **Strangers:** anyone can start a crew. Take `NEW_CREWS` out of `wrangler.jsonc` and only invites lead in; the crews that are there stay. Whatever one crew does, it does in its own object, so a busy or a rude one slows down nobody else. A race room stops at 100,000 messages a day. `test/strangers.test.ts` tries it all on the built server.
 - **The first crew** is the one from before there were crews. Its people have first codes, and it never runs out.
 
 ## Claude and other apps
@@ -62,7 +61,7 @@ Nobody needs a sign-in to sail: the log stays on the phone. A crew is for sharin
 - Names and entries are other people's words. The descriptions say so, and so does a `note` in each result.
 - Before each message the server looks whether the connection is still there and the person still in the crew. If not, it says `terminated` and stops.
 - A webhook has to answer a challenge first. Only https, only a name that leads to the open internet, never a redirect, signed as Standard Webhooks has it. Five tries in eight minutes, then that one is given up. After three of those it rests until the app subscribes again (`server/lib/listen.ts`, `server/lib/outside.ts`). A Worker can't choose the address it connects to, so the check of the name and the call are two steps. Cloudflare's network doesn't lead to anybody's private one.
-- **What it costs of the free plan's 100,000 calls a day:** a webhook about one a day and one for each result. An open line one each time it opens, and nothing while it's quiet, because `server/lib/door.ts` holds it while the server sleeps. Asking, about 300 a day. An app that asks more often than it's told runs into the limit for `/mcp`.
+- **What it costs:** a webhook about one call a day and one for each result. An open line one each time it opens, and nothing while it's quiet, because `server/lib/hold.ts` holds it while the crew's object sleeps. Asking, about 300 a day. An app that asks more often than it's told runs into the limit for `/mcp`.
 - **Limits:** six webhooks and three open lines for a connection, 16 and 12 for a crew, a hundred messages a day for each webhook.
 
 To hear it in Claude Code, which has this in beta (2.1.345 or newer, in a terminal, on a Pro, Max or Ultra plan):
@@ -76,26 +75,41 @@ Type `/mcp` to sign in, and ask: “Tell me when somebody in my crew finishes a 
 
 ## The live race
 
-`server/lib/race.ts` is one room for each crew, in the same server and behind the same sign-in. Phones talk to it over a line that stays open (a WebSocket) at `/api/race`. The room says who's at the start, gives both the same start, passes on where each boat is four times a second, and keeps the two times until the next race. It sails nothing: each phone sails its own boat.
+`server/lib/race.ts` is the crew's room, in the crew's own object and behind the same sign-in. Phones talk to it over a line that stays open (a WebSocket) at `/api/race`. The room says who's at the start, gives both the same start, passes on where each boat is four times a second, and keeps the two times until the next race. It sails nothing: each phone sails its own boat.
 
 - An idle line costs nothing: the server sleeps while it's open. A phone that sends too much is closed, and there's a cap for each day.
 - `RACE=off` switches it off. The fourth choice then leaves the first screen.
 
 ## Where it's kept
 
-The server is one [Durable Object](https://developers.cloudflare.com/durable-objects/): a small program with a database that only it can open. There is one of it, so two phones never write at the same moment and calls are counted in one place. `server/lib/store.ts` keeps small files in that database. Cloudflare can put the database back to any moment in the last 30 days.
+Everything that's remembered is in [Durable Objects](https://developers.cloudflare.com/durable-objects/): small programs, each with a database that only it can open. They sleep until somebody calls. `server/lib/here.ts` lists the four kinds and what each can be asked:
+
+| Object | How many | What it has |
+| --- | --- | --- |
+| `Crew` | one for each crew | the names, the log, the passkeys, open codes, reminders, connected apps, and the live race |
+| `Desk` | 16 for codes, 16 for new crews | which crew a typed code belongs to, and how many crews an address started today |
+| `Outside` | one for each service | the latest wind, tide, boats and harbors, and how often we asked, so we stay below what the service allows |
+| `App` | one | the signing key. Each crew asks for it once and keeps it |
+
+A call comes in at `server/door.ts`, which runs wherever the phone is. It finds out which crew the call is for and hands it on. Most calls touch that one crew's object and nothing else, so a thousand crews are a thousand small servers, and not one busy one. Somebody without a crew wakes no object at all. Weather goes through Cloudflare's cache first, so a question many phones ask reaches the service once.
+
+`server/lib/store.ts` keeps small files in an object's database. Two phones never write to a crew at the same moment, because there's only one of it. Cloudflare can put a database back to any moment in the last 30 days.
+
+**What still has an end to it** is what other services allow: Open-Meteo 10,000 calls a day for everyone together, and the boats and the harbors 12 new areas a minute each. `server/lib/places.ts`, `boats.ts` and `harbors.ts` stay below that, and say so on the phone when it's used up.
+
+**The move, January 2027.** Until then one `App` object had every crew. A crew's own object gets what was there the first time it's called, or within 15 minutes, and compares the counts (`server/lib/before.ts`). The old copy stays for 30 days as a way back. To go back, roll back to the version before the change: it reads the old copy, as it was at the move. What came after stays in the crews' objects, and is there again when the new version is.
 
 ## The daily reminder
 
-Cloudflare's own timer starts `server/timer.ts` every 15 minutes. No address leads to it, so nobody else can. `server/lib/reminders.ts` picks the phones whose hour it is, skips whoever has already logged something that day, and `server/lib/push.ts` seals and signs the message with nothing but Node.
+Each crew's object sets its own alarm for the next hour one of its phones asked for, to the quarter of an hour. `server/lib/reminders.ts` picks the phones whose hour it is, skips whoever has already logged something that day, and `server/lib/push.ts` seals and signs the message with nothing but Node.
 
-- The signing key and the phones' push addresses are in a file of their own in the database. The MCP tools don't open it, and the server never writes an address in its logs.
-- A preview has no timer, a key of its own and its own list of phones, so it can't reach a real phone.
+- The phones' push addresses are in a file of their own in the crew's database. The MCP tools don't open it, and the server never writes an address in its logs.
+- A preview has databases and a key of its own, so it knows no real phone.
 - If that file is lost, everyone turns the reminder on again. Nothing else is lost.
 
 ## Limits on calls
 
-`server/lib/limit.ts` counts calls per address and per signed-in person, in the server's memory, for ten minutes at a time: ten codes typed, and more for the rest. Over that, the server answers 429 and the game goes on: entries wait on the phone, the last wind stays, and the lessons need no server at all. The free plan allows 100,000 calls a day, and Cloudflare turns floods away before they count. When the day's calls run out, the game itself still opens.
+There are two counts. Cloudflare counts calls a minute from one address, in each of its places (`ratelimits` in `wrangler.jsonc`): 12 that type a code or start something, 240 in all. The crew's object counts each person for ten minutes at a time (`server/lib/limit.ts`), wherever they call from. Over that, the server answers 429 and the game goes on: entries wait on the phone, the last wind stays, and the lessons need no server at all.
 
 ## On your own computer
 
@@ -111,7 +125,7 @@ You need Node 24 and [pnpm](https://pnpm.io). Its version is in `package.json`, 
 
 ## Settings
 
-`wrangler.jsonc` holds the ones that are no secret. The server makes its own signing secret on its first run and keeps it in the database. These are optional, and go into the Worker's own settings in Cloudflare, never here:
+`wrangler.jsonc` holds the ones that are no secret. The server makes its own signing secret on its first run and keeps it in the `App` object. These are optional, and go into the Worker's own settings in Cloudflare, never here:
 
 - `CREW_CODE_<NAME>`: the SHA-256 of a new first code for somebody in the first crew. `scripts/new-codes.mjs` makes one. It signs that person out everywhere.
 - `OLD_SENDS_ON`: `yes` takes people from the old address to the new one. See “The move to dailysail.app”.

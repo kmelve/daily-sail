@@ -1,20 +1,24 @@
-// How often one address, or one signed-in person, may call the server. The count lives in the server's own memory:
-// no storage, no log and no cost, and an address is forgotten ten minutes later. There is one server, so there is one count.
-// This stops a loop or a script. Against a flood from everywhere there is Cloudflare's own protection, in front of the app.
+// How often one address, or one signed-in person, may call the server. A person is counted by their crew's own object, so the count is
+// exact. An address has no object, so Cloudflare counts it, in each of its places apart and roughly, which is enough to stop a loop or a
+// script. Neither leaves anything written down. Against a flood from everywhere there is Cloudflare's own protection, in front of the app.
 const WINDOW = 10 * 60_000, MOST = 5000;
 
-/** Calls in ten minutes. The app itself stays far below these, also with two phones behind one address. */
+/** Calls in ten minutes for one person. The app itself stays far below these. */
 export const LIMITS = {
-  join: 20,       // looking at a code and then using it: a guess has one chance in hundreds of billions, and gets twenty
-  code: 20,       // making one, an invite, a new name, a copy of your log
-  crew: 6,        // making a crew: three a day get through (crews.ts)
-  claude: 60,     // Claude signing in: its page, its registration and its tokens
-  mcp: 300,       // Claude reading: it calls from a few addresses that many people share
-  hook: 8, hookHost: 60,   // asking an address whether it wants our webhooks: for one person, and for one address
-  save: 240, read: 400, remind: 60, wind: 60, look: 200, place: 60,
-  race: 240,      // a new line to the race room, after each loss of signal, and asking how it went without one
+  join: 20, code: 20,   // a code for the next phone, an invite, a new name, a copy of your log
+  claude: 60, mcp: 300, // Claude's tokens, and Claude reading
+  hook: 8,              // asking an address whether it wants our webhooks
+  save: 240, read: 400, remind: 60, look: 200,
+  race: 240,            // a new line to the race room, after each loss of signal, and asking how it went without one
 } as const;
 export type Limit = keyof typeof LIMITS;
+
+/** Calls in a minute from one address, which a whole school or a phone network can share. The numbers stand in wrangler.jsonc. */
+export type Rate = "FEW" | "SOME" | "MANY";
+interface Counter { limit(what: { key: string }): Promise<{ success: boolean }> }
+export type Counters = Partial<Record<Rate, Counter>>;
+/** 0 when the call may go on, or the seconds to wait. */
+export const ofAddress = async (env: Counters, rate: Rate, what: string, who: string) => !env[rate] || (await env[rate].limit({ key: `${what} ${who}` })).success ? 0 : 60;
 
 /** Cloudflare says who calls, and nobody can write that header from outside. A home or a phone gets a whole block of IPv6 addresses, so those count as one. */
 export function caller(request: Request) {

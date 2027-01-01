@@ -1,8 +1,8 @@
-// The live race. Two people in one crew sail today's course at the same time, and this is where their phones meet: one room for
-// each crew. It says who's at the start, gives both the same start, passes on where each boat is, and compares the two times.
+// The live race. Two people in one crew sail today's course at the same time, and this is where their phones meet: a room in
+// the crew's own object. It says who's at the start, gives both the same start, passes on where each boat is, and compares the two times.
 // Each phone sails its own boat, so a slow line can blur the other boat and never cost anyone the race.
 import type { Me } from "./crews";
-import { FIRST, isWho } from "./crews";
+import { isWho } from "./crews";
 import type { Store } from "./store";
 import { AGAIN, NEAR, ruling } from "../../game/live.js";
 
@@ -16,8 +16,8 @@ export interface Race { id: string; n: number; date: string; risk: boolean; star
 export const COUNTDOWN = 10_000, LASTS = 30 * 60_000, FASTEST = 45_000, LATE = 120_000;
 /** No phone needs more than this: a place four times a second, and a little beside it. A line that sends more is closed. */
 const SOME = 60, WITHIN = 5000, LONGEST = 400;
-/** Messages a day: for one crew, and for all but the first one together. 800,000 count as 40,000 of the free plan's 100,000 requests a day, and one race is about 1,200. */
-export const RACES = { crew: 100_000, all: 800_000 };
+/** Messages a day for one crew. One race is about 1,200. */
+export const RACES = { crew: 100_000 };
 export const raceFile = (crew: string) => `crews/${crew}/race`;
 const none = (): { race: Race | null } => ({ race: null });
 const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -26,14 +26,14 @@ export const over = (r: Race, now = Date.now()) => now > r.start + LASTS || r.wh
 /** Whether the race can be switched off with one setting, RACE=off. */
 export const raceOn = (env: NodeJS.ProcessEnv = process.env) => env.RACE !== "off";
 
-export function raceRoom(lines: Lines, store: () => Store, names: (crew: string) => Promise<Record<string, string>>) {
+export function raceRoom(lines: Lines, store: Store, names: (crew: string) => Promise<Record<string, string>>) {
   const touched = new Map<string, { id: string; who: string; at: number; p: number[]; heard: number; ruled: number }>();
-  const races = new Map<string, Race | null>(), counts = new WeakMap<Line, { n: number; until: number }>(), today = new Map<string, number>(); let day = "", others = 0;
+  const races = new Map<string, Race | null>(), counts = new WeakMap<Line, { n: number; until: number }>(), today = new Map<string, number>(); let day = "";
   const seatOf = (l: Line) => l.deserializeAttachment() as Seat | null;
   const tell = (l: Line, what: unknown) => { try { l.send(typeof what === "string" ? what : JSON.stringify(what)); } catch { /* it's gone already */ } };
   const here = (crew: string, but?: Line) => lines.getWebSockets(crew).filter((l) => l !== but && seatOf(l));
-  async function raceOf(crew: string) { if (!races.has(crew)) { const kept = (await store().read(raceFile(crew), none())).race; if (!races.has(crew)) races.set(crew, kept); } return races.get(crew) ?? null; }
-  const keep = (crew: string, race: Race) => { races.set(crew, race); return store().change(raceFile(crew), none(), (d) => { d.race = race; }); };
+  async function raceOf(crew: string) { if (!races.has(crew)) { const kept = (await store.read(raceFile(crew), none())).race; if (!races.has(crew)) races.set(crew, kept); } return races.get(crew) ?? null; }
+  const keep = (crew: string, race: Race) => { races.set(crew, race); return store.change(raceFile(crew), none(), (d) => { d.race = race; }); };
   const seen = (r: Race | null, now = Date.now()) => r && now < r.start + LASTS ? r : null;
   async function state(crew: string, but?: Line) {
     const race = seen(await raceOf(crew)), all = here(crew, but).map((l) => seatOf(l)!);
@@ -64,9 +64,8 @@ export function raceRoom(lines: Lines, store: () => Store, names: (crew: string)
   /** Too much for one phone, or for one day. */
   function tooMuch(l: Line, crew: string, now = Date.now()) {
     let c = counts.get(l); if (!c || c.until < now) counts.set(l, (c = { n: 0, until: now + WITHIN }));
-    const d = new Date(now).toISOString().slice(0, 10); if (d !== day) { day = d; today.clear(); others = 0; }
-    if (++c.n > SOME) return true; if (crew === FIRST) return false;   // the first crew never waits for strangers
-    const n = (today.get(crew) ?? 0) + 1; today.set(crew, n); return n > RACES.crew || ++others > RACES.all;
+    const d = new Date(now).toISOString().slice(0, 10); if (d !== day) { day = d; today.clear(); }
+    const n = (today.get(crew) ?? 0) + 1; today.set(crew, n); return ++c.n > SOME || n > RACES.crew;
   }
 
   return {
@@ -116,6 +115,3 @@ export function raceRoom(lines: Lines, store: () => Store, names: (crew: string)
   };
 }
 export type Room = ReturnType<typeof raceRoom>;
-let room: Room | null = null;
-export const useRoom = (r: Room) => { room = r; };
-export const theRoom = () => { if (!room) throw new Error("No race room here."); return room; };

@@ -12,7 +12,7 @@ const wait = () => new Promise((r) => setTimeout(r, Math.random() * 6)), seen = 
 const slow: Files = {
   async get(name, known) { await wait(); if (down) throw new Error("down"); const f = await real.get(name, known); if (f && !f.body) seen.unchanged++; await wait(); return f; },
   async put(name, body, etag) { await wait(); if (down) throw new Error("down"); const ok = await real.put(name, body, etag); if (ok) seen.writes++; else seen.clashes++; await wait(); return ok; },
-  remove: (name) => real.remove(name),
+  remove: (name) => real.remove(name), set: (name, body) => real.set(name, body), clear: () => real.clear(),
 };
 beforeEach(() => { real = filesOn(); down = false; Object.assign(seen, { unchanged: 0, writes: 0, clashes: 0 }); });
 const lap = (who: string, i: number): Change => ({ id: `2026-12-28-lap${i}-${who}`, entry: { date: "2026-12-28", who, kind: "lap", ms: 90_000 + i, track: Array.from({ length: 200 }, (_, k) => k * i) } }), is = (who: string) => ({ crew: "first", who });

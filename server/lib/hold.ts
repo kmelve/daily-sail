@@ -1,7 +1,6 @@
 // The open line of an app that listens (events/stream). It's held here, in the door, and not in the object where everything else is:
-// an answer that never ends would keep that one awake all day, and the free plan's day is about as long as that. So the door has a line of
-// its own to the object, one that stays while the object sleeps, and passes on what it hears.
-/** No address from outside leads to this one: the door only sends /api, /oauth, /mcp and /.well-known on. */
+// an answer that never ends would keep that one awake, and paid for, all day. So the door has a line of its own to the crew's object, one that stays while the object sleeps, and passes on what it hears.
+/** No address from outside leads to this one: the door only knows /api, /oauth, /mcp and /.well-known. */
 export const EVENTS_LINE = "/events-line";
 const BIG = 8000;
 

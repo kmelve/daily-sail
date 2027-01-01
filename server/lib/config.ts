@@ -1,22 +1,27 @@
 // Settings come from environment variables on the server. None of them ever reaches the page.
 import { createHash } from "node:crypto";
+import type { PushKey } from "./push";
 
 /** Codes are typed on a phone, so case, spaces and dashes don't matter. */
 export const plain = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, "");
 export const hashCode = (code: string) => createHash("sha256").update(plain(code)).digest("hex");
 
-/** What sign-ins are signed with. The server makes it on its first run and keeps it in its private store (crew.ts), so no person ever sees it. */
-let made = "";
-export const useSecret = (s: string) => { made = s; };
+/** What every object has to know: what sign-ins are signed with, the key pair for reminders (push.ts), and the first codes. The server makes the two keys on
+ *  its first run and keeps them in an object of their own (worker.ts), so no person ever sees them. Each crew keeps a copy, and then needs nobody else. */
+export interface Keys { secret: string; push: PushKey; firsts: Record<string, string> }
+let made = "", pair: PushKey | null = null;
+export const useKeys = (k: Keys) => { made = k.secret; pair = k.push; kept = k.firsts; };
+/** Whether this machine knows them already. */
+export const haveKeys = () => !!made;
+export const pushPair = () => { if (!pair) throw new Error("No key for reminders yet."); return pair; };
 
 /** A preview is open to anyone, so it has nothing real: a database of its own, and first codes that are made up and open nothing else. */
 export const isPreview = (env: NodeJS.ProcessEnv = process.env) => env.PREVIEW === "yes";
 
 /** The people the app was made for. They share the first crew. Each has a first code, and only its SHA-256 is known here:
- *  from a setting such as CREW_CODE_ANA, or else from the file that came along in the move to Cloudflare (crew.ts). */
+ *  from a setting such as CREW_CODE_ANA, or else from the keys. */
 export interface First { id: string; name: string; hash: string }
 let kept: Record<string, string> = {};
-export const useFirsts = (codes: Record<string, string>) => { kept = codes; };
 export function firsts(env: NodeJS.ProcessEnv = process.env): First[] {
   const set = Object.fromEntries(Object.keys(env).filter((k) => /^CREW_CODE_[A-Z]{2,12}$/.test(k) && env[k]).map((k) => [k.slice(10), env[k]!.toLowerCase()]));
   const all = isPreview(env) ? Object.fromEntries(["ADA", "BO"].map((n) => [n, hashCode("PREVIEW-" + n)])) : { ...kept, ...set };

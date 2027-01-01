@@ -7,29 +7,20 @@ import { before, test } from "node:test";
 import { here, pack, take } from "../app/bring.js";
 import { answers, link } from "../app/move.js";
 import { originOf } from "../server/lib/config";
-import { crewOf, namesIn } from "../server/lib/crews";
-import { useListeners } from "../server/lib/listen";
 import { reader } from "../server/lib/oauth";
 import { hook } from "../server/lib/outside";
-import { raceRoom, useRoom } from "../server/lib/race";
-import { remind, turnOn, pushKey } from "../server/lib/reminders";
-import { store, useStore } from "../server/lib/store";
-import { routes } from "../server/routes";
+import { newPushKey } from "../server/lib/push";
+import { remind, turnOn } from "../server/lib/reminders";
+import { crewOf } from "../server/lib/crews";
 import { device } from "./device";
 import { fresh } from "./kept";
+import { crewOfCookie, world } from "./world";
 
 const read = (f: string) => readFileSync(join(import.meta.dirname, "..", f), "utf8"), set = (k: string) => new RegExp(`"${k}": "([^"]*)"`).exec(read("wrangler.jsonc"))![1];
 const NEW = set("APP_ORIGIN"), OLD = set("OLD_ORIGIN"), host = (o: string) => new URL(o).hostname, verifier = "v".repeat(50);
-before(() => {
-  Object.assign(process.env, { APP_SECRET: "x".repeat(40), NEW_CREWS: "open", APP_ORIGIN: NEW, OLD_ORIGIN: OLD }); useStore(fresh());
-  const none = { acceptWebSocket() {}, getWebSockets: () => [] }; useListeners(() => {}, none as never); useRoom(raceRoom(none as never, store, async (crew) => { const c = await crewOf(store(), crew); return c ? namesIn(c) : {}; }));
-});
+let on: ReturnType<typeof world>; before(() => { Object.assign(process.env, { APP_SECRET: "x".repeat(40), NEW_CREWS: "open", APP_ORIGIN: NEW, OLD_ORIGIN: OLD }); on = world(); });
 /** The server's own addresses, asked at one of its two homes. */
-const at = (home: string) => {
-  const call = (method: string, path: string, cookie = "", body?: BodyInit, more: Record<string, string> = {}) => { const u = new URL(path, home); return routes.find((r) => r.method === method && r.path === u.pathname)!.run(new Request(u, { method, body, headers: { origin: home, ...(cookie ? { cookie } : {}), ...more } })); };
-  const say = async (path: string, body: unknown, cookie = "", more = {}) => { const r = await call("POST", path, cookie, JSON.stringify(body), more); return { status: r.status, cookie: (r.headers.get("set-cookie") ?? "").split(";")[0], is: await r.json() as any }; };
-  return { call, say, me: async (cookie: string) => (await (await call("GET", "/api/me", cookie)).json()) as any };
-};
+const at = (home: string) => on.at(home);
 const lap = (who: string, date = "2026-12-30", more = {}) => ({ id: `${date}-lap-${who}`, entry: { date, who, kind: "lap", ms: 9e4, ...more } });
 
 test("both addresses are the app, each by its own name, and any other name means the new one", () => {
@@ -44,8 +35,8 @@ test("a phone that's signed in at the old address gets in at the new one, with t
   // Her passkey was made there, before keys said where they're from.
   assert.equal((await old.say("/api/passkey", { do: "add", ...k.add((await old.say("/api/passkey", { do: "new" }, ada.cookie)).is.challenge, { origin: OLD, host: host(OLD) }) }, ada.cookie)).is.passkeys, 1);
   const bo = await old.say("/api/join", { code: (await old.say("/api/invite", {}, ada.cookie)).is.code, name: "Bo" }); await old.say("/api/log", { changes: [lap(who)] }, ada.cookie);
-  const crew = (await (async () => { const all = await store().read("crews/index", {} as any); return Object.keys(all.seen); })()).at(-1)!, member = async () => (await crewOf(store(), crew))!.members[who];
-  await store().change(`crews/${crew}/crew`, {} as any, (c) => { delete c.members[who].keys[0].at; });
+  const crew = crewOfCookie(ada.cookie), { s } = on.crew(crew), member = async () => (await crewOf(s, crew))!.members[who];
+  await s.change(`crews/${crew}/crew`, {} as any, (c) => { delete c.members[who].keys[0].at; });
 
   assert.equal((await now.me("")).who, null); assert.equal((await now.say("/api/log", { changes: [] }, ada.cookie, { origin: OLD })).status, 403, "each page writes at its own address only");
   const code = (await old.say("/api/code", { for: "phone" }, ada.cookie)).is.code; assert.deepEqual((await now.say("/api/join", { code, look: true })).is, { is: "code", name: "Ada" }); const in_ = await now.say("/api/join", { code }); assert.equal(in_.status, 200); assert.equal(in_.is.who, who);
@@ -72,20 +63,20 @@ test("an app that was connected at the old address goes on reading there, and a 
     const { client_id } = (await a.say("/oauth/register", { redirect_uris: [back], client_name: "A test" })).is, q = new URLSearchParams({ client_id, redirect_uri: back, response_type: "code", code_challenge_method: "S256", code_challenge: createHash("sha256").update(verifier).digest("base64url"), resource: home + "/mcp", as: "phone" });
     const yes = await a.call("POST", "/oauth/authorize", cookie, q.toString(), form); assert.equal(yes.status, 303); const got = new URL(yes.headers.get("location")!).searchParams; assert.equal(got.get("iss"), home);
     const t = async (b: object) => (await a.call("POST", "/oauth/token", "", new URLSearchParams({ client_id, ...b }).toString(), form)).json() as any, first = await t({ grant_type: "authorization_code", code: got.get("code")!, redirect_uri: back, code_verifier: verifier });
-    assert.ok(await reader(store(), first.access_token, home)); assert.equal(await reader(store(), first.access_token, other), null, "a token is for one address"); assert.ok((await t({ grant_type: "refresh_token", refresh_token: first.refresh_token })).access_token);
+    const { s } = on.crew(crewOfCookie(phone.cookie)); assert.ok(await reader(s, first.access_token, home)); assert.equal(await reader(s, first.access_token, other), null, "a token is for one address"); assert.ok((await t({ grant_type: "refresh_token", refresh_token: first.refresh_token })).access_token);
   }
   assert.equal((await at(NEW).me(moved.cookie)).links.length, 2, "both stand in the list, to end from either");
 });
 
 test("a reminder opens the app it came to", async () => {
-  const s = fresh(), now = Date.parse("2026-12-31T20:00:00Z"), said: any[] = []; await pushKey(s); process.env.CREW_CODE_DI = createHash("sha256").update("DI").digest("hex");
+  const s = fresh(), now = Date.parse("2026-12-31T20:00:00Z"), said: any[] = [], key = newPushKey(); process.env.CREW_CODE_DI = createHash("sha256").update("DI").digest("hex");
   const { createECDH, randomBytes, createDecipheriv, hkdfSync } = await import("node:crypto"), phones = [undefined, OLD, NEW].map((home, i) => { const d = createECDH("prime256v1"); d.generateKeys(); return { home, d, auth: randomBytes(16), endpoint: "https://web.push.apple.com/p" + i }; });
   for (const p of phones) assert.equal(await turnOn(s, { crew: "first", who: "di" }, { endpoint: p.endpoint, keys: { p256dh: p.d.getPublicKey("base64url"), auth: p.auth.toString("base64url") }, hour: 13, zone: "America/Los_Angeles" }, now, p.home), true);
   const get = async (url: any, o: any) => { // opened as a phone does (RFC 8291)
     const p = phones.find((x) => x.endpoint === String(url))!, b = Buffer.from(o.body), salt = b.subarray(0, 16), n = b[20], from = b.subarray(21, 21 + n), h = (k: any, s: any, info: any, l: number) => Buffer.from(hkdfSync("sha256", k, s, info, l));
     const ikm = h(p.d.computeSecret(from), p.auth, Buffer.concat([Buffer.from("WebPush: info\0"), p.d.getPublicKey(), from]), 32), c = createDecipheriv("aes-128-gcm", h(ikm, salt, "Content-Encoding: aes128gcm\0", 16), h(ikm, salt, "Content-Encoding: nonce\0", 12)), body = b.subarray(21 + n); c.setAuthTag(body.subarray(-16));
     const text = Buffer.concat([c.update(body.subarray(0, -16)), c.final()]).toString(); said.push([p.home, JSON.parse(text.slice(0, text.lastIndexOf("}") + 1)).notification.navigate]); return new Response(null, { status: 201 }); };
-  assert.equal((await remind(s, { origin: NEW, now: now + 3.6e6 + 1000, get: get as never })).sent, 3); assert.deepEqual(said.sort((a, b) => String(a).localeCompare(String(b))), [[undefined, OLD + "/?daily"], [NEW, NEW + "/?daily"], [OLD, OLD + "/?daily"]].sort((a, b) => String(a).localeCompare(String(b))));
+  assert.equal((await remind(s, "first", { key, origin: NEW, now: now + 3.6e6 + 1000, get: get as never })).sent, 3); assert.deepEqual(said.sort((a, b) => String(a).localeCompare(String(b))), [[undefined, OLD + "/?daily"], [NEW, NEW + "/?daily"], [OLD, OLD + "/?daily"]].sort((a, b) => String(a).localeCompare(String(b))));
   delete process.env.CREW_CODE_DI;
 });
 
@@ -132,5 +123,5 @@ test("nobody is sent on unless it's this app that answers there, and only while 
 test("the address stands in one place", () => {
   assert.match(read("wrangler.jsonc"), new RegExp(`"routes": \\[\\{ "pattern": "${host(NEW).replace(".", "\\.")}", "custom_domain": true \\}\\]`)); assert.match(read("wrangler.jsonc"), /"workers_dev": true/, "the old address and every preview need it"); assert.match(set("OLD_SENDS_ON"), /^(yes|no)$/);
   const html = read("web/index.html"); assert.ok(html.includes(`<meta name="address" content="${NEW}" data-old="${OLD}" data-sends="${set("OLD_SENDS_ON")}">`)); for (const f of ["index", "race", "crew"]) for (const [, u] of read(`web/${f}.html`).matchAll(/<meta property="og:(?:image|video|url)" content="([^"]+)"/g)) assert.ok(u.startsWith(NEW + "/"), u);
-  for (const f of ["game/app.js", "game/walk.js", "app/port.js", "app/move.js", "app/bring.js", "app/sw.js", "game/index.html", "server/routes.ts", "server/mcp.ts"]) assert.ok(!read(f).includes(host(OLD)) && !/vercel\.app/.test(read(f)), f);
+  for (const f of ["game/app.js", "game/walk.js", "app/port.js", "app/move.js", "app/bring.js", "app/sw.js", "game/index.html", "server/door.ts", "server/aboard.ts", "server/mcp.ts"]) assert.ok(!read(f).includes(host(OLD)) && !/vercel\.app/.test(read(f)), f);
 });
