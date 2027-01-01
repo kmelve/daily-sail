@@ -13,7 +13,7 @@ export const SPOT = { lat: 37.907, lon: -122.363 }; // Richmond Inner Harbor
 const RICHMOND = "337216"; // AccuWeather's number for Richmond, CA
 type Spot = { lat: number; lon: number };
 const HOUR = 3_600_000, KMH = 1.852, MPH = 1.15078;
-const AGENT = "DailySail/0.1 (personal sailing practice app)";
+export const AGENT = "daily-sail/1.0 (https://dailysail.app)";   // the weather services turn away whoever doesn't say who asks
 type Fetch = typeof fetch;
 
 /** The National Weather Service gives values with a start and a length, like 2026-12-28T20:00:00+00:00/PT3H. */

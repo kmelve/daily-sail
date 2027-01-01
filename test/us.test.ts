@@ -13,7 +13,8 @@ const stamp = (t: number) => new Date(t).toISOString().slice(0, 16).replace("T",
 const long = (value: number, uom?: string) => ({ uom, values: [{ validTime: "2027-01-01T06:00:00+00:00/P2D", value }] });
 const alert = (id: string, event: string) => ({ properties: { id, event, onset: "2027-01-01T10:00:00+00:00", ends: "2027-01-02T02:00:00+00:00" } });
 function services({ tides = [["1", 41.505, -71.327, "NEWPORT, Narragansett Bay", "R"]] as any[], currents = [] as any[], marine = true, out = [] as string[] } = {}) {
-  const asked: string[] = [], get = (async (u: any) => {
+  const asked: string[] = [], get = (async (u: any, o: any) => {
+    assert.match(o?.headers?.["user-agent"] ?? "", /^daily-sail/, "they turn away whoever doesn't say who asks");
     const url = new URL(u), q = url.searchParams; asked.push(String(u)); if (out.some((o) => String(u).includes(o))) return new Response("down", { status: 503 });
     if (url.host === "api.weather.gov") {
       if (url.pathname.startsWith("/points")) return +url.pathname.split(/[/,]/)[2]! > 48.3 ? Response.json({}, { status: 404 }) : Response.json({ properties: { forecastGridData: "https://api.weather.gov/gridpoints/BOX/60,40", timeZone: "America/New_York" } });

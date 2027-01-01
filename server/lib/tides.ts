@@ -5,6 +5,7 @@
 import type { Away, Gauge } from "./places";
 import { share, type Kind } from "./share";
 import type { Store } from "./store";
+import { AGENT } from "./wind";
 
 export const TIDE_KM = 15, CURRENT_KM = 8;
 const HOUR = 3_600_000, DAY = 24 * HOUR, API = "https://api.tidesandcurrents.noaa.gov", DATA = `${API}/api/prod/datagetter?application=DailySail&format=json&time_zone=gmt&units=metric`;
@@ -18,7 +19,7 @@ interface Lists { at: number; tide: Station[]; current: Station[] }
 const LISTS: Kind = { folder: "stations", list: "stations-list", fresh: 30 * DAY, old: 400 * DAY, kept: 2, hour: 6 };
 const WATER: Kind = { folder: "water", list: "waters", fresh: 6 * HOUR, old: 12 * HOUR, kept: 1500, hour: 900 };
 async function json(get: Fetch, url: string): Promise<any> {
-  const r = await get(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(12_000), redirect: "manual" });
+  const r = await get(url, { headers: { accept: "application/json", "user-agent": AGENT }, signal: AbortSignal.timeout(12_000), redirect: "manual" });
   if (!r.ok) throw new Error(`${new URL(url).host} answered ${r.status}`);
   return r.json();
 }
