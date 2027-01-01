@@ -84,3 +84,4 @@ Every panel uses the one glass style: `--glass`, a 1 px `--edge` line and the sa
 - The question “Would you go out in this?” comes right before the button. The sentences and the buttons for the wind are under “Map, tide and another hour”, unless the wind is a guess.
 - “Not for navigation” and where the wind comes from are always in sight.
 - Signing in has a screen of its own.
+- The bottom of the page is the way to everything that isn't sailing: three groups, the game, about it, and who made it. A way in that stands there doesn't stand a second time in the page above. What's only looked up, such as the version, stays under them in smaller letters.

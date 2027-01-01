@@ -30,7 +30,7 @@ test("one frame: every dialog uses it, and none has a size or a layout of its ow
 test("nothing here is written for one crew: no names, no school, no trips, no class", () => {
   const game = new URL("../game/", import.meta.url), files = [...readdirSync(game).filter((f) => /\.(js|html)$/.test(f) && f !== "walk.js").map((f) => new URL(f, game)), ...["app/port.js", "app/remind.js", "scripts/build-web.mjs", "server/tools/sailing_stats.ts", "server/tools/sailing_log.ts", "server/tools/sailing_wind.ts", "server/mcp.ts"].map((f) => new URL("../" + f, import.meta.url))];
   for (const f of files) {
-    const text = readFileSync(f, "utf8").replace(/https?:\/\/[^"\s]+/g, "").replace(/<p id="by">Made by Knut Melvær .*?<\/p>/, "").replace(/<dialog id="built"[^]*?<\/dialog>/, (page) => page.replaceAll("Knut", "")); // who made it stands in the footer, and on the page about how
+    const text = readFileSync(f, "utf8").replace(/https?:\/\/[^"\s]+/g, "").replace(/<section id="by"><h2>Made by Knut Melvær<\/h2>[^]*?<\/section>/, "").replace(/<dialog id="built"[^]*?<\/dialog>/, (page) => page.replaceAll("Knut", "")); // who made it stands in the footer, and on the page about how
     for (const no of [/\b(Knut|Olga|Jara)\b/i, /Tradewinds/i, /(your|the|our) class\b/i, /Bilbao|Oslo|Berkeley Marina|Lake Merritt/, /for two and|both of you|you two/i, /date night|dog walk/i]) {
       const found = f.pathname.endsWith("mini.js") || f.pathname.endsWith("app.js") && /Bilbao/.test(no.source) ? null : no.exec(text.replace(/^\s*\/\/.*$/gm, ""));
       assert.equal(found && `${f.pathname.split("/").at(-1)}: ${text.slice(Math.max(0, found.index - 60), found.index + 60)}`, null);
@@ -38,6 +38,6 @@ test("nothing here is written for one crew: no names, no school, no trips, no cl
   }
 });
 test("the footer says who made it, with four links that work anywhere", () => {
-  const by = /<footer>\s*<p id="by">Made by Knut Melvær (.*?)<\/p>/.exec(read("game/index.html"))?.[1] ?? "", links = [...by.matchAll(/<a href="(https:[^"]+)" target="_blank" rel="noopener">([^<]+)<\/a>/g)].map(([, to, says]) => `${says} ${to}`);
+  const by = /<footer>[^]*<section id="by"><h2>Made by Knut Melvær<\/h2>([^]*?)<\/section>/.exec(read("game/index.html"))?.[1] ?? "", links = [...by.matchAll(/<a href="(https:[^"]+)" target="_blank" rel="noopener">([^<]+)<\/a>/g)].map(([, to, says]) => `${says} ${to}`);
   assert.deepEqual(links, ["knut.fyi https://knut.fyi", "LinkedIn https://www.linkedin.com/in/knutmelvaer", "GitHub https://github.com/kmelve", "X https://x.com/kmelve"]);
 });

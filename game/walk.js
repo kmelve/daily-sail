@@ -276,6 +276,11 @@ export async function walk({ only = '', n = Infinity } = {}) {
     $('newsGo').click(); if (!$('news').open) bad.add('What’s new: the link at the bottom doesn’t open it'); $('news').close()
     $('builtGo').click(); await at('How this was built', $('built')); await edge('How this was built', $('built')); $('builtClose').click(); if ($('built').open) bad.add('How this was built: the cross doesn’t close it')
     if (!visible($('tell'))) bad.add('The bottom of the page: no way to copy the technical details')
+    for (const e of document.querySelectorAll('footer nav :is(a,button)')) { const r = e.getBoundingClientRect(); if (!visible(e) || r.height < 44 || r.width < 44) bad.add(`The bottom of the page: ${words(e.textContent)} is hidden, or smaller than a thumb`) }
+    // The badges under the log: each flag says what it takes, and a second press goes back to the one to aim for.
+    const says = () => $('lockerSay').textContent, aim = says(); if (!/^(One to aim for|Nearly yours|None is close yet|All of them)/.test(aim)) bad.add(`Badges under the log: nothing to aim for, “${aim}”`)
+    for (const f of $('lockerFlags').children) { f.click(); await at(`Badges under the log, ${f.id}`, $('locker')); if (!says().startsWith(f.getAttribute('aria-label').split(',')[0])) bad.add(`Badges under the log: ${f.id} says nothing about itself`); f.click(); if (says() !== aim) bad.add(`Badges under the log: ${f.id} stays when it’s pressed again`) }
+    for (const id of ['badgesGo', 'lockerAll']) { $(id).click(); await rest(60); if (!$('points').open || !visible($('badges'))) bad.add(`Badges: ${id} doesn’t open them`); $('points').close() }
     const set = $('settings'); $('setGo').click(); await at('Settings', set); await edge('Settings', set)
     for (const b of set.querySelectorAll('input')) { b.click(); await at(`Settings, ${b.id} switched`, set); b.click() }
     if ($('remind')) for (const state of window.dailySail.remind.every()) { await at(`Daily reminder, ${state}`, set); await edge(`Daily reminder, ${state}`, set) }
@@ -413,7 +418,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     t.dare('Maximiliane Ros'); t.done('day0', 0); await at('Done, a dare', stage); await edge('Done, a dare', $('done')); if (window.dailySail && !visible($('dare'))) bad.add('Done, a dare: no way to send one back'); t.noDare()
     if ($('lapBox')) { t.done('day0', 0); for (let i = 0; i < 200 && !await t.sends(); i++) await rest(50); await at('Send your lap', $('lapBox')); await edge('Send your lap', $('lapBox')); if (!visible($('lapPic'))) bad.add('Send your lap: no picture'); $('lapSay').textContent = 'This browser can’t copy a picture. Press it with the right button to save it.'; await at('A lap that wasn’t copied', $('lapBox')); $('lapBox').close() }
   }
-  if (wants('done')) { t.done('day0', 0); for (let i = 0; i < t.badges; i += 2) { t.win(i, i + 2); await at(`Done, new badges ${i + 1}`, stage) } await edge('Done, new badges', $('done')); t.win(0, 1); await at('Done, a first badge', stage) }
+  if (wants('done')) { t.done('day0', 0); for (let i = 0; i < t.badges; i += 2) { t.win(i, i + 2); await at(`Done, new badges ${i + 1}`, stage) } await edge('Done, new badges', $('done')); t.win(0, 1); await at('Done, a first badge', stage); $('won').querySelector('button').click(); await rest(60); if (!$('points').open) bad.add('Done, a first badge: it doesn’t lead to all of them'); $('points').close() }
   if (wants('done') && $('nameBox')) { t.state('menu'); t.named(); await at('What to call you', $('nameBox')); await edge('What to call you', $('nameBox')); $('nameSay').textContent = 'A first name, up to 16 letters.'; await at('Not a name', $('nameBox')); $('nameBox').close() }
   if (wants('done')) { t.done('day0', 0); for (const line of t.lines) { t.says(line); await at(`Done, the pelican, ${line.join(' ')}`, stage) } for (const line of t.warnings) { t.warn(line); await at(`Done, the pelican, ${line.id}`, stage) } }
   if (wants('games')) {

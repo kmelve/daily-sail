@@ -52,6 +52,7 @@ Two people in one crew sail today's course at the same moment, each on their own
 
 - A badge is for something you can do on a real boat. It never comes from luck, from days in a row or from beating somebody, and once you have it, it stays. `game/ranks.js` counts them from the log, for the app and for Claude.
 - Each badge flies the real signal flag of its first letter (`flags.js`). One you don't have is shown gray with the way to earn it, never as a lock.
+- Badges stand in the open: a flag for each under “Your log”, in its colors once you have it. A press says what it takes. Under them stands one to aim for, the nearest that's at least half done, with how far you are. When none is near, it says so and names an easy one. Only your own badges stand there. “Points and badges” is also at the bottom of the page and on the strip over the ways to sail, and a new badge after a sail opens them all.
 - The jokes are about wind, gear and sailors in general. Getting someone out of the water has no joke in it.
 - The week's goal is shared by whoever is in the log: five days at the goal each picked. Alone it's your own.
 - Points, days in a row and badges are all the scoring there is. While you sail there's one number more: at each mark, the gap to the time to beat, for three seconds. It gives no points and isn't kept. The log still keeps how well a lap went as `pennants`, 1 to 3, because old laps have it and the points come from it. The page never says the word.
