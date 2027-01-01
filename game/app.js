@@ -1499,7 +1499,7 @@ var shortcuts = createKeys({
   state: () => state, held: keys, letters: () => options.letters !== false, list: () => openKeys(), used: (name) => known[name] ?? 0,
   // On the water the tiller and the sheets move for as long as you hold the key. True when the key is taken.
   race(key, e, target) {
-    if (key === 'Escape' && !e.repeat && target === $('dial') && options.gauges) { e.preventDefault(); $('dial').click(); return true }   // folds them back. Anywhere else it's Pause
+    if (key === 'Escape' && !e.repeat && target === $('dial') && options.gauges) { e.preventDefault(); fold(); return true }   // folds them back. Anywhere else it's Pause
     const move = HOLD[key]
     if (move) {
       e.preventDefault(); if (e.repeat && keys.has(move)) return true
@@ -1762,7 +1762,7 @@ function showGauges() {
   $('gauges').hidden = !on; $('dial').setAttribute('aria-expanded', String(on)); $('dial').disabled = first; free = null
 }
 /* The dial is the button. The panel comes out from under it, to the left and down, and goes back the same way. A press on the way turns it round. */
-press('dial', () => {
+function fold() {
   if ('first' in stage.dataset) return
   const box = $('gauges'), on = options.gauges = !options.gauges, moving = folding.length, d = $('dial').offsetWidth
   store.set('options', options); if (on) store.set('gaugeHint', true)
@@ -1773,7 +1773,8 @@ press('dial', () => {
   const way = { duration: on ? 300 : 220, easing: on ? 'cubic-bezier(.2,.8,.2,1)' : 'cubic-bezier(.4,0,.6,1)', direction: on ? 'normal' : 'reverse' }
   folding = [box.animate({ clipPath: [`inset(0 0 calc(100% - ${d}px) calc(100% - ${d}px) round ${d / 2}px)`, 'inset(0 round 14px)'] }, way), $('readings').animate({ opacity: [0, 0, 1] }, way)]
   Promise.all(folding.map((a) => a.finished)).then(() => { folding = []; delete box.dataset.closing }, () => { /* cancelled, and showGauges has put it right */ })
-})
+}
+press('dial', fold)
 function switchView() {
   if (deckLoading) { flat = ''; return flash('The 3D view is still loading') }
   resetPace()
