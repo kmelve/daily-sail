@@ -669,7 +669,7 @@ const comesBack = () => !!who && !dare && !live && entries().some((e) => e.who =
 function renderHail() {
   const on = comesBack(), n = on ? inARow() : 0, name = on ? calledMe() || (who !== 'me' && who !== 'both' ? nameOf(who) : '') : ''
   $('hailSays').toggleAttribute('data-back', on); $('castOff').hidden = $('hailDay').hidden = !on
-  $('hailSay').textContent = !on ? 'Learn to sail, two minutes a day.' : `Welcome back${name ? `, ${name}` : ''}.${n > 1 ? ` ${days(n)} in a row.` : ''}`
+  $('hailSay').textContent = !on ? 'Learn to sail, a little every day.' : `Welcome back${name ? `, ${name}` : ''}.${n > 1 ? ` ${days(n)} in a row.` : ''}`
   $('hailDay').textContent = on ? `Today’s course: ${S.makeCourse(today).title}` : ''
   $('begin').textContent = on ? 'Other ways to sail' : 'Start sailing'
 }

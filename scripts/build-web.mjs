@@ -19,7 +19,7 @@ cpSync(join(root, 'shore'), join(out, 'shore'), { recursive: true })   // the wo
 // What a message shows before anyone opens the link. The apps that ask for it see the path and nothing after the #, so each kind of link
 // has a path of its own, and what a lap or an invite holds stays on the phones. Messages plays the video by itself; the others show the picture.
 const LINKS = {
-  index: { title: 'Learn to sail, two minutes a day', say: 'A small sailing game with a new course every day. No sign-in.', picture: 'sail', film: true, alt: 'A sailboat with white sails heels in the evening sun, with hills behind it.', url: true },
+  index: { title: 'Learn to sail, a little every day', say: 'A small sailing game with a new course every day. No sign-in.', picture: 'sail', film: true, alt: 'A sailboat with white sails heels in the evening sun, with hills behind it.', url: true },
   race: { title: 'Can you beat this lap?', say: 'Sail the same course, with their boat beside yours. No sign-in.', picture: 'race', film: true, alt: 'Two sailboats side by side in the evening sun, one with white sails and one with blue.' },
   crew: { title: 'You’re invited to a crew', say: 'Sail the same course every day and share one log. Open the link to see whose crew it is.', picture: 'crew', alt: 'Four sailboats with white sails, on their way together over blue water.' },
 }
