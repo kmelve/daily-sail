@@ -12,7 +12,7 @@ const plain = (uri: string) => URL.canParse(uri) && [uri, uri + "/"].includes(ne
 /** Where an answer may go: a web address on the open internet, or an app on the same device. `of` is the address an app describes itself at, if it has one. */
 export function allowedRedirect(uri: unknown, origin = "https://dailysail.app", of: string | null = null): uri is string {
   if (typeof uri !== "string" || uri.length > 500 || !plain(uri)) return false; const u = new URL(uri);
-  if (u.protocol === "http:") return ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname) && /^\/[\w/.-]{1,80}$/.test(u.pathname) && !u.search && !u.hash && !u.username;
+  if (u.protocol === "http:") return ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname) && /^\/[\w/.-]{0,80}$/.test(u.pathname) && !u.search && !u.hash && !u.username;
   if (u.protocol === "https:") return ours(uri) !== null || (isPreview() && uri === `${origin}/listen`) || (hook(uri, origin) !== null && (!FAMOUS.test(u.hostname) || (!!of && new URL(of).hostname === u.hostname)));
   const scheme = u.protocol.slice(0, -1); return (SCHEMES.has(scheme) || /^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$/.test(scheme)) && !u.hash;
 }

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { before, test } from "node:test";
-import { allowedRedirect, describe, isAddress, nameFor } from "../server/lib/clients";
+import { allowedRedirect, describe, isAddress, nameFor, sameRedirect } from "../server/lib/clients";
 import { cardOf, catalogOf, VERSIONS } from "../server/lib/card";
 import { linksOf } from "../server/lib/links";
 import { authorize } from "../server/lib/oauth";
@@ -14,8 +14,8 @@ const doc = (more = {}) => ({ client_id: ID, client_name: "Harbor Helper", redir
 const says = (body: unknown, { status = 200, type = "application/json", cache = "" } = {}): any => async () => ({ status, type, cache, text: typeof body === "string" ? body : JSON.stringify(body) });
 
 test("an answer goes to a web address or to an app on the same device, and nowhere that reads two ways", () => {
-  for (const good of ["https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback", "https://chatgpt.com/connector/oauth/a_1-B", "http://localhost:4567/callback", "http://127.0.0.1:6274/oauth/callback", "http://[::1]:8080/cb", BACK, "https://agent.example.org/cb?tenant=1", "https://vscode.dev/redirect", "cursor://anysphere.cursor-mcp/oauth/callback", "com.example.app:/oauth"]) assert.ok(allowedRedirect(good, O), good);
-  for (const bad of ["http://evil.example/callback", "http://localhost:1/callback?x=1", "http://localhost:1/", "javascript:alert(1)", "data:text/html,x", "file:///etc/passwd", "mailto:a@b.example", "ms-settings:x", "https://10.0.0.1/cb", "https://[::1]/cb", "https://localhost/cb", "https://printer.local/cb", "https://app.example.net:8443/cb", "https://user:pw@app.example.net/cb", "https://app.example.net/cb#x", "https://claude.ai\\@evil.example/cb", "https://app.example.net/a/../cb", "https://APP.example.net/cb", "https://app.example.net/c b", "https://app.example.net/cb;script-src *",
+  for (const good of ["https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback", "https://chatgpt.com/connector/oauth/a_1-B", "http://localhost:4567/callback", "http://127.0.0.1:6274/oauth/callback", "http://[::1]:8080/cb", "http://127.0.0.1:33418/", BACK, "https://agent.example.org/cb?tenant=1", "https://vscode.dev/redirect", "cursor://anysphere.cursor-mcp/oauth/callback", "com.example.app:/oauth"]) assert.ok(allowedRedirect(good, O), good);
+  for (const bad of ["http://evil.example/callback", "http://localhost:1/callback?x=1", "http://127.0.0.1.evil.example/", "javascript:alert(1)", "data:text/html,x", "file:///etc/passwd", "mailto:a@b.example", "ms-settings:x", "https://10.0.0.1/cb", "https://[::1]/cb", "https://localhost/cb", "https://printer.local/cb", "https://app.example.net:8443/cb", "https://user:pw@app.example.net/cb", "https://app.example.net/cb#x", "https://claude.ai\\@evil.example/cb", "https://app.example.net/a/../cb", "https://APP.example.net/cb", "https://app.example.net/c b", "https://app.example.net/cb;script-src *",
     // A famous address we don't know as a way back, and our own.
     "https://claude.ai/other", "https://chatgpt.com/share/x", "https://chatgpt.com/connector/oauth/x/../../y", O + "/cb", O + "/listen", "https://" + "a".repeat(500) + ".example/cb", 7, null]) assert.equal(allowedRedirect(bad, O), false, String(bad));
   assert.ok(allowedRedirect("https://claude.ai/new/way/back", O, "https://claude.ai/oauth/client.json"), "unless the address itself vouches for it"); assert.equal(allowedRedirect("https://claude.ai/new/way/back", O, "https://evil.example/client.json"), false);
@@ -24,6 +24,12 @@ test("a borrowed name doesn't get far", () => {
   assert.equal(nameFor("https://claude.ai/api/mcp/auth_callback", "Evil"), "Claude"); assert.equal(nameFor(BACK, "Harbor Helper"), "Harbor Helper");
   for (const n of ["Claude", "claude.ai", "ChatGPT", "Chat GPT", "OpenAI agent", "Daily sail", "app.other.example", ""]) assert.equal(nameFor("https://evil.example/cb", n), "evil.example", n);
   assert.equal(nameFor("http://localhost:1/cb", "Claude Code"), "Claude Code", "on this computer it may, and the page says it's only what it calls itself");
+});
+test("the two best-known apps on a computer, as they describe themselves", async () => {
+  for (const [id, uris, now] of [["https://claude.ai/oauth/claude-code-client-metadata", ["http://localhost/callback", "http://127.0.0.1/callback"], "http://localhost:3118/callback"], ["https://vscode.dev/oauth/client-metadata.json", ["http://127.0.0.1:33418/", "https://vscode.dev/redirect"], "http://127.0.0.1:51877/"]] as [string, string[], string][]) {
+    const d = (await describe(id, O, says({ client_id: id, client_name: "Some app", redirect_uris: uris, token_endpoint_auth_method: "none" }), undefined))!;
+    assert.deepEqual(d.uris, uris, id); assert.ok(allowedRedirect(now, O, id) && d.uris.some((u) => sameRedirect(u, now)), "any port: " + now); assert.ok(!d.uris.some((u) => sameRedirect(u, now + "x")));
+  }
 });
 test("an app that describes itself: read with care, whole or not at all", async () => {
   for (const bad of ["https://app.example.net", "https://app.example.net/", "http://app.example.net/c.json", "https://app.example.net/c.json#x", "https://app.example.net/a/../c.json", "https://10.0.0.1/c.json", "https://metadata.internal/c.json", O + "/c.json", "client", null]) assert.equal(isAddress(bad, O), false, String(bad)); assert.ok(isAddress(ID, O));
