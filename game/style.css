@@ -59,8 +59,8 @@ grid-template-areas:"runs runs runs" "bar bar bar" "task task task" "mini open d
 #stage[data-state=race] #hud,#open{color-scheme:dark}#stage[data-night] #chart{color-scheme:dark}
 #stage[data-state=race] #hud{color:var(--text)}
 /* The panel style. Every instrument has it. */
-#stage[data-state=race] #bar,#runs,#task,#tiller,#sheet,#which,#acts button,#coach,#note,#dial,#mini,#gauges{background:var(--glass);border:1px solid var(--edge);-webkit-backdrop-filter:blur(14px) saturate(1.25);backdrop-filter:blur(14px) saturate(1.25)}
-#stage:not([data-state=race]) :is(#runs,#facts,#task,#gauges,#mini,#dial,#coach,#controls,#flash,#pause,#look),#stage:not([data-state=race]) #tools{display:none}
+#stage[data-state=race] #bar,#runs,#task,#tiller,#sheet,#which,#acts button,#coach,#note,#dial,#mini,#gauges,#map,#loose{background:var(--glass);border:1px solid var(--edge);-webkit-backdrop-filter:blur(14px) saturate(1.25);backdrop-filter:blur(14px) saturate(1.25)}
+#stage:not([data-state=race]) :is(#runs,#facts,#task,#gauges,#map,#loose,#mini,#dial,#coach,#controls,#flash,#pause,#look),#stage:not([data-state=race]) #tools{display:none}
 
 #bar{grid-area:bar;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--s2);min-height:50px;border-radius:var(--r2)}
 #facts{pointer-events:auto;flex:0 0 auto;max-width:100%;overflow:hidden;display:grid;grid-template-columns:auto auto;column-gap:var(--s3);padding-inline-start:var(--s3);font-variant-numeric:tabular-nums;line-height:1.2;white-space:nowrap;font-size:var(--t2)}
@@ -85,16 +85,21 @@ grid-template-areas:"runs runs runs" "bar bar bar" "task task task" "mini open d
 #taskBar{position:absolute;left:0;bottom:0;height:4px;width:var(--done,0%);background:var(--good)}
 
 #mini,#dial{margin-top:var(--s2);padding:0;width:var(--dialsize);height:var(--dialsize);min-height:0;border-radius:50%;align-self:start;pointer-events:auto}
-#mini{grid-area:mini;justify-self:start;overflow:hidden}
+#mini{grid-area:mini;justify-self:start;position:relative;z-index:1;transition:background-color .2s,border-color .2s}
 /* The wind dial opens the instruments where it stands: they come out from under it, and it turns into the dial at the top of a mast. A
    small corner at its edge says that there's more. The first lessons have no instruments, so there it's only a dial, and only in 3D. */
 #dial{grid-area:dial;justify-self:end;position:relative;z-index:1;color:var(--text);transition:background-color .2s,border-color .2s}
 #stage[data-first]:not([data-view=water]) #dial{display:none}#dial:disabled{cursor:default;pointer-events:none}
 #dial canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;pointer-events:none;transition:opacity .2s}#dial[aria-expanded=false] #rose,#dial[aria-expanded=true] #round{opacity:0}
-#stage[data-state=race] #dial[aria-expanded=true]{background-color:transparent;border-color:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
-#dial::after{content:"";position:absolute;left:calc(14.6% - 10px);bottom:calc(14.6% - 10px);width:20px;height:20px;border-radius:50%;background:linear-gradient(var(--text),var(--text)) 6px 6px/2px 8px no-repeat,linear-gradient(var(--text),var(--text)) 6px 12px/8px 2px no-repeat,#10293b;box-shadow:0 0 0 1px var(--edge);transition:rotate .25s}#dial[aria-expanded=true]::after{rotate:180deg}#dial:disabled::after{display:none}
-#mini canvas{display:block;width:100%;height:100%;border-radius:50%;pointer-events:none}
-#miniWord,#stage[data-first] #mini{display:none}
+#stage[data-state=race] :is(#dial,#mini)[aria-expanded=true]{background-color:transparent;border-color:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
+#dial::after,#mini::after{content:"";position:absolute;bottom:calc(14.6% - 10px);width:20px;height:20px;border-radius:50%;background:linear-gradient(var(--text),var(--text)) 6px 6px/2px 8px no-repeat,linear-gradient(var(--text),var(--text)) 6px 12px/8px 2px no-repeat,#10293b;box-shadow:0 0 0 1px var(--edge);transition:rotate .25s}#dial::after{left:calc(14.6% - 10px)}#mini::after{right:calc(14.6% - 10px);scale:-1 1}:is(#dial,#mini)[aria-expanded=true]::after{rotate:180deg}#dial:disabled::after{display:none}
+#mini canvas{display:block;width:100%;height:100%;border-radius:50%;pointer-events:none;transition:opacity .2s}#mini[aria-expanded=true] canvas{opacity:0}
+#stage[data-first] #mini{display:none}
+/* The map, open: it comes out from under the small one, to the right and down. */
+#map{grid-row:mini-start/open-end;grid-column:1/-1;position:relative;align-self:start;justify-self:start;margin-top:var(--s2);width:min(100% - var(--dialsize) - 10px,420px);height:max(var(--dialsize),min(62%,340px));border-radius:var(--r2);overflow:hidden;pointer-events:auto}#map[data-closing]{display:block!important}
+#map canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#map div{position:absolute;right:6px;bottom:6px;display:flex;gap:6px}
+#map button{width:var(--tap);min-height:var(--tap);padding:0;font-size:22px;line-height:1;color:var(--text);background:#10293b;border-color:var(--edge)}#map button[aria-disabled=true]{color:var(--dim);opacity:.6}
+#loose{grid-row:open;grid-column:1/-1;align-self:end;justify-self:center;margin-bottom:var(--s2);z-index:1;border-radius:22px;color:var(--text);pointer-events:auto}#loose[hidden],#map[hidden]:not([data-closing]){display:none}
 
 /* Six numbers beside the dial: two next to it and four below, or all of them next to it where there's room. */
 #gauges{grid-row:dial;grid-column:1/-1;align-self:start;justify-self:end;margin-top:var(--s2);width:calc(100% - var(--dialsize) - 10px);min-height:var(--dialsize);border-radius:var(--r2);pointer-events:none}#gauges[data-closing]{display:block!important}

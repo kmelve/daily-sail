@@ -9,6 +9,7 @@ import { worldAt, pieceOf, roughly } from './world.js'
 import { spotFor, blocked, compassWord, showing, HOME, ORIGIN, MAINLAND, BROOKS, FLATS, WALL, PIER, CHANNEL, NAMES as PLACES } from './geo.js'
 import { heightWord, SEA } from './sea.js'
 import { createMini } from './mini.js'
+import { createPinch, wheeled, spanFor, reach } from './zoom.js'
 import { createGames, GAMES, gameOfDay, knotOfDay, question, TIES } from './games.js'
 import { KNOTS } from './knots.js'
 import * as T from './traffic.js'
@@ -129,7 +130,7 @@ const sound = createSound({ on: options.sound, loud: options.silent, able: !asks
 let water = [72, 170], free = null   // the open water above and below, as the layout leaves it
 let state = 'menu', boat, helm, input, trail, ghost, record, last = 0, clock = 100, pal, deck = null, deckLoading = false
 
-const stage = $('stage'), chart = createChart($('chart')), dial = createDial($('round')), mini = createMini($('mini').querySelector('canvas'))
+const stage = $('stage'), chart = createChart($('chart')), dial = createDial($('round')), mini = createMini($('mini').querySelector('canvas')), map = createMini($('map').querySelector('canvas'))
 let glass   // the colors on the dark instruments
 // After dusk the chart turns dark, whatever the phone's own theme is. Buttons and words keep the theme.
 const dusky = () => (stageCourse?.sky?.height ?? 90) < -4, night = () => bled || dusky()
@@ -1371,7 +1372,7 @@ for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => look
 function applyOptions() {
   options.wheel = $('opt-wheel').checked; options.two = $('opt-two').checked
   options.daylight = $('opt-day').checked
-  store.set('options', options); showMini(); showControls()
+  store.set('options', options); showControls()
   if (stageCourse && !stageCourse.steps) { stageCourse.sky = skyOf(stageCourse); repaint() }
   // The daily course and Realistic only. Lessons stay gentle.
   options.brack = $('opt-brack').checked
@@ -1441,7 +1442,7 @@ drag($('sheet'), (e, first) => {
 })
 // Thumbs drift off the controls, so the water close to them works too: left half steers, right half trims. In 3D the rest of the
 // water and the sky are for looking around, also with a second finger while you steer. On the chart all of it steers and trims.
-const fingers = new Map(), gaze = createGaze(calm); let glanced = -99
+const fingers = new Map(), pinch = createPinch(), gaze = createGaze(calm); let glanced = -99
 const beside = (id, e, r = 52) => { const b = $(id).getBoundingClientRect(); return b.width > 0 && e.clientX > b.left - r && e.clientX < b.right + r && e.clientY > b.top - r && e.clientY < b.bottom + r }
 const inWater = (e) => e.target.tagName === 'CANVAS' || e.target === stage || e.target.id === 'hud'
 const canLook = () => state === 'race' && stage.dataset.view === 'water' && !!deck
@@ -1466,17 +1467,22 @@ function turnHead(dt) {
   }
   // The instruments are said once too, some sails later than the look around.
   if (!options.gauges && !course.steps && boat.t > 32 && !store.get('gaugeHint', false) && quietNow()) { store.set('gaugeHint', true); aside('Tap the wind dial to see all the instruments.', 7) }
+  if (stage.dataset.view === 'chart' && !course.steps && boat.t > 18 && !store.get('zoomHint', false) && quietNow()) { store.set('zoomHint', true); aside(matchMedia('(pointer: fine)').matches ? 'Scroll to zoom the chart.' : 'Pinch the chart to zoom.', 7) }
   if (deck) Object.assign(deck.look ?? {}, { yaw: gaze.yaw, pitch: gaze.pitch })
 }
 for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) stage.addEventListener(type, (e) => {
   if (type === 'pointerdown') {
     if (state !== 'race' || e.pointerType === 'mouse' || !inWater(e)) return
     if (canLook() && !beside('tiller', e) && !(shows('sheet') && beside('sheet', e))) return
+    // Two fingers that come down together zoom the chart, and what the first had begun is undone.
+    const two = stage.dataset.view === 'chart' && pinch.down(e.pointerId, e.clientX, e.clientY, e.timeStamp)
+    if (two) { for (const id of two) { const f = fingers.get(id); if (!f) continue; fingers.delete(id); if (f.steer) { held = false; steerTo = 0 } else setSheet(f.sheet) } return }
     const steer = !shows('sheet') || e.clientX < stage.clientWidth / 2
     if ([...fingers.values()].some((f) => f.steer === steer)) return
     fingers.set(e.pointerId, { steer, x: e.clientX, y: e.clientY, sheet: rope() })
     if (steer) { held = true; steerTo = 0 }
   }
+  if (type === 'pointermove') { const by = pinch.move(e.pointerId, e.clientX, e.clientY); if (by) zoomChart(by) } else if (type !== 'pointerdown') pinch.up(e.pointerId)
   const f = fingers.get(e.pointerId)
   if (!f) return
   if (type === 'pointermove') { if (f.steer) steerTo = S.clamp((e.clientX - f.x) / 62, -1, 1); else setSheet(f.sheet + (f.y - e.clientY) / 150) }
@@ -1486,6 +1492,19 @@ for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'])
 const playing = (e) => (state === 'race' && stage.contains(e.target)) || !!e.target.closest?.('.knot.tie')
 for (const type of ['touchstart', 'touchmove', 'touchend', 'selectstart', 'contextmenu', 'dragstart', 'gesturestart', 'dblclick'])
   document.addEventListener(type, (e) => { if (playing(e) && e.cancelable) e.preventDefault() }, { passive: false })
+/* ZOOM. The chart and the open map: two fingers, the wheel, or plus and minus. On a Mac Safari tells of two fingers on the trackpad in its own way. */
+function zoomChart(by) { if (state !== 'race' || stage.dataset.view !== 'chart') return; chart.zoom(by); store.get('zoomHint', false) || store.set('zoomHint', true); showLoose() }
+function zoomMap(by) { mapSpan = spanFor(spanFor(mapSpan, course.spot) / by, course.spot); showMap(); clearTimeout(mapSaved); mapSaved = setTimeout(() => store.set('mapSpan', Math.round(mapSpan)), 400) }
+function zoomAt(target, by) { if ($('map').contains(target)) zoomMap(by); else if (target.tagName === 'CANVAS' || target === stage || target.id === 'hud') zoomChart(by) }
+function showLoose() { const on = state === 'race' && stage.dataset.view === 'chart' && chart.held; if ($('loose').hidden === on) $('loose').hidden = !on }
+press('loose', () => { chart.loose(); showLoose() })
+stage.addEventListener('wheel', (e) => { if (state !== 'race') return; e.preventDefault(); zoomAt(e.target, wheeled(e)) }, { passive: false })
+{ let was = 1; for (const type of ['gesturestart', 'gesturechange']) stage.addEventListener(type, (e) => { if (state !== 'race' || fingers.size || matchMedia('(pointer: coarse)').matches) return; if (type === 'gesturestart') was = 1; else { zoomAt(e.target, e.scale / was); was = e.scale } }) }
+const mapPinch = createPinch(Infinity)
+for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) $('map').addEventListener(type, (e) => {
+  if (e.pointerType === 'mouse') return
+  if (type === 'pointerdown') mapPinch.down(e.pointerId, e.clientX, e.clientY, e.timeStamp); else if (type === 'pointermove') { const by = mapPinch.move(e.pointerId, e.clientX, e.clientY); if (by) zoomMap(by) } else mapPinch.up(e.pointerId)
+})
 const HEARD = { tack: 'swing', 'called-tack': 'swing', jibe: 'swing', 'crash-jibe': 'slam', mark: 'mark', aground: 'ground', step: 'step', again: 'wrong', scramble: 'slam', overboard: 'splash', rescued: 'done', 'picked-up': 'mark', rail: 'rail', 'round-up': 'letgo', knockdown: 'letgo', bump: 'slam', doubt: 'horn', circle: 'step', knock: 'slam', shove: 'step', lines: 'step', docked: 'mark', missed: 'wrong', furl: 'reef', 'gave-way': 'step', forced: 'wrong', ahead: 'wrong' }
 const NOTED = ['scramble', 'overboard', 'rescued', 'picked-up', 'round-up', 'knockdown', 'bump', 'gave-way', 'forced', 'ahead', 'doubt']
 const buzz = (ms) => { try { if (small && !calm) navigator.vibrate?.(ms) } catch { /* not here */ } }
@@ -1500,6 +1519,8 @@ var shortcuts = createKeys({
   // On the water the tiller and the sheets move for as long as you hold the key. True when the key is taken.
   race(key, e, target) {
     if (key === 'Escape' && !e.repeat && target === $('dial') && options.gauges) { e.preventDefault(); fold(); return true }   // folds them back. Anywhere else it's Pause
+    if (key === 'Escape' && !e.repeat && !$('map').hidden && (target === $('mini') || $('map').contains(target))) { e.preventDefault(); foldMap(); return true }
+    if (key === '+' || key === '-') { const by = key === '+' ? 1.25 : 0.8; if (!$('map').hidden) zoomMap(by); else if (stage.dataset.view === 'chart') zoomChart(by); else return false; e.preventDefault(); return true }
     const move = HOLD[key]
     if (move) {
       e.preventDefault(); if (e.repeat && keys.has(move)) return true
@@ -1719,13 +1740,34 @@ $('onChart').onclick = () => { flat ||= 'sail'; cast(true) }
 function calmCast() { if (casting) { clearTimeout(casting); casting = 0; for (const id of ['start', 'castOff']) { delete $(id).dataset.word; $(id).disabled = false } $('castOff').textContent = 'Cast off'; $('onChart').hidden = true } }
 /* The small map: a wide view, or close up. */
 let atHelm = store.get('helm', false) === true   // looking from the helm in 3D, or from behind the boat
-let miniMode = store.get('mini', 'bay') === 'near' ? 'near' : 'bay'
-function showMini() {
-  $('miniWord').textContent = miniMode === 'bay' ? 'Wide view' : 'Close up'
-  $('mini').setAttribute('aria-label', miniMode === 'bay' ? 'Small map of the water around, with your boat. Switch to close up.' : 'Small map close to your boat. Switch to the wide view.')
+let mapSpan = +store.get('mapSpan', 0) || (store.get('mini', 'bay') === 'near' ? 4400 : 24500), mapSaved = 0
+function showMap() { const [near, far] = reach(course.spot), at = spanFor(mapSpan, course.spot); $('mapIn').setAttribute('aria-disabled', String(at <= near)); $('mapOut').setAttribute('aria-disabled', String(at >= far)) }
+press('mapIn', () => zoomMap(1.6)); press('mapOut', () => zoomMap(1 / 1.6))
+/* What opens in place: the instruments from under the wind dial, to the left and down, and the map from under the small one, to the right and
+   down. Each goes back the same way, and a press on the way turns it round. */
+function opens(round, box, inner, clip, fill) {
+  let moving = []
+  return {
+    still() { for (const a of moving) a.cancel(); moving = []; delete box.dataset.closing },
+    turn(on) {
+      const again = moving.length, d = round.offsetWidth
+      round.setAttribute('aria-expanded', String(on)); box.hidden = !on; box.toggleAttribute('data-closing', !on && !calm)
+      if (on) fill(); measure(); if (calm) return
+      if (again) { for (const a of moving) a.reverse(); return }
+      const way = { duration: on ? 300 : 220, easing: on ? 'cubic-bezier(.2,.8,.2,1)' : 'cubic-bezier(.4,0,.6,1)', direction: on ? 'normal' : 'reverse' }
+      moving = [box.animate({ clipPath: [clip(d), 'inset(0 round 14px)'] }, way), inner.animate({ opacity: [0, 0, 1] }, way)]
+      Promise.all(moving.map((a) => a.finished)).then(() => { moving = []; delete box.dataset.closing }, () => { /* cancelled, and still() has put it right */ })
+    },
+  }
 }
-function turnMap() { if (state !== 'race') return; miniMode = miniMode === 'bay' ? 'near' : 'bay'; store.set('mini', miniMode); showMini() }
-press('mini', turnMap)
+const mapOpens = opens($('mini'), $('map'), $('map').lastElementChild, (d) => `inset(0 calc(100% - ${d}px) calc(100% - ${d}px) 0 round ${d / 2}px)`, showMap)
+/* On a small screen there's room for one of the two, so the one you open folds the other. */
+const touching = () => { const a = $('map').getBoundingClientRect(), b = $('gauges').getBoundingClientRect(); return a.width && b.width && a.right > b.left && a.bottom > b.top }
+function foldMap() {
+  if ('first' in stage.dataset) return
+  const on = $('map').hidden; mapPinch.clear(); mapOpens.turn(on); if (on && options.gauges && touching()) fold()
+}
+press('mini', foldMap)
 /* Poke the clock as often and as fast as it takes the pelican, and the sea under the boat turns red in the middle of the sail, or blue
    again. The clock is there in every sail and both views, away from the tiller and the sheet, and a tap on it does nothing else. */
 let jabs = 0, jabbed = -9e9, jabOver = 0, dripAt = Pel.DRIP.first, dripOver = 0
@@ -1752,27 +1794,18 @@ $('facts').addEventListener('pointerdown', (e) => {
   if (jabs < Pel.PATIENCE) return
   jabs = 0; calmDown(); const line = turnSea(); buzz(30); if (options.brack !== false) note(line.text, 6)
 })
-showMini()
 /* All the instruments, in a panel that opens from the wind dial where it stands. It stays as you left it, and the first lessons do without. */
-const gauges = createGauges($('rose'), $('readings'))
-let folding = []
+const gauges = createGauges($('rose'), $('readings')), gaugesOpen = opens($('dial'), $('gauges'), $('readings'), (d) => `inset(0 0 calc(100% - ${d}px) calc(100% - ${d}px) round ${d / 2}px)`, () => gauges(boat, stageCourse, { dt: 1, pal: glass, metric: metric() }))
 function showGauges() {
   const first = 'first' in stage.dataset, on = !!options.gauges && !first
-  for (const a of folding) a.cancel(); folding = []; delete $('gauges').dataset.closing
+  gaugesOpen.still(); mapOpens.still(); $('map').hidden = true; $('mini').setAttribute('aria-expanded', 'false'); pinch.clear(); showLoose()
   $('gauges').hidden = !on; $('dial').setAttribute('aria-expanded', String(on)); $('dial').disabled = first; free = null
 }
-/* The dial is the button. The panel comes out from under it, to the left and down, and goes back the same way. A press on the way turns it round. */
 function fold() {
   if ('first' in stage.dataset) return
-  const box = $('gauges'), on = options.gauges = !options.gauges, moving = folding.length, d = $('dial').offsetWidth
+  const on = options.gauges = !options.gauges
   store.set('options', options); if (on) store.set('gaugeHint', true)
-  $('dial').setAttribute('aria-expanded', String(on)); box.hidden = !on; box.toggleAttribute('data-closing', !on && !calm)
-  if (on) gauges(boat, stageCourse, { dt: 1, pal: glass, metric: metric() })
-  measure(); if (calm) return
-  if (moving) { for (const a of folding) a.reverse(); return }
-  const way = { duration: on ? 300 : 220, easing: on ? 'cubic-bezier(.2,.8,.2,1)' : 'cubic-bezier(.4,0,.6,1)', direction: on ? 'normal' : 'reverse' }
-  folding = [box.animate({ clipPath: [`inset(0 0 calc(100% - ${d}px) calc(100% - ${d}px) round ${d / 2}px)`, 'inset(0 round 14px)'] }, way), $('readings').animate({ opacity: [0, 0, 1] }, way)]
-  Promise.all(folding.map((a) => a.finished)).then(() => { folding = []; delete box.dataset.closing }, () => { /* cancelled, and showGauges has put it right */ })
+  gaugesOpen.turn(on); if (on && !$('map').hidden && touching()) foldMap()
 }
 press('dial', fold)
 function switchView() {
@@ -2025,7 +2058,7 @@ if ('scrollRestoration' in history) history.scrollRestoration = 'manual'   // op
 addEventListener('sheet', () => toSheet())
 const measure = () => {
   const o = $('open'), bar = $('bar'), at = stage.getBoundingClientRect()
-  busy = state !== 'race' ? [] : ['bar', 'task', 'gauges', 'mini', 'dial', 'tip', 'tiller', 'acts', 'ropes'].map((id) => $(id).getBoundingClientRect()).filter((r) => r.width && r.height).map((r) => [r.left - at.left, r.top - at.top, r.width, r.height])
+  busy = state !== 'race' ? [] : ['bar', 'task', 'gauges', 'map', 'mini', 'dial', 'tip', 'tiller', 'acts', 'ropes'].map((id) => $(id).getBoundingClientRect()).filter((r) => r.width && r.height).map((r) => [r.left - at.left, r.top - at.top, r.width, r.height])
   if (state !== 'race') {
     if (state === 'menu') {
       // The opening's words and the sheet cover the foot of the water, or its left side on a wide screen.
@@ -2042,8 +2075,9 @@ const measure = () => {
   }
   left = 0
   // Sideways the water lies between the controls, from the bar down to the buttons.
-  // The open instruments hang from the right. Where they reach past the middle, the boat keeps clear below them.
-  const box = $('gauges'), over = !box.hidden && box.offsetHeight && box.offsetLeft < stage.clientWidth / 2 + 50 ? box.offsetTop + box.offsetHeight : 0
+  // The open instruments hang from the right and the map from the left. Where they reach past the middle, the boat keeps clear below them.
+  const box = $('gauges'), chartlet = $('map'), middle = stage.clientWidth / 2, foot = (b, on) => !b.hidden && b.offsetHeight && on ? b.offsetTop + b.offsetHeight : 0
+  const over = Math.max(foot(box, box.offsetLeft < middle + 50), foot(chartlet, chartlet.offsetLeft + chartlet.offsetWidth > middle - 50))
   const round = $('dial').offsetHeight ? $('dial') : null; corner = round && [round.offsetLeft + round.offsetWidth / 2, Math.max(round.offsetTop + round.offsetHeight, box.hidden ? 0 : box.offsetTop + box.offsetHeight)]
   if (sideways.matches && bar.offsetHeight) water = [over || bar.offsetTop + bar.offsetHeight, $('acts').offsetHeight ? Math.max(14, stage.clientHeight - $('acts').offsetTop) : 14]
   else if (o.offsetHeight) water = [Math.max(o.offsetTop, over), Math.max(0, stage.clientHeight - o.offsetTop - o.offsetHeight)]
@@ -2088,7 +2122,7 @@ function frame(now) {
       drew = now
     } catch (e) { console.error(e); dropDeck(`The 3D view stopped: ${reason(e)} You’re back on the chart.`, /^WebGPU stopped|drawing memory back/.test(e?.message)) }
   }
-  if (state === 'race') mini.draw({ ...scene, pal: glass }, miniMode)
+  if (state === 'race') { mini.draw({ ...scene, pal: glass }, mapSpan); if (!$('map').hidden || 'closing' in $('map').dataset) map.draw({ ...scene, pal: glass }, mapSpan) }
   plotted += dt
   if (stage.dataset.view === 'chart' && state !== 'menu' && (race || plotted > 0.028)) { chart.draw({ ...scene, dt: plotted, turning: turn > 0 && turn < 1 ? { at: turn, pals } : null }); plotted = 0; drawnNow++ }
   if (state === 'race') { hud(); showInput(); dial({ ...scene, pal: glass }); if (!$('gauges').hidden) gauges(boat, stageCourse, { dt, pal: glass, metric: metric() }); lines.draw(dt) }

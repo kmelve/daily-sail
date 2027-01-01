@@ -2,7 +2,7 @@
 // is reached with Tab and Enter, or the mouse. The rules are in DESIGN.md.
 // Letters go by what the key says, not by where it sits, so they hold on a Norwegian keyboard as on an American one.
 const TYPES = 'input:not([type=radio]):not([type=checkbox]):not([type=range]),select,textarea,[contenteditable]', NATIVE = 'button,a[href],summary'
-export const ALLOWED = /^([a-z?]|Space|Enter|Escape|Arrow(Left|Right|Up|Down))$/
+export const ALLOWED = /^([a-z?+-]|Space|Enter|Escape|Arrow(Left|Right|Up|Down))$/
 
 /** What moves for as long as you hold the key. The jib has its own pair, and Shift with either pair moves both sails. */
 export const HOLD = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'out', w: 'out', ArrowDown: 'in', s: 'in', i: 'jib-out', k: 'jib-in', q: 'look-left', e: 'look-right' }
@@ -10,7 +10,7 @@ export const HOLD = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'rig
 export const PRESS = { Space: 'call', r: 'act', v: 'view', c: 'look', p: 'pause', Escape: 'pause' }
 /** The list behind the question mark. */
 export const LIST = [
-  ['On the water', [['Steer', 'A', 'D', '←', '→'], ['Mainsheet, out and in', 'W', 'S', '↑', '↓'], ['Jib sheet, out and in', 'I', 'K'], ['Both sheets at once', 'Shift', 'with either'], ['Ready about?', 'Space'], ['Look to port and starboard, in 3D', 'Q', 'E'], ['Reef, or leave the jib', 'R'], ['Pause', 'P', 'Esc'], ['Chart or 3D', 'V'], ['Cockpit, and out again', 'C']]],
+  ['On the water', [['Steer', 'A', 'D', '←', '→'], ['Mainsheet, out and in', 'W', 'S', '↑', '↓'], ['Jib sheet, out and in', 'I', 'K'], ['Both sheets at once', 'Shift', 'with either'], ['Ready about?', 'Space'], ['Look to port and starboard, in 3D', 'Q', 'E'], ['Reef, or leave the jib', 'R'], ['Zoom the chart, or the open map', '+', '-'], ['Pause', 'P', 'Esc'], ['Chart or 3D', 'V'], ['Cockpit, and out again', 'C']]],
   ['Everywhere', [['The main button', 'Enter'], ['Back', 'Esc'], ['An answer in a quiz', '1', '2', '3', '4'], ['This list', '?']]],
 ]
 
@@ -23,6 +23,8 @@ export function plain(e) {
   const k = e.key ?? ''
   if (k === '?') return '?'   // Shift and the key beside the zero in Norway, Shift and the slash in America
   if (k === ' ' || k === 'Spacebar') return 'Space'
+  if (k === '+' || k === '=') return '+'   // the same key in America, without Shift
+  if (k === '-' || k === '_') return '-'
   if (/^(Enter|Escape|Arrow(Left|Right|Up|Down))$/.test(k)) return k
   if (/^[a-z]$/i.test(k)) return k.toLowerCase()
   if (/^\d$/.test(k)) return k

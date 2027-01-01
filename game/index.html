@@ -36,7 +36,9 @@
       </div>
     </div>
     <div id="task" hidden><p id="taskText" aria-live="polite"></p><i id="taskBar"></i></div>
-    <button id="mini" type="button"><canvas aria-hidden="true"></canvas><span id="miniWord"></span></button>
+    <button id="mini" type="button" aria-expanded="false" aria-controls="map" aria-label="Small map, north up, with your boat"><canvas aria-hidden="true"></canvas></button>
+    <div id="map" role="group" aria-label="Map" hidden><canvas aria-hidden="true"></canvas><div><button id="mapIn" type="button" aria-label="Zoom in">+</button><button id="mapOut" type="button" aria-label="Zoom out">−</button></div></div>
+    <button id="loose" type="button" hidden>Reset zoom</button>
     <div id="open"><p id="flash" role="status"></p></div>
     <i id="lookLeft" aria-hidden="true">Look left</i><i id="lookRight" aria-hidden="true">Look right</i>
     <button id="dial" type="button" aria-expanded="false" aria-controls="gauges" aria-label="Wind dial, with all the instruments"><canvas id="round"></canvas><canvas id="rose"></canvas></button>
