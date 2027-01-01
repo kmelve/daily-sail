@@ -1,5 +1,5 @@
 // A crew's log: the same entries the game has always kept, each with the number of the change that last touched it.
-import { FIRST, Full, isNew, isWho, logFile, type Me } from "./crews";
+import { Full, isWho, logFile, type Me } from "./crews";
 import { known } from "./known";
 import type { Store } from "./store";
 import { best } from "../../game/keep.js";
@@ -32,20 +32,19 @@ interface Log { rev: number; rows: Record<string, Row> }
 const EMPTY: Log = { rev: 0, rows: {} };
 /** The most a crew's log may hold, in bytes. A year of daily sailing for eight people is about 300,000. A lap's track is only
  *  raced the same day, so old ones go first. */
-export const MOST = 1_500_000, MOST_FIRST = 3_500_000;
+export const MOST = 1_500_000;
 const size = (d: Log) => Buffer.byteLength(JSON.stringify(d));
-function trim(d: Log, most: number) {
-  if (size(d) <= most) return;
+function trim(d: Log) {
+  if (size(d) <= MOST) return;
   const days = Object.values(d.rows).flatMap((r) => (r.entry ? [r.entry.date] : [])).sort(), last = days.at(-1) ?? "", old = new Date(Date.parse(last + "T00:00:00Z") - 7 * 864e5).toISOString().slice(0, 10);
   for (const r of Object.values(d.rows)) if (r.entry?.track && r.entry.date < old) delete r.entry.track;
-  if (size(d) > most) throw new Full();
+  if (size(d) > MOST) throw new Full();
 }
 
 export async function write(s: Store, changes: Change[], me: Me) {
   const refused: { id: string; why: string }[] = [], good: Change[] = [], there = new Set<string>();
   for (const c of changes) { const why = refuse(c, me.who); if (why) refused.push({ id: String(c?.id).slice(0, 100), why }); else good.push(c); }
   try {
-    if (good.some((c) => c.entry) && me.crew !== FIRST && !s.room(await isNew(s, me.crew))) throw new Full();
     if (good.length) await s.change(logFile(me.crew), EMPTY, (d) => {
       let more = false; there.clear();
       for (const { id, entry: sent, add, rev } of good) {
@@ -58,7 +57,7 @@ export async function write(s: Store, changes: Change[], me: Me) {
         const at = ++d.rev, same = !!entry && !!was?.entry && JSON.stringify(known(entry)) === JSON.stringify(known(was.entry)), news = !entry || add === true ? undefined : same ? was!.news : [at, Date.now()] as [number, number];
         d.rows[id] = { rev: at, entry, ...(news ? { news } : {}) }; more = true; // a deleted entry keeps its place, so the other phones hear about it
       }
-      if (more) trim(d, me.crew === FIRST ? MOST_FIRST : MOST);
+      if (more) trim(d);
     });
   } catch (e) { if (!(e instanceof Full)) throw e; return { saved: [], refused: [...refused, ...good.map((c) => ({ id: c.id, why: "full" }))] }; }
   return { saved: good.map((c) => c.id).filter((id) => !there.has(id)), refused: [...refused, ...[...there].map((id) => ({ id, why: "there" }))] };

@@ -2,15 +2,10 @@
 // needs no network. It's here because the engine refuses some settings of fetch() that Node takes: the wind, other places, boats
 // and harbors all failed on Dec 30, 2026, while the tests in Node passed.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, realpathSync } from "node:fs";
-import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { engine, O } from "./engine";
 
-const O = "https://sail.example", HOUR = 3_600_000, asked: string[] = []; let app: any, moved = "";
-const { Miniflare, convertV4MiniflareOptions: old } = createRequire(realpathSync("node_modules/wrangler/package.json"))("miniflare");
+const HOUR = 3_600_000, asked: string[] = []; let app: any, moved = "";
 const first = Math.floor(Date.now() / HOUR), all = (v: number, n = 40) => Array(n).fill(v), times = (back: number) => Array.from({ length: 40 }, (_, i) => (first - back + i) * 3600);
 const long = (value: number, uom?: string) => ({ uom, values: [{ validTime: `${new Date((first - 1) * HOUR).toISOString()}/PT20H`, value }] });
 const ANSWERS: Record<string, (u: URL) => unknown> = {
@@ -23,19 +18,11 @@ const ANSWERS: Record<string, (u: URL) => unknown> = {
   "overpass.private.coffee": () => ({ elements: [{ type: "way", id: 1, tags: { leisure: "marina", name: "Test Harbor" }, center: { lat: 43.33, lon: -3.01 }, bounds: { minlat: 43.32, maxlat: 43.34, minlon: -3.02, maxlon: -3 } }] }),
 };
 before(async () => {
-  const out = mkdtempSync(join(tmpdir(), "sail-out-"));
-  execFileSync(process.execPath, ["node_modules/wrangler/bin/wrangler.js", "deploy", "--dry-run", "-c", "wrangler.jsonc", "--outdir", out], { stdio: "pipe", env: { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1" } });
-  const set = JSON.parse(readFileSync("wrangler.jsonc", "utf8").replace(/^\s*\/\/.*$/gm, "")), main = readdirSync(out).find((f) => f.endsWith(".js"))!;
-  app = new Miniflare(old({
-    modules: [{ type: "ESModule", path: main, contents: readFileSync(join(out, main), "utf8") }], compatibilityDate: set.compatibility_date, compatibilityFlags: set.compatibility_flags,
-    bindings: { APP_ORIGIN: O }, durableObjects: { APP: { className: "App", useSQLite: true } },
-    outboundService: async (r: Request) => {
-      const u = new URL(r.url); asked.push(u.host);
-      if (moved) return new Response(null, { status: 302, headers: { location: moved } }) as never;
-      return Response.json(ANSWERS[u.host]?.(u) ?? null, { status: ANSWERS[u.host] ? 200 : 404 }) as never;
-    },
+  ({ app } = await engine({ APP_ORIGIN: O, PREVIEW: "" }, (r) => {
+    const u = new URL(r.url); asked.push(u.host);
+    if (moved) return new Response(null, { status: 302, headers: { location: moved } });
+    return Response.json(ANSWERS[u.host]?.(u) ?? null, { status: ANSWERS[u.host] ? 200 : 404 });
   }));
-  await app.ready;
 });
 after(() => app?.dispose());
 const post = (path: string, body: unknown) => app.dispatchFetch(O + path, { method: "POST", headers: { origin: O, "content-type": "application/json" }, body: JSON.stringify(body) });

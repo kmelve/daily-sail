@@ -14,11 +14,15 @@
   "vars": { "APP_ORIGIN": "https://dailysail.app", "OLD_ORIGIN": "https://daily-sail.knutmelvaer.workers.dev", "OLD_SENDS_ON": "yes", "NEW_CREWS": "open" },
   // The game's files are sent as they are, and only these addresses start the server.
   "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*", "/oauth/*", "/mcp", "/.well-known/*", "/share/*"] },
-  "durable_objects": { "bindings": [{ "name": "APP", "class_name": "App" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["App"] }],
+  // Four kinds of objects, each with databases of their own: server/lib/here.ts says what they're for.
+  "durable_objects": { "bindings": [{ "name": "APP", "class_name": "App" }, { "name": "CREW", "class_name": "Crew" }, { "name": "DESK", "class_name": "Desk" }, { "name": "OUTSIDE", "class_name": "Outside" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["App"] }, { "tag": "v2", "new_sqlite_classes": ["Crew", "Desk", "Outside"] }],
+  // Calls a minute from one address, for each kind of call. People who are signed in are counted by their crew as well (server/lib/limit.ts).
+  "ratelimits": [{ "name": "FEW", "namespace_id": "4101", "simple": { "limit": 12, "period": 60 } }, { "name": "SOME", "namespace_id": "4102", "simple": { "limit": 40, "period": 60 } }, { "name": "MANY", "namespace_id": "4103", "simple": { "limit": 240, "period": 60 } }],
   "triggers": { "crons": ["*/15 * * * *"] },
   // Errors are kept for a few days. What was asked, and from which address, is not.
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
   // A preview is open to anyone who has its address. It has a database of its own, no timer and no secrets.
-  "previews": { "vars": { "PREVIEW": "yes", "NEW_CREWS": "open" }, "durable_objects": { "bindings": [{ "name": "APP", "class_name": "App" }] } }
+  "previews": { "vars": { "PREVIEW": "yes", "NEW_CREWS": "open" }, "durable_objects": { "bindings": [{ "name": "APP", "class_name": "App" }, { "name": "CREW", "class_name": "Crew" }, { "name": "DESK", "class_name": "Desk" }, { "name": "OUTSIDE", "class_name": "Outside" }] },
+    "ratelimits": [{ "name": "FEW", "namespace_id": "4111", "simple": { "limit": 12, "period": 60 } }, { "name": "SOME", "namespace_id": "4112", "simple": { "limit": 40, "period": 60 } }, { "name": "MANY", "namespace_id": "4113", "simple": { "limit": 240, "period": 60 } }] }
 }

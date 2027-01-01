@@ -11,8 +11,9 @@ export interface Away {
 }
 export interface Place { name: string; where: string; country: string; lat: number; lon: number }
 type Fetch = typeof fetch;
-const HOUR = 3_600_000, FRESH = 45 * 60_000, OLD = 6 * HOUR, KEPT = 40;
-export const NEW_PLACES = 60; // in an hour, for everyone together. Open-Meteo allows 10,000 calls a day, and each place takes two.
+const HOUR = 3_600_000, FRESH = 45 * 60_000, OLD = 6 * HOUR, KEPT = 800;
+/** In an hour, for everyone together. Open-Meteo allows 10,000 calls a day: each place takes two, a day that has been too (days.ts), and a name one. */
+export const NEW_PLACES = 120, NEW_NAMES = 90;
 const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 /** Only a place that's already rounded gets in, so a phone can't send more than it should by mistake. */
@@ -49,25 +50,28 @@ async function json(get: Fetch, url: string): Promise<any> {
   if (!r.ok) throw new Error(`${new URL(url).host} answered ${r.status}`);
   return r.json();
 }
-interface Kept { hour?: number; asked?: number; list?: { key: string; tried: number; f: Away | null }[] }
+/** Which places were asked for lately. Each has its answer in a file of its own, so a busy day doesn't write all of them every time. */
+interface Kept { hour?: number; asked?: number; list?: { key: string; tried: number }[] }
+const fileOf = (key: string) => `place/${key}`;
 /** null when the limit for this hour is used up and there's nothing recent to give. */
 export async function away(s: Store, at: { lat: number; lon: number }, { get = fetch, now = Date.now(), pause = 500 }: { get?: Fetch; now?: number; pause?: number } = {}): Promise<Away | null> {
-  const key = `${at.lat},${at.lon}`, look = async () => (await s.read("places", {} as Kept)).list?.find((p) => p.key === key);
+  const key = `${at.lat},${at.lon}`, look = () => s.read<Away | null>(fileOf(key), null);
   const kept = await look(), good = (f: Away | null | undefined, age: number) => (f && now - f.at < age && f.at <= now + 60_000 ? f : null);
-  const fresh = good(kept?.f, FRESH); if (fresh) return fresh;
-  const old = good(kept?.f, OLD), mine = await s.change("places", {} as Kept, (d) => {
+  const fresh = good(kept, FRESH); if (fresh) return fresh;
+  const old = good(kept, OLD), gone: string[] = [], mine = await s.change("places", {} as Kept, (d) => {
     const hour = Math.floor(now / HOUR), list = (d.list ??= []), p = list.find((q) => q.key === key);
     if (d.hour !== hour) { d.hour = hour; d.asked = 0; }
     if (p && now - p.tried < 60_000 && p.tried <= now) return "wait";
     if (d.asked! >= NEW_PLACES) return "full";
     d.asked!++;
-    if (p) p.tried = now; else list.push({ key, tried: now, f: null });
+    if (p) p.tried = now; else list.push({ key, tried: now });
     // Only the latest, and nothing older than this evening's sail.
-    d.list = list.filter((q) => q.key === key || now - q.tried < OLD).slice(-KEPT);
+    d.list = list.filter((q) => q.key === key || now - q.tried < OLD).slice(-KEPT); gone.push(...list.filter((q) => !d.list!.includes(q)).map((q) => q.key));
     return "ask";
   });
+  for (const k of new Set(gone)) await s.remove(fileOf(k));
   if (mine === "full") return old;
-  if (mine === "wait") { for (let i = 0; !old && i < 8; i++) { const f = good((await look())?.f, FRESH); if (f) return f; await new Promise((r) => setTimeout(r, pause)); } if (old) return old; throw new Error("No forecast for this place right now."); }
+  if (mine === "wait") { for (let i = 0; !old && i < 8; i++) { const f = good(await look(), FRESH); if (f) return f; await new Promise((r) => setTimeout(r, pause)); } if (old) return old; throw new Error("No forecast for this place right now."); }
   const where = `latitude=${at.lat}&longitude=${at.lon}&timeformat=unixtime&timezone=auto`;
   try {
     const [wind, sea] = await Promise.all([
@@ -76,17 +80,17 @@ export async function away(s: Store, at: { lat: number; lon: number }, { get = f
     ]);
     const f = fromOpenMeteo(wind, sea, at, now);
     if (!f) throw new Error("No wind in the answer.");
-    await s.change("places", {} as Kept, (d) => { const p = d.list?.find((q) => q.key === key); if (p) p.f = f; });
-    return f;
+    await s.write(fileOf(key), f); return f;
   } catch (e) { if (old) return old; throw e; }
 }
 
 /** Places with a name like this. The answers stay in this server's memory for a while, and nowhere else. */
-const known = new Map<string, Place[]>();
-export async function find(words: unknown, { get = fetch }: { get?: Fetch } = {}): Promise<Place[] | null> {
+const known = new Map<string, Place[]>(); let hour = 0, names = 0;
+export async function find(words: unknown, { get = fetch, now = Date.now() }: { get?: Fetch; now?: number } = {}): Promise<Place[] | null> {
   const q = typeof words === "string" ? words.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase() : "";
   if (q.length < 2 || q.length > 60) return null;
   const had = known.get(q); if (had) return had;
+  const h = Math.floor(now / HOUR); if (h !== hour) { hour = h; names = 0; } if (++names > NEW_NAMES) throw new Error("Too many names this hour.");
   const got = await json(get, `https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&name=${encodeURIComponent(q)}`), text = (v: unknown) => String(v ?? "").slice(0, 60);
   const list = (Array.isArray(got?.results) ? got.results : []).flatMap((r: any): Place[] => {
     const lat = n(r?.latitude), lon = n(r?.longitude); if (lat === null || lon === null || !r?.name) return [];
