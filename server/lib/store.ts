@@ -69,7 +69,7 @@ export function spendOnce(s: Store, jti: string, exp: number) {
 }
 /** The same for the tokens Claude renews its sign-in with. They last two months, so each crew keeps its own. */
 export async function spendIn(s: Store, file: string, jti: string, exp: number) {
-  if ((await s.read("sign-ins", { spent: {}, codes: {} } as SignIns)).spent[jti]) return false; // from before each crew had a file
+  if ((await s.read("sign-ins", { spent: {}, codes: {} } as SignIns)).spent[jti]) return false; // spent before the crew had a file of its own
   const by = randomUUID();
   return s.change(file, { spent: {} } as Pick<SignIns, "spent">, (d) => {
     const now = Date.now() / 1000, all = Object.entries(d.spent).filter(([, x]) => x.exp >= now).sort((a, b) => a[1].exp - b[1].exp); d.spent = Object.fromEntries(all.slice(-5000));

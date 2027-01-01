@@ -1,5 +1,5 @@
-// The app on Cloudflare. APP_ORIGIN is the one place that holds its address, and "routes" connects the domain. OLD_ORIGIN is where it was until the move:
-// the same app and the same database, so it keeps working. OLD_SENDS_ON says whether it takes people to the new address (app/bring.js).
+// The app on Cloudflare. APP_ORIGIN is the one place that holds its address, and "routes" connects the domain. OLD_ORIGIN is a second address for
+// the same app and the same database. OLD_SENDS_ON says whether it takes people on to the first (app/bring.js).
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "daily-sail",

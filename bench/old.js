@@ -1,4 +1,4 @@
-// Only on a preview: this address plays the one the app moved away from, and the branch's own address plays the new one (app/move.js).
+// Only on a preview: this address plays the app's second one, and the branch's own address plays the first (app/move.js).
 //   /old?off=1       stop that           /old?log=3    with three laps that were sailed without a crew
 //   Open it on another address of the preview, such as the one Cloudflare gives each push. Its comment on the pull request has them.
 const q = new URLSearchParams(location.search), key = 'daily-sail-', day = (i) => new Date(Date.now() - i * 864e5).toISOString().slice(0, 10)

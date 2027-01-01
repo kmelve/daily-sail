@@ -6,7 +6,7 @@ import { after, before, test } from "node:test";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { EventsClientExtension } from "@modelcontextprotocol/client/ext/events";
 import { anythingNew, gameUpdated } from "../server/lib/events";
-import { NEWS } from "../game/news.js";
+import { due } from "../game/news.js";
 import { MOST } from "../server/lib/listen";
 import { hook, open } from "../server/lib/outside";
 import { engine, O } from "./engine";
@@ -111,11 +111,12 @@ test("something new in the game is told once, and the first version has nothing 
 });
 
 test("an entry that stands ready before its day is told on that day, Pacific time", async (t) => {
-  const s = fresh(), me = { crew: "first", who: "ada" }, noon = (day: string) => Date.parse(day + "T20:00:00Z"), last = NEWS.at(-1)!.on, next = NEWS.findLast((n) => n.on > last)!.on;
-  t.mock.timers.enable({ apis: ["Date"], now: noon(last) }); const hear = (cursor: string | null) => gameUpdated().find(s, me, {}, cursor, 0, 50);
-  assert.equal(await anythingNew(s), false); const at = (await hear(null)).cursor; assert.equal(at, NEWS.find((n) => n.on === last)!.id); assert.deepEqual((await hear(at)).events, []);
-  t.mock.timers.setTime(Date.parse(next + "T07:30:00Z")); assert.equal(await anythingNew(s), false, "it's still the evening before in California");
-  t.mock.timers.setTime(noon(next)); assert.equal(await anythingNew(s), true); assert.deepEqual((await hear(at)).events.map((e) => e.data.day), NEWS.filter((n) => n.on === next).map((n) => n.on));
+  const s = fresh(), me = { crew: "first", who: "ada" }, noon = (day: string) => Date.parse(day + "T20:00:00Z"), last = "2027-02-01", next = "2027-02-02", list = [["b", next], ["a", last]].map(([id, on]) => ({ id, on, what: "About " + id, say: "It’s " + id + "." }));
+  const shown = (now = Date.now()) => due(new Date(now).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), list);
+  t.mock.timers.enable({ apis: ["Date"], now: noon(last) }); const hear = (cursor: string | null) => gameUpdated(shown).find(s, me, {}, cursor, 0, 50), anyNew = () => anythingNew(s, Date.now(), shown());
+  assert.equal(await anyNew(), false); const at = (await hear(null)).cursor; assert.equal(at, "a"); assert.deepEqual((await hear(at)).events, []);
+  t.mock.timers.setTime(Date.parse(next + "T07:30:00Z")); assert.equal(await anyNew(), false, "it's still the evening before in California");
+  t.mock.timers.setTime(noon(next)); assert.equal(await anyNew(), true); assert.deepEqual((await hear(at)).events.map((e) => e.data.id), ["b"]);
 });
 
 test("there's an end to it: lines and subscriptions for one person", async () => {

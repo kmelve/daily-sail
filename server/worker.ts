@@ -70,7 +70,7 @@ export class Outside extends DurableObject<Env> implements OutsideAsks {
   harbor(at: Parameters<OutsideAsks["harbor"]>[0]) { return harborAt(at, appOrigin()); }
 }
 
-/** The keys. And what every crew had before it got an object of its own (lib/before.ts): each comes and gets it once. */
+/** The keys, and the files of crews that haven't got theirs yet (lib/before.ts): each comes for them once. */
 export class App extends DurableObject<Env> implements AppAsks {
   private s: Store;
   constructor(ctx: Context, env: Env) { super(ctx, env); this.s = storeOn(objectFiles(ctx.storage.sql)); }
@@ -78,7 +78,7 @@ export class App extends DurableObject<Env> implements AppAsks {
   hand(crew: string) { return handOver(this.s, crew); }
   drop(crew: string) { return letGo(this.s, crew); }
   tick() { return bringOver(this.s, (id) => this.env.CREW.getByName(id).carry()); }
-  /** Nobody calls these any more. For a moment after the change a phone may still be on its way here, and it tries again. */
+  /** A phone that's led here by mistake is asked to try again. */
   async fetch() { return json({ error: "unavailable" }, 503); }
   async alarm() {}
 }

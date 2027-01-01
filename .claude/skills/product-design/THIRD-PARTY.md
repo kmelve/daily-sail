@@ -1,10 +1,10 @@
 # Borrowed from others
 
-Some rules in this skill are adapted from [emilkowalski/skills](https://github.com/emilkowalski/skills) at commit `3ee2f06`, read on December 30, 2026:
+Some rules in this skill are adapted from [emilkowalski/skills](https://github.com/emilkowalski/skills) at commit `3ee2f06`:
 
 - `references/phone.md`: from `mobile-native`
 - `references/worst-data.md`, and some of the values in `bench/worst.js`: from `break-ui` and its `CATALOG.md`
-- the list of signals in `SKILL.md`, under “When Knut says or does something about a screen”: from `learn-taste`
+- the list of signals in `SKILL.md`, under “When somebody corrects a screen”: from `learn-taste`
 
 They are rewritten for this app and marked as Emil Kowalski's wherever they stand. Nothing else of the set is used or installed. Its license:
 

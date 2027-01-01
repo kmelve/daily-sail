@@ -28,7 +28,7 @@ export const resource = (at: string) => Response.json({ resource: `${at}/mcp`, a
 /** From 2026-07-28 on, what the headers say has to be what the message says. */
 const mixed = (r: Request, m: any) => (r.headers.get("mcp-protocol-version") ?? "") >= "2026-07-28" && (r.headers.get("mcp-method") !== m.method || (m.method !== "events/list" && r.headers.get("mcp-name") !== m.params?.name));
 const MIXED = { error: { code: -32020, message: "The Mcp-Method and Mcp-Name headers must match the message." } }, isAsk = (m: any) => m?.jsonrpc === "2.0" && typeof m.method === "string";
-/** A connection from before connections had a line of their own has none to end, so it can't listen. It gets one within the hour, when its app renews the sign-in. */
+/** A connection without a line in the person's list has none to end, so it can't listen. It gets one when its app renews the sign-in. */
 const NEWER = new No(-32024, "Forbidden", { reason: "Listening works once your app has renewed its sign-in, within an hour." });
 
 export async function mcp(r: Request, h: Here): Promise<Response> {

@@ -1,4 +1,4 @@
-// Until January 2027 one object, "App", had every crew. Each crew has an object of its own now, and this is how what's theirs gets there. Nothing is
+// The "App" object can hold crews too, in files. This is how what's theirs gets to an object of their own. Nothing is
 // taken out of the old place: a crew gets a copy, and what was here stays as it was for a month, as a way back. It goes sooner when somebody in
 // the crew deletes what's theirs. Once every crew is over and the month has passed, this file and its callers can go.
 import { newPushKey, type PushKey } from "./push";

@@ -1,6 +1,6 @@
 # At home on a phone
 
-These rules are Emil Kowalski's, not Knut's: adapted from `mobile-native` (MIT, see `THIRD-PARTY.md`). Knut asked for them on December 30, 2026: “Add them to both”. Where one of them differs from `rules.md`, Knut's rule wins. Each has a number with an E, so nobody takes it for one of Knut's.
+These rules are Emil Kowalski's: adapted from `mobile-native` (MIT, see `THIRD-PARTY.md`). Each has a number with an E. Where one of them differs from `rules.md`, the rule there wins.
 
 A desktop browser made narrow is not a phone. Most of what's here can't be seen in one.
 
@@ -51,14 +51,14 @@ A desktop browser made narrow is not a phone. Most of what's here can't be seen 
 - **Why:** the picture may go to the edge. Words and buttons may not.
 - **Good:** `viewport-fit=cover`, and the variables `--st`, `--sb`, `--sl` and `--sr`, which are read from the phone in one place. Sideways the notch is on the left or the right.
 - **Bad:** `env(safe-area-inset-top)` written anywhere else, or a guess in pixels.
-- **Caught by:** `test/phone.test.ts` for the variables, and `&st=62` on the bench for the look. How the strip at the top is painted is Knut's R15.
+- **Caught by:** `test/phone.test.ts` for the variables, and `&st=62` on the bench for the look. How the strip at the top is painted is R15.
 
 ## E8. A drag says which way it goes
 
 - **Why:** the browser doesn't know if a finger on a slider means the slider or the page, and guesses.
 - **Good:** the tide lets the page scroll up and down (`touch-action: pan-y`) and takes the way across. The tiller, the sheet and a rope you tie take every way (`none`).
 - **Bad:** `none` on something people have to scroll past.
-- **Caught by:** `test/phone.test.ts` looks that nothing on the page itself takes every way. Text that gets selected on a control is Knut's R15.
+- **Caught by:** `test/phone.test.ts` looks that nothing on the page itself takes every way. Text that gets selected on a control is R15.
 
 ## E9. The browser's bar belongs to the page
 

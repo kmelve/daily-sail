@@ -257,7 +257,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     // One settings screen, from the page and from Pause. A switch works at once.
     // The two pages to read. Someone new gets no line about what's new, and somebody who comes back gets one that's gone once it's opened.
     if (visible($('fresh'))) bad.add('The very first time: a line about what’s new')
-    t.news('dare'); t.show('real'); await at('A line about what’s new', $('fresh')); if (!visible($('fresh'))) bad.add('What’s new: no line for somebody who comes back')
+    t.news(); t.show('real'); await at('A line about what’s new', $('fresh')); if (!visible($('fresh'))) bad.add('What’s new: no line for somebody who comes back')
     $('freshGo').click(); await at('What’s new', $('news')); await edge('What’s new', $('news')); $('newsClose').click(); if (visible($('fresh'))) bad.add('What’s new: the line stays after it’s read')
     $('newsGo').click(); if (!$('news').open) bad.add('What’s new: the link at the bottom doesn’t open it'); $('news').close()
     $('builtGo').click(); await at('How this was built', $('built')); await edge('How this was built', $('built')); $('builtClose').click(); if ($('built').open) bad.add('How this was built: the cross doesn’t close it')
@@ -317,7 +317,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
       const tag = $('crewOpen').lastElementChild, said = tag.textContent; for (const words of ['Start or join a crew', 'You’re invited', long]) { tag.textContent = words; await at('The first screen, with the crew button') } tag.textContent = said
       $('crewOpen').click(); await at('You and your crew', box)
       await show('Put it on the Home Screen, with an invite', 'install', { crewTitle: 'Your invite goes in the app', installWhy: 'Put Daily sail on your Home Screen and open it there. Your invite comes along.', installCode: 'If the app asks for your invite, it’s ABCD-EFGH-JKLM' }, ['installCode'])
-      await show('Ways in', 'crewOut', { crewTitle: 'Sail with a crew', crewMeSay: 'A first name, up to 16 letters.', crewSay: 'That one isn’t right, it’s too old, or it was used already. Ask for a new one.', keyNo: 'No passkey was used. If you have none on this phone, use an invite, or “Add a phone” on one that’s signed in.', }, ['keyOld', 'crewAgain', 'crewStart', 'crewAlone'])
+      await show('Ways in', 'crewOut', { crewTitle: 'Sail with a crew', crewMeSay: 'A first name, up to 16 letters.', crewSay: 'That one isn’t right, it’s too old, or it was used already. Ask for a new one.', keyNo: 'No passkey was used. If you have none on this phone, use an invite, or “Add a phone” on one that’s signed in.', }, ['crewAgain', 'crewStart', 'crewAlone'])
       $('crewLetters').open = true; await at('Ways in, typing letters', box); $('crewLetters').open = false
       for (const [where, before] of [['Start a crew', false], ['Start a crew, on a phone that was in one', true]]) {
         if (before) $('crewMake').dataset.had = ''

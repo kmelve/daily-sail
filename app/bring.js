@@ -1,5 +1,5 @@
-// The app moved to a new address, and what a phone keeps by itself doesn't move along. So the page at the old address packs
-// it into the link to the new one (move.js), behind the #, where no server sees it. This goes when everyone has moved.
+// The app can have two addresses, and what a phone keeps by itself stays at the one it was kept at. So the page at the second packs
+// it into the link to the first (move.js), behind the #, where no server sees it.
 const TAKEN = ['log', 'queue', 'who', 'name', 'options', 'skills', 'tied', 'place', 'been', 'mode', 'asked', 'sea', 'sails'], key = (k) => 'daily-sail-' + k, LONG = 6e4
 const WORTH = ['name', 'options', 'skills', 'tied', 'place', 'been', 'sails']   // what is worth a question when there's nothing in the log
 const through = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer())
@@ -33,7 +33,7 @@ export async function unpack(text, to, kept = (k) => to.getItem(key(k)) !== null
   const fits = TAKEN.slice(2).filter((k) => k in bag && !kept(k))
   return { n, more: WORTH.some((k) => fits.includes(k)), keep() { put('log', log); if (queue.size) put('queue', queue); if (along.size) to.setItem(key('along'), JSON.stringify([...along])); if (n) to.setItem(key('brought'), 'true'); for (const k of fits) to.setItem(key(k), JSON.stringify(bag[k])) } }
 }
-/** Which address this is. `old`: the one the app moved away from, and it takes people along. On a preview another of its addresses plays that part (bench/old.html). */
+/** Which address this is. `old`: the second one, which takes people along to the first. On a preview another of its addresses plays that part (bench/old.html). */
 export const here = (page = globalThis.document, at = globalThis.location, kept = globalThis.localStorage) => {
   const is = page?.querySelector?.('meta[name=address]'); if (!is) return null
   const { old, sends } = is.dataset

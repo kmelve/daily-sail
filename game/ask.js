@@ -23,7 +23,7 @@ export function seen(state, q) {
 }
 /** And this one you didn't know. */
 export function missed(state, q) { const s = clean(state); s.back[idOf(q)] = s.n + SOON; return s }
-/** What an older version kept, a turn for each course, becomes: you've had those. */
+/** Where a phone kept a turn for each course, that becomes: you've had those. */
 export function moved(old, QUESTIONS) {
   if (!old || Array.isArray(old.did)) return clean(old)
   return Object.keys(old).flatMap((k) => QUESTIONS[k] ?? []).reduce(seen, clean(null))

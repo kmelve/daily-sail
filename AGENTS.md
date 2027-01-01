@@ -1,6 +1,6 @@
 # For agents
 
-`README.md` says what's where, how to run it and how a change goes live. Use pnpm.
+`README.md` says what's where and how to run it, and `docs/how-it-runs.md` how a change goes live. Use pnpm.
 
 ## Before you touch anything a person sees
 

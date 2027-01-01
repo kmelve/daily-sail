@@ -34,7 +34,7 @@ export async function mark(s: Store, me: Me): Promise<string | null> {
 }
 /** What goes into a token for this person. */
 export const claimsFor = async (s: Store, me: Me) => { const m = await mark(s, me); if (!m) throw new Error("Nobody by that name."); return { crew: me.crew, sub: me.who, mark: m }; };
-/** The person a token stands for, if they're still in that crew. A token from before there were crews names no crew, and means the first one. */
+/** The person a token stands for, if they're still in that crew. A token that names no crew means the first one. */
 export async function personOf(s: Store, c: Claims | null): Promise<Me | null> {
   if (!c || !isWho(c.sub) || typeof c.mark !== "string") return null;
   const me = { crew: typeof c.crew === "string" ? c.crew : FIRST, who: c.sub }, now = await mark(s, me);
@@ -67,7 +67,7 @@ export async function newInvite(s: Store, me: Me, tell?: Tell) {
 }
 /** Somebody's own code has `who`. An invite has none yet, and `by` says who made it. */
 export interface Code { crew: string; who: string | null; by?: string; for?: For }
-/** What a code was made for. One without it comes from a page from before that was asked, and does both for its ten minutes. */
+/** What a code was made for. One without it does both, for its ten minutes. */
 export type For = "phone" | "claude";
 export const forOther = (c: Code | null, what: For) => !!c?.for && c.for !== what;
 const looks = (code: unknown): code is string => typeof code === "string" && code.length <= 60 && plain(code).length >= 8;

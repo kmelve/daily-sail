@@ -1,6 +1,6 @@
 # The least kind data that's still real
 
-These rules are Emil Kowalski's, not Knut's: adapted from `break-ui` and its catalog (MIT, see `THIRD-PARTY.md`). Where one of them differs from `rules.md`, Knut's rule wins.
+These rules are Emil Kowalski's: adapted from `break-ui` and its catalog (MIT, see `THIRD-PARTY.md`). Where one of them differs from `rules.md`, the rule there wins.
 
 A screen is nearly always drawn with kind data: a short name, eleven knots, three harbors. Real people bring the rest. Data that's missing, late or old is `states.md`. This is about data that's there.
 
