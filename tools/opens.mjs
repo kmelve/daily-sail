@@ -1,6 +1,6 @@
 // Opens the page in a real Chrome the way a preview and the live site get it, and sees that the game has filled it. Then a newer version
 // goes up, and a phone that has pressed Start sailing gets it, while one that sails is left alone. GitHub runs it on every pull request.
-//   node tools/opens.mjs              CHROME=/path/to/chrome if it isn't called google-chrome. It builds web/ itself, last as the live site has it.
+//   node tools/opens.mjs              CHROME=/path/to/chrome if it isn't called google-chrome. It builds web/ and dist/ itself, last as the live site has them.
 import { execFileSync, spawn } from 'node:child_process'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { HEADERS } from '../scripts/headers.mjs'
 const at = (p) => fileURLToPath(new URL(p, import.meta.url)), PORT = 3817, TALK = 9434, O = `http://localhost:${PORT}/`, wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm' }
-const build = (preview) => execFileSync(process.execPath, [at('../scripts/build-web.mjs')], { env: { ...process.env, PREVIEW: preview ? 'yes' : '', WORKERS_CI_BRANCH: '' } })
+const build = (preview) => execFileSync(process.execPath, [at('../scripts/build.mjs')], { env: { ...process.env, PREVIEW: preview ? 'yes' : '', WORKERS_CI_BRANCH: '' } })
 let version = 0, slow = false   // a newer one is the same files under another name. slow: a machine where the page and its worker take seconds to start
 // On a slow machine the worker goes on when the page has come that far, not after a while: a page that opens while its worker starts up would wait for it.
 const gate = () => { let open; const opened = new Promise((ok) => (open = ok)); return { opened, open } }, again = gate(), filled = gate(); let pages = 0
@@ -18,7 +18,7 @@ const server = createServer(async (q, a) => {
   const path = new URL(q.url, O).pathname; if (slow && path === '/newer.js' && q.headers['sec-fetch-dest'] === 'script') await wait(2500)
   if (slow && q.headers['sec-fetch-dest'] === 'document' && ++pages === 2) a.on('finish', again.open)
   if (path === '/hold/again' || path === '/hold/filled') { await (path === '/hold/again' ? again : filled).opened; a.writeHead(204); return a.end() }
-  try { let d = readFileSync(join(at('../web'), path === '/' ? 'index.html' : path)); if (path === '/sw.js' && version) d = String(d).replace(/daily-sail-[0-9a-f]+/, `daily-sail-newer-${version}`); if (path === '/sw.js' && slow) d = String(d).replace('e.waitUntil((async () => {', `e.waitUntil((async () => { await fetch('/hold/again')`).replace('e.waitUntil(caches.keys()', `e.waitUntil(fetch('/hold/filled').then(() => caches.keys())`); a.writeHead(200, { ...HEADERS, 'content-type': TYPE[extname(path) || '.html'] ?? 'application/octet-stream', 'cache-control': 'no-cache' }); a.end(d) } catch { a.writeHead(404); a.end() }
+  try { let d = readFileSync(join(at('../dist'), path === '/' ? 'index.html' : path)); if (path === '/sw.js' && version) d = String(d).replace(/daily-sail-[0-9a-f]+/, `daily-sail-newer-${version}`); if (path === '/sw.js' && slow) d = String(d).replace('e.waitUntil((async () => {', `e.waitUntil((async () => { await fetch('/hold/again')`).replace('e.waitUntil(caches.keys()', `e.waitUntil(fetch('/hold/filled').then(() => caches.keys())`); a.writeHead(200, { ...HEADERS, 'content-type': TYPE[extname(path) || '.html'] ?? 'application/octet-stream', 'cache-control': 'no-cache' }); a.end(d) } catch { a.writeHead(404); a.end() }
 }).listen(PORT)
 // Without 3D, since a machine without a graphics chip takes seconds for each picture of it. The walk looks at that.
 const chrome = spawn(process.env.CHROME ?? 'google-chrome', ['--headless=new', `--remote-debugging-port=${TALK}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'opens-'))}`, '--window-size=402,874', '--no-first-run', '--disable-3d-apis', 'about:blank'], { stdio: 'ignore' })

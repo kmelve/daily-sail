@@ -1,6 +1,6 @@
 // The whole build, here and on Cloudflare: the game's files in dist/, and for a branch that isn't main a preview.
 import { spawnSync } from 'node:child_process'
-import { cpSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { beside, home, live, old, preview } from './address.mjs'
@@ -19,6 +19,9 @@ const bundle = (from, name) => createRequire(realpathSync(at('node_modules/tsx/p
 bundle('storm', 'sounds'); for (const f of ['sounds.css', 'sounds-card.jpg']) cpSync(at('storm/' + f), `${out}/${f}`)
 writeFileSync(out + '/sounds.html', readFileSync(at('storm/sounds.html'), 'utf8').replaceAll('{home}', home))   // a shared link shows its picture only by its whole address
 if (preview) {
+  // None of it may take the place of a file the game itself has: the page would open and stay empty.
+  const both = readdirSync(at('bench')).filter((f) => f !== 'try-weather.js' && existsSync(at('web/' + f)))
+  if (both.length) throw new Error(`bench/ and the game both have ${both.join(', ')}. Give the bench's file another name.`)
   // The test bench shows the app in frames of any size, so a preview may be framed by itself, and by its own other addresses (bench/two.html).
   cpSync(at('bench'), out, { recursive: true })
   for (const name of ['listen', 'compare']) bundle('bench', name)   // /listen connects to this preview with the official MCP client, in the browser

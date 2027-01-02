@@ -44,7 +44,14 @@ pub const P_WET: u64 = 26
 pub const P_GLINT: u64 = 27
 pub const P_FRONT: u64 = 28
 pub const P_DIM: u64 = 29
-pub const P_COUNT: u64 = 30
+/// The weather: gray over the whole sky 0 to 1, how much of the light a metre of air takes, rain and snow 0 to 1, and how bright a far
+/// flash is, with the way to it.
+pub const P_VEIL: u64 = 30
+pub const P_MURK: u64 = 31
+pub const P_RAIN: u64 = 32
+pub const P_SNOW: u64 = 33
+pub const P_FLASH: u64 = 34
+pub const P_COUNT: u64 = 36
 
 priv struct Mesh {
     points: u64 = 0
@@ -100,7 +107,7 @@ pub linear struct View {
     priv samplers: Vec<u64>
     priv groups: Vec<u64>
     priv frame: Frame
-    priv lit: [f32; 7]
+    priv lit: [f32; 9]
     priv since: u32
     priv rings: Vec<f32>
     priv uniform: Vec<f32>
@@ -238,7 +245,7 @@ pub fn View.new(device: u64, queue: u64, canvas: u32, few: bool) -> View needs {
     let v = View {
         device, queue, few, sea: Sea.new(Wind { height: 0.3, length: 6.0, knots: 10.0, caps: 0.0 }), pose: Pose {}, wake: Wake {}, spray: Spray {}
         pipes: move pipes, thing, meshes: [], buffers: [], textures: [], views: [], samplers: [], groups: [], frame: Frame {}
-        lit: [-9.0; 7], since: 1000, rings: [], uniform: [], afloat: false
+        lit: [-9.0; 9], since: 1000, rings: [], uniform: [], afloat: false
     }
     for i in 0..24u64 { v.meshes.push(Mesh {}) }
     v

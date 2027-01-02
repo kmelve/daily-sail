@@ -246,9 +246,11 @@ grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini . dial sheet" 
 @media(max-height:740px) and (max-aspect-ratio:1/1),(max-height:560px) and (min-aspect-ratio:1/1){#hud:has(#air:not([hidden])) #gauges{display:none}}
 /* What a word means takes the room of the instruments while you read it. */
 @media(max-height:650px) and (max-aspect-ratio:1/1){#hud:has(#means:not([hidden])) #gauges{display:none}}
-@media(prefers-reduced-transparency:reduce){#stage{--glass:rgb(8 26 41/.95)}}
+/* Under a gray sky, or in fog, everything behind the instruments is light, so they let less of it through. */
+#stage[data-gray]{--glass:rgb(8 26 41/.8)}
+@media(prefers-reduced-transparency:reduce){#stage,#stage[data-gray]{--glass:rgb(8 26 41/.95)}}
 /* Increase Contrast on the phone: solid panels, clear edges, and no gray words. */
-@media(prefers-contrast:more){:root{--soft:var(--ink);--landsoft:var(--landink);--rule:var(--landink)}#stage{--glass:rgb(4 16 26/.97);--edge:rgb(255 255 255/.7);--dim:var(--text)}}
+@media(prefers-contrast:more){:root{--soft:var(--ink);--landsoft:var(--landink);--rule:var(--landink)}#stage,#stage[data-gray]{--glass:rgb(4 16 26/.97);--edge:rgb(255 255 255/.7);--dim:var(--text)}}
 
 .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--panel);padding:22px max(16px,5vw,var(--sr)) calc(8px + var(--sb)) max(16px,5vw,var(--sl));display:grid;gap:12px;max-height:calc(100% - var(--top) - 8px);overflow:auto;overscroll-behavior:contain}
 @media(min-width:720px){.sheet{left:32px;right:auto;bottom:32px;max-height:calc(100% - 98px);width:420px;border-radius:14px;padding:26px 28px 14px}}
