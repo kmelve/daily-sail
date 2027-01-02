@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 // Zooming the chart and the small map: two fingers, the wheel, and where it ends.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -45,4 +46,8 @@ test("the chart stays as you zoomed it, ends where the shore does, and sees to i
 test("zoomed out, the chart still comes in for your berth and for a boat right beside you", () => {
   const course: any = makeReal({ t: Date.UTC(2027, 4, 6, 18), kn: 9, gust: 9, from: 250 } as any, "2027-05-06"), b: any = S.newBoat(course); const { c, draw } = chart();
   b.others = []; draw(b, course); c.zoom(0.3); const out = draw(b, course); b.others = [{ kind: "sloop", x: b.x + 11, z: b.z, h: 0, v: 3 }]; assert.ok(draw(b, course) > out * 2); b.others = [{ kind: "sloop", x: b.x + 60, z: b.z, h: 0, v: 3 }]; assert.ok(Math.abs(draw(b, course, 9) - out) < 0.05, "one farther off leaves it alone");
+});
+test("every name on the page is used once", () => {
+  const ids = [...readFileSync(new URL("../game/index.html", import.meta.url), "utf8").matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]!), twice = ids.filter((id, i) => ids.indexOf(id) !== i);
+  assert.deepEqual(twice, []);
 });
