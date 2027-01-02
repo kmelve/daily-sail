@@ -2,13 +2,13 @@
 
 ## One grid
 
-Everything on the water sits in `#hud`, a grid with named slots. A slot pushes its neighbours and never covers them.
+Everything on the water sits in `#hud`, a grid with named slots. A slot pushes its neighbours and never covers them. Only the open instruments lie over the free water, so that nothing moves when they open.
 
 | Slot | Holds | When it's empty |
 | --- | --- | --- |
-| `bar` | leg, clock, speed (press it for the instruments), buttons | always there |
+| `bar` | leg, clock, speed, buttons | always there |
 | `task` | what this step asks for, or in a live race how you stand to the other boat; sideways it stands inside the bar | takes no room |
-| `gauges` | the instruments, when you open them: a wind dial and six numbers; sideways the numbers alone, beside the bay map | takes no room, and the first lessons have none |
+| `gauges` | the instruments, when you open them: six numbers in a panel that hangs from the wind dial | takes no room, and the first lessons have none |
 | `mini`, `dial` | bay map left, wind dial right | the water gets the room |
 | `open` | free water, and the big word when you tack | grows to fill |
 | `tip` | one line: a note from the app, or else the coach | takes no room |

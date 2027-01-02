@@ -129,7 +129,7 @@ const sound = createSound({ on: options.sound, loud: options.silent, able: !asks
 let water = [72, 170], free = null   // the open water above and below, as the layout leaves it
 let state = 'menu', boat, helm, input, trail, ghost, record, last = 0, clock = 100, pal, deck = null, deckLoading = false
 
-const stage = $('stage'), chart = createChart($('chart')), dial = createDial($('dial')), mini = createMini($('mini').querySelector('canvas'))
+const stage = $('stage'), chart = createChart($('chart')), dial = createDial($('round')), mini = createMini($('mini').querySelector('canvas'))
 let glass   // the colors on the dark instruments
 // After dusk the chart turns dark, whatever the phone's own theme is. Buttons and words keep the theme.
 const dusky = () => (stageCourse?.sky?.height ?? 90) < -4, night = () => bled || dusky()
@@ -443,6 +443,7 @@ const games = createGames({
   },
   won: () => wonSince(hadThen).map((b) => `New badge: ${b.name}. ${b.said}`),
   note: (id, ok) => { if (id.startsWith('quiz:') && !walks) store.set('asked', (ok ? Ask.seen : (s, q) => Ask.missed(Ask.seen(s, q), q))(askedYet(), id.slice(5))); noteAgain(id, ok) }, left: () => dueNow().filter((id) => question(id)),
+  began: (key) => tally('start', 'game-' + key), ended: (key) => tally('finish', 'game-' + key),
   closed: () => { renderGames(); renderMenu() }, hear: (name) => sound.play(name),
 })
 function renderGames() {
@@ -661,7 +662,11 @@ const isNew = () => newHere === 'test' || newHere && who === 'me' && !entries().
 /* What's new waits to be opened: one line on the page ashore, never on the opening, on the sheet or on the water. It comes a few times and goes by itself. */
 const news = due(today)
 let caught = catchUp(store.get('news', null), isNew(), news); store.set('news', caught.keep)
-$('newsList').replaceChildren(...byDay(news).map(({ on, list }) => el('section', {}, el('h3', { textContent: dayWord(on) }), ...list.map((n) => el('p', {}, el('b', { textContent: n.what }), el('span', { textContent: n.say }))))))
+// The newest day stands open. On a phone the days before it are one line each, until you press one.
+$('newsList').replaceChildren(...byDay(news).map(({ on, list }, i) => {
+  const all = list.map((n) => el('p', {}, el('b', { textContent: n.what }), el('span', { textContent: n.say }))); if (!i) return el('section', {}, el('h3', { textContent: dayWord(on) }), ...all)
+  return el('details', { open: innerWidth >= 900 }, el('summary', {}, el('h3', { textContent: dayWord(on) }), el('small', { textContent: list.length === 1 ? '1 thing' : `${list.length} things` })), el('div', {}, ...all))
+}))
 function openNews() { caught = catchUp(null, true, news); store.set('news', caught.keep); $('news').showModal(); $('fresh').hidden = true }
 $('freshGo').onclick = openNews; $('newsClose').onclick = () => $('news').close(); $('builtClose').onclick = () => $('built').close()
 // Both have an address of their own, to send to somebody. Pressed here, they open in place.
@@ -1043,6 +1048,9 @@ function rival() {
   return best ? { name: nameOf(best), ms: lap(best).ms } : null
 }
 let outings = 0   // sails since the page opened
+// For whoever counts (app/tally.js): what was started or finished, and nothing else.
+const tally = (did, what) => dispatchEvent(new CustomEvent('tally', { detail: [did, what] }))
+const sailing = () => live ? 'race' : dared() ? 'dare' : course.lesson ? 'lesson-' + course.key : !course.real ? 'daily' : course.port ? 'harbor' : past ? 'past' : 'realistic'
 function start() {
   if (!who) return
   outings++
@@ -1060,7 +1068,7 @@ function start() {
   if (!course.steps && (live ? live.risk : options.risk !== false)) boat.risk = S.risks(course.date ?? today)
   putBoats(); if (live) putLive()
   splits = live ? [] : dared() ? lapSplits(course, dare.track, dare.step) : parSplits(course, par); gapSaid = ''; gapTill = 0
-  showGauges(); setState('race')
+  showGauges(); setState('race'); tally('start', sailing())
   if (!live) flash(course.start.stopped ? 'In irons' : course.lesson ? course.title : 'Cast off')
 }
 // The gap to the time to beat: at each mark it takes the clock's place for a moment.
@@ -1219,7 +1227,7 @@ lines = createLines({ call: $('call'), act: $('act'), ready: () => state === 'ra
 press('air0', () => answerAir(0)); press('air1', () => answerAir(1))
 
 function finish() {
-  sound.play('done')
+  sound.play('done'); tally('finish', sailing())
   const n = starsNow(), trim = S.trimScore(boat), ms = Math.round(boat.t * 1000)
   hadThen = Rk.badges(entries(), who)
   if (!course.lesson) store.set('finished', store.get('finished', 0) + 1)
@@ -1465,7 +1473,7 @@ function turnHead(dt) {
     if (!store.get('lookHint', false) && boat.t > 14 && quietNow()) { store.set('lookHint', true); aside(matchMedia('(pointer: fine)').matches ? 'Drag the water, or hold Q or E, to look around. Let go and you look ahead again.' : 'Drag the water to look around. Let go and you look ahead again.', 9) }
   }
   // The instruments are said once too, some sails later than the look around.
-  if (!options.gauges && !course.steps && boat.t > 32 && !store.get('gaugeHint', false) && quietNow()) { store.set('gaugeHint', true); aside('Tap your speed to see all the instruments.', 7) }
+  if (!options.gauges && !course.steps && boat.t > 32 && !store.get('gaugeHint', false) && quietNow()) { store.set('gaugeHint', true); aside('Tap the wind dial to see all the instruments.', 7) }
   if (deck) Object.assign(deck.look ?? {}, { yaw: gaze.yaw, pitch: gaze.pitch })
 }
 for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) stage.addEventListener(type, (e) => {
@@ -1499,6 +1507,7 @@ var shortcuts = createKeys({
   state: () => state, held: keys, letters: () => options.letters !== false, list: () => openKeys(), used: (name) => known[name] ?? 0,
   // On the water the tiller and the sheets move for as long as you hold the key. True when the key is taken.
   race(key, e, target) {
+    if (key === 'Escape' && !e.repeat && target === $('dial') && options.gauges) { e.preventDefault(); fold(); return true }   // folds them back. Anywhere else it's Pause
     const move = HOLD[key]
     if (move) {
       e.preventDefault(); if (e.repeat && keys.has(move)) return true
@@ -1688,13 +1697,13 @@ async function loadWater(back = false) {
     let made = null
     if (odd && seas.blood()) seas.drop(Runs.CLOSED)
     if (seas.blood() && !odd) try { made = await soon(async () => make(await seas.open())); seas.fine() } catch (e) { console.warn(e); seas.drop(reason(e), !/load|fetch|import/i.test(e?.message)); freshSea() }
-    deck = made ?? await make(null); deckLoading = false; look()
+    deck = made ?? await make(null); deckLoading = false; look(); tally('view', deck.blood ? 'blood' : 'webgl')
     if (back) note('')
     if (back || !flat || state === 'menu') showWater()   // late, and you sail already: still the 3D view, unless you picked the chart
     showSeat(); cast(true); hailWhy()
   } catch (e) {
     console.error(e); deckLoading = false; trying = 0; store.set('tries3d', before)   // it said so itself, so the next visit may try again
-    dropDeck(/WebGL 2/.test(e?.message) ? 'This browser can’t draw the 3D water, so you’re on the chart.' : `The 3D view didn’t start: ${reason(e)} You’re on the chart.`)
+    tally('view', 'chart'); dropDeck(/WebGL 2/.test(e?.message) ? 'This browser can’t draw the 3D water, so you’re on the chart.' : `The 3D view didn’t start: ${reason(e)} You’re on the chart.`)
   }
   setView(); showRuns()
   if (other) { other = false; otherSea() }
@@ -1744,7 +1753,7 @@ function maybeDrip() {
   dripAt = boat.t + Pel.DRIP.again; drip()
 }
 $('facts').addEventListener('pointerdown', (e) => {
-  if (state !== 'race' || e.target.closest('#gauge')) return
+  if (state !== 'race') return
   const now = e.timeStamp;   // when the finger came down, also where the pictures come slowly
   jabs = now - jabbed > Pel.HASTE ? 1 : jabs + 1; jabbed = now; wobble()
   if (jabs === 2) document.fonts?.load?.('80px Oranienbaum')
@@ -1752,12 +1761,28 @@ $('facts').addEventListener('pointerdown', (e) => {
   jabs = 0; calmDown(); const line = turnSea(); buzz(30); if (options.brack !== false) note(line.text, 6)
 })
 showMini()
-/* All the instruments, in a panel you open from your speed. It stays as you left it, and the first lessons do without. */
+/* All the instruments, in a panel that opens from the wind dial where it stands. It stays as you left it, and the first lessons do without. */
 const gauges = createGauges($('rose'), $('readings'))
-function showGauges() { const on = !!options.gauges && !('first' in stage.dataset); $('gauges').hidden = !on; $('gauge').setAttribute('aria-expanded', String(on)); free = null }
-// Quick taps on the clock can land beside it. One that lands on the speed in the middle of them, or just after, was meant for the clock.
-const slipped = () => jabs !== 1 && performance.now() - jabbed < Pel.HASTE
-press('gauge', () => { if ('first' in stage.dataset || slipped()) return; options.gauges = !options.gauges; store.set('options', options); showGauges(); if (options.gauges) store.set('gaugeHint', true) })
+let folding = []
+function showGauges() {
+  const first = 'first' in stage.dataset, on = !!options.gauges && !first
+  for (const a of folding) a.cancel(); folding = []; delete $('gauges').dataset.closing
+  $('gauges').hidden = !on; $('dial').setAttribute('aria-expanded', String(on)); $('dial').disabled = first; free = null
+}
+/* The dial is the button. The panel comes out from under it, to the left and down, and goes back the same way. A press on the way turns it round. */
+function fold() {
+  if ('first' in stage.dataset) return
+  const box = $('gauges'), on = options.gauges = !options.gauges, moving = folding.length, d = $('dial').offsetWidth
+  store.set('options', options); if (on) store.set('gaugeHint', true)
+  $('dial').setAttribute('aria-expanded', String(on)); box.hidden = !on; box.toggleAttribute('data-closing', !on && !calm)
+  if (on) gauges(boat, stageCourse, { dt: 1, pal: glass, metric: metric() })
+  measure(); if (calm) return
+  if (moving) { for (const a of folding) a.reverse(); return }
+  const way = { duration: on ? 300 : 220, easing: on ? 'cubic-bezier(.2,.8,.2,1)' : 'cubic-bezier(.4,0,.6,1)', direction: on ? 'normal' : 'reverse' }
+  folding = [box.animate({ clipPath: [`inset(0 0 calc(100% - ${d}px) calc(100% - ${d}px) round ${d / 2}px)`, 'inset(0 round 14px)'] }, way), $('readings').animate({ opacity: [0, 0, 1] }, way)]
+  Promise.all(folding.map((a) => a.finished)).then(() => { folding = []; delete box.dataset.closing }, () => { /* cancelled, and showGauges has put it right */ })
+}
+press('dial', fold)
 function switchView() {
   if (deckLoading) { flat = ''; return flash('The 3D view is still loading') }
   resetPace()
@@ -1984,6 +2009,7 @@ if (typeof IntersectionObserver === 'function') new IntersectionObserver((list) 
 // The layout says where the open water is. Nothing here guesses at the size of the instruments.
 let left = 0
 const sideways = matchMedia('(max-height: 560px) and (min-aspect-ratio: 1/1)')
+let corner = null   // under the wind dial, where the chart's north goes
 let busy = []   // where the instruments lie, so no tag ends up half behind one
 /* THE OPENING. On an upright phone the page starts with a window full of sea, and the sheet slides up over it, by hand or from the
    button. On a wide screen the button puts the card beside the boat. */
@@ -2024,8 +2050,11 @@ const measure = () => {
   }
   left = 0
   // Sideways the water lies between the controls, from the bar down to the buttons.
-  if (sideways.matches && bar.offsetHeight) water = [$('gauges').offsetHeight ? $('gauges').offsetTop + $('gauges').offsetHeight : bar.offsetTop + bar.offsetHeight, $('acts').offsetHeight ? Math.max(14, stage.clientHeight - $('acts').offsetTop) : 14]
-  else if (o.offsetHeight) water = [o.offsetTop, Math.max(0, stage.clientHeight - o.offsetTop - o.offsetHeight)]
+  // The open instruments hang from the right. Where they reach past the middle, the boat keeps clear below them.
+  const box = $('gauges'), over = !box.hidden && box.offsetHeight && box.offsetLeft < stage.clientWidth / 2 + 50 ? box.offsetTop + box.offsetHeight : 0
+  const round = $('dial').offsetHeight ? $('dial') : null; corner = round && [round.offsetLeft + round.offsetWidth / 2, Math.max(round.offsetTop + round.offsetHeight, box.hidden ? 0 : box.offsetTop + box.offsetHeight)]
+  if (sideways.matches && bar.offsetHeight) water = [over || bar.offsetTop + bar.offsetHeight, $('acts').offsetHeight ? Math.max(14, stage.clientHeight - $('acts').offsetTop) : 14]
+  else if (o.offsetHeight) water = [Math.max(o.offsetTop, over), Math.max(0, stage.clientHeight - o.offsetTop - o.offsetHeight)]
 }
 if (typeof ResizeObserver === 'function') { const watch = new ResizeObserver(() => { look(); measure(); if (state === 'menu' && who && modeNow() === 'real') { renderTide(); renderScene() } }); for (const box of [stage, $('open'), $('bar'), $('acts'), $('task'), $('menu'), $('paused'), $('done')]) watch.observe(box) }
 // While nothing moves it looks four times a second whether something does, and not at every beat of the screen. A touch wakes it at once.
@@ -2049,7 +2078,7 @@ function frame(now) {
   const [top, bottom] = water
   free = free && dt < 0.2 ? [free[0] + (top - free[0]) * Math.min(1, dt * 5), free[1] + (bottom - free[1]) * Math.min(1, dt * 5)] : [top, bottom]
   scene = { boat, course: stageCourse, still: calm, trail, ghost: state === 'race' ? ghostNow() : null, clock, pal, dt, dial: state === 'race' || wide >= 720,
-    insetTop: free[0], insetBottom: free[1], insetLeft: left, busy }
+    insetTop: free[0], insetBottom: free[1], insetLeft: left, busy, corner: state === 'race' ? corner : null }
   if (stage.dataset.view === 'water' && deck) {
     // Ashore half the frames are enough, and a picture nobody has touched for a while stands still.
     if (deck.due(now, race ? 60 : 30)) try {
@@ -2066,12 +2095,11 @@ function frame(now) {
       if (race && drew && !deck.pace(now - drew)) dropDeck('The 3D view is running too slowly here, so you’re back on the chart.')
       drew = now
     } catch (e) { console.error(e); dropDeck(`The 3D view stopped: ${reason(e)} You’re back on the chart.`, /^WebGPU stopped|drawing memory back/.test(e?.message)) }
-    if (state === 'race') dial({ ...scene, pal: glass })
   }
   if (state === 'race') mini.draw({ ...scene, pal: glass }, miniMode)
   plotted += dt
   if (stage.dataset.view === 'chart' && state !== 'menu' && (race || plotted > 0.028)) { chart.draw({ ...scene, dt: plotted, turning: turn > 0 && turn < 1 ? { at: turn, pals } : null }); plotted = 0; drawnNow++ }
-  if (state === 'race') { hud(); showInput(); if (!$('gauges').hidden) gauges(boat, stageCourse, { dt, pal: glass, metric: metric() }); lines.draw(dt) }
+  if (state === 'race') { hud(); showInput(); dial({ ...scene, pal: glass }); if (!$('gauges').hidden) gauges(boat, stageCourse, { dt, pal: glass, metric: metric() }); lines.draw(dt) }
 }
 
 if (!walks) takeDare()
@@ -2104,7 +2132,7 @@ setTimeout(checkLayout, 4000)
 addEventListener('resize', () => { if (state === 'done') omen(); clearTimeout(sized); sized = setTimeout(checkLayout, 1200) })
 document.addEventListener('visibilitychange', () => { if (!document.hidden && state === 'menu') { const now = dayNow(); if (now !== today) { refreshDay(now); demo(); renderMenu() } else if (modeNow() === 'real') { setCourse(); demo(); renderMenu() } windNow() } })
 // After three starts in a row that never drew anything it waits for a press.
-if (wants3d()) loadWater(); else hailWhy()
+if (wants3d()) loadWater(); else { hailWhy(); tally('view', 'chart') }
 // ?check on the address: measure this window now, open every view, and write what was found on the page. ?check=open only lets the bench open a game.
 if (asks !== null) window.openGame = (...what) => games.open(...what)
 if (asks !== null && !/open|water|walk|robot/.test(asks)) setTimeout(async () => {

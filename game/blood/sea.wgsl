@@ -236,6 +236,9 @@ fn inHull(l: vec2f, up: f32) -> bool {
 }
 fn aboard(p: vec2f) -> vec2f { return turn(-F.boat.z, p - F.boat.xy); }   // x to starboard, y toward the bow
 fn wakeUV(p: vec2f) -> vec2f { return (p - F.wake.xy) / (2.0 * F.wake.z) + 0.5; }
+/// How high the wake lifts the water. Where she crosses her own wake the waves add up, and never to more than this.
+const HIGHEST = 0.4;
+fn lifted(uv: vec2f) -> f32 { let h = textureSampleLevel(wakes, edge_, uv, 0.0).g; return h / sqrt(sqrt(1.0 + sq(sq(h / HIGHEST)))); }
 
 struct Sea { @builtin(position) pos: vec4f, @location(0) p: vec3f, @location(1) rest: vec2f }
 @vertex fn water(@builtin(vertex_index) index: u32, @builtin(instance_index) row: u32) -> Sea {
@@ -262,7 +265,7 @@ struct Sea { @builtin(position) pos: vec4f, @location(0) p: vec3f, @location(1) 
   let far = 1.0 - smoothstep(1500.0, 6000.0, r);
   var p = vec3f(rest.x + m.x, m.y * far, rest.y + m.z);
   let uv = wakeUV(p.xz);
-  if (all(uv > vec2f(0.0)) && all(uv < vec2f(1.0))) { p.y += textureSampleLevel(wakes, edge_, uv, 0.0).g; }
+  if (all(uv > vec2f(0.0)) && all(uv < vec2f(1.0))) { p.y += lifted(uv); }
   // The earth is round.
   p.y -= r * r / 12742000.0;
   return Sea(project(p), p, rest);
@@ -317,8 +320,8 @@ fn stain(p: vec3f, l: vec2f) -> vec2f {
   }
   let uv = wakeUV(v.p.xz); let px = 1.0 / 512.0; let cell = 2.0 * F.wake.z * px;
   let w0 = textureSampleLevel(wakes, edge_, uv, 0.0);
-  let wx = textureSampleLevel(wakes, edge_, uv + vec2f(px, 0.0), 0.0).g - textureSampleLevel(wakes, edge_, uv - vec2f(px, 0.0), 0.0).g;
-  let wz = textureSampleLevel(wakes, edge_, uv + vec2f(0.0, px), 0.0).g - textureSampleLevel(wakes, edge_, uv - vec2f(0.0, px), 0.0).g;
+  let wx = lifted(uv + vec2f(px, 0.0)) - lifted(uv - vec2f(px, 0.0));
+  let wz = lifted(uv + vec2f(0.0, px)) - lifted(uv - vec2f(0.0, px));
   let grain = textureSample(noise, smooth_, v.p.xz * 0.37 + vec2f(0.0, F.eye.w * 0.012));
   let bubble = textureSample(noise, smooth_, v.p.xz * 1.9 - vec2f(F.eye.w * 0.02, 0.0));
   // Inside the hull there is no water.
@@ -514,10 +517,10 @@ fn paintIt(v: Solid, front: bool) -> vec4f {
 
 // ---------------------------------------------------------------- the wake, seen from above
 
-struct Trail { @builtin(position) pos: vec4f, @location(0) y: f32, @location(1) d: f32, @location(2) v: f32, @location(3) age: f32, @location(4) p: vec2f }
-@vertex fn trail(@location(0) p: vec2f, @location(1) y: vec4f) -> Trail {
+struct Trail { @builtin(position) pos: vec4f, @location(0) y: f32, @location(1) d: f32, @location(2) v: f32, @location(3) age: f32, @location(4) p: vec2f, @location(5) room: f32 }
+@vertex fn trail(@location(0) p: vec2f, @location(1) y: vec4f, @location(2) room: f32) -> Trail {
   let uv = wakeUV(p);
-  return Trail(vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 0.0, 1.0), y.x, y.y, y.z, y.w, p);
+  return Trail(vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 0.0, 1.0), y.x, y.y, y.z, y.w, p, room);
 }
 @fragment fn foamy(v: Trail) -> @location(0) vec4f {
   let k = smoothstep(0.25, 2.2, v.v); let y = abs(v.y); let d = v.d;
@@ -533,7 +536,8 @@ struct Trail { @builtin(position) pos: vec4f, @location(0) y: f32, @location(1) 
   let crest = exp(-e * e * 2.0) * max(wave, 0.0) * exp(-d / 9.0) * 0.5;
   let foam = k * (behind * (0.62 + 0.75 * n.r) + bow * (0.7 + 0.5 * n.b) + crest * smoothstep(2.2, 3.4, v.v));
   let edge = fall(0.8, 1.0, abs(v.y) / (0.45 * d + 2.2)) * fall(38.0, 54.0, d);
-  return vec4f(foam, high, 0.0, 0.0) * edge;
+  // On the inside of a turn the strip runs out of room and folds over itself. Its waves go before it does, or they pile up into one big one.
+  return vec4f(foam, high, 0.0, 0.0) * edge * smoothstep(0.0, 0.6, v.room);
 }
 
 // ---------------------------------------------------------------- spray and lamps
