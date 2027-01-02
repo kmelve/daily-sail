@@ -15,6 +15,7 @@ Write down what the screen says in each state, in words, and put the words where
 | Old | how old it is, and that a newer one didn't come | “The weather service didn’t answer. This forecast is from 4 hours ago.”, and no “right now” | an old number under “right now” |
 
 - **Empty and failed are never the same words.** “None near you” is a fact. “We couldn’t look” is not.
+- **The newest version comes by itself** (`app/newer.js`). It waits for someone who sails, has a screen open or types, and for nothing else: on an iPhone a choice keeps the focus long after the tap. What you ask for with “Check for a newer one” ends within seconds, in the newer version or in a line that says what helps.
 - **A wait ends.** The phone gives up after 15 seconds, and harbors after 32 (`call` in `app/port.js`). Only a code, an invite or a passkey has no limit, because it works once and its answer is worth waiting for.
 - **The game goes on.** Lessons need no server, entries wait on the phone, and a guess is called a guess.
 - **Never make up a value.** What we don't know is left out, and the page says so.
