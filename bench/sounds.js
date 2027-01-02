@@ -14,7 +14,7 @@ const asked = /^#(\d+)-(\w+)$/.exec(location.hash); if (asked && SKIES[asked[2]]
 document.querySelector(`[value=${sky}]`).checked = true; Object.assign(air, SKIES[sky])
 const knots = () => +wind.value, caps = (kn) => clamp((kn - 12) / 22, 0, 0.5)
 const WINDS = [[4, 'Hardly a breath.'], [8, 'Small waves. A lazy day.'], [13, 'A good breeze. The boat comes alive.'], [18, 'The crests begin to break.'], [24, 'White water everywhere. Time to reef.'], [31, 'Spray in your face. Few sail for fun now.'], [38, 'A gale. You should be in the harbor.'], [99, 'A storm. Hold on.']]
-const says = { fair: '', rain: ' Rain on the deck.', fog: ' You can’t see the bow. Listen.', thunder: ' Count from the flash to the thunder.' }
+const says = { fair: '', rain: ' Rain on the deck.', fog: ' You can’t see far. Listen.', thunder: ' Count from the flash to the thunder.' }
 let said = ''
 function tell() { const kn = Math.round(knots()), t = `${kn} knots. ${WINDS.find(([to]) => kn < to)[1]}${says[sky]}`; if (t !== said) { $('state').textContent = said = t; wind.ariaValueText = `${kn} knots` } }
 
@@ -31,7 +31,10 @@ async function start() { const up = wake(); on = true; $('go').textContent = 'St
 function stop() { on = false; kit?.set(null); $('go').textContent = 'Turn it on' }
 const play = (f, loud) => { if (on && heard[f]) kit.lay(heard[f], loud) }
 let flash = 0, next = 4, rolls = [], horn = 3, gull = 6
+// Another weather brings its own wind, which comes up over a second or two. Your hand on the rope stops that.
+const BLOWS = { fair: 10, rain: 20, fog: 6, thunder: 34 }; let rising = null
 function step(dt) {
+  if (rising !== null) { const left = rising - knots(); wind.value = Math.abs(left) < 0.5 ? rising : knots() + Math.sign(left) * Math.max(0.5, Math.abs(left) * dt * 2.4); if (knots() === rising) rising = null }
   const to = SKIES[sky], k = 1 - Math.exp(-dt * 1.2); for (const n in FAIR) air[n] = n === 'sight' ? 1 / mix(1 / air[n], 1 / to[n], k) : mix(air[n], to[n], k)
   if (on) { const kn = knots(); kit.set({ wind: kn * 1.15, speed: Math.min(6.5, kn * 0.5), luff: 0, chop: kn / 22, sail: 1, caps: caps(kn), air }, dt) }
   // Thunder follows its flash, later when it's further away.
@@ -42,10 +45,10 @@ function step(dt) {
   tell()
 }
 $('go').onclick = () => on ? stop() : start()
-wind.oninput = () => { if (!on) start() }; wind.onpointerup = () => on && wake()
-for (const r of document.querySelectorAll('[name=sky]')) r.onchange = () => { sky = r.value; next = 1.2; horn = 2; gull = 3; if (!on) start() }
+wind.oninput = () => { rising = null; if (!on) start() }; wind.onpointerup = () => on && wake()
+for (const r of document.querySelectorAll('[name=sky]')) r.onchange = () => { sky = r.value; rising = BLOWS[sky]; next = 1.2; horn = 2; gull = 3; if (!on) start() }
 $('stage').onpointerdown = (e) => { const el = $('stage'), from = e.clientX, was = knots(), wide = Math.min(560, innerWidth * 0.8); let far = false
-  el.onpointermove = (e) => { if (!far && Math.abs(e.clientX - from) < 6) return; if (!far) { far = true; el.setPointerCapture(e.pointerId); if (!on) start() } wind.value = was + (e.clientX - from) / wide * 43 }
+  el.onpointermove = (e) => { if (!far && Math.abs(e.clientX - from) < 6) return; if (!far) { far = true; rising = null; el.setPointerCapture(e.pointerId); if (!on) start() } wind.value = was + (e.clientX - from) / wide * 43 }
   el.onpointerup = el.onpointercancel = () => { el.onpointermove = el.onpointerup = el.onpointercancel = null; if (on) wake() } }
 $('share').onclick = async () => {
   const kn = Math.round(knots()), url = `${location.origin}/sounds#${kn}-${sky}`, text = { fair: `${kn} knots of wind`, rain: `${kn} knots and rain`, fog: `${kn} knots in fog`, thunder: `A thunderstorm in ${kn} knots` }[sky] + ', and the sound of it is written in Blood.'
@@ -96,7 +99,7 @@ function draw(t, dt) {
   const reach = wide / 760 + 1.2, H = (3 + 44 * big ** 1.25) * (side ? 1 : 0.75), at = (x) => { const d = Math.abs(x - bx), k = d / reach, i = Math.min(398, Math.floor(k)), p = mix(past[i], past[i + 1], k - i)
     return water - H * (0.62 * Math.sin(x * 0.0075 - run * 1.9) + 0.3 * Math.sin(x * 0.0171 - run * 2.9 + 1) + 0.16 * big * Math.sin(x * 0.041 - run * 4.1)) - p * (side ? 34 : 24) * Math.cos(d * 0.062) * Math.exp(-d / (wide * 0.5)) }
   g.clearRect(0, 0, wide, high)
-  if (flash > 0.02) { const l = g.createLinearGradient(0, 0, 0, floor); l.addColorStop(0, `rgba(246,200,196,${0.5 * flash})`); l.addColorStop(1, `rgba(120,10,20,${0.35 * flash})`); g.fillStyle = l; g.fillRect(0, 0, wide, floor) }
+  if (flash > 0.02) { const l = g.createLinearGradient(0, 0, 0, floor); l.addColorStop(0, 'rgba(246,200,196,0)'); l.addColorStop(0.3, `rgba(246,200,196,${0.45 * flash})`); l.addColorStop(1, `rgba(120,10,20,${0.35 * flash})`); g.fillStyle = l; g.fillRect(0, 0, wide, floor) }
   // The boat
   const gust = calm ? 0 : Math.sin(t * 0.9) * 0.4 + Math.sin(t * 2.3) * 0.2, slope = (at(bx + long * 0.6) - at(bx - long * 0.6)) / (long * 1.2); ride = mix(ride || water, (at(bx - long * 0.5) + at(bx + long * 0.5) + at(bx)) / 3, ease(9)); tilt = mix(tilt, slope * 0.6, ease(6)); heel = mix(heel, 0.03 + 0.3 * big + 0.06 * gust * big, ease(3))
   g.save(); g.translate(bx, ride - tall * 0.005); g.rotate(tilt + heel)
