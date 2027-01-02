@@ -258,9 +258,11 @@ export async function walk({ only = '', n = Infinity } = {}) {
       const sea = $('sea').getBoundingClientRect(), { clientWidth: across, clientHeight: down } = document.documentElement; if (sea.top > 1 || sea.left > 1 || sea.right < across - 1 || sea.bottom < down - 1) bad.add('The opening: the sea doesn’t fill the window')
       if (!visible($('sea')) || visible($('chart'))) bad.add('The opening: the chart shows, not the 3D sea')
       if ([...$('menu').querySelectorAll('.cue')].some(visible)) bad.add('The opening: something of the sheet shows on it')
-      $('begin').click(); for (let i = 0; i < 30 && $('modes').getBoundingClientRect().bottom > innerHeight; i++) await rest(100)
-      await rest(300); for (const id of ['modes', 'title', 'start']) { const r = $(id).getBoundingClientRect(); if (!visible($(id)) || r.top < 0 || r.bottom > innerHeight + 1) bad.add(`After “Start sailing”: ${id} isn’t in view`) }
+      $('begin').click(); await rest(100); if (t.now() !== 'race' || !visible($('skip'))) bad.add('“Start sailing”, for somebody new: no look round the controls'); $('skip').click()
+      await rest(300); for (const id of ['ways', 'title', 'start']) { const r = $(id).getBoundingClientRect(); if (id === 'ways' && [...$('menu').querySelectorAll('.cue')].some(visible)) continue   // it says itself that there's more below
+        if (!visible($(id)) || r.top < 0 || r.bottom > innerHeight + 1) bad.add(`After the look round the controls: ${id} isn’t in view`) }
       if (visible($('begin'))) bad.add('After “Start sailing”: the opening’s words are still there')
+      $('ways').querySelector('summary').click(); await rest(60); await at('The very first time, other ways to sail', stage); await edge('The very first time, other ways to sail', $('menu')); if (!visible($('modes'))) bad.add('The very first time: “Other ways to sail” doesn’t open'); $('ways').open = false;
       // Somebody who comes back gets the same sea, with today's course and a button that casts off.
       t.comeback(12); await rest(80); await at('The opening, coming back', $('hail')); t.comeback(12); await rest(80)
       if (!visible($('castOff')) || !/^Today’s course: \S/.test($('hailDay').textContent) || !/12 days in a row/.test($('hailSay').textContent)) bad.add('The opening, coming back: no name of today’s course, no days in a row or no “Cast off”')
@@ -269,7 +271,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
       t.comeback(0); if (visible($('castOff'))) bad.add('The opening: “Cast off” shows for somebody who hasn’t sailed')
       t.fresh(); $('begin').click(); for (let i = 0; i < 30 && visible($('begin')); i++) await rest(100)
     }
-    for (const id of ['hello', 'modes', 'start', 'openBook', 'gameList', 'pick', 'days', 'setGo']) if (!visible($(id))) bad.add(`The very first time: ${id} is hidden`)
+    for (const id of ['ways', 'start', 'openBook', 'gameList', 'pick', 'days', 'setGo']) if (!visible($(id))) bad.add(`The very first time: ${id} is hidden`)
     await openAll('Page', document.querySelector('main'))
     // One settings screen, from the page and from Pause. A switch works at once.
     // The two pages to read. Someone new gets no line about what's new, and somebody who comes back gets one that's gone once it's opened.
@@ -378,6 +380,20 @@ export async function walk({ only = '', n = Infinity } = {}) {
       for (const [e, hidden, words] of were) { e.hidden = hidden; if (words !== null) e.textContent = words }
       box.close()
     }
+  }
+  if (wants('controls')) {   // the look round the controls: each step before and after you've tried it, with a tiller and with a wheel
+    const lit = { tiller: 'tiller', sheet: 'sheet', jib: 'which', call: 'call', reef: 'act', dial: 'dial' }
+    for (const wheel of [false, true]) {
+      if ($('opt-wheel').checked !== wheel) $('opt-wheel').click()
+      for (let i = 0, n = t.controls(0); i < n; i++) for (const did of [false, true]) for (const view of ['chart', 'water']) {
+        t.controls(i, did); stage.dataset.view = view; const where = `The controls, ${stage.dataset.lit}${did ? ', tried' : ''}, ${view}${wheel ? ', with a wheel' : ''}`; await at(where, $('hud'))
+        for (const id of [lit[stage.dataset.lit], 'skip']) if (!visible($(id))) bad.add(`${where}: ${id} isn’t there to try`)
+        if (did && !$('coach').textContent) bad.add(`${where}: nothing says what it did`)
+      }
+      $('opt-wheel').click(); if ($('opt-wheel').checked !== !wheel) bad.add('The controls: the wheel didn’t switch')
+    }
+    if ($('opt-wheel').checked) $('opt-wheel').click()
+    t.toured(); await at('The controls, all tried', stage); await edge('The controls, all tried', $('done')); if ($('next').textContent.length < 5) bad.add('The controls, all tried: nothing leads on'); $('ashore').click(); await at('Ashore after the controls', stage)
   }
   if (wants('water')) {   // the words of every step, tip and warning, on the water
     for (const key of [...t.lessons, 'daily', 'real']) for (const view of ['chart', 'water']) {

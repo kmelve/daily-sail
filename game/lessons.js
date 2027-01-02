@@ -76,13 +76,13 @@ const LIMP = 'The jib hangs limp now, and that’s normal. The mainsail takes it
 const ALL = ['call', 'sheet']
 export const GROUPS = ['First sail', 'Getting around', 'Good seamanship', 'In and out of the harbor', 'When it gets harder']
 export const LESSONS = [
-  { key: 'steer', group: 0, title: 'Just steer', shows: [], from: 247, helped: true,
+  { key: 'steer', group: 0, title: 'Just steer', shows: [], from: 247, helped: true, rests: ['sheet'], plain: true,
     idea: 'The tiller is the stick you steer with, and it works backwards. Push it right, and the bow, the front of the boat, goes left.',
-    how: 'The crew looks after the sail. You steer, from one orange mark to the next.',
+    how: 'The crew has the sail until lesson 2.',
     marks: [[100, 62], [215, 22], [310, 85]], head: 88, learned: 'You can steer', aboard: 'Pick something on the shore and steer for it. Small, slow moves.',
     steps: [round(0, 'Steer to the orange mark.'), round(1, 'Now the next one, a little to the right.'), round(2, 'And the last one, back to the left.')] },
 
-  { key: 'trim', group: 0, title: 'Trim the sail', shows: ['sheet'],
+  { key: 'trim', group: 0, title: 'Trim the sail', shows: ['sheet'], plain: true,
     idea: 'To trim is to set the sail for the wind. You do it with the mainsheet, the rope that lets the sail out and hauls it in. Too loose and the front edge flutters. Too tight and it only looks right.',
     how: 'Let out until the front edge flutters, then haul in, which is to pull, until it just stops.',
     marks: [[125, 85], [245, 65], [320, -45]], head: 55, learned: 'You can trim', aboard: 'When in doubt, let it out.',
@@ -349,7 +349,25 @@ export const LESSONS = [
 function ahead(b) { const o = b.others[0], a = o.h * rad; return (b.x - o.x) * Math.sin(a) + (b.z - o.z) * Math.cos(a) }
 function across(b) { const o = b.others[0], a = o.h * rad; return (b.x - o.x) * Math.cos(a) - (b.z - o.z) * Math.sin(a) }
 
-export const lessonOf = (key) => LESSONS.find((l) => l.key === key)
+export const lessonOf = (key) => key === 'controls' ? CONTROLS : LESSONS.find((l) => l.key === key)
+/* A first look at the controls, before lesson 1: she sails by herself on calm water, and one control at a time lights up and waits for a try.
+   It isn't a lesson: no number, no points and nothing in the log. lit: what lights up. mine: the controls that are yours in that step, and the
+   crew has the rest. wheel: the same words for somebody who steers like a car. The app notes what you tried on the boat itself. */
+const tried = (lit, mine, say, then, more = {}) => ({ lit, mine, say, then, hold: 2.4, ok: (b) => b.tried === lit, ...more })
+export const CONTROLS = {
+  key: 'controls', tour: true, plain: true, title: 'The controls', head: 80, helped: true, wind: { speed: 8, shift: 1, gust: 0 }, shows: ['call', 'sheet', 'reef', 'both'],
+  idea: 'She sails by herself on calm water, and you try one control at a time.', how: 'It takes less than a minute.', learned: 'You’ve tried them all',
+  steps: [
+    tried('tiller', [], 'The crew sails her for now. Push the tiller to one side, and the bow goes to the other.', 'There she turns. Let go, and the crew steers on.', { wheel: 'The crew sails her for now. Turn the wheel, and the bow goes the same way.' }),
+    tried('sheet', ['sheet'], 'The mainsheet lets the big sail out and hauls it in. Slide it up or down.', 'At the green mark the sail works best.'),
+    tried('jib', ['sheet', 'both'], 'The small sail in front is the jib. It has a sheet of its own. Tap “Jib”.', 'The crew looks after the jib until you want it.'),
+    tried('call', ['call'], 'Before you turn through the wind, you warn the crew. Tap “Ready about?”.', 'They answer “Ready!”, and then you turn.'),
+    tried('reef', ['reef'], 'Too much wind? A reef makes the big sail smaller. Tap “Reef”.', 'A smaller sail, and she stands up straighter.'),
+    tried('dial', [], 'This dial shows where the wind comes from. Tap it, and you see all your instruments.', 'Tap the dial again, and they fold away.'),
+  ],
+}
+/** Somewhere to go while she sails by herself: back and forth across the wind, so she never gets anywhere near the shore. */
+export const wander = (x, back) => ({ x: back ? -260 : 260, z: 0, back: back ? x > -200 : x > 200 })
 export function makeLesson(key, spotFor) {
   const l = lessonOf(key), from = l.from ?? 247
   const course = {

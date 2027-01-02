@@ -1,7 +1,7 @@
 import * as S from './sim.js'
 import { weatherAt, weatherOf } from './weather.js'
 import { createChart, createDial, palette } from './chart.js'
-import { LESSONS, GROUPS, lessonOf, makeLesson } from './lessons.js'
+import { LESSONS, GROUPS, lessonOf, makeLesson, wander } from './lessons.js'
 import * as C from './conditions.js'
 import { layoutCheck, viewCheck } from './layout-check.js'
 import { skyFor, crossing, lit } from './sky.js'
@@ -31,7 +31,7 @@ import * as Rk from './ranks.js'
 import { flag } from './flags.js'
 import { aName, everyone, nameOf, NOT_A_NAME, setNames, todayLine } from './people.js'
 import * as Pel from './pelican.js'
-import { MEANS, pieces } from './words.js'
+import { MEANS, pieces, glued } from './words.js'
 import { createEdges } from './edges.js'
 import { createScreens } from './screens.js'
 import { byDay, catchUp, due, headline } from './news.js'
@@ -91,7 +91,8 @@ const nextLesson = (after) => {
 }
 const canRace = () => !!app?.race && app.canRace
 const modeNow = () => mode === 'race' && !canRace() ? 'daily' : mode ?? 'learn'
-const shows = (what) => stage.dataset.shows.split(' ').includes(what)
+// What stands on the screen, and what of it is yours. The rest of it the crew has for now.
+const stands = (what) => stage.dataset.shows.split(' ').includes(what), shows = (what) => stands(what) && !(stage.dataset.rests ?? '').split(' ').includes(what)
 /* Realistic can be somewhere else than Richmond: { name, lat, lon, world, f, zone, metric }. The daily course and the lessons stay home. */
 let there = null
 const herePlace = () => there?.world.here ?? HOME
@@ -112,7 +113,8 @@ const realCourse = (i = Math.min(hourAt, hours().length - 1)) => (haven && makeH
 const weatherFor = (c) => !c?.real || 'opening' in stage.dataset ? null : hourAt || past || yours ? weatherOf(c.hour) : weatherAt(wind0().hours, Date.now())
 function setCourse() {
   const what = who ? modeNow() : 'daily'
-  if (what === 'learn') course = makeLesson(lessonKey ??= nextLesson(), spotFor)
+  if (touring) course = makeLesson('controls', spotFor)
+  else if (what === 'learn') course = makeLesson(lessonKey ??= nextLesson(), spotFor)
   else if (what === 'real') course = realCourse()
   else course = S.makeCourse(dared()?.date ?? today)
   course.spot ??= spotFor(course.key, course.from)
@@ -121,8 +123,9 @@ function setCourse() {
   course.sky = skyOf(course)
   course.green = [12, 1, 2, 3, 4, 5].includes(+(course.real && past ? past.day : today).slice(5, 7))
   if (course.steps && course.group === 0) stage.dataset.first = ''; else delete stage.dataset.first
+  for (const is of ['tour', 'plain']) stage.toggleAttribute('data-' + is, !!course[is]); if (!course.tour) delete stage.dataset.lit
   showControls()
-  par = course.lesson ? 0 : course.berth?.par ?? (course.far && course.par || S.parFor(course))
+  par = course.steps ? 0 : course.berth?.par ?? (course.far && course.par || S.parFor(course))
 }
 // The light of the hour: now for the daily course, the hour you picked for Realistic. Lessons have daylight, but for the one about lights.
 function skyOf(c) {
@@ -131,8 +134,26 @@ function skyOf(c) {
   return skyFor(c.real && (hourAt || past || yours) ? c.hour.sun ?? c.hour.t : Date.now(), c.real ? herePlace() : HOME, c.from)
 }
 function showControls() {
-  stage.dataset.shows = (course.shows ?? ['call', 'sheet', ...(course.real || course.twist && course.strong ? ['reef'] : []), ...(options.two ? ['both'] : [])]).join(' ')
+  const rests = course.tour ? course.shows.filter((c) => !course.steps[Math.max(0, tourAt)].mine.includes(c)) : course.rests ?? []
+  stage.dataset.shows = (course.shows?.concat(course.tour ? [] : rests) ?? ['call', 'sheet', ...(course.real || course.twist && course.strong ? ['reef'] : []), ...(options.two ? ['both'] : [])]).join(' ')
+  nameSheet(); if (rests.length) stage.dataset.rests = rests.join(' '); else delete stage.dataset.rests
+  for (const [c, id] of [['call', 'call'], ['reef', 'act'], ['both', 'which'], ['sheet', 'sheet']]) $(id).ariaDisabled = rests.includes(c) ? 'true' : null
 }
+let hand = 'main'   // which sail the rope moves
+/* A look round the controls before the first sail: CONTROLS in lessons.js says what comes. One of them is lit, the crew has the rest and sails her. */
+let touring = false, tourAt = -1, roams = null, back = false, sheetAt = 0, folded = null, knows = store.get('controls', false)
+function tourOn() {
+  if (tourAt === boat.stage || !course.steps[boat.stage]) return
+  tourAt = boat.stage; stage.dataset.lit = course.steps[tourAt].lit; showControls()
+  input.jib = shows('both') ? input.sheet : null; hold('main'); sheetAt = input.sheet; resetCall(); renderAct()
+}
+const handled = (what) => { if (course.tour && state === 'race' && course.steps[boat.stage]?.lit === what) boat.tried = what }
+function tryControls() {
+  calmCast(); for (const d of document.querySelectorAll('dialog[open]')) d.close()
+  touring = knows = true; store.set('controls', true); sound.ready(); folded ??= !!options.gauges; options.gauges = false; cast()
+}
+/** Ashore again, or on to lesson 1, and the instruments are as you had them. */
+function tourOver() { touring = false; tourAt = -1; if (folded !== null) { options.gauges = folded; folded = null } }
 const options = { wheel: false, two: false, risk: true, daylight: false, gentle: calm, brack: true, far: 'medium', sound: true, silent: false, ...store.get('options', {}) }
 for (const gone of ['spot', 'mini', 'boats']) delete options[gone]   // no switches: the green mark, the small map and other boats are always there
 const sound = createSound({ on: options.sound, loud: options.silent, able: !asks })
@@ -688,7 +709,7 @@ for (const [id, go] of [['wouldGo', true], ['wouldStay', false]]) $(id).onclick 
 /* A dare: somebody's lap came with the link that opened the page. It stays until you sail something else. */
 const homeNow = () => window.dailySail?.home ?? location.origin   // at the app's second address, friends still get the first
 let dare = null, dareNote = '', dareSide = 1, dareLink = '', dareTime = '', lapPic = null
-const dared = () => dare && !live && (who ? modeNow() : 'daily') === 'daily' ? dare : null
+const dared = () => dare && !live && !touring && (who ? modeNow() : 'daily') === 'daily' ? dare : null
 const dayWord = (date) => new Date(date + 'T12:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' })
 function takeDare() {
   const text = /^#dare=([\w-]+)$/.exec(location.hash)?.[1]; if (!text) return false
@@ -727,14 +748,15 @@ function renderHail() {
   $('hailSays').toggleAttribute('data-back', on); $('castOff').hidden = $('hailDay').hidden = !on
   $('hailSay').textContent = !on ? 'Learn to sail, a little every day.' : `Welcome back${name ? `, ${name}` : ''}.${n > 1 ? ` ${days(n)} in a row.` : ''}`
   $('hailDay').textContent = on ? `Today’s course: ${S.makeCourse(today).title}` : ''
-  $('begin').textContent = on ? 'Other ways to sail' : 'Start sailing'
+  { const says = on ? 'Other ways to sail' : 'Start sailing'; if ($('begin').dataset.word) $('begin').dataset.word = says; else $('begin').textContent = says }
 }
 $('castOff').onclick = () => { sound.ready(); show('daily'); cast() }
 function renderMenu() {
   if (state !== 'menu') return
   renderHail()
   $('fresh').hidden = isNew() || !caught.list.length; if (caught.list.length) $('freshSay').textContent = headline(caught.list)
-  const fresh = isNew(); $('hello').hidden = !fresh || modeNow() !== 'learn'; if (fresh) document.body.dataset.new = ''; else delete document.body.dataset.new
+  const fresh = isNew(), calm0 = fresh && modeNow() === 'learn'; if (fresh) document.body.dataset.new = calm0 ? 'learn' : ''; else delete document.body.dataset.new
+  $('ways').open = !calm0 || $('ways').open && !!$('ways').dataset.asked   // somebody new meets one lesson first, and the other ways on one line
   $('ready').hidden = false
   const what = modeNow(), done = doneLessons()
   $('toRace').hidden = !canRace(); $('mode-' + what).checked = true; if (!casting) $('start').disabled = false
@@ -763,7 +785,7 @@ function renderMenu() {
     + (par ? ` Beat ${clockText(par)}.` : '') + (who === 'both' ? ' One of you steers, the other trims.' : '') + (what === 'daily' && best.length && !dared() ? ` Today: ${best.join(', ')}.` : '')
   drawMap(); renderScene(); renderStart()
 }
-function show(what) { calmCast(); mode = what; store.set('mode', what); call = null; setCourse(); demo(); tend(); renderMenu() }
+function show(what) { calmCast(); tourOver(); mode = what; store.set('mode', what); call = null; setCourse(); demo(); tend(); renderMenu() }
 // Realistic gets its own wind when it opens, and a newer one by itself once it is half an hour old, which is as often as our server asks. In Claude each look is a question to your connector, so there the button does it.
 const windNow = () => {
   lookAround()
@@ -1083,7 +1105,7 @@ function demo() {
   course = keep
 }
 function dock() {
-  endLive(); const now = dayNow(); if (now !== today) refreshDay(now)
+  endLive(); tourOver(); const now = dayNow(); if (now !== today) refreshDay(now)
   setState('menu'); if (course.lesson) lessonKey = doneLessons().has(course.key) ? nextLesson(course.key) : course.key; setCourse(); demo(); renderMenu(); $('note').textContent = ''
 }
 
@@ -1101,20 +1123,20 @@ function start() {
   outings++
   const now = live?.date ?? dayNow()
   if (now !== today) refreshDay(now)
-  applyOptions(); setCourse(); if (live) { live.course = course; live.from = L.startAt(course, -live.side); course.start = L.startAt(course, live.side) } stageCourse = course; repaint(); place0(); helm = null; stick = 0
+  tourAt = -1; roams = touring ? S.autopilot() : null; back = false; applyOptions(); setCourse(); if (live) { live.course = course; live.from = L.startAt(course, -live.side); course.start = L.startAt(course, live.side) } stageCourse = course; repaint(); place0(); helm = null; stick = 0
   if (shows('both')) input.jib = input.sheet
   allTwo = shows('both'); hold(course.key === 'both' ? 'jib' : 'main')
   // Race the best lap somebody else has sailed today, or your own.
-  const rivals = (live || course.lesson || course.real ? [] : people()).filter((n) => Array.isArray(lap(n)?.track)).sort((a, b) => (a === who) - (b === who) || lap(a).ms - lap(b).ms)
-  ghost = dared() ? { name: dare.name || 'Your friend', track: dare.track, step: dare.step, dare: true } : rivals[0] ? { name: rivals[0] === 'both' ? 'Last lap' : nameOf(rivals[0]), track: lap(rivals[0]).track } : again() ? { name: 'You, before', track: past.sail.track, step: past.sail.step } : null
+  const rivals = (live || course.steps || course.real ? [] : people()).filter((n) => Array.isArray(lap(n)?.track)).sort((a, b) => (a === who) - (b === who) || lap(a).ms - lap(b).ms)
+  ghost = course.steps ? null : dared() ? { name: dare.name || 'Your friend', track: dare.track, step: dare.step, dare: true } : rivals[0] ? { name: rivals[0] === 'both' ? 'Last lap' : nameOf(rivals[0]), track: lap(rivals[0]).track } : again() ? { name: 'You, before', track: past.sail.track, step: past.sail.step } : null
   applyOptions(); showInput(); resetCall(); renderAct(); renderTask(); reefSaid = 0
   coached = ''; coachAt = 0; scold = 0
   window.getSelection?.()?.removeAllRanges(); fingers.clear(); held = false; steerTo = 0
   if (!course.steps && (live ? live.risk : options.risk !== false)) boat.risk = S.risks(course.date ?? today)
   putBoats(); if (live) putLive()
   splits = live ? [] : dared() ? lapSplits(course, dare.track, dare.step) : parSplits(course, par); gapSaid = ''; gapTill = 0
-  showGauges(); setState('race'); tally('start', sailing())
-  if (!live) flash(course.start.stopped ? 'In irons' : course.lesson ? course.title : 'Cast off')
+  showGauges(); setState('race'); if (!course.tour) tally('start', sailing())
+  if (!live) flash(course.start.stopped ? 'In irons' : course.steps ? course.title : 'Cast off')
 }
 // The gap to the time to beat: at each mark it takes the clock's place for a moment.
 let splits = [], gapSaid = '', gapTill = 0
@@ -1124,7 +1146,10 @@ function refreshDay(date) { today = date; setCourse(); renderLog(); renderPicks(
 // Touch the page only when the words change. Rewriting them 60 times a second costs battery.
 /* The sailing words in a line, each one a tap away from what it means. The boat waits while you read, except in a live race. */
 let reading = ''
-const worded = (id, line) => { const n = $(id); if (n.textContent !== line) n.replaceChildren(...pieces(line).map((p) => typeof p === 'string' ? p : el('button', { type: 'button', className: 'word', textContent: p.text, name: p.name, ariaExpanded: 'false', title: 'What’s this?' }))) }
+const worded = (id, line) => { const n = $(id); if (n.textContent !== line) n.replaceChildren(...glued(pieces(line)).map((p) => {
+  if (typeof p === 'string') return p
+  const word = el('button', { type: 'button', className: 'word', textContent: p.text, name: p.name, ariaExpanded: 'false', title: 'What’s this?' }); return p.tail ? el('span', { className: 'glue' }, word, p.tail) : word
+})) }
 function lookUp(name) {
   reading = name === reading ? '' : name; $('means').hidden = !reading
   if (reading) $('means').replaceChildren(el('b', { textContent: `${reading}: ` }), MEANS.get(reading), el('small', { textContent: live ? 'Tap to close' : 'The boat waits. Tap to sail on.' }))
@@ -1157,10 +1182,11 @@ let coached = '', coachAt = 0, scold = 0
 const RESCUE = { say: 'Man overboard! Shout, throw something that floats, and come back to stop beside them, under 1 knot.' }
 // A lesson says one thing at a time, with a bar for the ones you have to hold.
 function renderTask() {
+  if (course.tour) tourOn()
   const step = boat.risk?.rescue ? RESCUE : boat.owes ? { say: CIRCLE } : live ? { say: live.line } : course.steps?.[boat.stage]
   $('task').hidden = !step; $('taskText').ariaLive = live && !boat.owes ? 'off' : 'polite'
   if (step) stage.dataset.task = boat.risk?.rescue || boat.owes ? 'now' : ''; else delete stage.dataset.task
-  if (step) worded('taskText', step.say)
+  if (step) worded('taskText', options.wheel && step.wheel || step.say)
   $('taskBar').style.setProperty('--done', `${Math.round((boat.progress ?? 0) * 100)}%`)
 }
 const berthLeft = () => { const d = Math.hypot(course.berth.x - boat.x, course.berth.z - boat.z); return d < 3 ? 'At your berth' : `Berth ${metric() ? `${Math.round(d)} m` : `${Math.round(d / 0.3048 / 10) * 10 || 10} ft`}` }
@@ -1182,8 +1208,9 @@ function hud() {
   $('clock').toggleAttribute('data-gap', !!gapSaid && boat.t < gapTill)
   put('speed', `${Math.max(0, boat.v).toFixed(1)} kn`)
   put('how2', course.strong ? `heel ${Math.round(Math.abs(boat.heel))}°` : S.pointOfSail(boat.a).toLowerCase())
-  let [key, line] = S.coach(boat, course)
-  if (!shows('sheet')) [key, line] = lookout()
+  let [key, line] = course.tour ? [] : S.coach(boat, course)
+  if (course.tour) { const step = course.steps[boat.stage]; [key, line] = step && boat.tried === step.lit ? ['did ' + step.lit, step.then] : ['quiet', ''] }
+  else if (!shows('sheet')) [key, line] = lookout()
   const step = course.steps?.[boat.stage], hint = step?.tip?.(boat, boat.memo ?? {}, course, !!options.wheel)
   if (hint) [key, line] = ['hint', hint]
   // While a step asks for something else than a mark, a sail in trim is no reason for praise.
@@ -1202,7 +1229,7 @@ function hud() {
   const h = (boat.h * Math.PI) / 180
   if ((course.port && helpFor(boat, course)?.kind) !== offered) showAgain()
   if (!course.harbor && [40, 75].some((d) => course.blocked(boat.x + d * Math.sin(h), boat.z + d * Math.cos(h)))) [key, line] = ['shore', 'Shallow water ahead. Turn away from the shore.']
-  if (key !== coached && boat.t - coachAt > (key === 'irons' || key === 'shore' || key === 'warn' || key === 'broach' || key === 'away' || key === 'note' || key === 'giveway' || key === 'standon' || key === 'hint' || key === 'good' ? 0.8 : 1.6)) {
+  if (key !== coached && boat.t - coachAt > (course.tour ? 0 : key === 'irons' || key === 'shore' || key === 'warn' || key === 'broach' || key === 'away' || key === 'note' || key === 'giveway' || key === 'standon' || key === 'hint' || key === 'good' ? 0.8 : 1.6)) {
     coached = key; coachAt = boat.t
     worded('coach', course.blind && ['luff', 'tight', 'good', 'groove'].includes(key) ? '' : line)
   } else if (key === coached && $('coach').textContent && $('coach').textContent !== line) worded('coach', line)
@@ -1225,12 +1252,12 @@ function callTack() {
     return
   }
   $('call').dataset.on = 'ready'; $('callWord').textContent = 'Helm’s a-lee'; $('callWhy').textContent = 'Now turn through the wind'; showLines()
-  boat.calledUntil = boat.t + 9; if (boat.t >= glanced && boat.t - glanced < 8) { boat.looked = (boat.looked ?? 0) + 1; glanced = -99 }
+  boat.calledUntil = boat.t + 9; handled('call'); if (boat.t >= glanced && boat.t - glanced < 8) { boat.looked = (boat.looked ?? 0) + 1; glanced = -99 }
 }
 // The second button: a reef, or a jib left cleated for heaving to.
 let atBerth = false, lines
 function showLines() {
-  const jib = shows('jib'), kind = shows('again') ? '' : jib ? 'jib' : shows('reef') ? 'reef' : ''
+  const jib = shows('jib'), kind = shows('again') ? '' : jib ? 'jib' : stands('reef') ? 'reef' : ''
   lines?.set({ kind, on: !!kind && (jib ? boat.jib === 'held' : !!boat.reef), free: +['asked', 'ready'].includes($('call').dataset.on) * +(boat?.jib !== 'held') })
 }
 const HELP = { again: ['Land again', 'From a little way back, for 20 seconds'], tow: ['Take a tow', 'To just before your berth, for a minute'] }
@@ -1245,7 +1272,7 @@ function landAgain() {
 function renderAct() {
   if (shows('again')) { $('actWord').textContent = HELP[offered][0]; $('actWhy').textContent = HELP[offered][1]; $('act').setAttribute('aria-pressed', 'false'); delete $('act').dataset.on; return showLines() }
   const jib = shows('jib'), on = jib ? boat.jib === 'held' : boat.reef
-  const reef = jib ? null : S.reefWord(boat)
+  const reef = jib ? null : course.tour && !boat.reef ? { now: shows('reef') ? 'go' : 'later', word: 'Reef', why: shows('reef') ? 'Haul it down' : '' } : S.reefWord(boat)
   $('actWord').textContent = jib ? (on ? 'Jib held' : 'Leave the jib') : reef.word
   $('actWhy').textContent = jib ? (on ? 'Tap to let it go' : 'Keep it cleated in the tack') : reef.why
   if (jib) delete $('act').dataset.on; else $('act').dataset.on = reefIs = reef.now
@@ -1256,13 +1283,13 @@ function act() {
   if (state !== 'race' || !(shows('jib') || shows('reef'))) return
   if (shows('jib')) S.holdJib(boat)
   else if (boat.drive > S.EMPTY) return flash('Let the sheet out first')
-  else { boat.reef = !boat.reef; reefSaid = 0; sound.play(boat.reef ? 'reef' : 'hoist') }
+  else { boat.reef = !boat.reef; reefSaid = 0; sound.play(boat.reef ? 'reef' : 'hoist'); if (boat.reef) handled('reef') }
   renderAct()
 }
 // Once the reefed sail is full again, say what it did. The numbers are this very moment's, with and without the reef.
 let reefSaid = 0, reefIs = ''
 function reefWord(dt) {
-  if (shows('reef') && !shows('jib') && !shows('again') && S.reefWord(boat).now !== reefIs) renderAct()   // what it says follows the wind and the sheet
+  if (shows('reef') && !shows('jib') && !shows('again') && !course.tour && S.reefWord(boat).now !== reefIs) renderAct()   // what it says follows the wind and the sheet
   if (!boat.reef || !stageCourse.strong || reefSaid < 0) return
   reefSaid = boat.reefing === 1 && boat.drive > 0.85 && boat.a < 110 && Math.abs(boat.heel) > 5 ? reefSaid + dt : 0
   if (reefSaid < 2) return
@@ -1282,7 +1309,8 @@ lines = createLines({ call: $('call'), act: $('act'), ready: () => state === 'ra
 press('air0', () => answerAir(0)); press('air1', () => answerAir(1))
 
 function finish() {
-  sound.play('done'); tally('finish', sailing())
+  sound.play('done'); if (course.tour) return toured()
+  tally('finish', sailing())
   const n = starsNow(), trim = S.trimScore(boat), ms = Math.round(boat.t * 1000)
   hadThen = Rk.badges(entries(), who)
   if (!course.lesson) store.set('finished', store.get('finished', 0) + 1)
@@ -1352,11 +1380,19 @@ function finish() {
   ask(); $('again').textContent = live ? 'Race again' : 'Sail it again'; if (live) renderLive()
   $('copy').textContent = 'Copy result'; omen()
 }
+/** All the controls tried. It gives no points and stands in no log: lesson 1 is where the sailing starts. */
+function toured() {
+  const first = nextLesson() === 'steer'; setState('done'); showStep('got')
+  for (const id of ['versus', 'earned', 'brack', 'toQuiz', 'toHow', 'again', 'book2']) $(id).hidden = true
+  $('ashore').hidden = false; $('result').textContent = course.learned
+  $('line').textContent = first ? 'In lesson 1 you steer, and the crew has the sail. It’s yours from lesson 2.' : 'You can see them again in Settings.'
+  $('next').textContent = first ? 'Start lesson 1' : `Next: ${lessonOf(nextLesson()).title.toLowerCase()}`
+}
 // One thing at a time: what you did, or the quick question, or how it went. The buttons below stay where they are.
 function showStep(which, focus = false) {
   $('done').dataset.step = which; for (const id of ['got', 'quiz', 'how']) $(id).hidden = id !== which
-  const got = which === 'got', lesson = !!course.lesson
-  $('again').hidden = !got; $('next').hidden = $('book2').hidden = !got || !lesson; $('ashore').hidden = !got || lesson; $('back').hidden = got; $('dare').hidden = !got || !dareLink
+  const got = which === 'got', lesson = !!course.steps; $('toQuiz').hidden = course.key === 'steer'   // after the very first one there's enough to look at
+  $('again').hidden = !got; $('next').hidden = !got || !lesson; $('book2').hidden = !got || !lesson || !!course.plain; $('ashore').hidden = !got || lesson; $('back').hidden = got; $('dare').hidden = !got || !dareLink
   $('done').scrollTop = 0; scrollTo(0, 0)
   if (focus) $(which).querySelector('h2').focus({ preventScroll: true })
 }
@@ -1419,10 +1455,14 @@ $('copy').onclick = () => {
 $('start').onclick = () => { sound.ready(); if (modeNow() === 'race') atStart(); else cast() }
 $('again').onclick = () => { sound.ready(); if (!live) return cast(); dock(); ready(true) }
 $('next').onclick = () => {
+  if (course.tour) { const key = nextLesson(); setState('menu'); pickLesson(key); return key === 'steer' ? cast() : undefined }
   if (doneLessons().size >= LESSONS.length) { setState('menu'); return show('real') }
   pickLesson(nextLesson(course.key))
 }
-$('quit').onclick = dock
+$('quit').onclick = $('skip').onclick = dock
+// Opened by hand it comes into sight whole, clear of the main button at the foot.
+$('ways').querySelector('summary').onclick = () => { $('ways').dataset.asked = ''; setTimeout(() => $('ways').open && $('ways').scrollIntoView({ block: 'center', behavior: calm ? 'instant' : 'smooth' }), 30) }
+$('controlsGo').onclick = $('controlsToo').onclick = tryControls
 $('ashore').onclick = () => { dock(); if (app && !app.me && !walks && store.get('name', null) === null) askName() }
 $('landAgain').onclick = landAgain
 press('pause', () => { if (state === 'race') { setState('paused'); $('resume').focus({ preventScroll: true }) } })
@@ -1463,19 +1503,20 @@ $('opt-sound').onchange = () => turnSound($('opt-sound').checked)
 showSound()
 $('opt-wheel').checked = options.wheel; $('opt-two').checked = options.two; $('opt-risk').checked = options.risk !== false; $('opt-brack').checked = options.brack !== false; $('opt-day').checked = options.daylight; $('opt-gentle').checked = options.gentle
 for (const id of ['wheel', 'two', 'risk', 'brack', 'day', 'gentle']) $('opt-' + id).onchange = applyOptions
-$('setGo').onclick = $('tune').onclick = () => { app?.remind?.show?.(); showRuns(); $('settings').showModal() }
+$('setGo').onclick = $('tune').onclick = () => { app?.remind?.show?.(); showRuns(); $('controlsToo').hidden = state !== 'menu'; $('settings').showModal() }
 $('settingsClose').onclick = () => $('settings').close()
 const keys = new Set()
 let steerTo = 0, held = false
 // One rope for your thumb. With two sheets you pick which sail it moves.
-let hand = 'main', allTwo = false
+let allTwo = false
+function nameSheet() { $('sheetName').textContent = hand === 'jib' ? 'Jib sheet' : course.rests?.includes('sheet') ? 'The crew has this' : 'Mainsheet' }
 const setSheet = (v) => { input[hand === 'jib' ? 'jib' : 'sheet'] = S.clamp(v, 0, 1) }
 const rope = () => hand === 'jib' ? input.jib : input.sheet
 function hold(sail) {
   hand = sail; sheetWas = rope(); hauled = 0
-  const jib = sail === 'jib'
+  const jib = sail === 'jib'; if (jib) handled('jib')
   $('which').setAttribute('aria-pressed', String(jib)); $('which').setAttribute('aria-label', jib ? 'You trim the jib. Switch to the mainsail' : 'You trim the mainsail. Switch to the jib')
-  label(); $('sheetName').textContent = jib ? 'Jib sheet' : 'Mainsheet'; $('sheet').setAttribute('aria-label', jib ? 'Jib sheet' : 'Mainsheet')
+  label(); nameSheet(); $('sheet').setAttribute('aria-label', jib ? 'Jib sheet' : 'Mainsheet')
 }
 const swap = () => { if (state === 'race' && shows('both')) { hold(hand === 'jib' ? 'main' : 'jib'); sound.play('click') } }
 press('which', swap)
@@ -1617,11 +1658,15 @@ let stick = 0
 function readInput(dt) {
   if (robot) return void Object.assign(input, robot(boat, stageCourse, dt))
   const k = (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0)
-  const want = held ? steerTo : k
+  let want = held ? steerTo : k
+  if (stageCourse.tour) {   // the crew sails her back and forth, and your hand on the tiller comes first
+    if (want) { if (Math.abs(stick) > 0.3) handled('tiller') } else { const to = wander(boat.x, back), crew = roams(boat, { marks: [to] }, dt).tiller; back = to.back; want = options.wheel ? -crew : crew }
+    if (shows('sheet') && Math.abs(input.sheet - sheetAt) > 0.12) handled('sheet')
+  }
   stick += S.clamp(want - stick, -4.5 * dt, 4.5 * dt)
   input.tiller = options.wheel ? -stick : stick
   if (!shows('sheet')) { // the crew has the sheet
-    const goal = S.sheetFor(boat.freeing ? 80 : boat.ideal)
+    const goal = stage.dataset.lit === 'reef' && !boat.reef ? 1 : S.sheetFor(boat.freeing ? 80 : boat.ideal)   // a reef goes in with no wind in the sail
     return setSheet(input.sheet + S.clamp(goal - input.sheet, -0.6 * dt, 0.6 * dt))
   }
   // Each sail by its own keys, whichever one the rope on the screen is showing.
@@ -1782,7 +1827,7 @@ function cast(now = false) {
   clearTimeout(casting); casting = 0
   const wait = !now && deckLoading && !flat
   if (wait) casting = setTimeout(() => cast(true), 12000)
-  for (const id of ['start', 'again', 'castOff']) {
+  for (const id of ['start', 'again', 'castOff', 'begin']) {
     $(id).disabled = wait
     if (wait) $(id).dataset.word = $(id).textContent, $(id).textContent = 'Getting the water ready…'
     else if ($(id).dataset.word) { $(id).textContent = $(id).dataset.word; delete $(id).dataset.word }
@@ -1791,7 +1836,7 @@ function cast(now = false) {
   if (!wait) { start(); if (water3d && state === 'race') { note(water3d, 8); water3d = '' } }
 }
 $('onChart').onclick = () => { flat ||= 'sail'; cast(true) }
-function calmCast() { if (casting) { clearTimeout(casting); casting = 0; for (const id of ['start', 'castOff']) { delete $(id).dataset.word; $(id).disabled = false } $('castOff').textContent = 'Cast off'; $('onChart').hidden = true } }
+function calmCast() { if (casting) { clearTimeout(casting); casting = 0; for (const id of ['start', 'castOff', 'begin']) { delete $(id).dataset.word; $(id).disabled = false } $('begin').textContent = 'Start sailing'; $('castOff').textContent = 'Cast off'; $('onChart').hidden = true } }
 /* The small map: a wide view, or close up. */
 let atHelm = store.get('helm', false) === true   // looking from the helm in 3D, or from behind the boat
 let miniMode = store.get('mini', 'bay') === 'near' ? 'near' : 'bay'
@@ -1840,7 +1885,7 @@ function showGauges() {
 function fold() {
   if ('first' in stage.dataset) return
   const box = $('gauges'), on = options.gauges = !options.gauges, moving = folding.length, d = $('dial').offsetWidth
-  store.set('options', options); if (on) store.set('gaugeHint', true)
+  if (!course.tour) store.set('options', options); if (on) { store.set('gaugeHint', true); handled('dial') }
   $('dial').setAttribute('aria-expanded', String(on)); box.hidden = !on; box.toggleAttribute('data-closing', !on && !calm)
   if (on) gauges(boat, stageCourse, { dt: 1, pal: glass, metric: metric() })
   measure(); if (calm) return
@@ -2045,7 +2090,7 @@ function advance(dt) {
   if (!helm && boat.events.some((e) => e === 'hail' || e === 'told')) { sound.play('radio'); buzz(18) }
   for (const e of boat.events.splice(0)) if (!helm && (EVENTS[e] || e === 'finish')) {
     if (live && (e === 'mark' || e === 'finish')) atLiveMark(e === 'finish'); else if (e === 'mark') sayGap()
-    if (!EVENTS[e]) continue
+    if (!EVENTS[e] || course.tour && !['step', 'finish'].includes(e)) continue
     flash(EVENTS[e]); if (HEARD[e]) sound.play(HEARD[e]); buzz(['aground', 'crash-jibe', 'overboard', 'round-up', 'knockdown', 'bump', 'knock'].includes(e) ? [40, 60, 40] : 18); if (!['mark', 'step', 'rail'].includes(e)) resetCall()
     if (NOTED.includes(e) || (e === 'knock' && course.berth)) { scold = boat.t + 6; coached = '' }
     if (e === 'furl') { boat.note = 'The crew rolls up the jib and hangs out the fenders. She goes at a walk now.'; scold = boat.t + 5; coached = '' }
@@ -2104,7 +2149,7 @@ function toSheet(slowly = false) {
   else { stage.removeAttribute('data-opening'); if (!slowly) scrollTo({ top: 0, behavior: 'instant' }) }
   free = slowly ? free : null; since = performance.now(); measure()
 }
-$('begin').onclick = () => { toSheet(true); document.querySelector('#modes :checked')?.focus({ preventScroll: true }) }
+$('begin').onclick = () => { if (isNew() && !dare && !knows) return tryControls(); toSheet(true); ($('ways').open ? document.querySelector('#modes :checked') : $('start'))?.focus({ preventScroll: true }) }
 upright.addEventListener?.('change', () => { if (state !== 'menu') return; const on = 'opening' in stage.dataset; if (on) scrollTo({ top: 0, behavior: 'instant' }); else toSheet(); rise(); measure() })
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual'   // opening the app again starts at the opening
 addEventListener('sheet', () => toSheet())
@@ -2222,7 +2267,7 @@ if (walks) {
   // What the walk in walk.js needs to go everywhere. Texts that depend on the boat are read from the lessons themselves.
   const said = (f) => f ? [...(f.says ?? []), ...String(f).matchAll(/'((?:[^'\\]|\\.){18,})'/g)].map((m) => m[1]) : [], first = today
   const daily = Array.from({ length: 7 }, (_, d) => d), set = (what) => { mode = what; hourAt = 0; call = null; setCourse(); demo(); renderMenu() }
-  const go = (key) => { setState('menu'); if (key === 'real') set('real'); else if (key === 'again') { mode = 'real'; setCourse() } else if (key.startsWith('day')) { refreshDay(shift(first, +key.slice(3) || 0)); set('daily') } else { lessonKey = key; set('learn') } }
+  const go = (key) => { tourOver(); setState('menu'); if (key === 'real') set('real'); else if (key === 'again') { mode = 'real'; setCourse() } else if (key.startsWith('day')) { refreshDay(shift(first, +key.slice(3) || 0)); set('daily') } else { lessonKey = key; set('learn') } }
   let pinned = 0
   window.tour = {
     lessons: LESSONS.map((l) => l.key), knots: TIES, words: [...MEANS.keys()],
@@ -2236,7 +2281,7 @@ if (walks) {
     /** The opening again, as when the app opens. */
     opening() { setState('menu'); stage.setAttribute('data-opening', ''); scrollTo({ top: 0, behavior: 'instant' }); rise(); measure() },
     /** Somebody who sailed the last n days, and not yet today: their opening has Cast off. */
-    comeback(n = 4) { for (const id of [...log.keys()]) log.delete(id); for (let i = 1; i <= +n; i++) { const date = new Date(Date.parse(today) - i * 864e5).toISOString().slice(0, 10); log.set(`${date}-lap-${who}`, { date, kind: 'lap', who, ms: 9e4, pennants: 2 }) } this.opening(); renderMenu() },
+    comeback(n = 4) { newHere = +n ? false : 'test'; for (const id of [...log.keys()]) log.delete(id); for (let i = 1; i <= +n; i++) { const date = new Date(Date.parse(today) - i * 864e5).toISOString().slice(0, 10); log.set(`${date}-lap-${who}`, { date, kind: 'lap', who, ms: 9e4, pennants: 2 }) } this.opening(); renderMenu() },
     /** Somebody who comes back, and last saw this entry of what's new. */
     /** As for somebody who was here before the newest entry. */
     news() { newHere = false; caught = catchUp({ id: 'seen' }, false, [news[0], { ...news[0], id: 'seen' }]); renderMenu() },
@@ -2365,6 +2410,13 @@ if (walks) {
     havens(list, say) { if (!$('havens').open) $('havens').showModal(); $('havenSay').textContent = say ?? ''; $('havenList').replaceChildren(...list.map(havenRow)) },
     been(list = ['Llanfairpwllgwyngyll', 'Oslo', 'Bilbao', 'Sydney'].map((name) => ({ name, where: 'Somewhere by the sea', country: 'NO', lat: 0, lon: 0 }))) { been4 = list },
     where(list) { openWhere(); if (list) $('whereList').replaceChildren(...list.map(placeRow)) }, home() { goHome(); set('real') },
+    /** The look round the controls, at one of its steps, before you've tried it or after. Gives back how many steps there are. */
+    controls(i = 0, did = false) {
+      if (state !== 'race' || !course.tour) { setState('menu'); touring = true; start() }
+      boat.stage = +i; boat.tried = null; options.gauges = false; tourOn(); coached = ''; coachAt = -9; $('note').textContent = ''; $('flash').className = ''; if (did) { boat.tried = stage.dataset.lit; if (boat.tried === 'dial') this.gauges(true) } else showGauges()
+      hud(); return course.steps.length
+    },
+    toured() { this.controls(0); finish() },
     gap(t = 12.4, at = 0) { splits = [boat.t - +t, 0, 0]; boat.next = 1; sayGap(); gapTill = Infinity; hud() },
     done(key, n) { go(key); setCourse(); stageCourse = course; place0(); boat.t = 252; boat.tacks = 3; record = Array.from({ length: 1515 }, (_, i) => i % 360); asked = n; finish() },
     /** The window with your lap in it, once the picture is there. */
