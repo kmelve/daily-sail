@@ -52,8 +52,15 @@ test("every made-up boat has a name, no two the same, and it keeps it", () => {
     assert.ok(got.length && got.every((x: string) => typeof x === "string" && x.length > 2 && x.length <= 20)); assert.equal(new Set(got).size, got.length); assert.deepEqual(names(), got);
   }
 });
+test("pilots, patrols, rescue and navy are there, with what to do near them", () => {
+  for (const [type, length, word, kind, job] of [[35, 155, "Military ship", "ship", "navy"], [35, 25, "Military boat", "tug", "navy"], [55, 14, "Patrol boat", "motor", "patrol"], [55, 82, "Patrol ship", "coaster", "patrol"], [51, 16, "Rescue boat", "motor", "rescue"], [50, 20, "Pilot boat", "tug", "pilot"], [34, 30, "Work boat", "tug", undefined], [0, 12, "Boat", "motor", undefined], [90, 140, "Ship", "ship", undefined], [undefined, undefined, "Boat", "motor", undefined]] as const) {
+    const b = read(ship({ type, length })).boats[0]!; assert.deepEqual([b.word, b.kind, b.job], [word, kind, job]); assert.equal(b.name, "Somebody's Boat");
+    const [who, why] = T.duty(me, boat({ ...b, real: true })); assert.equal(who, "you"); assert.match(why, /real/); if (job) assert.ok(why.endsWith(T.NEAR[job])); else assert.match(why, /Keep clear of it/);
+  }
+  assert.equal(T.duty(me, boat({ kind: "motor", h: -90, job: "navy" }))[0], "them", "only a real one");
+});
 test("what shouldn't be shown stays out", () => {
-  for (const [why, f] of Object.entries({ navy: ship({ type: 35 }), police: ship({ type: 55 }), rescue: ship({ type: 51 }), "says nothing": ship({ type: 0 }), "unknown source": ship({ source: "someone-new" }), old: ship({ position_at: new Date(NOW - 20 * 60_000).toISOString() }), "from the future": ship({ position_at: new Date(NOW + 9 * 60_000).toISOString() }), far: ship({}, [-121.9, 37.9]), "small, at its dock": ship({ sog: 0, length: 12, type: 37 }), nonsense: { type: "Feature" } })) assert.equal(read(f).boats.length, 0, why);
+  for (const [why, f] of Object.entries({ "says nothing at all": ship({ type: 0, name: undefined, length: undefined }), "says nothing, at anchor": ship({ type: 0, sog: 0 }), "unknown source": ship({ source: "someone-new" }), old: ship({ position_at: new Date(NOW - 20 * 60_000).toISOString() }), "from the future": ship({ position_at: new Date(NOW + 9 * 60_000).toISOString() }), far: ship({}, [-121.9, 37.9]), "small, at its dock": ship({ sog: 0, length: 12, type: 37 }), nonsense: { type: "Feature" } })) assert.equal(read(f).boats.length, 0, why);
   assert.equal(read(ship({ sog: 0 })).boats[0].v, 0, "a big one at anchor counts"); assert.equal(read(...Array.from({ length: 90 }, () => ship())).boats.length, 40);
   for (const odd of [null, {}, { features: "x" }, { features: [null, 3] }]) assert.deepEqual(fromOpenWaters(odd, at, NOW).boats, []);
 });
