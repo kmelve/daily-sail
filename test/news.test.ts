@@ -20,7 +20,8 @@ test("every entry is whole, short, dated and stands under a newer one", () => {
 });
 test("someone new gets no line, and later only what came after their first day", () => {
   const first = catchUp(null, true, LIST); assert.deepEqual(first.list, []); assert.equal(first.keep.id, "d");
-  assert.deepEqual(catchUp(first.keep, false, LIST).list, []); assert.deepEqual(catchUp(null, false).list, [], "the first entry of all is no news to anybody");
+  assert.deepEqual(catchUp(first.keep, false, LIST).list, []); assert.deepEqual(catchUp(null, false, LIST.slice(-1)).list, [], "the first entry of all is no news to anybody");
+  const launched = NEWS.slice(NEWS.findIndex((n) => n.id === "welcome")), since = catchUp({ id: "welcome" }, false, due("2027-01-01")).list.map((n) => n.id); assert.ok(since.length && !since.some((id) => launched.some((n) => n.id === id)), "the story of how it came to be isn't news to a phone that has seen the launch");
   const next = [{ id: "next", on: "2027-02-04", what: "Next", say: "Next." }, ...LIST]; assert.deepEqual(catchUp(first.keep, false, next).list.map((n) => n.id), ["next"]);
 });
 test("the line comes a few times, goes by itself, and comes back only with something newer", () => {

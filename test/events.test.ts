@@ -46,7 +46,7 @@ const raw = async (token: string, method: string, params: object, h: Record<stri
 
 test("the official client finds the tools and the two events, and reads", async () => {
   const ada = await start("Ada", "8.0.0.1"), { access_token } = await connect(ada.cookie), { c, events } = await app(access_token); assert.ok(events.supported, "on the newest protocol");
-  assert.deepEqual((await c.listTools()).tools.map((t) => t.name).sort(), ["sailing_log", "sailing_stats", "sailing_wind"]); assert.match(JSON.stringify(await c.callTool({ name: "sailing_stats", arguments: {} })), /streakDays/);
+  assert.deepEqual((await c.listTools()).tools.map((t) => t.name).sort(), ["sailing_log", "sailing_news", "sailing_stats", "sailing_wind"]); assert.match(JSON.stringify(await c.callTool({ name: "sailing_stats", arguments: {} })), /streakDays/);
   const list = (await events.list()).events; assert.deepEqual(list.map((e) => e.name), ["crew.result", "game.updated"]); for (const e of list) { assert.deepEqual(e.delivery, ["webhook", "push", "poll"]); assert.equal((e.inputSchema as any).additionalProperties, false); assert.equal((e.payloadSchema as any).type, "object"); }
   await c.close();
 });
