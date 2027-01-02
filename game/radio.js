@@ -116,8 +116,8 @@ export function whereFrom(o, me, whose = 'my') {
   const s = norm(Math.atan2(me.x - o.x, me.z - o.z) / rad - o.h), side = s > 0 ? 'starboard' : 'port', a = Math.abs(s), them = whose === 'my' ? 'me' : 'you'
   return a < 12 ? `ahead of ${them}` : a < 70 ? `on ${whose} ${side} bow` : a < 125 ? `on ${whose} ${side} side` : `behind ${them}`
 }
-/** Whether a boat of this kind ever calls. */
-export const calls = (kind) => isHuge(kind)
+/** Whether a boat of this kind ever calls. A navy ship has other things to say. */
+export const calls = (kind) => isHuge(kind) && kind !== 'warship'
 /** What they say, and what you can answer. It's always yours to keep clear of them. */
 export function talk(o, me, name) {
   const kind = FLEET[o.kind].word.toLowerCase(), call = `${name}, this is the sailboat ${whereFrom(o, me, 'your')}.`
