@@ -1,5 +1,8 @@
-// The sounds: wind, water, the sail and short signals. All made here from noise and tones, so there are no files to load.
+// The sounds: wind, water, the sail and short signals, all made here from noise and tones. The rain, and what you hear now and then
+// (around.js), are in small files, each fetched the first time there's a reason to hear it. Without them everything else sounds as it does.
+import { FILES } from './around.js'
 // Nothing is told by sound alone. Every signal also stands on the screen.
+import { createAir } from './voices.js'
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
 
 // Noise with more low tones than high ones, like wind. It loops without a seam.
@@ -28,41 +31,67 @@ function cloth(ctx, seconds) {
   return buffer
 }
 
+/* A file as a loop without a seam: its end runs into its beginning. An MP3 has a breath of silence at both ends, and that goes. */
+function endless(ctx, b, cut = 0.08, over = 0.5) {
+  const rate = b.sampleRate, from = Math.floor(cut * rate), fade = Math.floor(over * rate), n = b.length - 2 * from - fade, raw = b.getChannelData(0), buffer = ctx.createBuffer(1, n, rate), d = buffer.getChannelData(0)
+  for (let i = 0; i < n; i++) { const k = i / fade; d[i] = k < 1 ? raw[from + i] * Math.sqrt(k) + raw[from + n + i] * Math.sqrt(1 - k) : raw[from + i] }
+  return buffer
+}
+
+/* How the weather sounds, from what the sky over the water shows (weather.js) and the waves (sea.js). Without weather there's none of it, and the
+   day sounds as it always did. breaks: crests that break, 0 to 1. deck and sea: rain on the boat and on the water. far: how high a tone from further
+   off still reaches you, in Hz, because fog takes the high ones first. close: how much louder the water at the hull is, when that's all there is. */
+export function airOf(a, caps = 0) {
+  if (!a) return { breaks: 0, deck: 0, sea: 0, far: 20000, close: 1 }
+  const fog = clamp(Math.log2(6400 / Math.max(100, a.sight)) / 4, 0, 1)   // from 4 miles down to a quarter of one
+  return { breaks: clamp(caps / 0.5, 0, 1), deck: a.rain ** 0.6, sea: a.rain ** 1.5, far: 20000 * 0.035 ** fog, close: 1 + 0.9 * fog }
+}
+
 /* What makes the sound, for the live game and for measuring it (tools/sound-check.mjs). */
 export function makeSounds(ctx) {
   const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g }
   const filter = (type, f, q, to) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; n.connect(to); return n }
   const guard = ctx.createDynamicsCompressor(); guard.threshold.value = -12; guard.knee.value = 8; guard.ratio.value = 14; guard.attack.value = 0.003; guard.release.value = 0.18
   const out = gain(0.84, ctx.destination); guard.connect(out)   // a browser's compressor turns everything up by itself
-  const all = gain(0.62, guard), bed = gain(0, all), cues = gain(1.45, all), air = noise(ctx, 5), beats = cloth(ctx, 4)
+  const all = gain(0.62, guard), bed = gain(0, all), farF = filter('lowpass', 20000, 0.3, bed), cues = gain(1.45, all), air = noise(ctx, 5), beats = cloth(ctx, 4)
   const loop = (buffer, to, speed, at) => { const s = ctx.createBufferSource(); s.buffer = buffer; s.loop = true; s.playbackRate.value = speed; s.connect(to); s.start(0, at); return s }
 
-  const windG = gain(0, bed), windF = filter('lowpass', 400, 0.6, windG); loop(air, filter('highpass', 110, 0.5, windF), 1, 0)
-  const singG = gain(0, bed), singF = filter('bandpass', 700, 16, singG); loop(air, singF, 1, 1.3)          // the rigging, from about 14 knots
-  const rushG = gain(0, bed), rushF = filter('bandpass', 900, 0.45, rushG); loop(air, rushF, 1.25, 2.1)     // water along the hull
+  const windG = gain(0, farF), windF = filter('lowpass', 400, 0.6, windG); loop(air, filter('highpass', 110, 0.5, windF), 1, 0)
+  const singG = gain(0, farF), singF = filter('bandpass', 700, 16, singG); loop(air, singF, 1, 1.3)          // the rigging, from about 14 knots
+  const rushG = gain(0, farF), rushF = filter('bandpass', 900, 0.45, rushG); loop(air, rushF, 1.25, 2.1)     // water along the hull
   const lapG = gain(0, bed), lapF = filter('bandpass', 330, 1.4, lapG); loop(air, lapF, 0.5, 3.2)          // a slow boat among small waves
+  const capG = gain(0, farF), capF = filter('bandpass', 3200, 0.5, capG); loop(air, capF, 1.6, 0.7)           // crests that break, one after another
+  const wet = { deck: gain(0, bed), sea: gain(0, farF) }, falls = {}
   const flapG = gain(0, bed), flapL = filter('lowpass', 1800, 0.5, flapG), flapH = filter('highpass', 60, 0.5, flapL), flaps = loop(beats, flapH, 1, 0)
   let t = 0
   const go = (param, v, quick = 0.12) => param.setTargetAtTime(v, ctx.currentTime, quick)
 
   return {
-    out,
-    /* s: { wind: knots over the deck, speed: knots through the water, luff: 0 to 1, chop: 0 to 1, sail: how much of the mainsail is up, 0 to 1 }, or null for silence. dt in seconds. */
+    out, near: gain(1.5, all),   // for the radio in the small games
+    /* s: { wind: knots over the deck, speed: knots through the water, luff: 0 to 1, chop: 0 to 1, sail: how much of the mainsail is up, 0 to 1,
+       air: the weather as weather.js gives it, or null for a fair day, caps: how much of the sea breaks, as sea.js gives it }, or null for silence. dt in seconds. */
     set(s, dt = 0.05) {
       if (!s) return go(bed.gain, 0, 0.09)
       t += dt
       const w = clamp(s.wind / 26, 0, 1.25), v = clamp(Math.abs(s.speed) / 6.5, 0, 1.2), sway = 1 + 0.16 * Math.sin(t * 0.73) + 0.1 * Math.sin(t * 1.91 + 2)
-      go(bed.gain, 0.62, 0.25)
+      const a = airOf(s.air, s.caps), crest = Math.max(0, Math.sin(t * 0.83) * Math.sin(t * 0.31 + 1)) + 0.7 * Math.max(0, Math.sin(t * 1.27 + 2) * Math.sin(t * 0.47))
+      go(bed.gain, 0.62 * (1 - 0.14 * a.breaks) * (1 - 0.12 * a.sea), 0.25)   // the wind makes room for what the weather adds
       // A flutter at the front edge is light and quick. A sail that flogs is loud and deep. The wind makes room for it, so you hear the moment it stops.
       const l = clamp((s.luff - 0.1) / 0.9, 0, 1), push = clamp(0.4 + s.wind / 18, 0.4, 1.3), room = 1 - 0.45 * Math.min(1, l * 5)
       go(windG.gain, (0.05 + 0.7 * w ** 1.35) * sway * room, 0.3); go(windF.frequency, (230 + 1150 * w) * (0.9 + 0.1 * sway), 0.3)
       go(singG.gain, 0.9 * clamp((s.wind - 14) / 14, 0, 1) ** 1.4 * sway, 0.4); go(singF.frequency, 520 + 420 * w * sway, 0.4)
       go(rushG.gain, 0.6 * v ** 1.6 * (1 + 0.2 * Math.sin(t * 2.3)) * room, 0.25); go(rushF.frequency, 520 + 800 * v, 0.25)
-      go(lapG.gain, (0.12 + 0.5 * clamp(s.chop ?? 0, 0, 1)) * (0.35 + 0.65 * Math.max(0, Math.sin(t * 2.6) * Math.sin(t * 0.9 + 1))), 0.1)
+      go(lapG.gain, a.close * (0.12 + 0.5 * clamp(s.chop ?? 0, 0, 1)) * (0.35 + 0.65 * Math.max(0, Math.sin(t * 2.6) * Math.sin(t * 0.9 + 1))), 0.1)
+      go(capG.gain, 1.25 * a.breaks * (0.18 + crest) * room, 0.35); go(capF.frequency, 2400 + 1300 * crest, 0.35)
+      go(wet.deck.gain, 1.3 * a.deck * room, 1.2); go(wet.sea.gain, 0.85 * a.sea * (0.92 + 0.08 * sway) * room, 1.2); go(farF.frequency, a.far, 1.5)
       go(flapG.gain, l ? (1.1 + 0.6 * l) * Math.min(1, 0.45 + l * 3) * push * (s.sail ?? 1) : 0, 0.07); go(flapH.frequency, 420 - 370 * l, 0.1); go(flapL.frequency, 2600 - 1100 * l, 0.1)
       go(flaps.playbackRate, clamp(0.72 + s.wind / 32 + 0.18 * (1 - l), 0.7, 1.5), 0.2)
     },
-    /* A short signal by name. */
+    /* One of the files, already decoded, over the wind, as it would. */
+    lay(buffer, loud = 1, at = ctx.currentTime + 0.01) { const s = ctx.createBufferSource(); s.buffer = buffer; s.connect(gain(loud, all)); s.start(at) },
+    /* The rain falls from here on, as loud as the weather has it. */
+    rain(where, buffer) { if (!falls[where]) falls[where] = loop(endless(ctx, buffer), wet[where], 1, Math.random() * 3) },
+    /* A short signal by name, from tones and noise. */
     hit(name, at = ctx.currentTime + 0.01) {
       const tone = (f, when, long, loud, type = 'sine', to = f) => {
         const o = ctx.createOscillator(), g = gain(0, cues); o.type = type; o.frequency.setValueAtTime(f, at + when); if (to !== f) o.frequency.exponentialRampToValueAtTime(to, at + when + long * 0.6)
@@ -104,16 +133,22 @@ export function makeSounds(ctx) {
 
 /* The live sound. Browsers allow it only after a tap or a key, and it sleeps whenever nothing should be heard. */
 export function createSound({ on = true, loud = false, able = true } = {}) {
+  const files = {}, asked = new Set()
   const Make = globalThis.AudioContext ?? globalThis.webkitAudioContext
-  let ctx = null, kit = null, ear = null, heard = new Float32Array(1024), peak = 0, playing = false, idle = 0, beat = 0, checking = 0, held = false
+  let ctx = null, kit = null, ear = null, heard = new Float32Array(1024), peak = 0, playing = false, idle = 0, beat = 0, checking = 0, held = false, onAir = false
   const awake = () => ctx?.state === 'running'
   // iOS has two kinds of sound. 'ambient' goes quiet in Silent Mode and lets your music go on. 'playback' plays in Silent Mode and stops
   // your music, so the game holds it only while something should be heard.
   const kind = (type) => { try { if (navigator.audioSession && navigator.audioSession.type !== type) navigator.audioSession.type = type } catch { /* an older iPhone is 'ambient' by itself */ } }
   const rest = () => { clearTimeout(idle); held = false; Promise.resolve(ctx?.suspend()).catch(() => {}).then(() => { if (held) ctx?.resume().catch(() => {}); else kind('ambient') }) }
-  const sleep = (after) => { clearTimeout(idle); idle = setTimeout(() => { if (!playing) rest() }, after) }
+  const sleep = (after) => { clearTimeout(idle); idle = setTimeout(() => { if (!playing && !onAir) rest() }, after) }
   function open() {
     try { ctx = new Make({ latencyHint: 'interactive' }); kit = makeSounds(ctx); ear = ctx.createAnalyser(); ear.fftSize = 1024; kit.out.connect(ear) } catch (e) { console.warn('Sound', e); ctx = kit = null; able = false }
+  }
+  // A file comes the first time there's a reason to hear it, and never again if that fails: then you just don't hear it.
+  function fetchFile(f) {
+    if (asked.has(f) || !FILES[f] || !globalThis.fetch) return
+    asked.add(f); fetch(`./sounds/${f}.mp3`).then((r) => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).then((b) => { files[f] = b }).catch(() => {})
   }
   // After a call or a locked screen, iOS can say that sound runs while its clock stands still. Then only a new start helps.
   function check() {
@@ -131,10 +166,12 @@ export function createSound({ on = true, loud = false, able = true } = {}) {
   }
   // A tap gets the sound ready. In Silent Mode's kind that would stop your music for nothing, so there it waits until you sail.
   if (able) {
-    for (const type of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(type, () => { if (on && !awake() && (!loud || playing)) wake() }, { capture: true, passive: true })
+    for (const type of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(type, () => { if (on && !awake() && (!loud || playing || onAir)) wake() }, { capture: true, passive: true })
     document.addEventListener('visibilitychange', () => { if (document.hidden) { playing = false; rest() } })
   }
+  const air = createAir({ ready: () => onAir && wake() ? { ctx, to: kit.near } : null, busy(to) { onAir = to; if (!to) sleep(1600) } })
   return {
+    air,
     get on() { return on },
     turn(to) { on = to; if (to) { if (wake()) this.play('right') } else { playing = false; kit?.set(null); sleep(300) } },
     /* In Silent Mode too, or not. A short signal says that it works. */
@@ -148,10 +185,14 @@ export function createSound({ on = true, loud = false, able = true } = {}) {
       if (!s) { if (playing) { playing = false; kit.set(null); sleep(1600) } return }
       if (!playing) { playing = true; clearTimeout(idle); if (!awake()) wake() }
       if ((beat += dt) < 0.05) return
-      if (awake()) { kit.set(s, beat); ear.getFloatTimeDomainData(heard); for (const v of heard) peak = Math.max(peak, Math.abs(v)) }
+      if (awake()) { for (const k of ['deck', 'sea']) if (files['rain-' + k]) kit.rain(k, files['rain-' + k]); kit.set(s, beat); ear.getFloatTimeDomainData(heard); for (const v of heard) peak = Math.max(peak, Math.abs(v)) }
       beat = 0
     },
     play(name) { if (wake()) kit.hit(name) },
+    /* What could be heard from here on, as around.js names it. Only with sound on, so nobody else pays for it. */
+    need(names) { if (on && playing && ctx) for (const n of names) for (const f in FILES) if (f.startsWith(n)) fetchFile(f) },
+    /* One of the files. It says whether it could, so that nothing on the screen speaks of a sound you didn't get. */
+    far(name) { if (!on || !playing || !files[name] || !awake()) return false; kit.lay(files[name], FILES[name]); return true },
     state: () => !Make ? 'This browser has none' : !on ? 'Off' : !ctx?.currentTime ? 'On, but not started yet' : `On${loud ? ', in Silent Mode too' : ''}, ${Math.round(ctx.currentTime)} seconds so far${peak > 0.003 ? '' : ', nothing heard yet'}`,
   }
 }

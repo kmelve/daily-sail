@@ -5,7 +5,8 @@ import { SETS, centerOf, drawBoat, glow, tapped, toDrawing } from './parts.js'
 import { MEETINGS, meet, givesWay, tackOf } from './rules.js'
 import { QUIZ } from './quiz.js'
 import { short } from './again.js'
-import { COUNTRIES, COURSES, RADIO, SOURCES, itemOf, itemsOf, nextOf } from './radio.js'
+import { CAPTAINS, COUNTRIES, COURSES, DAISY, RADIO, SOURCES, itemOf, itemsOf, withCaptain } from './radio.js'
+import { startCall } from './call.js'
 
 export const GAMES = [
   { key: 'tie', name: 'Tie a knot', line: 'Drag the end of the rope, then do it from memory.' },
@@ -39,7 +40,8 @@ const button = (text, onclick, cls = '') => { const b = el('button', { type: 'bu
 // api: { today, who, played, rival, save, seeded, load, store }
 export function createGames(api) {
   const box = $('play'), title = $('playTitle'), count = $('playCount'), ask = $('playAsk'), art = $('playArt'), say = $('playSay'), keys = $('playKeys')
-  let game, mix = null, order, at, right, missed, began, round = {}, stop = () => {}, waiting = false, quick = false, best = ''
+  let game, mix = null, order, at, right, missed, began, round = {}, stop = () => {}, waiting = false, quick = false, best = '', call = null, lastCaptain = Math.floor(Math.random() * CAPTAINS.length)
+  const daisy = DAISY[Math.floor(Math.random() * DAISY.length)]
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   const shuffle = (list, random) => list.map((v) => [random(), v]).sort((a, b) => a[0] - b[0]).map((v) => v[1])
   const skills = () => api.load('skills', {})
@@ -334,10 +336,10 @@ export function createGames(api) {
     keys.firstChild.classList.add('one')
   }
 
-  /* On the radio: four short lessons. When you use it at all comes first, and then the next one is on top, and the rest stand beside it. */
+  /* On the radio: five short lessons. When you use it at all comes first, and then the next one is on top, and the rest stand beside it. */
   const linked = (list) => list.flatMap(([text, href], i) => [i ? i === list.length - 1 ? ' and ' : ', ' : '', el('a', { href, target: '_blank', rel: 'noopener', textContent: text })])
   $('realRadioRules').append(...COUNTRIES.map(([name, what, href]) => el('section', {}, el('h3', { textContent: name }), el('p', {}, `${what} `, el('a', { href, target: '_blank', rel: 'noopener', textContent: `The rules in ${name === 'Norway' ? '' : 'the '}${name}` })))), el('p', { textContent: 'Anywhere else, ask before you go. In real danger, call for help with whatever you have.' }))
-  $('realRadioFrom').append(el('h3', { textContent: 'Learn it for real' }), el('p', {}, 'A game is a start. ', ...linked(COURSES), ' have courses.'), el('h3', { textContent: 'Where this comes from' }), el('p', {}, 'The lessons follow ', ...linked(SOURCES), '. Checked on December 31, 2026.'))
+  $('realRadioFrom').append(el('h3', { textContent: 'Learn it for real' }), el('p', {}, 'A game is a start. ', ...linked(COURSES), ' have courses.'), el('h3', { textContent: 'Where this comes from' }), el('p', { textContent: 'The lessons follow these. Checked on December 31, 2026.' }), ...SOURCES.map((s) => el('p', {}, ...linked([s]))))
   $('realRadioClose').onclick = () => $('realRadio').close()
   function tuneIn() {
     const fresh = !Object.keys(skills()).some((k) => k.startsWith('radio:')), next = fresh ? RADIO[0] : RADIO[(dayNumber(api.today()) + (round.radio ?? 0)) % RADIO.length], some = (l) => button(l === next ? 'Start' : l.title, () => open('radio', l.key), l === next ? 'main' : '')
@@ -349,29 +351,11 @@ export function createGames(api) {
   function radio(q) {
     ask.textContent = q.ask
     if (!q.lines) { choices(q.fixed ? q.fixed.map((t) => [t === q.list[0] ? '0' : t, t]) : shuffle(q.list.map((t, i) => [String(i), t]), Math.random), '0', (ok) => answer(ok, q.id, q.why, `“${q.ask}”`)); if (!q.fixed) keys.firstChild.classList.add('one'); return }
-    // A call, line by line. What has been said stays on the screen, and you pick what comes next.
-    const list = el('ol', { className: 'talk' }), put = ({ by, text }) => { list.append(el('li', { className: by, textContent: text })); settle() }
-    // Always at the last line, also when the room for it changes. What went before is a swipe away.
-    const settle = () => { list.scrollTop = list.scrollHeight; list.classList.toggle('more', list.scrollTop > 0) }, room = new ResizeObserver(settle)
-    list.onscroll = () => list.classList.toggle('more', list.scrollTop > 0); list.tabIndex = 0; list.ariaLabel = 'The call so far'
-    let line = 0, slips = 0; art.append(list); room.observe(list); stop = () => room.disconnect()
-    const go = () => {
-      while (q.lines[line]?.by === 'they') put(q.lines[line++])
-      keys.replaceChildren()
-      if (line >= q.lines.length) return answer(slips < 2, q.id, q.why, q.name, `${slips} slips on the way.`)
-      const row = el('div', { className: 'choices one' }), right = q.lines[line].text
-      for (const text of shuffle(nextOf(q.lines, line), Math.random)) {
-        const b = button(text, () => {
-          if (!waiting || b.disabled) return
-          if (text === right) { say.classList.remove('no'); say.textContent = ''; put(q.lines[line++]); return go() }
-          slips++; b.disabled = true; b.classList.add('wrong'); api.hear?.('wrong')
-          say.classList.add('no'); say.textContent = q.lines.some((l, i) => i > line && l.text === text) ? 'That comes later.' : 'That’s not how it’s said.'
-        })
-        if (text === right) b.dataset.key = '0'; row.append(b)
-      }
-      keys.append(row)
-    }
-    go()
+    // A call, with the radio in your hand. Another captain each time, and you're a woman or a man for as long as the page is open.
+    const captain = q.captain ? CAPTAINS[lastCaptain = (lastCaptain + 1 + Math.floor(Math.random() * (CAPTAINS.length - 1))) % CAPTAINS.length] : null, mine = captain ? withCaptain(q, captain) : q
+    ask.textContent = mine.ask
+    call = startCall({ q: mine, daisy, captain, art, keys, say, button, el, shuffle, hear: (name) => api.hear?.(name), air: api.air, quick: () => quick, over: (slips) => answer(slips < 2, q.id, q.why, q.name, `${slips} slips on the way.`) })
+    const mineToo = call; stop = () => { mineToo.stop(); call = null }
   }
 
   $('playClose').onclick = () => box.close()
@@ -387,7 +371,7 @@ export function createGames(api) {
     }
     const label = (key, i) => key === 'parts' ? `${i.key}${i.name ? ' to name' : ''}` : key === 'spot' ? i.see ?? i.need ?? 'pair' : key === 'rules' ? i.kind + i.n : key === 'radio' ? i.id : i[0]
     return {
-      open: (key, option) => open(key, option), again, radio: RADIO.map((l) => l.key), tie: (key, memory) => { open('tie', key); tie(key, memory) },
+      open: (key, option) => open(key, option), again, step: (wrong) => !!call?.move(wrong), slow: () => { quick = false }, radio: RADIO.map((l) => l.key), tie: (key, memory) => { open('tie', key); tie(key, memory) },
       games: () => Object.entries(items).flatMap(([key, list]) => list.map((item) => ({ key, item, id: nameOf(key, item), name: label(key, item), go: () => open(key, null, item) }))),
       /** Taps one part when another is asked for, and says what was lit up and what should have been. Null for the other questions. */
       miss(item) {
@@ -399,11 +383,7 @@ export function createGames(api) {
       // Presses a wrong answer, or the right one. False when there is nothing to answer.
       answer(item, wrong) {
         if (!waiting) return false
-        const talk = game === 'radio' && (mix ? mix[at].item : order[at]).lines
-        if (talk) {   // a call: say it line by line, with two slips when it has to go wrong
-          for (let i = 0, slips = wrong ? 2 : 0; waiting && i < 40; i++) { const row = [...keys.querySelectorAll('.choices button:not(:disabled)')], no = slips && row.find((b) => b.dataset.key !== '0'); if (no) slips--; (no || row.find((b) => b.dataset.key === '0')).click() }
-          return !waiting
-        }
+        if (call) { for (let i = 0; waiting && i < 90; i++) if (!call?.move(wrong && call.radio.slips < 2)) break; return !waiting }   // a call: all of it, with two slips when it has to go wrong
         const list = [...art.querySelectorAll('.pictures button'), ...keys.querySelectorAll('.choices button')]
         if (!list.length) { // a part to tap on the drawing: tap other parts until it says where, or tap the part itself
           const { set, key } = mix ? mix[at].item : order[at], svg = art.querySelector('svg'), m = svg.getScreenCTM(), finger = toDrawing(svg, 0, 0)[2]

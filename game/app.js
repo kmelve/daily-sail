@@ -19,6 +19,7 @@ import { between, CIRCLE, owe } from './contact.js'
 import { stretch, lengthOf, milesOf, better } from './routes.js'
 import { cleanHarbor, openHarbor, makeHarbor, pilot, SAY, helpFor, takeHelp } from './harbor.js'
 import { createSound } from './sound.js'
+import { createAround, nearLand, needed } from './around.js'
 import { createSeas } from './seas.js'
 import { DARK, TAKES } from './turning.js'
 import * as Runs from './runs.js'
@@ -463,7 +464,7 @@ const games = createGames({
   won: () => wonSince(hadThen).map((b) => `New badge: ${b.name}. ${b.said}`),
   note: (id, ok) => { if (id.startsWith('quiz:') && !walks) store.set('asked', (ok ? Ask.seen : (s, q) => Ask.missed(Ask.seen(s, q), q))(askedYet(), id.slice(5))); noteAgain(id, ok) }, left: () => dueNow().filter((id) => question(id)),
   began: (key) => tally('start', 'game-' + key), ended: (key) => tally('finish', 'game-' + key),
-  closed: () => { renderGames(); renderMenu() }, hear: (name) => sound.play(name),
+  closed: () => { renderGames(); renderMenu() }, hear: (name) => sound.play(name), air: sound.air,
 })
 function renderGames() {
   const g = gameOfDay(today), said = (key) => [...people()].reverse().filter((n) => gameLog(key, n)).map((n) => key === 'tie' ? `${nameOf(n)} tied one` : `${nameOf(n)} ${gameLog(key, n).score} of ${gameLog(key, n).of}`).join(', ')
@@ -2028,10 +2029,20 @@ function advance(dt) {
   if (boat.done) { if (helm) demo(); else finish() }
 }
 // The boat as you'd hear it: the wind over the deck, the water, the sail, and the winch while you haul in.
-let sheetWas = 0, hauled = 0
+let sheetWas = 0, hauled = 0, far = null, farTold = '', landAt = 0, land = false
+// What you'd hear now and then. The first foghorn or thunder of a sail comes with a line on the screen, so nobody needs to hear it.
+const FAR_SAYS = { foghorn: 'A foghorn, far off. You can’t see far today, and neither can they.', thunder: 'Thunder, far off. On a real boat you’d head for the harbor now.' }
+function hearFar(dt, air) {
+  if ((landAt -= dt) <= 0) { landAt = 2; land = nearLand(course, boat) }
+  const from = { near: land, day: (stageCourse.sky?.height ?? 90) > -4, air, blood: red || bled }, name = far.step(dt, from)
+  sound.need(needed(from))
+  if (name && sound.far(name) && FAR_SAYS[name] && !farTold.includes(name)) { farTold += name; boat.note = FAR_SAYS[name]; scold = boat.t + 6; coached = '' }
+}
 function hear(dt) {
   if (state !== 'race') { sheetWas = rope(); hauled = 0; return sound.sail(null) }
-  sound.sail({ wind: S.apparent(boat.wind.speed, boat.twa, boat.v).speed, speed: boat.v, luff: boat.hove ? 0 : Math.max(boat.luff, boat.two ? boat.jibLuff * 0.8 : 0), sail: 1 - S.REEF * 1.6 * (boat.reefing ?? 0), chop: stageCourse.sea ? stageCourse.sea.H / 0.6 : 0.2 }, dt)
+  if (boat.t < 0.5 || !far) { far = createAround(); farTold = '' }
+  const air = weatherFor(stageCourse); hearFar(dt, air)
+  sound.sail({ wind: S.apparent(boat.wind.speed, boat.twa, boat.v).speed, speed: boat.v, luff: boat.hove ? 0 : Math.max(boat.luff, boat.two ? boat.jibLuff * 0.8 : 0), sail: 1 - S.REEF * 1.6 * (boat.reefing ?? 0), chop: stageCourse.sea ? stageCourse.sea.H / 0.6 : 0.2, air: red || bled ? null : air, caps: stageCourse.sea?.caps }, dt)
   if (shows('sheet')) {
     hauled += sheetWas - rope()
     if (hauled > 0.045) { hauled = 0; sound.play('click') } else if (hauled < -0.12) { hauled = 0; sound.play('rope') }

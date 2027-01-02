@@ -11,16 +11,14 @@ import { HEADERS } from '../scripts/headers.mjs'
 const at = (p) => fileURLToPath(new URL(p, import.meta.url)), PORT = 3817, TALK = 9434, O = `http://localhost:${PORT}/`, wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm' }
 const build = (preview) => execFileSync(process.execPath, [at('../scripts/build.mjs')], { env: { ...process.env, PREVIEW: preview ? 'yes' : '', WORKERS_CI_BRANCH: '' } })
-let version = 0, hold = null   // a newer one is the same files under another name
-/* hold: a phone that's slow to keep the app, one step at a time and never by the clock. Its worker downloads until the page has been opened
-   a second time, that page's newer.js comes when the worker begins to take over, and it has taken over when letGo says so. */
-const gate = () => { let open; const shut = new Promise((ok) => { open = ok }); return { shut, open } }, slowly = () => ({ opened: 0, again: gate(), begun: gate(), over: gate() })
-const held = (sw) => `self.addEventListener('install', (e) => e.waitUntil(fetch('/held/again')))\n` + String(sw).replace('e.waitUntil(caches.keys()', `e.waitUntil(fetch('/held/over').then(() => caches.keys())`)
+let version = 0, slow = false   // a newer one is the same files under another name. slow: a machine where the page and its worker take seconds to start
+// On a slow machine the worker goes on when the page has come that far, not after a while: a page that opens while its worker starts up would wait for it.
+const gate = () => { let open; const opened = new Promise((ok) => (open = ok)); return { opened, open } }, again = gate(), filled = gate(); let pages = 0
 const server = createServer(async (q, a) => {
-  const path = new URL(q.url, O).pathname; if (path.startsWith('/held/')) { const which = path.slice(6); if (which === 'over') hold?.begun.open(); await hold?.[which].shut; a.writeHead(204); return a.end() }
-  if (hold && path === '/' && q.headers['sec-fetch-mode'] === 'navigate' && ++hold.opened === 2) hold.again.open()
-  if (hold?.opened > 1 && path === '/newer.js' && q.headers['sec-fetch-dest'] === 'script') await hold.begun.shut
-  try { let d = readFileSync(join(at('../dist'), path === '/' ? 'index.html' : path)); if (path === '/sw.js' && version) d = String(d).replace(/daily-sail-[0-9a-f]+/, `daily-sail-newer-${version}`); if (path === '/sw.js' && hold) d = held(d); a.writeHead(200, { ...HEADERS, 'content-type': TYPE[extname(path) || '.html'] ?? 'application/octet-stream', 'cache-control': 'no-cache' }); a.end(d) } catch { a.writeHead(404); a.end() }
+  const path = new URL(q.url, O).pathname; if (slow && path === '/newer.js' && q.headers['sec-fetch-dest'] === 'script') await wait(2500)
+  if (slow && q.headers['sec-fetch-dest'] === 'document' && ++pages === 2) a.on('finish', again.open)
+  if (path === '/hold/again' || path === '/hold/filled') { await (path === '/hold/again' ? again : filled).opened; a.writeHead(204); return a.end() }
+  try { let d = readFileSync(join(at('../dist'), path === '/' ? 'index.html' : path)); if (path === '/sw.js' && version) d = String(d).replace(/daily-sail-[0-9a-f]+/, `daily-sail-newer-${version}`); if (path === '/sw.js' && slow) d = String(d).replace('e.waitUntil((async () => {', `e.waitUntil((async () => { await fetch('/hold/again')`).replace('e.waitUntil(caches.keys()', `e.waitUntil(fetch('/hold/filled').then(() => caches.keys())`); a.writeHead(200, { ...HEADERS, 'content-type': TYPE[extname(path) || '.html'] ?? 'application/octet-stream', 'cache-control': 'no-cache' }); a.end(d) } catch { a.writeHead(404); a.end() }
 }).listen(PORT)
 // Without 3D, since a machine without a graphics chip takes seconds for each picture of it. The walk looks at that.
 const chrome = spawn(process.env.CHROME ?? 'google-chrome', ['--headless=new', `--remote-debugging-port=${TALK}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'opens-'))}`, '--window-size=402,874', '--no-first-run', '--disable-3d-apis', 'about:blank'], { stdio: 'ignore' })
@@ -41,9 +39,9 @@ try {
   }
   for (const preview of [true, false]) { build(preview); const p = await phone(); await wait(1500); await p.close(); console.log(preview ? 'A preview opens.' : 'The live build opens.') }
   // Somebody new, whose page opens once more while the phone is still putting the app away, as after starting a crew. It must not open yet another time.
-  hold = slowly(); const fresh = await phone(); await until('the phone starts to keep it', () => fresh.js(`navigator.serviceWorker.getRegistration().then((r) => !!r)`)); await fresh.go()
-  await until('it opens once more, before the phone has it', () => fresh.js(`document.querySelectorAll('#gameList li').length > 4 && !!document.getElementById('upNow').onclick && !navigator.serviceWorker.controller && (window.same = true)`)); await wait(300); hold.over.open(); await until('the phone has it', () => fresh.js(`!!navigator.serviceWorker.controller`)); await wait(6000)
-  if (!await fresh.js('window.same === true')) throw new Error('A new visitor’s page opened again by itself.'); await fresh.close(); hold = null; console.log('A new visitor’s page stays as it is.')
+  slow = true; const fresh = await phone(); await until('the phone starts to keep it', () => fresh.js(`navigator.serviceWorker.getRegistration().then((r) => !!r)`)); await fresh.go()
+  await until('it opens once more, before the phone has it', () => fresh.js(`document.querySelectorAll('#gameList li').length > 4 && !navigator.serviceWorker.controller && (window.same = true)`)); await wait(4000); filled.open(); await until('the phone has it', () => fresh.js(`!!navigator.serviceWorker.controller`)); await wait(6000)
+  if (!await fresh.js('window.same === true')) throw new Error('A new visitor’s page opened again by itself.'); await fresh.close(); slow = false; console.log('A new visitor’s page stays as it is.')
   const ready = async (p) => { await until('the phone keeps it', () => p.js(`navigator.serviceWorker.ready.then(() => !!navigator.serviceWorker.controller)`)); await p.go(); await until('it opens from the phone', () => p.js(`document.querySelectorAll('#gameList li').length > 4`)); await p.js(`document.getElementById('begin').click()`); await wait(500) }
   const has = (p) => p.js(`caches.keys().then((all) => all.some((k) => k.includes('newer-${version}')) && !window.same)`)
   const one = await phone(), two = await phone(); await ready(one); await ready(two)
