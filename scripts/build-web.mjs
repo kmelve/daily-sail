@@ -46,8 +46,6 @@ ${shows(LINKS.index)}
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="app.css">`)
 html = swap(html, '    <div class="row share"><claude-share></claude-share></div>\n', '')
-html = swap(html, 'Realistic uses AccuWeather’s hourly wind for Richmond, or wind you enter yourself. Its tide comes from NOAA’s constants for Richmond, and lands', 'Realistic uses a forecast hour by hour, from the National Weather Service in the US, from Yr in the Nordic countries and from Open-Meteo elsewhere, or wind you enter yourself. Within 15 kilometers of a NOAA station, the tide is NOAA’s prediction for that station, and within 8 kilometers the current is too. Everywhere else they come from a model of the sea. Off Richmond your phone works out the tide itself from NOAA’s constants, and it lands')
-html = swap(html, 'Its current is an estimate, fitted', 'The current there is an estimate, fitted')
 // You and your crew: one button on the first screen opens one screen, and that shows one thing at a time. An invite says whose it is
 // before you join, a crew you're new in offers to save your place, and everything else waits for when you come back.
 // At the app's second address, one line on the page leads to a screen that takes the phone along to the first (app/move.js).
@@ -174,9 +172,10 @@ html = swap(html, '<p id="soundWhy" class="small"></p></section>\n', `<p id="sou
   </section>
 `)
 const made = new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-html = swap(html, '<footer>\n', `<footer>
-  <p id="version" data-made="${[made, process.env.WORKERS_CI_COMMIT_SHA?.slice(0, 7)].filter(Boolean).join(', ')}">Version from ${made}. <button id="upNow" type="button" class="link">Check for a newer one</button> <span id="upSay" role="status"></span></p>
-  <p id="counts">We count how often Daily sail is opened, and which sails are started and finished. No cookies, no names, and nothing that says it was you.</p>
+html = swap(html, '      <button id="setGo" type="button">', '      <button id="crewToo" type="button">Your crew</button>\n      <button id="setGo" type="button">')
+html = swap(html, '  <div id="fine">\n', `  <div id="fine">
+    <p id="version" data-made="${[made, process.env.WORKERS_CI_COMMIT_SHA?.slice(0, 7)].filter(Boolean).join(', ')}">Version from ${made}. <button id="upNow" type="button" class="link">Check for a newer one</button> <span id="upSay" role="status"></span></p>
+    <p id="counts">We count how often Daily sail is opened, and which sails are started and finished. No cookies, no names, and nothing that says it was you.</p>
 `)
 html = swap(html, '<script type="module" src="app.js"></script>', '<script type="module" src="bring.js"></script>\n<script type="module" src="move.js"></script>\n<script type="module" src="port.js"></script>\n<script type="module" src="tally.js"></script>\n<script type="module" src="app.js"></script>\n<script type="module" src="agents.js"></script>\n<script type="module" src="remind.js"></script>')
 writeFileSync(join(out, 'index.html'), html)
