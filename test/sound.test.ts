@@ -35,6 +35,10 @@ test("sound: Silent Mode's switch", async () => {
   p = phone({ session: false }); s = createSound({ loud: true }); assert.equal(s.canLoud, false); s.ready(); s.sail(S, 0.1); s.sail(null, 0.1);
 });
 
+test("sound: the radio in the small games has a way out of its own", async () => {
+  phone(); const { makeSounds } = await import("../game/sound.js"), kit = makeSounds(new (globalThis as any).AudioContext()); assert.ok(kit.near && kit.out && kit.near !== kit.out);
+});
+
 test("sound: each file comes when there's a reason to hear it, only with sound on, and a phone without them goes on", async () => {
   await wait(1600);   // the phones of the test before this one have asked by now
   const { createSound } = await import("../game/sound.js"), was = globalThis.fetch, got = { files: [] as string[] }; let up = true;

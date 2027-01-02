@@ -66,7 +66,7 @@ test("E7: the edges of the phone are read in one place", () => {
 
 test("E8: nothing on the page itself takes a drag every way", () => {
   assert.ok(all.some((r) => r.pick === "#tide" && /touch-action:pan-y/.test(r.body)));
-  for (const r of every) if (/touch-action:none/.test(r.body)) for (const p of r.pick.split(",")) assert.match(p.trim(), /^(#stage\[data-state=race\]( \*)?|#tiller|#sheet|#acts button|\.knot\.tie)$/, p);
+  for (const r of every) if (/touch-action:none/.test(r.body)) for (const p of r.pick.split(",")) assert.match(p.trim(), /^(#stage\[data-state=race\]( \*)?|#tiller|#sheet|#acts button|\.knot\.tie|\.radio \.(knob|ptt))$/, p);
 });
 
 test("E9: the browser's bar has the page's color, in light and in dark", () => {

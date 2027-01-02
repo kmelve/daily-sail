@@ -14,6 +14,7 @@ The code of Daily sail is under the [MIT License](LICENSE). These parts come fro
 | `test/harbors/` | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) | [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | `game/bay.js` | Simplified from [GSHHG](https://www.soest.hawaii.edu/pwessel/gshhg/) 2.3 by Paul Wessel and Walter H. F. Smith | GNU Lesser General Public License, [version 3](licenses/LGPL-3.0.txt) or later, which adds to the [GPL](licenses/GPL-3.0.txt) |
 | `app/fonts/` | Barlow, © 2017 The Barlow Project Authors. Oranienbaum, © 2012 Oleg Pospelov and Jovanny Lemonad | SIL Open Font License 1.1, in [OFL.txt](app/fonts/OFL.txt) |
+| The voices in `game/voices/` | Made once with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) v1.0 through [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx), and the radio around them with [blood-sound](https://github.com/anomalyco/blood-sound), © 2026 Anomaly. Neither is in this repository: see [make.py](tools/voices/make.py) | Apache 2.0, MIT and MIT |
 | Some of the design rules, and values in `bench/worst.js` | [emilkowalski/skills](https://github.com/emilkowalski/skills), © 2026 Emil Kowalski. Rewritten | MIT, in [THIRD-PARTY.md](.claude/skills/product-design/THIRD-PARTY.md) |
 
 `game/bay.js` is a file of its own that holds only that shoreline. You can change it or put another one in its place, and the rest of the game goes on working.

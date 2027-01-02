@@ -464,7 +464,7 @@ const games = createGames({
   won: () => wonSince(hadThen).map((b) => `New badge: ${b.name}. ${b.said}`),
   note: (id, ok) => { if (id.startsWith('quiz:') && !walks) store.set('asked', (ok ? Ask.seen : (s, q) => Ask.missed(Ask.seen(s, q), q))(askedYet(), id.slice(5))); noteAgain(id, ok) }, left: () => dueNow().filter((id) => question(id)),
   began: (key) => tally('start', 'game-' + key), ended: (key) => tally('finish', 'game-' + key),
-  closed: () => { renderGames(); renderMenu() }, hear: (name) => sound.play(name),
+  closed: () => { renderGames(); renderMenu() }, hear: (name) => sound.play(name), air: sound.air,
 })
 function renderGames() {
   const g = gameOfDay(today), said = (key) => [...people()].reverse().filter((n) => gameLog(key, n)).map((n) => key === 'tie' ? `${nameOf(n)} tied one` : `${nameOf(n)} ${gameLog(key, n).score} of ${gameLog(key, n).of}`).join(', ')

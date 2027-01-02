@@ -9,6 +9,8 @@ import * as C from "../game/conditions.js";
 import { FLEET } from "../game/fleet.js";
 import { blocked } from "../game/geo.js";
 import { GAMES, question } from "../game/games.js";
+import * as H from "../game/handheld.js";
+import { existsSync, readdirSync } from "node:fs";
 
 const said = (id: string) => (R.itemOf(id) as any).lines.map((l: any) => l.text).join("\n"), item = (id: string) => R.itemOf(id) as any;
 test("a mayday comes in the order the US Coast Guard and the UK give", () => {
@@ -94,4 +96,34 @@ test("a long ship sounds its horn before its hull gets to you, even while it wai
     for (let i = 0; i < 30 * 60 && !hit; i++) { T.think(b, c, 1 / 30); S.step(b, c, { tiller: 0, sheet: 0.4 } as any, 1 / 30); b.h = 80; b.v = 5; if (b.events.includes("doubt")) horn ||= b.t; b.events.length = 0; if (between(b, o).d <= 0) hit = b.t; }
     assert.ok(hit, `${kind} ${way}: they meet`); assert.ok(horn && hit - horn > 3, `${kind} ${way}: the horn comes ${horn ? (hit - horn).toFixed(1) + " seconds before" : "never"}`);
   }
+});
+
+test("every line that's said has its file, and no file is left over", () => {
+  const files = R.voiceLines().map(([, , f]: any) => f.slice(7)), there = readdirSync("game/voices").filter((f) => !["hiss.mp3", "tail.mp3", "click.mp3"].includes(f));
+  assert.deepEqual(files.filter((f: string) => !existsSync("game/voices/" + f)), [], "run tools/voices/make.py"); assert.deepEqual(there.sort(), files.sort());
+  for (const l of R.RADIO) for (const i of R.itemsOf(l.key) as any[]) for (const line of i.lines ?? []) if (line.by !== "do") assert.ok(R.spoken(line.text), line.text);
+});
+test("nine captains, each with a ship and a drawing of their own, say the same words", () => {
+  assert.equal(R.CAPTAINS.length, 9); assert.equal(new Set(R.CAPTAINS.map((c: any) => c.voice)).size, 9); const base = R.itemOf("when-5") as any, shape = new Set();
+  for (const c of R.CAPTAINS as any[]) {
+    assert.ok((H.SHIPS as any)[c.kind], c.kind); const q = R.withCaptain(base, c) as any, all = q.lines.map((l: any) => l.text).join("|"); assert.ok(q.ask.includes(`The ${c.word} ${c.ship} is worried`)); assert.ok(all.includes(c.ship));
+    shape.add(all.replaceAll(c.ship, "X").replaceAll(c.word, "y")); for (const l of q.lines) if (l.by === "they") { assert.equal(l.voice, c.voice); assert.equal(l.name, c.ship); }
+  }
+  assert.equal(shape.size, 1);
+});
+test("the radio: off until you turn it up, noise until the squelch stops it, and nobody talks on 70", () => {
+  const r = H.pickUp({ vol: 0, sq: 0, ch: 72 }); assert.equal(H.doing(r), ""); assert.ok(!H.did("on", r)); H.turnTo(r, "vol", 5); assert.ok(H.did("on", r)); assert.equal(H.doing(r), "NOISE"); assert.ok(!H.did("squelch", r));
+  H.turnTo(r, "sq", H.NOISE); assert.ok(H.did("squelch", r)); assert.equal(H.doing(r), "QUIET"); H.turnTo(r, "sq", 99); assert.equal(r.sq, H.TOP); assert.ok(!H.did("squelch", r)); assert.match(H.why("squelch", r)!, /Too far/);
+  assert.match(H.trouble({ ...r, sq: 5 }, 16)!, /You’re on 72/); assert.match(H.trouble({ ...r, sq: 5, ch: 70 }, 16)!, /Nobody can talk on 70/); assert.equal(H.trouble({ ...r, sq: 5, ch: 16 }, 16), null); assert.equal(H.trouble({ ...r, vol: 0 }, null), null);
+  const q = H.pickUp(); assert.ok(!H.did("listen", q)); q.heard = H.LISTEN; assert.ok(H.did("listen", q)); H.step(q, 1); assert.equal(q.ch, "22A"); assert.equal(q.heard, 0, "a new channel: listen again"); for (let i = 0; i < H.CHANNELS.length; i++) H.step(q, 1); assert.equal(q.ch, "22A");
+});
+test("a call only asks for what the radio can do, on a channel it has, and ends with the button up", () => {
+  const can = ["on", "squelch", "low", "listen", "let go", "turn"];
+  for (const l of R.RADIO) for (const i of R.itemsOf(l.key) as any[]) {
+    let talking = false; for (const line of i.lines ?? []) {
+      if (line.by === "you") talking = true; if (line.by === "do") { assert.ok(typeof line.hands === "number" ? line.hands in H.USE : can.includes(line.hands), `${i.id}: ${line.text}`); if (typeof line.hands === "number") assert.ok(line.text.includes(String(line.hands))); if (line.hands === "let go" || typeof line.hands === "number") talking = false; }
+      if (line.by === "they") assert.ok(!talking || l.key === "when", `${i.id}: let go before they answer`);
+    }
+  }
+  assert.ok((R.itemOf("set-1") as any).lines[0].hands === 9, "a check stays off 16");
 });

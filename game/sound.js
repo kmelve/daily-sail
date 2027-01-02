@@ -2,6 +2,7 @@
 // (around.js), are in small files, each fetched the first time there's a reason to hear it. Without them everything else sounds as it does.
 import { FILES } from './around.js'
 // Nothing is told by sound alone. Every signal also stands on the screen.
+import { createAir } from './voices.js'
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
 
 // Noise with more low tones than high ones, like wind. It loops without a seam.
@@ -66,7 +67,7 @@ export function makeSounds(ctx) {
   const go = (param, v, quick = 0.12) => param.setTargetAtTime(v, ctx.currentTime, quick)
 
   return {
-    out,
+    out, near: gain(1.5, all),   // for the radio in the small games
     /* s: { wind: knots over the deck, speed: knots through the water, luff: 0 to 1, chop: 0 to 1, sail: how much of the mainsail is up, 0 to 1,
        air: the weather as weather.js gives it, or null for a fair day, caps: how much of the sea breaks, as sea.js gives it }, or null for silence. dt in seconds. */
     set(s, dt = 0.05) {
@@ -134,13 +135,13 @@ export function makeSounds(ctx) {
 export function createSound({ on = true, loud = false, able = true } = {}) {
   const files = {}, asked = new Set()
   const Make = globalThis.AudioContext ?? globalThis.webkitAudioContext
-  let ctx = null, kit = null, ear = null, heard = new Float32Array(1024), peak = 0, playing = false, idle = 0, beat = 0, checking = 0, held = false
+  let ctx = null, kit = null, ear = null, heard = new Float32Array(1024), peak = 0, playing = false, idle = 0, beat = 0, checking = 0, held = false, onAir = false
   const awake = () => ctx?.state === 'running'
   // iOS has two kinds of sound. 'ambient' goes quiet in Silent Mode and lets your music go on. 'playback' plays in Silent Mode and stops
   // your music, so the game holds it only while something should be heard.
   const kind = (type) => { try { if (navigator.audioSession && navigator.audioSession.type !== type) navigator.audioSession.type = type } catch { /* an older iPhone is 'ambient' by itself */ } }
   const rest = () => { clearTimeout(idle); held = false; Promise.resolve(ctx?.suspend()).catch(() => {}).then(() => { if (held) ctx?.resume().catch(() => {}); else kind('ambient') }) }
-  const sleep = (after) => { clearTimeout(idle); idle = setTimeout(() => { if (!playing) rest() }, after) }
+  const sleep = (after) => { clearTimeout(idle); idle = setTimeout(() => { if (!playing && !onAir) rest() }, after) }
   function open() {
     try { ctx = new Make({ latencyHint: 'interactive' }); kit = makeSounds(ctx); ear = ctx.createAnalyser(); ear.fftSize = 1024; kit.out.connect(ear) } catch (e) { console.warn('Sound', e); ctx = kit = null; able = false }
   }
@@ -165,10 +166,12 @@ export function createSound({ on = true, loud = false, able = true } = {}) {
   }
   // A tap gets the sound ready. In Silent Mode's kind that would stop your music for nothing, so there it waits until you sail.
   if (able) {
-    for (const type of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(type, () => { if (on && !awake() && (!loud || playing)) wake() }, { capture: true, passive: true })
+    for (const type of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(type, () => { if (on && !awake() && (!loud || playing || onAir)) wake() }, { capture: true, passive: true })
     document.addEventListener('visibilitychange', () => { if (document.hidden) { playing = false; rest() } })
   }
+  const air = createAir({ ready: () => onAir && wake() ? { ctx, to: kit.near } : null, busy(to) { onAir = to; if (!to) sleep(1600) } })
   return {
+    air,
     get on() { return on },
     turn(to) { on = to; if (to) { if (wake()) this.play('right') } else { playing = false; kit?.set(null); sleep(300) } },
     /* In Silent Mode too, or not. A short signal says that it works. */
