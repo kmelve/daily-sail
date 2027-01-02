@@ -16,8 +16,9 @@ headers['content-security-policy'] = headers['content-security-policy'].replace(
 if (preview) {
   // The test bench shows the app in frames of any size, so a preview may be framed by itself, and by its own other addresses (bench/two.html).
   cpSync(at('bench'), out, { recursive: true })
-  // /listen connects to this preview with the official MCP client, in the browser. esbuild comes with tsx.
-  createRequire(realpathSync(at('node_modules/tsx/package.json')))('esbuild').buildSync({ entryPoints: [at('bench/listen.js')], outfile: out + '/listen.js', bundle: true, format: 'esm', platform: 'browser', minify: true, allowOverwrite: true, logLevel: 'error' })
+  // /listen connects to this preview with the official MCP client, in the browser. /sounds brings its own copy of the game's sounds, since a phone
+  // that has sailed here may still have the ones from before. esbuild comes with tsx.
+  for (const name of ['listen', 'sounds']) createRequire(realpathSync(at('node_modules/tsx/package.json')))('esbuild').buildSync({ entryPoints: [at(`bench/${name}.js`)], outfile: `${out}/${name}.js`, bundle: true, format: 'esm', platform: 'browser', minify: true, allowOverwrite: true, logLevel: 'error' })
   headers['content-security-policy'] = headers['content-security-policy'].replace("frame-ancestors 'none'", `frame-ancestors 'self' https://*.${beside}`).replace("default-src 'self'", `default-src 'self'; frame-src 'self' https://*.${beside}`)
 }
 writeFileSync(out + '/_headers', '/*\n' + Object.entries(headers).map(([k, v]) => `  ${k}: ${v}\n`).join('')

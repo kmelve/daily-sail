@@ -1,6 +1,6 @@
 // The page to hear the new sounds beside the ones the game has now, alone and in a sail (bench/sounds.html), and to measure them without ears.
-import { makeSounds } from '/sound.js'
-import { createSnaps, FILES } from '/around.js'
+import { makeSounds } from '../game/sound.js'
+import { createSnaps, FILES } from '../game/around.js'
 const $ = (id) => document.getElementById(id), make = (tag, text, to) => { const e = document.createElement(tag); e.textContent = text; to.append(e); return e }
 let ctx = null, kit = null, timer = 0; const raw = {}, heard = {}
 const decode = async (c, f) => { raw[f] ??= fetch('/sounds/' + f + '.mp3').then((r) => r.arrayBuffer()); const b = (await raw[f]).slice(0); return new Promise((ok, no) => c.decodeAudioData(b, ok, no)) }
