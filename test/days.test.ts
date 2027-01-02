@@ -16,7 +16,7 @@ test("on every day of a year the lap can be finished within the time to beat, cl
 });
 test("days before the change keep the course they were sailed on, to the last digit", () => {
   const old = days("2026-12-01", 34); assert.equal(old.at(-1), "2027-01-03"); assert.ok(old.at(-1)! < S.NEW_DAYS, "this day only ever moves forward before it's in the app, and never after");
-  assert.equal(createHash("sha256").update(JSON.stringify(old.map((d) => S.makeCourse(d)))).digest("hex").slice(0, 16), "212b6626b98ffe67");
+  assert.equal(createHash("sha256").update(JSON.stringify(old.map((d) => ({ ...S.makeCourse(d), goal: "" })))).digest("hex").slice(0, 16), "211b76d531205ee0", "the wind, the marks and the start; the line above them may be said in better words");
 });
 test("the same weekday isn't the same sail, and everybody gets the same one", () => {
   const year = days(S.NEW_DAYS, 364), of = (d: string) => { const c = S.makeCourse(d); return `${c.wind.speed} ${c.twist}`; };

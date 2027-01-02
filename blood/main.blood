@@ -24,7 +24,10 @@ pub fn furnish(view: u64) needs { sgl.gpu.Driver } {
 pub fn wind(view: u64, height: f32, length: f32, knots: f32, caps: f32) {
     let v = std.hot.box_take<View>(view)
     let next = Wind { height, length, knots, caps }
-    if v.sea.wind != next { v.sea.set(next) }
+    if v.sea.wind != next {
+        v.sea.set(next)
+        v.afloat = false
+    }
     std.hot.box_put(view, move v)
 }
 
@@ -43,6 +46,22 @@ pub fn draw(view: u64, encoder: u64, page: u64, t: f64, p: [f32], things: [f32],
     v.draw(encoder, page, t, p, things, lamps, sparks)
     std.hot.box_put(view, move v)
     1
+}
+
+/// How everything lies in the picture that comes next, so its lights can be hung on it. afloat: four numbers each, where (x, z), which
+/// way it faces, and how far its ends are from its middle. out: three each, how far up, bow up, and over to starboard.
+@export("sea_float")
+pub fn float_now(view: u64, t: f64, p: [f32], afloat: [f32], mut out: [f32]) {
+    if p.len() < P_COUNT { return }
+    let v = std.hot.box_take<View>(view)
+    v.float(t, p)
+    for i in 0..std.num.min(afloat.len() / 4, out.len() / 3) {
+        let lies = riding(v.sea, afloat[i * 4], afloat[i * 4 + 1], afloat[i * 4 + 2], afloat[i * 4 + 3])
+        out[i * 3] = lies.up
+        out[i * 3 + 1] = lies.trim
+        out[i * 3 + 2] = lies.list
+    }
+    std.hot.box_put(view, move v)
 }
 
 /// How she rides the waves right now, for a camera that sits in the cockpit.

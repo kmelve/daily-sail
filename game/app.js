@@ -2223,6 +2223,8 @@ if (walks) {
     who(name) { who = name; setState('menu'); setCourse(); renderMenu() },
     show(what) { setState('menu'); set(what) }, state: setState, now: () => state, keys: openKeys,
     /** The instruments, open or away, with numbers in them. */
+    /** How big the chart is drawn, and how many meters the map shows. */
+    zoomed: () => ({ chart: chart.scale, map: spanFor(mapSpan, course.spot) }),
     gauges(on) { options.gauges = on === true || on === 'true'; showGauges(); if (options.gauges) gauges(boat, stageCourse, { dt: 1, pal: glass, metric: metric() }) },
     /** Blood mode, at once. */
     blood(on) { red = on; turn = +on; bleed(); omen(on) },

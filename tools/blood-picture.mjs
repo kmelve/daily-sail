@@ -19,7 +19,7 @@ if (info.messages.some((m) => m.type === 'error')) process.exit(1)
 let last = null, spent = 0, drawn = 0
 const blood = async (_, { few }) => {
   const sea = await createSea(device, { code: fs.readFileSync(new URL('blood/sea.wasm', G)), looks, format: 'rgba8unorm', few })
-  return { prepare: async () => {}, pose: sea.pose, dispose: sea.dispose, render(t, scene, { width, height, picture }) {
+  return { prepare: async () => {}, pose: sea.pose, float: sea.float, dispose: sea.dispose, render(t, scene, { width, height, picture }) {
     const [w, h] = picture ?? [width, height]
     if (last?.width !== w || last?.height !== h) last = device.createTexture({ size: [w, h], format: 'rgba8unorm', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC })
     const encoder = device.createCommandEncoder(), at = performance.now()

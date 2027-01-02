@@ -60,7 +60,7 @@ html = swap(html, '<dialog id="built"', `<dialog id="agents" data-frame="page" t
   <div class="lead">
     <p>The assistant or coding agent you already use can read your crew’s log, look up the wind and tell you what’s new here. It only reads, and can’t change anything.</p>
     <p>Once it’s connected, you can ask it:</p>
-    <ul id="agentsAsk"><li>“How is my sailing going this week?”</li><li>“Where’s the better wind this afternoon, Newport or Bergen?”</li><li>“What’s new in Daily sail?”</li></ul>
+    <ul id="agentsAsk"><li>“How is my sailing going this week?”</li><li>“Where’s the better wind tomorrow, Newport, Rhode Island, or Bergen?”</li><li>“What’s new in Daily sail?”</li></ul>
     <div id="agentsCrew"><p>It signs in with your crew. Just you is fine, and takes a first name.</p><button id="agentsStart" type="button">Start or join a crew</button></div>
   </div>
   <div class="rest">

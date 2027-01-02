@@ -104,6 +104,8 @@ pub linear struct View {
     priv since: u32
     priv rings: Vec<f32>
     priv uniform: Vec<f32>
+    /// The sea and the boat have been moved on for the next picture already.
+    pub afloat: bool
 }
 
 // The buffers, in the order they are made.
@@ -236,7 +238,7 @@ pub fn View.new(device: u64, queue: u64, canvas: u32, few: bool) -> View needs {
     let v = View {
         device, queue, few, sea: Sea.new(Wind { height: 0.3, length: 6.0, knots: 10.0, caps: 0.0 }), pose: Pose {}, wake: Wake {}, spray: Spray {}
         pipes: move pipes, thing, meshes: [], buffers: [], textures: [], views: [], samplers: [], groups: [], frame: Frame {}
-        lit: [-9.0; 7], since: 1000, rings: [], uniform: []
+        lit: [-9.0; 7], since: 1000, rings: [], uniform: [], afloat: false
     }
     for i in 0..24u64 { v.meshes.push(Mesh {}) }
     v
