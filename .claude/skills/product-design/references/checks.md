@@ -3,6 +3,7 @@
 ## The walk
 
 - Before every merge, walk through it all: `bench.html?walk=1&app=1` at each size, and once more with `&text=1.3`. GitHub does this on every pull request (`tools/walk.mjs`), and you can do it on a preview. `game/walk.js` opens every panel, answers every question wrongly and then rightly, reads every step and tip on the water, and fails when words or buttons are cut off, covered, lie on each other or can't be scrolled to and pressed. A new panel or question goes into the walk in the same change.
+- Before you show anyone a preview, run `node tools/opens.mjs`, then open the preview at its own address on a phone-sized window and use what changed. The script sees that the game fills the page, as a preview and live, and that a newer version comes to a phone. GitHub runs it too.
 - `app=1` matters. The app on the Home Screen has its own rules (`display-mode: standalone`), and an ordinary window never shows them. A fixed height there once hid the last answers.
 - What the walk can't tell: Safari's own drawing, the real 3D, the iPhone keyboard, and whether it looks good. Those need a phone and eyes.
 

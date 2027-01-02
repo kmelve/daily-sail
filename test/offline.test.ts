@@ -25,7 +25,7 @@ test("the game opens and every file it imports is there with no signal", async (
   const p = phone(); p.stores.set("daily-sail-old", new Map([["/", new Response("old")]]));
   await p.run("install"); assert.equal(p.took(), 0, "a new version waits its turn"); await p.run("activate"); assert.equal(p.stores.size, 1); p.net.up = false; p.net.asked = [];
   assert.match(await p.ask("/?from=home", "navigate"), /<title>/);
-  const seen = new Set<string>(), left = ["/port.js", "/app.js", "/style.css", "/app.css", "/fonts/fonts.css", "/manifest.webmanifest"];
+  const seen = new Set<string>(), left = ["/port.js", "/newer.js", "/app.js", "/style.css", "/app.css", "/fonts/fonts.css", "/manifest.webmanifest"];
   while (left.length) {
     const f = left.pop()!; if (seen.has(f)) continue; seen.add(f); const text = await p.ask(f); assert.ok(text !== undefined, f);
     // The view for WebGPU is only for the phones that draw with it. The next test follows that one.
