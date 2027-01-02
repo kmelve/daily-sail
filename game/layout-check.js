@@ -144,7 +144,7 @@ export function layoutCheck() {
       // Everything that can be opened, open.
       const el = [...stage.querySelectorAll('.sheet')].find(seen); if (!el) continue
       failures.push(...whole(state, el))
-      const shut = [...el.querySelectorAll('details:not([open]), #hand[hidden], #onChart[hidden]')].filter((d) => seen(d.parentElement))
+      const shut = [...el.querySelectorAll('details:not([open]), #onChart[hidden]')].filter((d) => seen(d.parentElement))
       for (const d of shut) if (d.tagName === 'DETAILS') d.open = true; else d.hidden = false
       failures.push(...whole(state + ', all open', el))
       for (const d of shut) if (d.tagName === 'DETAILS') d.open = false; else d.hidden = true

@@ -42,7 +42,7 @@ const STATES = [
   ['wind, loading', { answers: { wind: NEVER } }, real, '#source', /^Getting today’s wind/],
   ['wind, loading: the numbers look like a guess', { answers: { wind: NEVER } }, real, '#water', /A guess:/],
   ['wind, failed', {}, real, '#source', /didn’t answer\. These numbers are a guess/],
-  ['wind, failed: a way to try again', {}, real, '#askWind', /Try again.*Enter the wind yourself/],
+  ['wind, failed: a way to try again', {}, real, '#real', /Try again.*Set the weather yourself/],
   ['wind, no signal', { offline: true }, real, '#source', /^No signal right now.*a guess/],
   ['wind, answered', { answers: wind }, real, '#source', /^National Weather Service, \d/],
   ['wind, too old to use', { kept: { forecast: windOf(9) } }, real, '#source', /a guess/],

@@ -8,7 +8,7 @@ import { skyFor, crossing, lit } from './sky.js'
 import { drawWater, tideDay, letters } from './start.js'
 import { worldAt, pieceOf, roughly } from './world.js'
 import { spotFor, blocked, compassWord, showing, HOME, ORIGIN, MAINLAND, BROOKS, FLATS, WALL, PIER, CHANNEL, NAMES as PLACES } from './geo.js'
-import { heightWord, SEA } from './sea.js'
+import { heightWord, SEA, seaOf } from './sea.js'
 import { createMini } from './mini.js'
 import { createGames, GAMES, gameOfDay, knotOfDay, question, TIES } from './games.js'
 import { KNOTS } from './knots.js'
@@ -45,6 +45,7 @@ import { createGauges } from './gauges.js'
 import { gapWord, lapSplits, parSplits, SHOWN } from './gap.js'
 import { createLines } from './lines.js'
 import * as Past from './past.js'
+import * as Own from './own.js'
 import * as L from './live.js'
 import { best } from './keep.js'
 
@@ -94,19 +95,23 @@ const modeNow = () => mode === 'race' && !canRace() ? 'daily' : mode ?? 'learn'
 const stands = (what) => stage.dataset.shows.split(' ').includes(what), shows = (what) => stands(what) && !(stage.dataset.rests ?? '').split(' ').includes(what)
 /* Realistic can be somewhere else than Richmond: { name, lat, lon, world, f, zone, metric }. The daily course and the lessons stay home. */
 let there = null
+const herePlace = () => there?.world.here ?? HOME
 /* Or on a day that has been: { day, f } with that day's wind, and { sail } when it's one of your own sails again. Right now is null, also after the app is opened anew. */
 let past = null
+/* Or in weather you set yourself, as own.js has it. It lasts three hours, also when the app is opened anew, and the forecast waits behind it. */
+let yours = Own.cleanOwn(store.get('yours', null), Date.now())
+const setYours = (o) => { yours = o; store.set('yours', o) }
 const heard = () => past ? past.f : there ? there.f : forecast
-const wind0 = () => past ? past.f : C.fresh(heard(), Date.now()) ? heard() : C.usual(Date.now(), S.windFrom(today, S.seeded(today + 'wind')))
+const told = () => C.fresh(heard(), Date.now()) ? heard() : C.usual(Date.now(), S.windFrom(today, S.seeded(today + 'wind')))
+const wind0 = () => past ? past.f : yours ? { ...heard(), source: 'hand', at: yours.at, hours: [Own.hourOf(yours, Date.now(), herePlace())], alerts: null } : told()
 const hours = () => { if (past) return past.f.hours; const f = wind0(), left = C.ahead(f, Date.now()); return left.length ? left : [f.hours.at(-1)] }
 // Realistic, on open water or into the harbor you picked. The date shuffles the marks and the gusts.
 let haven = null
 const seed = () => past?.sail?.seed ?? past?.day ?? today, placed = () => there && past ? { ...there, f: past.f } : there
 const realCourse = (i = Math.min(hourAt, hours().length - 1)) => (haven && makeHarbor(hours()[i], seed(), placed(), haven)) || stretch(C.makeReal(hours()[i], seed(), placed()), options.far)
 // The weather you see is the forecast's: for the hour you picked, and from one hour over into the next when it's right now. Everything else, the first screen too, has a fair day.
-const boatToMeet = () => null   // and another boat to look at (bench/try-boats.js)
-const otherSky = () => null   // a preview puts other weather here, to look at (bench/try-weather.js)
-const weatherFor = (c) => !c?.real || 'opening' in stage.dataset ? null : otherSky() ? weatherOf(otherSky()) : hourAt || past ? weatherOf(c.hour) : weatherAt(wind0().hours, Date.now())
+const boatToMeet = () => null   // another boat to look at (bench/try-boats.js)
+const weatherFor = (c) => !c?.real || 'opening' in stage.dataset ? null : hourAt || past || yours ? weatherOf(c.hour) : weatherAt(wind0().hours, Date.now())
 function setCourse() {
   const what = who ? modeNow() : 'daily'
   if (touring) course = makeLesson('controls', spotFor)
@@ -124,11 +129,10 @@ function setCourse() {
   par = course.steps ? 0 : course.berth?.par ?? (course.far && course.par || S.parFor(course))
 }
 // The light of the hour: now for the daily course, the hour you picked for Realistic. Lessons have daylight, but for the one about lights.
-const herePlace = () => there?.world.here ?? HOME
 function skyOf(c) {
   if (c.night) return skyFor(Date.UTC(2026, 11, 30, 5), HOME, c.from)
   if (c.steps || options.daylight || dared()) return null   // a dare is in daylight, whenever they open it
-  return skyFor(c.real && (hourAt || past) ? c.hour.t : Date.now(), c.real ? herePlace() : HOME, c.from)
+  return skyFor(c.real && (hourAt || past || yours) ? c.hour.sun ?? c.hour.t : Date.now(), c.real ? herePlace() : HOME, c.from)
 }
 function showControls() {
   const rests = course.tour ? course.shows.filter((c) => !course.steps[Math.max(0, tourAt)].mine.includes(c)) : course.rests ?? []
@@ -276,7 +280,7 @@ function renderTally() {
   $('tallyDays').textContent = days(n); $('tallyDays').hidden = !n
   $('tally').setAttribute('aria-label', `${t.today} of ${t.goal} points today${t.reached ? ', goal reached' : ''}. ${n ? `${days(n)} in a row. ` : ''}Points and your goal`)
 }
-const WHAT = (e) => e.kind === 'lap' ? 'Daily course' : e.kind === 'real' ? `Realistic${e.far === 'long' || e.far === 'medium' ? `, ${e.far}` : ''}` : e.kind === 'lesson' ? `Lesson: ${(LESSONS.find((l) => l.key === e.lesson)?.title ?? 'one').toLowerCase()}` : e.kind === 'game' ? e.game === 'again' ? 'One more time' : GAMES.find((g) => g.key === e.game)?.name ?? 'Small game' : IDEAS.find((i) => i.id === e.idea)?.name ?? 'Off the screen'
+const WHAT = (e) => e.kind === 'lap' ? 'Daily course' : e.kind === 'real' ? `Realistic${e.far === 'long' || e.far === 'medium' ? `, ${e.far}` : ''}${e.own ? ', your weather' : ''}` : e.kind === 'lesson' ? `Lesson: ${(LESSONS.find((l) => l.key === e.lesson)?.title ?? 'one').toLowerCase()}` : e.kind === 'game' ? e.game === 'again' ? 'One more time' : GAMES.find((g) => g.key === e.game)?.name ?? 'Small game' : IDEAS.find((i) => i.id === e.idea)?.name ?? 'Off the screen'
 function renderPoints() {
   const list = entries(), t = P.tally(list, who, today), others = who === 'both' ? [] : mates(), row = (a, b) => el('div', {}, el('dt', { textContent: a }), el('dd', { textContent: b }))
   fairway($('pointsWay'), t)
@@ -536,7 +540,7 @@ const feet = (v) => (Math.round(v * 10) / 10 || 0).toFixed(1)
 const COMPASS = Array.from({ length: 16 }, (_, i) => i * 22.5)
 function cleanForecast(f, most = 14) {
   const n = (v) => typeof v === 'number' && Number.isFinite(v)
-  if (!f || !n(f.at) || !['AccuWeather', 'NWS', 'hand', 'Yr', 'Open-Meteo'].includes(f.source) || !Array.isArray(f.hours)) return null
+  if (!f || !n(f.at) || !['AccuWeather', 'NWS', 'Yr', 'Open-Meteo'].includes(f.source) || !Array.isArray(f.hours)) return null
   const list = f.hours.filter((h) => h && n(h.t) && n(h.kn) && n(h.from)).slice(0, most).map((h) => ({ t: h.t, kn: S.clamp(h.kn, 0, 99), gust: n(h.gust) ? S.clamp(h.gust, h.kn, 150) : h.kn, from: ((h.from % 360) + 360) % 360, miles: n(h.miles) ? h.miles : null, rain: n(h.rain) ? h.rain : null, words: String(h.words ?? '').slice(0, 40), dark: h.dark === true }))
   // null when nobody could look for warnings, which isn't the same as none. Yr and Open-Meteo give us none.
   const alerts = !Array.isArray(f.alerts) || f.source === 'Open-Meteo' || f.source === 'Yr' ? null : f.alerts.filter((a) => a && n(a.start) && n(a.end)).slice(0, 8).map((a) => ({ name: String(a.name).slice(0, 60), start: a.start, end: a.end }))
@@ -545,11 +549,11 @@ function cleanForecast(f, most = 14) {
 // A newer forecast that arrives by itself leaves the hour you picked and your answer alone.
 function useForecast(f, quiet = false) {
   const t = quiet && hourAt ? hours()[hourAt]?.t : null
-  // Wind entered by hand, or an answer without water, leaves the water that was there.
+  // An answer without water leaves the water that was there.
   if (there) { const o = there.f ?? {}, tide = f.level ? f : o, flow = f.current ? f : o; there.f = { ...f, level: tide.level ?? null, tideAt: tide.tideAt, turns: tide.turns, current: flow.current ?? null, currentAt: flow.currentAt }; keepThere() } else forecast = f
   hourAt = 0
   if (t) hourAt = Math.max(0, hours().findIndex((h) => h.t === t))
-  if (!quiet) call = null
+  if (!quiet && !yours) call = null
   if (!there) { store.set('forecast', f); db?.doc('conditions/latest').set(f).catch(() => { /* the other phone can fetch its own */ }) }
   if (state === 'menu') { setCourse(); demo(); renderMenu() }
 }
@@ -560,7 +564,7 @@ const WHY = {
 }
 const canAsk = () => !!(mcp || app?.wind)
 // A forecast that's more than an hour old isn't "right now", and the page says how old it is.
-const isOld = (f = wind0()) => !past && f.source !== 'usual' && Date.now() - f.at > 36e5
+const isOld = (f = wind0()) => !past && !yours && f.source !== 'usual' && Date.now() - f.at > 36e5
 const ago = (t) => { const h = Math.round((Date.now() - t) / 36e5); return h < 2 ? 'an hour ago' : `${h} hours ago` }
 async function getWind(quiet = false) {
   if (getting || past || !canAsk()) return
@@ -575,7 +579,7 @@ async function getWind(quiet = false) {
     if (asked !== there) { renderReal(); return void windNow() }   // you've moved on meanwhile
     if (there && f.zone) there.zone = f.zone
     useForecast(f, quiet)
-  } catch (e) { console.warn(e); if (!quiet || isOld()) windNote = (app ? e?.code === 'offline' || navigator.onLine === false ? 'No signal right now, so the wind couldn’t load.' : e?.code === 'busy' || e?.code === 'slow_down' ? 'Too many places at once just now. Try again in a while, or enter the wind yourself.' : 'The weather service didn’t answer.' : WHY[e?.code] ?? 'AccuWeather didn’t answer.') }
+  } catch (e) { console.warn(e); if (!quiet || isOld()) windNote = (app ? e?.code === 'offline' || navigator.onLine === false ? 'No signal right now, so the wind couldn’t load.' : e?.code === 'busy' || e?.code === 'slow_down' ? 'Too many places at once just now. Try again in a while, or set the weather yourself.' : 'The weather service didn’t answer.' : WHY[e?.code] ?? 'AccuWeather didn’t answer.') }
   getting = false; renderReal()
 }
 /* How long a Realistic sail is. */
@@ -595,7 +599,7 @@ for (const r of $('lengths').querySelectorAll('input')) r.onchange = () => {
 function renderReal() {
   if (modeNow() !== 'real' || !course.real) return
   const f = wind0(), list = hours(), h = course.hour, w = course.water, known = f.source !== 'usual', old = isOld(f), when = (hourAt || past) && list[hourAt] ? bayTime(h.t) : 'right now'
-  $('title').textContent = `${there?.name ?? 'Richmond'}${past ? `, ${`${Past.dateWord(past.day)}, ${when.replace(':00', '')}`.replace(/\s/g, '\u00a0')}` : hourAt ? ' at ' + when.replace(':00', '') : old ? '' : ' right now'}`
+  $('title').textContent = `${there?.name ?? 'Richmond'}${past ? `, ${`${Past.dateWord(past.day)}, ${when.replace(':00', '')}`.replace(/\s/g, '\u00a0')}` : yours ? ', your weather' : hourAt ? ' at ' + when.replace(':00', '') : old ? '' : ' right now'}`
   // Three numbers to look at. The sentences are under “More about this water”.
   const ft = course.sea.H / 0.3048, tile = (name, value, unit, line, words) => el('div', {}, el('dt', { textContent: name }), el('dd', { title: words }, el('b', { textContent: value }), ' ' + unit, el('small', { textContent: line })))
   $('tiles').replaceChildren(
@@ -612,23 +616,23 @@ function renderReal() {
     row('Tide', there ? tideThere(w) : `${feet(w.height)} feet and ${w.tide?.kind === 'high' ? 'rising' : 'falling'}. ${w.tide?.kind === 'high' ? 'High' : 'Low'} water ${bayTime(w.tide.t)}, ${feet(w.tide.v)} feet.`),
     row('Current', there ? currentThere(w) : (w.slack ? 'Slack, hardly moving.' : `${knots} knots, ${C.wayWord(w)} to the ${w.way === 'flood' ? 'north-northwest' : 'southeast'}.`) + (next ? ` Strongest ${bayTime(next.t)}, ${Math.abs(next.v).toFixed(1)} knots.` : '') + (w.slackAt && !w.slack ? ` Slack ${bayTime(w.slackAt.t)}.` : '')),
     row('Waves', C.seaWord(course.sea, metric())),
-    row('Sun', sunWord(h.t)),
+    row('Sun', sunWord(h.sun ?? h.t)),
     ...(course.port ? [row('Harbor', harborWord())] : []), row('Boats', boatWord()),
-    ...(h.words ? [row('Sky', `${h.words}${h.miles != null ? `, you can see ${C.count(h.miles, 'mile')}` : ''}.`)] : []),
+    ...(h.words ? [row('Sky', `${h.words}${h.miles != null ? `, you can see ${h.miles < 1 ? 'less than a mile' : C.count(h.miles, 'mile')}` : ''}.`)] : []),
   )
-  $('whenNow').hidden = !past; $('whenGo').hidden = !!haven && !past
-  $('source').textContent = past ? pastWord(f) : (old && f.source !== 'hand' ? `${getting ? 'Getting newer wind…' : windNote} This forecast is from ${ago(f.at)}.`.trim() : getting ? 'Getting today’s wind…' : windNote ? `${windNote} These numbers are ${known ? `from ${bayTime(f.at)}` : 'a guess'}.` : { AccuWeather: `AccuWeather, ${bayTime(f.at)}.`, NWS: `National Weather Service, ${bayTime(f.at)}.`, hand: `Wind entered by hand${old ? ` ${ago(f.at)}` : `, ${bayTime(f.at)}`}.`, Yr: `Yr, from MET Norway, ${bayTime(f.at)}.`, 'Open-Meteo': `Open-Meteo, ${bayTime(f.at)}.`, usual: 'No forecast yet, so the wind is a guess.' }[f.source]) + (there?.note ? ' ' + there.note : '') + unwarned(f) + ' Not for navigation.'
-  $('getWind').hidden = !canAsk() || !!past; $('byHand').hidden = !!past; $('getWind').disabled = getting
+  $('whenNow').hidden = !past; $('whenGo').hidden = !!haven && !past; $('ownGo').hidden = !!past; $('ownGo').textContent = yours ? 'Change the weather' : 'Set the weather yourself'; $('ownNo').hidden = !yours || !!past
+  $('source').textContent = past ? pastWord(f) : yours ? `You set this weather yourself.${there?.note ? ' ' + there.note : ''} Not for navigation.` : (old ? `${getting ? 'Getting newer wind…' : windNote} This forecast is from ${ago(f.at)}.`.trim() : getting ? 'Getting today’s wind…' : windNote ? `${windNote} These numbers are ${known ? `from ${bayTime(f.at)}` : 'a guess'}.` : { AccuWeather: `AccuWeather, ${bayTime(f.at)}.`, NWS: `National Weather Service, ${bayTime(f.at)}.`, Yr: `Yr, from MET Norway, ${bayTime(f.at)}.`, 'Open-Meteo': `Open-Meteo, ${bayTime(f.at)}.`, usual: 'No forecast yet, so the wind is a guess.' }[f.source]) + (there?.note ? ' ' + there.note : '') + unwarned(f) + ' Not for navigation.'
+  $('windRow').hidden = !canAsk() || !!past || !!yours; $('getWind').disabled = getting
   $('getWind').textContent = ['AccuWeather', 'NWS', 'Yr', 'Open-Meteo'].includes(f.source) && !(old && windNote) ? 'Refresh the wind' : windNote ? 'Try again' : 'Get today’s wind'
   // Buttons for the wind stand in the way only while the wind is a guess, or old with no newer one.
-  const home = known && !(old && windNote) ? $('moreWind') : $('askWind'); if ($('windRow').parentNode !== home) home.append($('windRow'), $('hand'))
+  const home = known && !(old && windNote) ? $('moreWind') : $('askWind'); if ($('windRow').parentNode !== home) home.append($('windRow'))
   // They make the call first, then hear what a careful skipper would say.
   const j = C.judge(h, w, f.alerts, course.sea, there?.world.here)
   $('wouldYou').hidden = !known || call !== null
-  $('verdict').textContent = call === null || !known ? '' : `${call === j.go ? (j.go ? 'Agreed, go.' : 'Good call, stay in.') : j.go ? 'You could go.' : 'Better to stay in.'} ${j.why}${j.go ? '' : ' Sail it here instead.'}${j.go && !f.alerts && !past ? ' Look for weather warnings first, since they aren’t included here.' : ''}${course.capped ? ` The game stops at ${C.TOP} knots.` : ''}`
+  $('verdict').textContent = call === null || !known ? '' : `${call === j.go ? (j.go ? 'Agreed, go.' : 'Good call, stay in.') : j.go ? 'You could go.' : 'Better to stay in.'} ${j.why}${j.go ? '' : ' Sail it here instead.'}${j.go && !f.alerts && !past && !yours ? ' Look for weather warnings first, since they aren’t included here.' : ''}${course.capped ? ` The game stops at ${C.TOP} knots.` : ''}`
 }
 // A day that has been: where its wind comes from, and what the water rests on.
-const pastWord = (f) => `${past.sail ? `Your own sail, in the same wind and water${past.sail.track && course.far === past.sail.far ? '. The way you went then sails beside you' : ''}.` : 'Open-Meteo’s wind for that day, hour by hour.'} ${Past.waterWord(past.day, there, f)}${there?.note ? ' ' + there.note : ''} Not for navigation.`
+const pastWord = (f) => `${past.sail ? `Your own sail, in ${past.sail.hour.own ? 'the weather you set for it' : 'the same wind and water'}${past.sail.track && course.far === past.sail.far ? '. The way you went then sails beside you' : ''}.` : 'Open-Meteo’s wind for that day, hour by hour.'} ${Past.waterWord(past.day, there, f)}${there?.note ? ' ' + there.note : ''} Not for navigation.`
 // Warnings we couldn't look for are said, or the page would sound as if there were none.
 const unwarned = (f) => f.source === 'usual' || f.alerts ? '' : f.source === 'NWS' || f.source === 'Open-Meteo' && inUs() ? ' Weather warnings couldn’t be loaded.' : f.source === 'Open-Meteo' || f.source === 'Yr' ? ' Weather warnings aren’t included, because we only have them for the US.' : ' Weather warnings aren’t included.'
 // When it gets dark, or light again, at the place you sail.
@@ -675,10 +679,31 @@ function renderScene() {
   drawWater($('scene'), { width: box.width, height: box.height, course, keep: [[key.left - box.left - 4, key.top - box.top - 4, key.right - box.left + 4, key.bottom - box.top + 4]], room: { left: 0, right: box.width, top: 0, bottom: box.height } })
 }
 $('getWind').onclick = () => getWind()
-$('byHand').onclick = () => { $('hand').hidden = !$('hand').hidden; if (!$('hand').hidden) $('handKn').focus() }
-$('handFrom').replaceChildren(...COMPASS.map((d) => el('option', { value: d, textContent: compassWord(d) })))
-$('handFrom').value = '247.5'
-$('hand').onsubmit = (e) => { e.preventDefault(); const kn = Math.round(+$('handKn').value); if (!(kn >= 0 && kn <= 60)) return; $('hand').hidden = true; windNote = ''; useForecast(C.byHand(kn, Math.round(+$('handFrom').value) % 360, Date.now())) }
+/* Your own weather: the sky, the wind, the waves and the light in one place, and a way back to the forecast. */
+$('ownKinds').append(...Own.KINDS.map((k) => el('label', {}, el('input', { type: 'radio', name: 'own', value: k.key }), el('span', { textContent: k.name }))))
+$('ownFrom').replaceChildren(...COMPASS.map((d) => el('option', { value: d, textContent: compassWord(d) })))
+$('ownLight').replaceChildren(...Own.LIGHTS.map(([key, name]) => el('option', { value: key, textContent: name })))
+// What you changed yourself stays when you pick another sky.
+let ownBase = 0, ownKept = new Set()
+const ownSky = () => $('ownKinds').querySelector('input:checked')?.value ?? 'clear'
+function suggestOwn() { const s = Own.suggest(ownSky(), ownBase); if (!ownKept.has('ownKn')) $('ownKn').value = s.kn; if (!ownKept.has('ownWave')) $('ownWave').value = s.wave ?? '' }
+function openOwn() {
+  const h = told().hours.length > 1 ? C.ahead(told(), Date.now())[0] ?? told().hours.at(-1) : told().hours[0], o = yours, from = o?.from ?? h.from, s = o && Own.suggest(o.sky, h.kn)
+  ownBase = h.kn; ownKept = new Set(o ? [...o.kn === s.kn ? [] : ['ownKn'], ...o.wave === s.wave ? [] : ['ownWave']] : [])
+  $('ownWave').replaceChildren(el('option', { value: '', textContent: 'Made by the wind' }), ...Own.WAVES.map((m) => el('option', { value: m, textContent: `${SEA[seaOf(m, 12).rough]}, ${heightWord(m, metric())}` })))
+  const sky = o?.sky ?? Own.kindFor(weatherOf(h)); for (const r of $('ownKinds').querySelectorAll('input')) r.checked = r.value === sky
+  $('ownFrom').value = COMPASS[Math.round(from / 22.5) % 16]; $('ownLight').value = o?.light ?? 'now'; $('ownKn').value = o?.kn ?? h.kn; $('ownWave').value = o?.wave ?? ''
+  if (!o) suggestOwn(); $('ownBack').hidden = !yours; $('ownSky').showModal()
+}
+const ownDone = (o) => { setYours(o); hourAt = 0; call = null; windNote = ''; if ($('ownSky').open) $('ownSky').close(); show('real'); toSheet(); windNow(); $('start').focus({ preventScroll: true }) }
+$('ownGo').onclick = openOwn; $('ownClose').onclick = () => $('ownSky').close()
+$('ownKinds').onchange = suggestOwn
+for (const id of ['ownKn', 'ownWave']) $(id).oninput = () => ownKept.add(id)
+$('ownForm').onsubmit = (e) => {
+  e.preventDefault(); const kn = Math.round(+$('ownKn').value); if (!(kn >= 0 && kn <= 60)) return
+  ownDone({ at: Date.now(), sky: ownSky(), kn, from: +$('ownFrom').value, wave: $('ownWave').value === '' ? null : +$('ownWave').value, light: $('ownLight').value })
+}
+$('ownNo').onclick = $('ownBack').onclick = () => ownDone(null)
 for (const [id, go] of [['wouldGo', true], ['wouldStay', false]]) $(id).onclick = () => { call = go; renderReal(); $('start').focus({ preventScroll: true }) }
 
 /* The menu */
@@ -767,7 +792,7 @@ const windNow = () => {
   lookAround()
   if (past || !who || modeNow() !== 'real' || state !== 'menu' || !canAsk()) return
   const known = C.fresh(heard(), Date.now())
-  if (!known || (app && heard().source !== 'hand' && Date.now() - heard().at > 30 * 6e4)) getWind(known)
+  if (!known || (app && Date.now() - heard().at > 30 * 6e4)) getWind(known)
 }
 for (const m of ['learn', 'daily', 'real', 'race']) $('mode-' + m).onchange = () => { show(m); windNow() }
 addEventListener('online', windNow); addEventListener('ashore', windNow); addEventListener('offline', () => { if (state === 'menu') renderReal() })
@@ -837,7 +862,7 @@ function tagBoats(top, bottom, spot = deck && ((...at) => deck.spot(...at))) {
 }
 const link = (textContent, href) => el('a', { textContent, href, target: '_blank', rel: 'noopener' })
 // The sun moves on while you're ashore, too.
-setInterval(() => { if (document.hidden) return; windNow(); if (state === 'menu' && stageCourse?.sky && !hourAt && !past) { stageCourse.sky = skyOf(stageCourse); repaint() } }, 5 * 6e4)
+setInterval(() => { if (document.hidden) return; windNow(); if (state === 'menu' && stageCourse?.sky && !hourAt && !past && !yours) { stageCourse.sky = skyOf(stageCourse); repaint() } }, 5 * 6e4)
 function sailAs(n) { who = n; store.set('who', n); lessonKey = null; setCourse(); demo(); renderMenu(); renderPicks(); renderLog(); $('who-' + n)?.focus({ preventScroll: true }) }
 // Someone joined, left or changed their name.
 addEventListener('crew', () => { setNames(app?.names); renderPicks(); renderIdeas(); renderLog(); renderCalls(); tend(); if (state === 'menu') renderStart() })
@@ -929,7 +954,7 @@ function keepSail(ms) {
   for (; list.length; list = list.slice(0, -1)) try { localStorage.setItem('daily-sail-sails', JSON.stringify(list)); return } catch { /* one less, then */ }
 }
 function sailDay(day, f, sail = null) {
-  past = { day, f, sail }; haven = null; call = null; windNote = ''; hourAt = sail ? 0 : Past.afternoon(f.hours, there?.zone ?? HOME.zone)
+  past = { day, f, sail }; if (yours) setYours(null); haven = null; call = null; windNote = ''; hourAt = sail ? 0 : Past.afternoon(f.hours, there?.zone ?? HOME.zone)
   $('otherDay').close(); show('real'); toSheet(); $('start').focus({ preventScroll: true })
 }
 async function pickSail(s) {
@@ -1335,14 +1360,14 @@ function finish() {
   $('detail').replaceChildren(...bits.filter(Boolean).map((b) => el('li', { textContent: b })))
   if (course.real) {
     const w = course.water, set = Math.abs(w.v).toFixed(1)
-    bits.push(`Wind ${C.windWord(course.hour)}, current ${w.known === false ? 'unknown' : w.slack ? 'slack' : `${set} knots`}, waves about ${heightWord(course.sea.H, metric())}.${course.hour.kn > 13 && !boat.reef ? ' A reef would have made this easier.' : ''}`)
+    bits.push(`${course.hour.own ? 'You set the weather yourself. ' : ''}Wind ${C.windWord(course.hour)}, current ${w.known === false ? 'unknown' : w.slack ? 'slack' : `${set} knots`}, waves about ${heightWord(course.sea.H, metric())}.${course.hour.kn > 13 && !boat.reef ? ' A reef would have made this easier.' : ''}`)
   }
   const before0 = again(), race = before0 ? { name: 'your earlier sail', ms: before0.ms } : course.real || live ? null : other ? { name: other.name || 'your friend', ms: other.ms } : rival(), gap = race ? Math.round((ms - race.ms) / 1000) : 0
   $('versus').hidden = !race
   $('versus').textContent = !race ? '' : gap === 0 ? `Dead heat with ${race.name}.` : `${Math.abs(gap)} ${Math.abs(gap) === 1 ? 'second' : 'seconds'} ${gap < 0 ? 'ahead of' : 'behind'} ${race.name}.`
   if (course.real) {
     // The best one of the day stays, like the daily course.
-    const old = log.get(`${today}-real-${who}`), entry = { date: today, kind: 'real', who, ms, par, pennants: n, trim, kn: course.hour.kn, from: course.from, flow: Math.round(course.water.v * 10) / 10, ...(course.port ? {} : { far: course.far ?? 'short', miles: Math.round(milesOf(course) * 10) / 10 }), ...two }
+    const old = log.get(`${today}-real-${who}`), entry = { date: today, kind: 'real', who, ms, par, pennants: n, trim, kn: course.hour.kn, from: course.from, flow: Math.round(course.water.v * 10) / 10, ...(course.hour.own ? { own: true } : {}), ...(course.port ? {} : { far: course.far ?? 'short', miles: Math.round(milesOf(course) * 10) / 10 }), ...two }
     earn(better(entry, old, P.worth) ? save(`${today}-real-${who}`, entry) : 0); keepSail(ms)
     $('detail').replaceChildren(...bits.filter(Boolean).map((b) => el('li', { textContent: b }))); ask(); $('copy').textContent = 'Copy result'
     return
@@ -1426,7 +1451,7 @@ $('lapLink').onclick = () => navigator.clipboard.writeText(dareText()).then(() =
 $('lapCopy').onclick = () => navigator.clipboard.write([new ClipboardItem({ 'image/png': lapPic })]).then(() => { $('lapCopy').textContent = 'Picture copied' }, () => { $('lapSay').textContent = 'This browser can’t copy a picture. Press it with the right button to save it.' })
 $('lapClose').onclick = () => $('lapBox').close()
 $('copy').onclick = () => {
-  const text = `Daily sail, ${course.title.toLowerCase()}: ${clockText(boat.t)} in ${C.count(course.wind.speed, 'knot')}, sail in trim ${S.trimScore(boat)}%. Your turn.`
+  const text = `Daily sail, ${course.hour?.own ? 'in weather I set myself' : course.title.toLowerCase()}: ${clockText(boat.t)} in ${C.count(course.wind.speed, 'knot')}, sail in trim ${S.trimScore(boat)}%. Your turn.`
   navigator.clipboard.writeText(text).then(() => { $('copy').textContent = 'Copied' }, () => { $('copy').textContent = 'Couldn’t copy' })
 }
 $('start').onclick = () => { sound.ready(); if (modeNow() === 'race') atStart(); else cast() }
@@ -2276,7 +2301,9 @@ if (walks) {
     pick: go, day: (d) => refreshDay(shift(first, d)),
     old() { this.hours(8); forecast = { ...forecast, at: Date.now() - 5 * 36e5 }; windNote = 'The weather service didn’t answer.'; renderReal() },
     hours(kn) { setState('menu'); mode = 'real'; const now = Date.now(); useForecast({ source: 'NWS', at: now, alerts: kn === 8 ? null : [], hours: Array.from({ length: 12 }, (_, i) => ({ t: Math.floor(now / 36e5) * 36e5 + i * 36e5, kn: kn + i, gust: kn + 5 + i, from: 200 + i * 9, dark: i > 4, words: 'Mostly cloudy', miles: 9 })) }) },
-    wind(kn) { setState('menu'); mode = 'real'; useForecast(C.byHand(kn, 247.5, Date.now())) },
+    /** Weather you set yourself, and back to the forecast with null. */
+    own(o) { setState('menu'); mode = 'real'; ownDone(o && { at: Date.now(), sky: 'clouds', kn: 12, from: 247.5, wave: null, light: 'now', ...o }) },
+    wind(kn) { this.own({ kn: +kn }) },
     get asks() { return [...LESSONS.map((l) => l.key), ...daily.map((d) => 'day' + d), 'real'].map((k) => { go(k); return [k, QUESTIONS[course.key].length] }) },
     /** The start of a live race, as it is when different people are there. */
     race(kind, names) {
@@ -2365,7 +2392,7 @@ if (walks) {
       haven = openHarbor({ name, lat: at.lat, lon: at.lon }, null, cleanHarbor(data)); set('real'); return haven
     },
     /** A real harbor, by its place. And a robot that sails into it in eight winds, to see which ones work. */
-    async visit(lat, lon, name = 'Here', wind = 200) { setState('menu'); mode = 'real'; useForecast(C.byHand(9, +wind, Date.now())); openHavens(); await pickHaven({ name, lat: +lat, lon: +lon }); if ($('havens').open) throw Error($('havenSay').textContent) },
+    async visit(lat, lon, name = 'Here', wind = 200) { setState('menu'); mode = 'real'; this.own({ kn: 9, from: +wind }); openHavens(); await pickHaven({ name, lat: +lat, lon: +lon }); if ($('havens').open) throw Error($('havenSay').textContent) },
     trial(robot, kn = 9, only = null) {
       const log = []; return (only === null ? Array.from({ length: 8 }, (_, i) => i * 45) : [only]).map((from) => { const c = makeHarbor({ ...hours()[0], kn, gust: kn, from }, today, there, haven); if (!c) return `${from}: no berth`; c.blocked = (x, z) => blocked(c.spot, x, z); const b = S.newBoat(c), helm = robot(c, S); while (!b.done && b.t < 900) { S.step(b, c, helm(b, 1 / 30), 1 / 30); b.events.length = 0; if (only !== null && b.t > log.length * 10) log.push([b.x, b.z, b.h, b.v * 10, b.a, b.next, b.knocks ?? 0].map(Math.round).join(' ')) } return (only === null ? '' : `${JSON.stringify([c.berth, c.marks, c.start])} ${log.slice(0, 40).join(' | ')} `) + `${from}: ${b.done ? 'in' : `mark ${b.next} of ${c.marks.length - 1}`} ${Math.round(b.t)}s par ${c.berth.par}, bumps ${b.knocks ?? 0}, aground ${b.aground ?? 0}, narrowest ${Math.round(c.berth.tight * 2)} m, dock ${Math.round(c.berth.a)}° off the wind, ${c.marks.length} marks` })
     },

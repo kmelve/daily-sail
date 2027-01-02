@@ -162,7 +162,9 @@ export async function walk({ only = '', n = Infinity } = {}) {
     for (const key of ['short', 'long', 'medium']) { t.far(key); await at(`Start, realistic, ${key}`); await edge(`Start, realistic, ${key}`, $('menu')); if (key !== 'medium') { t.sail('real'); for (const view of ['chart', 'water']) { stage.dataset.view = view; await at(`On the water, realistic, ${key}, ${view}`, $('hud')) } t.state('menu') } }
     for (const key of t.lessons) { t.pick(key); await at(`Start, ${key}`, stage) }
     for (let d = 0; d < 7; d++) { t.day(d); t.show('daily'); await at(`Start, daily course ${d + 1}`, stage) }
-    t.day(0); t.show('real'); $('byHand').click(); await at('Realistic, by hand'); $('byHand').click()
+    t.day(0); t.show('real'); $('ownGo').click(); await at('Your own weather', $('ownSky')); await edge('Your own weather', $('ownSky'))
+    for (const r of $('ownKinds').querySelectorAll('input')) { if (!$('ownSky').open) $('ownGo').click(); r.click(); await at(`Your own weather, ${r.value}`, $('ownSky')); $('ownForm').requestSubmit(); await at(`Realistic, your own weather, ${r.value}`); if (!/your weather/.test($('title').textContent) || !/^You set this weather yourself/.test($('source').textContent)) bad.add(`Your own weather, ${r.value}: the page doesn’t say it’s yours`); $('wouldGo').click(); await at(`Realistic, your own weather, ${r.value}, asked`, stage) }
+    $('ownGo').click(); await at('Your own weather, with a way back', $('ownSky')); await edge('Your own weather, with a way back', $('ownSky')); $('ownBack').click(); if (/your weather/.test($('title').textContent)) bad.add('Your own weather: no way back to the forecast')
     for (const kn of [0, 8, 17, 34]) for (const yes of ['wouldGo', 'wouldStay']) { t.wind(kn); await at(`Realistic, ${kn} knots`, stage); await edge(`Realistic, ${kn} knots`, $('menu')); $(yes).click(); await at(`Realistic, ${kn} knots, ${yes}`, stage) }
     t.old(); await at('Realistic, an old forecast', stage); await edge('Realistic, an old forecast', $('menu')); t.wind(17)
     t.hours(6); await at('Realistic, a whole day'); await openAll('Realistic, a whole day', $('menu'))
