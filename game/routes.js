@@ -52,7 +52,7 @@ export function stretch(course, key) {
   const id = [key, course.date, course.from, course.wind.speed, course.wind.puff?.add ?? 0, course.water.v, course.water.to, course.spot.name, ...course.spot.at].join()
   if (!known.has(id)) { if (known.size > 40) known.clear(); known.set(id, find(course, how)) }
   const found = known.get(id)
-  return { ...course, far: found?.far ?? 'short', short: !found, ...(found ? { marks: found.marks.map((m) => ({ ...m })), par: found.par, goal: 'Every point of sail, there and back.' } : {}) }
+  return { ...course, far: found?.far ?? 'short', short: !found, ...(found ? { marks: found.marks.map((m) => ({ ...m })), par: found.par, goal: 'Every angle to the wind, there and back.' } : {}) }
 }
 function find(course, how) {
   const { spot } = course, home = course.marks.at(-1)
