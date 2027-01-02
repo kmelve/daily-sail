@@ -4,6 +4,7 @@
 export const NEWS = [
   { id: 'each-day', on: '2027-01-04', what: 'A daily course that changes', say: 'The wind now runs from light air to fresh, and most days have a twist: puffs, a current, shifts or a longer lap. Everybody gets the same one.' },
   { id: 'weather-sounds', on: '2027-01-01', what: 'Hear the weather', say: 'In realistic sailing you hear the day that’s outside: rain on the deck, crests that break, fog that swallows the wind, thunder far off. And a gull, when you’re near the shore.' },
+  { id: 'nordic', on: '2027-01-01', what: 'Yr’s wind in the Nordic countries', say: 'Sail off Norway, Sweden, Denmark, Finland or Iceland in Realistic, and the wind comes from Yr, which has the finest forecast there.' },
   { id: 'your-agent', on: '2027-01-01', what: 'Connect your agent', say: 'The assistant or coding agent you already use can read your crew’s log, look up the wind and tell you what’s new. The steps for each app are at the bottom of the page.' },
   { id: 'us-weather', on: '2027-01-01', what: 'Closer to the real weather in the US', say: 'Realistic now takes its wind, its warnings and its tide from the national weather and ocean services, for any US town by the sea.' },
   { id: 'reef-line', on: '2027-01-01', what: 'The reef line is always there', say: 'In Realistic you can always see the line that makes the mainsail smaller, also on a day when you won’t need it.' },

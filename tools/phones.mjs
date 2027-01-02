@@ -15,7 +15,7 @@ const up = [spawn(process.env.CHROME ?? 'google-chrome', ['--headless=new', `--r
 const until = async (what, look, n = 80) => { for (let i = 0; i < n; i++) { const got = await look().catch(() => null); if (got) return got; await wait(250) } throw new Error('Never happened: ' + what) }
 let bad = null; const phones = []
 try {
-  const { webSocketDebuggerUrl } = await until('Chrome starts', () => fetch(`http://127.0.0.1:${TALK}/json/version`).then((r) => r.json()))
+  const { webSocketDebuggerUrl } = await until('Chrome starts', () => fetch(`http://127.0.0.1:${TALK}/json/version`).then((r) => r.json()), 240)   // a minute, because a busy machine takes long to start it
   await until('the server starts', () => fetch(O + '/api/me').then((r) => r.ok), 160)
   const ws = new WebSocket(webSocketDebuggerUrl), waiting = new Map(); let n = 0
   await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no })
@@ -56,7 +56,9 @@ try {
 
   // Somebody starts a crew by mistake, and then opens the way into the one they have: no empty crew is left, and what they sailed comes along.
   await ada.tap('crewPhone'); const mine = await ada.says('a code for another phone', `document.querySelector('#phoneNew .code')?.textContent`), oops = await phone('Ada, by mistake'); await oops.js(`localStorage.setItem('daily-sail-log', JSON.stringify([['2026-12-29-lap-me', { date: '2026-12-29', who: 'me', kind: 'lap', ms: 90000, track: [0, 0, 0] }]]))`)
-  await oops.tap('crewOpen'); await oops.tap('crewNew'); await wait(800); await oops.put('makeName', 'Ada'); await oops.tap('makeGo'); await oops.says('a crew of one', 'window.dailySail?.me'); await oops.says('the page has opened again', `document.readyState === 'complete' && document.getElementById('crewTitle').textContent === 'Your crew is ready, Ada'`); await oops.tap('inGo'); const wrong = await oops.me(); assert.notEqual(wrong, id)
+  await oops.tap('crewOpen'); await oops.tap('crewNew'); await wait(800); await oops.put('makeName', 'Ada'); await oops.tap('makeGo'); await oops.says('a crew of one', 'window.dailySail?.me'); await oops.says('the page has opened again', `document.readyState === 'complete' && document.getElementById('crewTitle').textContent === 'Your crew is ready, Ada'`)
+  // Closing a screen also takes its step out of the browser's history, a moment later. On a slow machine that landed after the next page had opened, and went back from it.
+  await oops.js(`addEventListener('popstate', () => { window.stepped = true }, { once: true })`); await oops.tap('inGo'); await oops.says('its step is out of the history', 'window.stepped'); const wrong = await oops.me(); assert.notEqual(wrong, id)
   await oops.says('the lap is saved there', `JSON.parse(localStorage.getItem('daily-sail-shared') ?? '[]').some(([k]) => k === '2026-12-29-lap-${wrong}')`)
   await oops.tell('Page.navigate', { url: O + '/?again#join=' + mine }); await oops.says('it asks, and says what happens to the empty one', `document.getElementById('crewTitle')?.textContent === 'Is this you, Ada?' && /only you in it, so it closes/.test(document.getElementById('askWhy').textContent)`); await oops.tap('askGo'); await oops.says('in the real crew', `window.dailySail?.me === ${JSON.stringify(id)}`); await opens(oops)
   await oops.says('with the lap', `JSON.parse(localStorage.getItem('daily-sail-shared') ?? '[]').some(([k]) => k === '2026-12-29-lap-${id}')`); assert.equal(await oops.names(), 'Ada,Bo'); console.log('A crew started by mistake was left behind, and the lap came along')

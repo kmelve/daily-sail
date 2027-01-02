@@ -57,3 +57,13 @@ test("what an old log earned stays: the same points, badges and days, with nothi
   assert.equal(s.people.Knut.points.allTime, 25 + 30); assert.equal(s.people.Olga.points.allTime, 20 + 20); assert.equal(s.streakDays, 2);
   assert.deepEqual(s.people.Knut.badges.map((b: any) => b.name), ["Loud and clear", "Telltale whisperer", "Shipshape", "Drift reader"]); assert.doesNotMatch(JSON.stringify(s), /rank|match/i);
 });
+
+test("the badge to aim for is the nearest one, with how far you are, or an easy one when none is near", () => {
+  const lap = (more: object) => ({ date: "2027-01-02", kind: "lap", who: "ana", ms: 9e4, ...more }), at = (...l: object[]) => { const a = R.aim(l as any, "ana"); return a && [a.badge!.key, a.say]; };
+  assert.deepEqual(at(), ["called", ""]); assert.deepEqual(at(lap({ trim: 40, tacks: 5, called: 1 })), ["called", ""], "one of five is nowhere near");
+  assert.deepEqual(at(lap({ trim: 84, tacks: 5, called: 1 })), ["trim", "Your best is 84%."]); assert.deepEqual(at(lap({ trim: 72, tacks: 5, called: 4 })), ["called", "You’ve called 4 of 5 tacks on one."]);
+  assert.deepEqual(at({ date: "2027-01-01", kind: "game", game: "tie", who: "ana", score: 3, of: 3 }, { date: "2027-01-02", kind: "game", game: "tie", who: "ana", score: 3, of: 3 }), ["knots", "2 of 3 days so far."]);
+  assert.deepEqual(at(lap({ who: "bo", trim: 84 })), ["called", ""], "nobody else's laps"); assert.deepEqual(at(lap({ trim: 95, tacks: 3, called: 3 })), ["quiz", ""], "what you have is out");
+  const all = [{ date: "2027-01-02", who: "ana", kind: "feat", did: R.BADGES.map((b) => b.key) }, ...LESSONS.map((l) => ({ date: "2027-01-02", who: "ana", kind: "lesson", lesson: l.key })), ...["2027-01-02", "2027-01-03", "2027-01-04"].map((date) => ({ date, who: "ana", kind: "game", game: "tie", score: 2, of: 2 })), ...["parts", "spot", "radio"].map((game) => ({ date: "2027-01-02", who: "ana", kind: "game", game, score: 2, of: 2 }))];
+  assert.equal(R.badges(all as any, "ana").size, R.BADGES.length); assert.equal(at(...all), null);
+});
