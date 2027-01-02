@@ -95,7 +95,7 @@ function draw(t, dt) {
   const calm = still.matches, ease = (v) => calm ? 1 : 1 - Math.exp(-dt * v), sound = card ? 0.4 + 0.2 * Math.sin(t * 5) : loudness(); level = Math.max(sound, level * Math.exp(-dt * 6)); head += dt * 60
   while (head >= 1) { past.copyWithin(1, 0); past[0] = calm ? 0 : level; head-- }
   blow = mix(blow, knots(), ease(2)); flash *= Math.exp(-dt * 5); if (!calm) run += dt * (0.5 + blow / 30)
-  const side = wide >= 640, big = clamp(blow / 45), water = floor - Math.min(card ? 120 : side ? 150 : 104, floor * 0.34), tall = Math.min(water - (side ? 40 : 30), wide * 0.72, 520) * 0.82, long = tall * 0.54, bx = wide * (card ? 0.77 : side ? 0.62 : 0.5), fog = clamp(1 - (air.sight - 300) / 5000)
+  const side = wide >= 640, big = clamp(blow / 45), water = floor - Math.min(card ? 120 : side ? 150 : 104, floor * 0.34), tall = Math.min(water - (side ? 40 : 30), wide * 0.72, 520) * 0.82, long = tall * 0.54, bx = card ? wide * 0.77 : side ? Math.max(wide * 0.62, clamp(wide * 0.05, 18, 72) + Math.min(wide * 0.42, 560) + tall * 0.5 + 16) : wide * 0.5, fog = clamp(1 - (air.sight - 300) / 5000)
   const reach = wide / 760 + 1.2, H = (3 + 44 * big ** 1.25) * (side ? 1 : 0.75), at = (x) => { const d = Math.abs(x - bx), k = d / reach, i = Math.min(398, Math.floor(k)), p = mix(past[i], past[i + 1], k - i)
     return water - H * (0.62 * Math.sin(x * 0.0075 - run * 1.9) + 0.3 * Math.sin(x * 0.0171 - run * 2.9 + 1) + 0.16 * big * Math.sin(x * 0.041 - run * 4.1)) - p * (side ? 34 : 24) * Math.cos(d * 0.062) * Math.exp(-d / (wide * 0.5)) }
   g.clearRect(0, 0, wide, high)
