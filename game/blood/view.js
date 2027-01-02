@@ -39,7 +39,7 @@ export async function createSea(device, { code, looks, format, few = false }) {
   const view = await bridge.compilePipelines(() => wasm.sea_open(gpu, queue, FORMATS[format], few ? 1 : 0))
   if (!view) throw Error('The sea didn’t start')
   wasm.sea_furnish(view)
-  const at = { params: room(PARAMS), things: room(THINGS * 6), lamps: room(64), sparks: room(SPARKS * 12), pose: room(4) }
+  const at = { params: room(PARAMS), things: room(THINGS * 6), lamps: room(64), sparks: room(SPARKS * 12), pose: room(4), afloat: room(THINGS * 4), lies: room(THINGS * 3) }
   function mesh(slot, { points, order = new Uint32Array() }) {
     const p = room(Math.max(1, points.length)); floats(p, points.length).set(points)
     const o = room(Math.max(1, order.length)); new Uint32Array(wasm.memory.buffer, o, order.length).set(order)
@@ -52,9 +52,23 @@ export async function createSea(device, { code, looks, format, few = false }) {
     [M.sloop]: () => otherSloop(-1), [M.sloop + 1]: () => otherSloop(1), [M.racer]: () => otherSloop(-1, true), [M.racer + 1]: () => otherSloop(1, true),
     [M.person]: swimmer, ...Object.fromEntries(Object.entries(SHAPES).map(([kind, make]) => [M[kind], make])),
   }
-  let land = null, sails = 0, was = null
+  let land = null, sails = 0, was = null, ready = null   // ready: seconds since the last picture, once the sea has been moved on for the next one
   const pose = [0, 0, 0, 0]
+  function blow({ sea, knots = 10 }) { wasm.sea_wind(view, Math.max(0.02, sea?.H ?? 0.3), Math.max(1.2, sea?.L ?? 6), knots, sea?.caps ?? 0) }
+  const since = (t) => ready ??= was === null ? 0.016 : Math.min(0.1, Math.max(0, t - was))
   return {
+    /** How everything lies on the waves in the picture that comes next: { own, marks, others }, each [metres up, bow up, over to starboard]. For the lights, which hang on all of them. */
+    float(t, scene) {
+      blow(scene)
+      const [x, z, way, v] = scene.voyageAt(t), p = floats(at.params, PARAMS), marks = scene.marks ?? [], others = scene.others ?? []
+      const all = [...marks.map((m) => [m.x, m.z, 0, 1]), ...others.map((o) => [o.x, o.z, o.h * rad, half(o.kind)])].slice(0, THINGS)
+      p[0] = since(t); p.set([x, z, way, (scene.heel ?? 0) * rad, v, scene.aboard ? 1 : 0, 1], 17)
+      floats(at.afloat, all.length * 4).set(all.flat())
+      wasm.sea_float(view, t, at.params, PARAMS, at.afloat, all.length * 4, at.lies, all.length * 3); wasm.sea_pose(view, at.pose, 4)
+      const lies = floats(at.lies, all.length * 3), one = (i) => i < all.length ? [...lies.subarray(i * 3, i * 3 + 3)] : [0, 0, 0]
+      pose.splice(0, 3, ...floats(at.pose, 3))
+      return { own: pose.slice(0, 3), marks: marks.map((_, i) => one(i)), others: others.map((_, i) => one(marks.length + i)) }
+    },
     /** Records one picture into encoder, onto page (a view of a texture). size: how fine to draw the sea; the page may be larger. */
     draw(encoder, page, t, scene, { width, height, crisp = 0.25 }) {
       const { camera, sim, rig } = scene, [x, z, way, v] = scene.voyageAt(t), put = []
@@ -72,11 +86,10 @@ export async function createSea(device, { code, looks, format, few = false }) {
       // The nearest first, in case there are ever more than there's room for.
       const near = (o) => Math.hypot(o.x - x, o.z - z)
       for (const o of [...scene.others ?? []].sort((a, b) => near(a) - near(b))) thing(o.kind === 'sloop' ? (o.live ? M.racer : M.sloop) + (o.side > 0 ? 1 : 0) : M[o.kind] ?? M.person, o.x, o.z, o.h * rad, 1, half(o.kind))
-      const { sea, knots = 10 } = scene
-      wasm.sea_wind(view, Math.max(0.02, sea?.H ?? 0.3), Math.max(1.2, sea?.L ?? 6), knots, sea?.caps ?? 0)
+      blow(scene)
 
       const az = (sim.sunAzimuth - (scene.simHeading ?? 0)) * rad, el = sim.sunElevation * rad, night = sim.exposure < -6 ? 1 : 0
-      const dt = was === null ? 0.016 : Math.min(0.1, Math.max(0, t - was)); was = t
+      const dt = since(t); was = t; ready = null
       floats(at.params, PARAMS).set([
         dt, width, height, camera.pos[0], camera.height, camera.pos[1], camera.yaw, camera.pitch, scene.focal, scene.level,
         Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el), sim.lowCover ?? 0.5,
@@ -128,7 +141,7 @@ export async function createOcean(canvas, { few = false, any = false } = {}) {
       sea.draw(encoder, shown.createView(), t, scene, { width, height, crisp })
       device.queue.submit([encoder.finish()])
     },
-    pose: sea.pose,
+    pose: sea.pose, float: sea.float,
     finish: () => device.queue.onSubmittedWorkDone(),
     // Looks at three lines of the picture. The answer comes a moment later, so a black picture stops the next one.
     blank() {

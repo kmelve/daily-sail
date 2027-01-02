@@ -72,6 +72,24 @@ priv fn View.fan(mut v: View, eye: f32, p: [f32], tall: f32) -> (f32, f32, u32) 
     (p[P_YAW] - wide, 2.0 * wide, (v.rings.len() - 1).to_u32())
 }
 
+priv fn hull_of(p: [f32]) -> Hull { Hull { x: p[P_BOAT], z: p[P_BOAT + 1], way: p[P_BOAT + 2], heel: p[P_HEEL], speed: p[P_SPEED] } }
+
+/// Moves the sea and the boat on, once for each picture. The page asks for it first when there are lights to hang on what floats.
+pub fn View.float(mut v: View, t: f64, p: [f32]) {
+    if v.afloat { return }
+    v.afloat = true
+    v.sea.step(t, p[P_DT])
+    if p[P_OWN] > 0.5 { v.pose = float(v.sea, hull_of(p), v.pose, p[P_DT]) }
+}
+
+/// How another boat or a buoy lies on the waves. size: metres from its middle to where they lift each end.
+pub fn riding(sea: Sea, x: f32, z: f32, way: f32, size: f32) -> Pose {
+    let (s, c) = std.f32.sin_cos(way)
+    let bow = sea.level(x + s * size, z + c * size)
+    let stern = sea.level(x - s * size, z - c * size)
+    Pose { up: (bow + stern) * 0.5, trim: std.f32.atan((bow - stern) / (2.0 * size)) * 0.8 }
+}
+
 /// things: six numbers each. Which mesh, where it is (x, z), which way it faces, whether it floats (1) or stands still (0), and
 /// whether it's the boat you sail (2). lamps: eight each, where and how strong. sparks: twelve each, as in lamps.js.
 pub fn View.draw(mut v: View, encoder: u64, page: u64, t: f64, p: [f32], things: [f32], lamps: [f32], sparks: [f32]) needs { sgl.gpu.Driver, Wire } {
@@ -80,7 +98,8 @@ pub fn View.draw(mut v: View, encoder: u64, page: u64, t: f64, p: [f32], things:
     v.fit(w, h)
     let dt = p[P_DT]
     let q = v.queue
-    v.sea.step(t, dt)
+    v.float(t, p)
+    v.afloat = false
     for m in 0..MIPS {
         let n = (N >> m).to_u32()
         let size = (n * n).to_u64() * 8 * BANDS
@@ -88,10 +107,9 @@ pub fn View.draw(mut v: View, encoder: u64, page: u64, t: f64, p: [f32], things:
         sgl.gpu.Driver.write_texture_3d(q, v.textures[T_SLOPE], 0, 0, 0, m.to_u32(), n, n, 3, n * 8, n, v.sea.slope16[m][..size])
     }
     let own = p[P_OWN] > 0.5
-    let hull = Hull { x: p[P_BOAT], z: p[P_BOAT + 1], way: p[P_BOAT + 2], heel: p[P_HEEL], speed: p[P_SPEED] }
+    let hull = hull_of(p)
     let trail: u32 = 0
     if own {
-        v.pose = float(v.sea, hull, v.pose, dt)
         v.wake.follow(hull, t)
         trail = v.wake.draw(hull, t)
         v.spray.fly(v.sea, hull, v.pose, dt, v.few)
@@ -241,29 +259,15 @@ priv fn View.stage(mut v: View, things: [f32], n: u64) needs { Wire } {
         let way = things[i * 6 + 3]
         let kind = things[i * 6 + 4]
         let own = kind > 1.5
-        let up: f32 = 0.0
-        let trim: f32 = 0.0
-        let list: f32 = 0.0
-        if own {
-            up = v.pose.up
-            trim = v.pose.trim
-            list = v.pose.list
-        } else if kind > 0.5 {
-            let (s, c) = std.f32.sin_cos(way)
-            let size = things[i * 6 + 5]
-            let bow = v.sea.level(x + s * size, z + c * size)
-            let stern = v.sea.level(x - s * size, z - c * size)
-            up = (bow + stern) * 0.5
-            trim = std.f32.atan((bow - stern) / (2.0 * size)) * 0.8
-        }
+        let lies = if own { v.pose } else if kind > 0.5 { riding(v.sea, x, z, way, things[i * 6 + 5]) } else { Pose {} }
         for m in 0..2u64 {
             let at = (i + m * half) * 64
             all[at] = x
             all[at + 1] = z
             all[at + 2] = way
-            all[at + 4] = up
-            all[at + 5] = trim
-            all[at + 6] = list
+            all[at + 4] = lies.up
+            all[at + 5] = lies.trim
+            all[at + 6] = lies.list
             all[at + 7] = if own { 1.0 } else { 0.0 }
             all[at + 8] = m.to_f32()
         }
