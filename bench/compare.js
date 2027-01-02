@@ -19,6 +19,11 @@ async function play(button, name, s) {
 for (const name in KINDS) { const d = make('div', '', $('kinds')); d.className = 'one'; make('b', name, d); const r = make('div', '', d); r.className = 'row'
   for (const [who, h] of [['Today’s', null], ['With the weather', KINDS[name][1]]]) { const b = make('button', who, r); b.ariaPressed = 'false'; b.ariaLabel = `${who}: ${name}`; b.onclick = () => play(b, `${who}: ${name}`, at(KINDS[name][0], h)) } }
 
+for (const [who, name] of [['woman', 'A woman at the helm'], ['man', 'A man at the helm']]) { const b = make('button', name, $('crew')); b.ariaPressed = 'false'; b.onclick = async () => {
+  const again = b.ariaPressed === 'true'; await play(b, `${name}, 12 knots`, at(12, null)); if (again) return
+  const voice = await ctx.decodeAudioData(await (await fetch(`/crew/${who}.mp3`)).arrayBuffer()); setTimeout(() => { if (b.ariaPressed === 'true') kit.lay(voice, 1.6) }, 1200)
+} }
+
 // Loudness in numbers: everything through the game's own mixer. What's left above 350 Hz is what a phone's small speaker can play.
 const db = (v) => v > 1e-7 ? 20 * Math.log10(v) : -140, rms = (d) => Math.sqrt(d.reduce((n, v) => n + v * v, 0) / d.length), RATE = 44100
 const small = (d) => { const o = new Float32Array(d.length), k = 1 / (1 + 2 * Math.PI * 350 / RATE); let x = 0, y = 0; for (let i = 0; i < d.length; i++) { y = k * (y + d[i] - x); x = d[i]; o[i] = y } return o }
