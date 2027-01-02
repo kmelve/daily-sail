@@ -111,15 +111,22 @@ export function startCall({ q, daisy, captain, art, keys, say, button, el, shuff
     power.textContent = r.high ? 'To low power' : 'To high power'; ptt.ariaPressed = String(r.sending); ptt.firstChild.textContent = kept ? 'Tap to let go' : 'Hold to talk'
     for (const [k, b] of Object.entries(knobs)) { b.ariaValueNow = r[k]; b.ariaValueText = k === 'vol' && !r.vol ? 'Off' : `${r[k]} of ${TOP}`; radio.querySelector(`[data-knob=${k}]`).style.transform = `rotate(${-140 + 280 * r[k] / TOP}deg)` }
     air?.hiss(hisses(r) ? r.vol / TOP : 0)
-    if (ended) return
+    if (ended) return fit()
     const now = mended || stuck || (l.by === 'do' ? why(l.hands, r) ?? l.text : coming || l.by === 'they' ? r.sending ? 'Let go of the button, or you can’t hear them.' : 'Listen.' : r.sending ? lines[at - 1]?.by === 'you' ? 'And then?' : 'You’re sending. What do you say?' : `Hold the big button${fine ? ' or the space bar' : ''} to talk. After a short tap it stays down.`)
     say.classList.toggle('no', !!mended || !!stuck); if (say.textContent !== now) say.textContent = now
+    fit()
+  }
+  /* On a small phone the radio's lower end goes behind what you can say. A button that would show only half isn't there at all. */
+  function fit() {
+    if (talk.lastElementChild) art.style.setProperty('--said', talk.lastElementChild.offsetHeight + 'px')
+    const low = art.clientHeight - radio.offsetTop; for (const b of radio.querySelectorAll('.k,.cover')) b.style.visibility = b.offsetTop + b.offsetHeight > low + 1 ? 'hidden' : ''
   }
   const listening = setInterval(() => { if (ended || !isOn(r) || r.sending || hisses(r) || coming) return; r.heard += 0.25; if (lines[at]?.hands === 'listen' && r.heard >= LISTEN) go() }, 250)
+  const sizes = globalThis.ResizeObserver ? new ResizeObserver(fit) : null; sizes?.observe(art)
   next(); show(); focusTalk()
 
   return {
-    stop() { ended = true; clearInterval(listening); for (const id of later) clearTimeout(id); later.clear(); low.removeEventListener('change', place); talk.remove(); air?.close() },
+    stop() { ended = true; clearInterval(listening); sizes?.disconnect(); art.style.removeProperty('--said'); for (const id of later) clearTimeout(id); later.clear(); low.removeEventListener('change', place); talk.remove(); air?.close() },
     /** For the walk: one step with the same buttons. Says false when nothing is left to do. */
     move(wrong) {
       const l = lines[at]; if (ended || !l) return false

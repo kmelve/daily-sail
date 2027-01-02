@@ -339,7 +339,7 @@ export function createGames(api) {
   /* On the radio: five short lessons. When you use it at all comes first, and then the next one is on top, and the rest stand beside it. */
   const linked = (list) => list.flatMap(([text, href], i) => [i ? i === list.length - 1 ? ' and ' : ', ' : '', el('a', { href, target: '_blank', rel: 'noopener', textContent: text })])
   $('realRadioRules').append(...COUNTRIES.map(([name, what, href]) => el('section', {}, el('h3', { textContent: name }), el('p', {}, `${what} `, el('a', { href, target: '_blank', rel: 'noopener', textContent: `The rules in ${name === 'Norway' ? '' : 'the '}${name}` })))), el('p', { textContent: 'Anywhere else, ask before you go. In real danger, call for help with whatever you have.' }))
-  $('realRadioFrom').append(el('h3', { textContent: 'Learn it for real' }), el('p', {}, 'A game is a start. ', ...linked(COURSES), ' have courses.'), el('h3', { textContent: 'Where this comes from' }), el('p', {}, 'The lessons follow ', ...linked(SOURCES), '. Checked on December 31, 2026.'))
+  $('realRadioFrom').append(el('h3', { textContent: 'Learn it for real' }), el('p', {}, 'A game is a start. ', ...linked(COURSES), ' have courses.'), el('h3', { textContent: 'Where this comes from' }), el('p', { textContent: 'The lessons follow these. Checked on December 31, 2026.' }), ...SOURCES.map((s) => el('p', {}, ...linked([s]))))
   $('realRadioClose').onclick = () => $('realRadio').close()
   function tuneIn() {
     const fresh = !Object.keys(skills()).some((k) => k.startsWith('radio:')), next = fresh ? RADIO[0] : RADIO[(dayNumber(api.today()) + (round.radio ?? 0)) % RADIO.length], some = (l) => button(l === next ? 'Start' : l.title, () => open('radio', l.key), l === next ? 'main' : '')
