@@ -1,7 +1,7 @@
 // Boats that really are out there right now, from Open Waters AIS (https://openwaters.io/ais/): free for non-commercial use, no account.
 // The game gets a small picture of it, never the records: what kind of boat, its name, about where, which way and how fast. No number,
 // no time, no track. It's for this app only, and not a feed to pass on. The answer stays in this server's memory for two minutes and nowhere else.
-export interface Boat { /** One of the kinds in game/fleet.js. */ kind: "sloop" | "motor" | "fishing" | "tug" | "ferry" | "coaster" | "ship" | "tanker" | "liner"; word: string; /** What it’s out there for, when there’s something to know about that. */ job?: Job; /** As its radio gives it, tidied up. Some send none. */ name?: string; /** Metres east and north of the place asked for, to the nearest 50. */ e: number; n: number; h: number; v: number }
+export interface Boat { /** One of the kinds in game/fleet.js. */ kind: "sloop" | "motor" | "fishing" | "tug" | "ferry" | "coaster" | "ship" | "tanker" | "liner" | "pilot" | "rescue" | "patrol" | "cutter" | "warship"; word: string; /** What it’s out there for, when there’s something to know about that. */ job?: Job; /** As its radio gives it, tidied up. Some send none. */ name?: string; /** Metres east and north of the place asked for, to the nearest 50. */ e: number; n: number; h: number; v: number }
 export type Job = "navy" | "patrol" | "rescue" | "pilot";
 export interface Around { boats: Boat[]; /** Who to credit, from CREDITS in game/index.html. */ from: string[] }
 type Fetch = typeof fetch;
@@ -10,19 +10,19 @@ export const ASKS = 12; // a minute, for everyone together. Open Waters allows 2
 
 /** Each source has terms of its own. Only the ones that let an app show boats are used, so a new or unknown one stays out until somebody has read its terms. */
 const sourceOf = (s: unknown) => typeof s !== "string" ? null : s === "kystverket" || s === "barentswatch" || s === "digitraffic" || s === "aishub" ? s : /^(station|udp)(:|$)/.test(s) ? "volunteers" : null;
-/** The hull that comes nearest, for those with no shape of their own yet. */
+/** The hull that comes nearest, for those with no shape of their own. */
 const hull = (long: number): Boat["kind"] => long >= 100 ? "ship" : long >= 60 ? "coaster" : long >= 20 ? "tug" : "motor";
 /** What it is, from its type number and its length. The number says what a boat is for, not whose it is, so the words don't either. */
 function kindOf(type: unknown, long: number): [Boat["kind"], string, Job?] {
   const t = Number(type), big = long >= 100, ship = long >= 50;
-  if (t === 35) return [hull(long), ship ? "Military ship" : "Military boat", "navy"];
-  if (t === 55) return [hull(long), ship ? "Patrol ship" : "Patrol boat", "patrol"];
-  if (t === 51) return [hull(long), ship ? "Rescue ship" : "Rescue boat", "rescue"];
+  if (t === 35) return [long >= 90 ? "warship" : long >= 45 ? "cutter" : "patrol", ship ? "Military ship" : "Military boat", "navy"];
+  if (t === 55) return [long >= 45 ? "cutter" : "patrol", ship ? "Patrol ship" : "Patrol boat", "patrol"];
+  if (t === 51) return [long >= 45 ? "cutter" : "rescue", ship ? "Rescue ship" : "Rescue boat", "rescue"];
   if (t === 36) return ["sloop", "Sailboat"];
   if (t === 37) return ["motor", "Motorboat"];
   if (t === 30) return ["fishing", "Fishing boat"];
   if (t === 31 || t === 32 || t === 52) return ["tug", "Tugboat"];
-  if (t === 50) return [hull(long), "Pilot boat", "pilot"];
+  if (t === 50) return [long >= 40 ? hull(long) : "pilot", "Pilot boat", "pilot"];
   if (t === 33 || t === 34 || t === 53 || t === 54) return [hull(long), ship ? "Work ship" : "Work boat"]; // dredging, diving, port tenders and cleaning up oil
   if (t >= 40 && t < 50) return ["ferry", "Fast ferry"];
   if (t >= 60 && t < 70) return big ? ["liner", "Passenger ship"] : ["ferry", "Ferry"];
@@ -63,9 +63,12 @@ export function fromOpenWaters(answer: any, at: { lat: number; lon: number }, no
   return { boats, from: boats.length ? [...from].sort() : [] };
 }
 
-/** For a phone whose game doesn't know these kinds. The word stays right. */
-const BEFORE: Partial<Record<Boat["kind"], Boat["kind"]>> = { fishing: "motor", tug: "ferry", coaster: "ferry", tanker: "ship", liner: "ship" };
-export const older = (a: Around): Around => ({ ...a, boats: a.boats.map((b) => ({ ...b, kind: BEFORE[b.kind] ?? b.kind })) });
+/* For a phone whose game is from before, and doesn't know all the kinds. The word stays right. knows: 3 is all of them, 2 is those before the boats
+   that are out for work had a shape, and none is the first four. */
+type Kinds = Partial<Record<Boat["kind"], Boat["kind"]>>;
+const WORKING: Kinds = { pilot: "motor", rescue: "motor", patrol: "motor", cutter: "coaster", warship: "ship" };
+const BEFORE: Kinds = { fishing: "motor", tug: "ferry", coaster: "ferry", tanker: "ship", liner: "ship" };
+export const older = (a: Around, knows: unknown = 0): Around => Number(knows) >= 3 ? a : { ...a, boats: a.boats.map((b) => { const kind = WORKING[b.kind] ?? b.kind; return { ...b, kind: knows ? kind : BEFORE[kind] ?? kind }; }) };
 
 const known = new Map<string, { at: number; asked: Promise<Around> }>();
 let minute = 0, asks = 0;

@@ -24,6 +24,9 @@ const asRule = (o, other, name) => ({ x: o.x, y: o.z, h: o.h, sail: o.kind === '
 const BIG = {
   fishing: 'A fishing boat with its net out comes before a sailboat. Keep clear, and pass well behind the net.',
   tug: 'A tugboat may have something on a long line behind it. Keep clear, and never pass between the two.',
+  pilot: 'A pilot boat goes right up to ships, to bring somebody on board. Keep well clear of both.',
+  rescue: 'Somebody may be waiting for a rescue boat. Keep well clear, and let it pass.',
+  patrol: 'Its blue light flashes, so it’s at work. Slow down and keep well clear.',
 }
 /* What to know near some of them. Navy: 33 CFR 165.2025 and 165.2030, for US ships over 100 feet. Blue light: 33 CFR 88.05, and slowing down for it is
    California Harbors and Navigation Code 652.5. Pilots: rule 29. A rescue boat's red and yellow light: 33 CFR 88.07. */
@@ -57,7 +60,8 @@ const yields = (a, b) => {
 const CALLED = {
   sloop: ['Second Wind', 'Windflower', 'Salt & Pepper', 'Little Dipper', 'Slow Dance', 'Blue Hour', 'Maybe Tomorrow', 'Kittiwake'],
   motor: ['Short Notice', 'Marmalade', 'Loose Change', 'Sunday Best', 'Full Kettle'], fishing: ['Early Riser', 'Patient Anna', 'Lucky Herring'],
-  tug: ['Stubborn Mule', 'Little Giant', 'Big Shoulders'], ferry: ['Island Hopper', 'Quarter Past', 'Morning Star'], ...SHIPS,
+  tug: ['Stubborn Mule', 'Little Giant', 'Big Shoulders'], ferry: ['Island Hopper', 'Quarter Past', 'Morning Star'],
+  pilot: ['Early Ladder', 'Long Reach', 'First Aboard'], rescue: ['Warm Blanket', 'Steady Hand', 'Home Again'], patrol: ['Night Heron', 'Long Look', 'Plain Sight'], cutter: ['Far Watch'], warship: ['Grey Morning'], ...SHIPS,
 }
 /** The boats of one sail. The same date gives everyone the same ones. */
 export function makeTraffic(course, date, real = []) {
@@ -74,12 +78,19 @@ export function makeTraffic(course, date, real = []) {
   // A big one far off, straight past the lap, where there's water for it. Another kind on another day, and the small ones come closer.
   // One day in three it comes right by the marks, as when you sail across a channel. Then you have to look out for it.
   const big = ['ship', 'tanker', 'liner'][Math.floor(pick(0, 3))], small = ['ferry', 'fishing', 'tug'][Math.floor(pick(0, 3))], across = seeded(date + 'channel')() < 1 / 3
+  // And on one day in four somebody who is out there for work. It has dice of its own, so that the other days stay as they are.
+  const shift = seeded(date + 'at work'), works = shift() < 1 / 4 ? ['patrol', 'rescue', 'pilot'][Math.floor(shift() * 3)] : null
   if (!real.some((o) => o.v > 0.5)) for (let i = 0; i < 24; i++) {
-    const kind = i < 12 ? big : small, slow = FLEET[kind].pace < 8, h = pick(0, 360), off = (roll() < 0.5 ? -1 : 1) * (across ? pick(60, 200) : slow ? pick(230, 420) : pick(420, 800)), long = slow ? 420 : 800, s = Math.sin(h * rad), c = Math.cos(h * rad), at = (d) => [off * c + s * d, -off * s + c * d]
+    const kind = i < 12 ? works ?? big : small, slow = FLEET[kind].pace < 8, h = pick(0, 360), off = (roll() < 0.5 ? -1 : 1) * (across || kind === works ? pick(60, 200) : slow ? pick(230, 420) : pick(420, 800)), long = slow ? 420 : 800, s = Math.sin(h * rad), c = Math.cos(h * rad), at = (d) => [off * c + s * d, -off * s + c * d]
     if (![-1, -0.6, -0.2, 0.2, 0.6, 1, 1.6, 2.2].every((k) => free(...at(k * long), isHuge(kind) ? 220 : 90))) continue
-    const [x, z] = at(-long); others.push({ kind, name: called(kind), x, z, h, v: FLEET[kind].pace, straight: true }); break
+    const [x, z] = at(-long); others.push({ kind, name: called(kind), x, z, h, v: FLEET[kind].pace, straight: true, ...(kind === works ? { work: true } : {}) }); break
   }
   return { others: [...others, ...real.map((o) => ({ ...o }))], met: new Map(), gave: 0, asked: 0, mine: 0, theirs: 0, tip: null, roll }
+}
+/** One boat of a kind that comes across close in front of you, to look at. Only a preview asks for it (bench/try-boats.js). */
+export function crossing(kind, b, course) {
+  const a = (b.h + 20) * rad, d = 110 + FLEET[kind].long, o = { kind, name: CALLED[kind]?.[0], x: b.x + Math.sin(a) * d, z: b.z + Math.cos(a) * d, h: norm(b.h - 75), v: 3, straight: true, work: true }
+  return course.spot ? afloat(o, course.spot) : o
 }
 /** Real boats from the server, metres east and north of the rounded place, laid into this course. Nothing on land, and nothing on top of your start. */
 export function layIn(list, course, origin) {
