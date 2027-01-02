@@ -59,7 +59,7 @@ grid-template-areas:"runs runs runs" "bar bar bar" "task task task" "gauges gaug
 #stage[data-state=race] #hud,#open{color-scheme:dark}#stage[data-night] #chart{color-scheme:dark}
 #stage[data-state=race] #hud{color:var(--text)}
 /* The panel style. Every instrument has it. */
-#stage[data-state=race] #bar,#runs,#task,#tiller,#sheet,#which,#acts button,#coach,#note,#dial,#mini,#gauges{background:var(--glass);border:1px solid var(--edge);-webkit-backdrop-filter:blur(14px) saturate(1.25);backdrop-filter:blur(14px) saturate(1.25)}
+#stage[data-state=race] #bar,#runs,#task,#tiller,#sheet,#which,#acts button,#coach,#note,#means,#dial,#mini,#gauges{background:var(--glass);border:1px solid var(--edge);-webkit-backdrop-filter:blur(14px) saturate(1.25);backdrop-filter:blur(14px) saturate(1.25)}
 #stage:not([data-state=race]) :is(#runs,#facts,#task,#gauges,#mini,#dial,#coach,#controls,#flash,#pause,#look),#stage:not([data-state=race]) #tools{display:none}
 
 #bar{grid-area:bar;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--s2);min-height:50px;border-radius:var(--r2)}
@@ -114,8 +114,11 @@ grid-template-areas:"runs runs runs" "bar bar bar" "task task task" "gauges gaug
 /* What the real boats are, over them in the 3D view. Never over the controls or the words you sail by. */
 #tags{position:absolute;inset:0;overflow:hidden;pointer-events:none;color-scheme:dark}#tags span{position:absolute;left:0;top:0;padding:3px 9px 4px;border-radius:9px;background:var(--glass);border:1px solid var(--edge);color:var(--text);font-size:14px;font-weight:600;line-height:1.2;white-space:nowrap;text-align:center}#tags small{display:block;font-size:13px;font-weight:500}#tags span::after{content:"";position:absolute;left:50%;top:100%;height:10px;border-left:1px solid var(--text);opacity:.6}#tags [hidden],#stage:not([data-state=race][data-view=water]) #tags{display:none}
 #boatList{list-style:none;margin:0;padding:0;display:grid;gap:4px}#boatList[hidden]{display:none}#boatList b{font-weight:600}
-#coach,#note{border-radius:var(--r2);padding:7px var(--s4) var(--s2);font-weight:500;font-size:16px;line-height:1.3;text-align:center;text-wrap:balance;color:var(--text);transition:opacity .4s}
-#coach:empty,#note:empty,#note:not(:empty)+#coach{display:none}#coach.gone{opacity:0}
+#coach,#note,#means{border-radius:var(--r2);padding:7px var(--s4) var(--s2);font-weight:500;font-size:16px;line-height:1.3;text-align:center;text-wrap:balance;color:var(--text);transition:opacity .4s}
+#means[hidden],#tip:has(#means:not([hidden]))>:not(#means),#coach:empty,#note:empty,#note:not(:empty)+#coach{display:none}#coach.gone{opacity:0}
+/* A sailing word to look up. What it means stands where the tip was, and the boat waits until you go on. */
+.word{display:inline;position:relative;min-height:0;min-width:0;padding:0;border:0;border-radius:3px;background:none;font:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;text-align:inherit;cursor:help;pointer-events:auto;text-decoration:underline dotted;text-decoration-thickness:1.5px;text-underline-offset:3px}.word::after{content:"";position:absolute;inset:-5px}.word[aria-expanded=true]{text-decoration-style:solid}
+#means{pointer-events:auto;cursor:pointer}#means small{display:block;margin-top:2px;font-size:var(--t1);font-weight:500;color:var(--dim)}
 /* A made-up boat on the radio, in the place of the tip. Its answers take a finger, and the rest of the water still steers. */
 #air{width:min(100%,460px);margin-inline:auto;padding:var(--s2) var(--s3) var(--s3);border-radius:var(--r2);background:var(--glass);border:1px solid var(--edge);color:var(--text);font-size:16px;line-height:1.3}#air[hidden],#air div[hidden]{display:none}
 #air .on{display:flex;justify-content:space-between;gap:var(--s2);font-size:13px}#air .on span{opacity:.85}#airSays{font-weight:500;text-wrap:pretty}#air div{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);margin-top:var(--s2)}
@@ -207,7 +210,7 @@ grid-template-areas:"runs runs runs runs runs runs" "bar bar bar bar bar bar" ".
 #hud{padding-block:calc(6px + var(--st)) calc(var(--s2) + var(--sb));grid-template-columns:minmax(110px,160px) minmax(0,1fr) var(--dialsize) 88px;grid-template-rows:auto auto minmax(calc(var(--dialsize) + var(--s2)),auto) minmax(0,1fr) auto auto;
 grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini gauges dial sheet" ". open open sheet" "tiller tip tip sheet" "tiller acts acts sheet"}
 /* Sideways, height is scarce and the bar is mostly empty, so the task stands in it. */
-#task{grid-area:bar;align-self:center;margin:0 9.1em 0 13.1em;padding:4px 0 6px;font-size:var(--t2);line-height:1.25;background:none;border:0;border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none}#taskBar{height:3px;border-radius:2px}
+#task{grid-area:bar;align-self:center;margin:0 11em 0 13.1em;padding:4px 0 6px;font-size:var(--t2);line-height:1.25;background:none;border:0;border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none}#taskBar{height:3px;border-radius:2px}
 #bar{min-height:46px}#gauge{padding:0 15px 0 var(--s2)}#gauge::after{right:3px}#facts{column-gap:var(--s2)}#rose,#readings dt::before{display:none!important}#stage[data-state=race][data-view=water] #gauges:not([hidden])~#dial{display:block}#gauges{grid-template-columns:minmax(0,1fr);justify-self:start;align-self:start;width:100%;max-width:400px;padding:6px var(--s2) 6px var(--s3)}#readings{grid-template-columns:repeat(3,minmax(0,auto));justify-content:space-between;gap:3px var(--s2)}#readings dt{white-space:nowrap}#readings b{font-size:17px}#open{grid-area:tip}#flash,#flash.count{padding:0;font-size:26px;line-height:34px;white-space:nowrap}#hud:has(#flash.on) #tip,#stage:has(#omen[data-on]) #tip{visibility:hidden}
 #stage[data-first] #tiller,#stage:not([data-shows~=sheet]) #tiller{grid-area:tiller}#stage[data-first] #acts,#stage:not([data-shows~=sheet])[data-first] #acts{grid-area:acts}
 /* Sideways the tips and the buttons share a center, and without the mainsheet they get its room. */
@@ -217,7 +220,7 @@ grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini gauges dial sh
 #ropes{align-self:stretch;margin-top:var(--s2)}#tiller{margin-top:var(--s1);grid-template-rows:minmax(80px,1fr) auto;padding-block:var(--s1)}.swing{height:88px}
 }
 /* On the smallest phones the open instruments take the places of the bay map and the small dial, and beside a step to do there's no room for the coach's line. While the app has something to say there, they step aside. */
-@media(max-height:560px) and (min-aspect-ratio:1/1) and (max-width:640px){#gauges{grid-column:1/4}#stage[data-state=race] #hud #gauges:not([hidden])~:is(#mini,#dial){display:none}#hud:has(#task:not([hidden])):has(#gauges:not([hidden])) #coach,#hud:has(#task:not([hidden])):has(#note:not(:empty)) #gauges{display:none}}
+@media(max-height:560px) and (min-aspect-ratio:1/1) and (max-width:640px){#gauges{grid-column:1/4}#stage[data-state=race] #hud #gauges:not([hidden])~:is(#mini,#dial){display:none}#hud:has(#task:not([hidden])):has(#gauges:not([hidden])) #coach,#hud:has(#task:not([hidden])):has(#note:not(:empty),#means:not([hidden])) #gauges{display:none}}
 @media(max-height:320px) and (min-aspect-ratio:1/1){#stage{--dialsize:56px;--rope:136px}#stage #tiller .hint,#stage[data-first] #acts small{display:none}#stage[data-first] #acts span{grid-row:1/-1;align-self:center}}
 /* A low phone on its side keeps its height for the words. */
 @media(max-height:380px) and (min-aspect-ratio:1/1){#stage[data-state] #acts button{min-height:48px}#stage[data-state] #acts .line{height:48px}}
@@ -229,12 +232,12 @@ grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini gauges dial sh
 /* Sideways, somebody in the water, or a circle to sail, comes before the numbers. */
 @media(max-height:560px) and (min-aspect-ratio:1/1){#stage[data-task=now] #gauges{display:none}}
 /* Small phones, upright. */
-@media(max-height:600px) and (max-aspect-ratio:1/1){#stage{--dialsize:68px;--ctl:112px;--rope:160px}#task{font-size:16px;padding-block:7px 10px}#coach,#note{font-size:var(--t2)}#stage[data-first] #acts small{display:none}#stage[data-first] #acts span{grid-row:1/-1;align-self:center}
+@media(max-height:600px) and (max-aspect-ratio:1/1){#stage{--dialsize:68px;--ctl:112px;--rope:160px}#task{font-size:16px;padding-block:7px 10px}#coach,#note,#means{font-size:var(--t2)}#stage[data-first] #acts small{display:none}#stage[data-first] #acts span{grid-row:1/-1;align-self:center}
 #rose,#readings dt::before{display:none!important}#gauges{grid-template-columns:minmax(0,1fr);padding:6px var(--s2) 6px var(--s3)}#readings{grid-template-columns:repeat(3,minmax(0,auto));justify-content:space-between;gap:3px var(--s2)}#readings dt{white-space:nowrap}#readings b{font-size:17px}
 #hud:has(#gauges:not([hidden])){--dialsize:36px}#stage[data-state=race] #hud #gauges:not([hidden])~:is(#mini,#dial){display:none}}
 /* On a small phone a boat that calls you on the radio takes the room of the instruments until you've answered. */
 @media(max-height:740px) and (max-aspect-ratio:1/1),(max-height:560px) and (min-aspect-ratio:1/1){#hud:has(#air:not([hidden])) #gauges{display:none}}
-@media(max-height:650px) and (max-aspect-ratio:1/1){#hud:has(#task:not([hidden])):has(#gauges:not([hidden])) #coach,#hud:has(#task:not([hidden])):has(#note:not(:empty)) #gauges{display:none}}
+@media(max-height:650px) and (max-aspect-ratio:1/1){#hud:has(#task:not([hidden])):has(#gauges:not([hidden])) #coach,#hud:has(#task:not([hidden])):has(#note:not(:empty),#means:not([hidden])) #gauges{display:none}}
 @media(prefers-reduced-transparency:reduce){#stage{--glass:rgb(8 26 41/.95)}}
 /* Increase Contrast on the phone: solid panels, clear edges, and no gray words. */
 @media(prefers-contrast:more){:root{--soft:var(--ink);--landsoft:var(--landink);--rule:var(--landink)}#stage{--glass:rgb(4 16 26/.97);--edge:rgb(255 255 255/.7);--dim:var(--text)}}

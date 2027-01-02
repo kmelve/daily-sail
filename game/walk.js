@@ -288,7 +288,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
       for (const name of ['Marina Bay Yacht Harbor', 'Puerto Deportivo de Santa Cruz de la Palma']) { t.haven(name); await at(`Into ${name}`); await edge(`Into ${name}`, $('menu')); $('more').open = true; await at(`Into ${name}, more`); $('more').open = false }
       for (const say of [undefined, 'Puerto Deportivo de Santa Cruz de la Palma has no way in that’s wide enough to sail, or no dock on the map. Try another one.']) { t.havens(['Marina Bay Yacht Harbor', 'Puerto Deportivo de Santa Cruz de la Palma', 'A', 'Harbor '.repeat(4), 'Harbor '.repeat(5), 'Point San Pablo Yacht Harbor', 'Loch Lomond Marina at San Rafael', 'Richmond Yacht Harbor and Marina West'].map((name, i) => ({ name, lat: 37.9 + i / 20, lon: -122.3 })), say); await at('The list of harbors', $('havens')); await edge('The list of harbors', $('havens')) }
       $('havens').close(); const tips = t.pilot()
-      for (const view of ['chart', 'water']) { t.sail('real'); stage.dataset.view = view; for (const [i, tip] of tips.entries()) { $('coach').textContent = tip; await at(`On the way in, ${view}, ${i + 1}`, $('hud')) } }
+      for (const view of ['chart', 'water']) { t.sail('real'); stage.dataset.view = view; for (const [i, tip] of tips.entries()) { t.coach(tip); await at(`On the way in, ${view}, ${i + 1}`, $('hud')) } }
       for (const kind of ['again', 'tow']) { t.haven(); t.help(kind); for (const view of ['chart', 'water']) { stage.dataset.view = view; await at(`Help into the harbor, ${kind}, ${view}`, $('hud')); if (!visible($('act'))) bad.add(`Help into the harbor: no button for ${kind}`) } t.state('paused'); await at(`Paused in the harbor, ${kind}`, $('paused')); if ($('landAgain').hidden) bad.add('Paused in the harbor: no help') }
       t.haven(); t.docked(); await at('Alongside'); await edge('Alongside', $('done')); $('toHow').click(); await at('Alongside, how it went', stage); t.state('menu'); t.home()
     }
@@ -359,22 +359,24 @@ export async function walk({ only = '', n = Infinity } = {}) {
       for (const [i, step] of steps.entries()) {
         const tip = say.tips[i % Math.max(1, say.tips.length)] ?? ''
         if (step) $('taskText').textContent = step
-        $('note').textContent = ''; $('coach').className = ''; $('coach').textContent = tip
+        $('note').textContent = ''; $('coach').className = ''; t.coach(tip)
         await at(`On the water, ${key} step ${i + 1}, ${view}`, $('hud'))
       }
-      for (const tip of say.tips) { $('coach').textContent = tip; $('coach').className = ''; await at(`On the water, ${key}, a tip`, $('hud')) }
+      for (const tip of say.tips) { t.coach(tip); $('coach').className = ''; await at(`On the water, ${key}, a tip`, $('hud')) }
     }
+    // Every word you can look up, in the place of the tip, under the longest step there is.
+    for (const view of ['chart', 'water']) { t.sail('points'); stage.dataset.view = view; for (const name of t.words) { const say = t.lookUp(name); if (!say) bad.add(`${name} means nothing`); saw.words = (saw.words ?? 0) + 1; await at(`On the water, what “${name}” means, ${view}`, $('hud')) } t.lookUp('') }
     // What goes wrong, and what it says then.
     for (const view of ['chart', 'water']) for (const say of t.mistakes()) { stage.dataset.view = view; say.go(); await at(`On the water, ${say.name}, ${view}`, $('hud')) }
     // Everything at once: the instruments open, while something goes wrong or a boat calls.
     t.gauges(true)
     for (const say of t.mistakes()) { stage.dataset.view = 'chart'; say.go(); await at(`Instruments open, ${say.name}`, $('hud')) }
     for (const view of ['chart', 'water']) for (const a of t.airs) { stage.dataset.view = view; t.air(a); if (view === 'water') t.see(); const where = `Instruments open and the radio, ${view}, ${a.kind}, ${a.answer}`; if (!visible($('air'))) bad.add(`${where}: nobody calls`); await at(where, $('hud')) }
-    for (const view of ['chart', 'water']) for (const line of t.boats(true).slice(0, 3)) { stage.dataset.view = view; if (view === 'water') t.see(); $('note').textContent = ''; $('coach').className = ''; $('coach').textContent = line; await at(`Instruments open, other boats, ${view}, ${line.slice(0, 60)}`, $('hud')) }
+    for (const view of ['chart', 'water']) for (const line of t.boats(true).slice(0, 3)) { stage.dataset.view = view; if (view === 'water') t.see(); $('note').textContent = ''; $('coach').className = ''; t.coach(line); await at(`Instruments open, other boats, ${view}, ${line.slice(0, 60)}`, $('hud')) }
     t.gauges(false)
     for (const real of [false, true]) {
       if (real) for (const view of ['chart', 'water']) for (const a of t.airs) { stage.dataset.view = view; t.air(a); const where = `The radio, ${view}, ${a.kind}, ${a.answer}`; if (!visible($('air'))) bad.add(`${where}: nobody calls`); await at(where, $('hud')) }
-      for (const view of ['chart', 'water']) for (const line of t.boats(real)) { stage.dataset.view = view; if (view === 'water') t.see(); $('note').textContent = ''; $('coach').className = ''; $('coach').textContent = line; await at(`On the water, other boats, ${view}, ${line.slice(0, 60)}`, $('hud')) }
+      for (const view of ['chart', 'water']) for (const line of t.boats(real)) { stage.dataset.view = view; if (view === 'water') t.see(); $('note').textContent = ''; $('coach').className = ''; t.coach(line); await at(`On the water, other boats, ${view}, ${line.slice(0, 60)}`, $('hud')) }
       t.state('paused'); await openAll(`Paused with ${real ? 'real' : 'made-up'} boats`, $('paused')); t.show('real'); await openAll(`Realistic with ${real ? 'real' : 'made-up'} boats`, $('menu'))
     }
     t.sail('real'); t.state('paused'); await at('Paused', stage); await edge('Paused', $('paused')); await openAll('Paused', $('paused'))
