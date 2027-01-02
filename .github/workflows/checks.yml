@@ -1,4 +1,4 @@
-# Runs on every pull request: the tests, the types, the whole build, the real server in Cloudflare's engine, a walk through every screen in Chrome, and three phones that share a crew.
+# Runs on every pull request: the tests, the types, the whole build, the real server in Cloudflare's engine, a walk through every screen in Chrome, five phones that share crews, and a newer version that comes to a phone.
 name: Checks
 on: pull_request
 permissions:
@@ -42,3 +42,4 @@ jobs:
       - run: pnpm build
       - run: pnpm test:live
       - run: node tools/phones.mjs
+      - run: node tools/opens.mjs
