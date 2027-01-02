@@ -19,6 +19,10 @@ test("the first five lessons say what a word means before they use it", () => {
     for (const name of names(text)) assert.ok(known.has(name) || ["Sheet", "Let out", "Upwind"].includes(name), `${key} uses “${name}” and never says what it is`);
   }
 });
+test("the line above a daily course needs no sailing word that it doesn't explain", () => {
+  const told: [string, RegExp][] = [["Tack", /Each turn is a tack/], ["Jibe", /That’s a jibe/], ["In irons", /stopped, pointing at the wind: in irons/]], day = Date.UTC(2027, 0, 1);
+  for (let i = 0; i < 400; i++) { const { goal } = S.makeCourse(new Date(day + i * 864e5).toISOString().slice(0, 10)) as any; for (const name of names(goal)) assert.ok(name === "Let out" || told.some(([n, how]) => n === name && how.test(goal)), `“${goal}” uses “${name}” and never says what it is`); }
+});
 test("following the advice gets you to every angle a lesson asks for, on both sides", () => {
   for (const l of LESSONS as any[]) for (const [i, step] of l.steps.entries()) if (step.angle) for (const side of [-1, 1]) for (const from of [50, 90, 150]) for (const wheel of [false, true]) {
     const c = makeLesson(l.key, G.spotFor) as any; c.blocked = () => false; c.steps = null; c.marks = [{ x: 9000, z: 9000 }]; c.walls = null; c.yard = null; const b = S.newBoat(c) as any, m: any = {}, input = { tiller: 0, sheet: 0.4 }; S.putBoat(b, { x: 0, z: 0, h: b.wind.from - side * from, v: 4 });

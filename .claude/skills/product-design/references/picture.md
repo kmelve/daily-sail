@@ -39,6 +39,7 @@
 - The chart turns dark at dusk by itself. Menus and words keep the phone's own theme.
 - Boats show lights from sunset to sunrise, by [rules 20 to 25](https://navcen.uscg.gov/navigation-rules-amalgamated): `lightsOf()` gives the ones you'd see from where you are, and both pictures use the same sectors. The mark you sail for flashes.
 - `lamps.js` fills one table with everything that shines: boats, the buoy, the shore, stars and the moon. `nalu/shaders.js` draws each as a small bright core with a soft halo, and the strongest also light the waves. A lamp is never a flat disc, gets smaller and dimmer with distance, and fades over 5 degrees at the edge of its arc.
+- A light hangs on what it belongs to. Before the lights are placed, the view in Blood moves the sea on and tells how every boat and buoy will lie in that picture (`float()` in `game/blood/view.js`), so a lamp, a window or a torch goes up, down and over with its own mast. `test/lanterns.test.ts` sails past each of them and allows 2 cm.
 - Red, green and white must stay easy to tell apart at phone size. Color alone is never the answer: the lesson's words and where the lights sit say it too.
 - The moon and the bright stars are where they really are. The faint stars and which lights are lit on shore are made up, and the page says so. Real light patterns only where a source gives one.
 - A phone that can't keep up gets fewer stars, shore lights and lights on the waves, never fewer boat lights.

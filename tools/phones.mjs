@@ -13,7 +13,7 @@ const PORT = 3717, TALK = 9334, O = `http://localhost:${PORT}`, wait = (ms) => n
 const app = serve(PORT, { NEW_CREWS: 'open' })
 const up = [spawn(process.env.CHROME ?? 'google-chrome', ['--headless=new', `--remote-debugging-port=${TALK}`, `--user-data-dir=${dir()}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' })]
 const until = async (what, look, n = 80) => { for (let i = 0; i < n; i++) { const got = await look().catch(() => null); if (got) return got; await wait(250) } throw new Error('Never happened: ' + what) }
-let bad = null
+let bad = null; const phones = []
 try {
   const { webSocketDebuggerUrl } = await until('Chrome starts', () => fetch(`http://127.0.0.1:${TALK}/json/version`).then((r) => r.json()), 240)   // a minute, because a busy machine takes long to start it
   await until('the server starts', () => fetch(O + '/api/me').then((r) => r.ok), 160)
@@ -29,7 +29,7 @@ try {
     const js = async (expression) => { const r = await tell('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true, userGesture: true }); if (r.exceptionDetails) throw new Error(`${name}: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`); return r.result.value }
     const p = { js, tell, authenticatorId, says: (what, look) => until(`${name}: ${what}`, () => js(look)), tap: (id) => js(`document.getElementById(${JSON.stringify(id)}).click()`), put: (id, v) => js(`document.getElementById(${JSON.stringify(id)}).value = ${JSON.stringify(v)}`), text: (id) => js(`document.getElementById(${JSON.stringify(id)}).innerText`),
       me: () => js('window.dailySail?.me ?? ""'), names: () => js('Object.values(window.dailySail.names).sort().join()') }
-    await tell('Page.navigate', { url: O + path }); await p.says('the app opens', `!!window.dailySail && document.readyState === 'complete'`); return p
+    phones.push([name, p]); await tell('Page.navigate', { url: O + path }); await p.says('the app opens', `!!window.dailySail && document.readyState === 'complete'`); return p
   }
 
   const opens = (p) => p.says('the app opens again', `document.readyState === 'complete' && !!window.dailySail`)
@@ -91,6 +91,9 @@ try {
   await opens(later); await later.tap('crewOpen'); await later.says('it knows of the passkey', `/^You have a passkey/.test(document.getElementById('keySay').textContent)`)
   await later.tap('crewForget'); await later.says('gone', `window.dailySail && !window.dailySail.me`); const none = await phone('With a dead passkey'); await none.tell('WebAuthn.addCredential', { authenticatorId: none.authenticatorId, credential: { ...credentials[0], signCount: 9 } })
   await none.tap('crewOpen'); await wait(800); await none.tap('crewKey'); await none.says('the passkey opens nothing now', `/doesn’t open a crew/.test(document.getElementById('keyNo').textContent)`); assert.equal(await none.me(), ''); console.log('Ada left for good, and the passkey opens nothing')
-} catch (e) { bad = e } finally { for (const p of up) p.kill(); app.stop() }
-if (bad) { console.error(bad, app.said().slice(-2000)); process.exit(1) }
+} catch (e) {
+  // What the phone it happened on knows by then: who it is, what waits there, and each of its calls with when, how long and the answer.
+  bad = e; for (const [name, p] of phones) if (e.message.includes(name + ':')) console.error(name, await p.js(`(() => { const k = (n) => (JSON.parse(localStorage.getItem('daily-sail-' + n) ?? '[]') ?? []).map?.(([id]) => id) ?? null; return JSON.stringify({ at: location.href, ready: document.readyState, since: Math.round(performance.now()), me: window.dailySail?.me, crew: localStorage.getItem('daily-sail-crew'), title: document.getElementById('crewTitle')?.textContent, saving: document.getElementById('saving')?.textContent, log: k('log'), queue: k('queue'), shared: k('shared'), worker: navigator.serviceWorker.controller?.state ?? null, calls: performance.getEntriesByType('resource').filter((r) => /\\/api\\/|sw\\.js/.test(r.name)).map((r) => [new URL(r.name).pathname, Math.round(r.startTime), Math.round(r.duration), r.responseStatus]) }, null, 1) })()`).catch(String))
+} finally { for (const p of up) p.kill(); app.stop() }
+if (bad) { console.error(bad, '\n' + app.said().split('\n').filter((l) => /\/api\/|rror/.test(l)).slice(-60).join('\n')); process.exit(1) }
 console.log('Five phones, one crew: all of it works.'); process.exit(0)

@@ -9,6 +9,10 @@ import type { Store } from "./store";
 export interface Hour { t: number; kn: number; gust: number; from: number; miles: number | null; rain: number | null; words: string; dark: boolean }
 export interface Forecast { source: "NWS" | "AccuWeather"; at: number; hours: Hour[]; alerts: { name: string; start: number; end: number }[] | null }   // null when we couldn't look for warnings, or this source has none to give
 
+/** How many hours we keep of a forecast, from this one on: enough for an agent to answer about tomorrow. A phone gets the first 13 of them. */
+export const AHEAD = 48;
+export const brief = <T extends { hours: Hour[] }>(f: T, now = Date.now()): T => ({ ...f, hours: f.hours.filter((h) => h.t > now - HOUR).slice(0, 13) });
+
 export const SPOT = { lat: 37.907, lon: -122.363 }; // Richmond Inner Harbor
 const RICHMOND = "337216"; // AccuWeather's number for Richmond, CA
 type Spot = { lat: number; lon: number };
@@ -47,7 +51,7 @@ function skyAt(p: any, t: number) {
 export function fromNws(grid: any, alerts: any, now: number, at: Spot = SPOT): Forecast | null {
   const p = grid?.properties ?? {}, knots = (s: Series | undefined, v: number | null) => v === null ? null : /m_s/.test(s?.uom ?? "") ? v * 1.943844 : v / KMH;
   const hours: Hour[] = [], first = Math.floor(now / HOUR) * HOUR;
-  for (let i = 0; i < 13; i++) {
+  for (let i = 0; i < AHEAD; i++) {
     const t = first + i * HOUR, kn = knots(p.windSpeed, valueAt(p.windSpeed, t)), from = valueAt(p.windDirection, t);
     if (kn === null || from === null) continue;
     const gust = knots(p.windGust, valueAt(p.windGust, t)), seen = valueAt(p.visibility, t);
