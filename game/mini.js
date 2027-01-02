@@ -5,7 +5,7 @@ import { MAINLAND, BROOKS, FLATS, WALL, PIER, CHANNEL } from './geo.js'
 import { unseen } from './sim.js'
 import { spanFor, reach } from './zoom.js'
 const rad = Math.PI / 180, TAU = Math.PI * 2
-const TOWNS = [['Richmond', 3900, 3300], ['San Francisco', -2300, -14300], ['Angel Island', -5000, -7400], ['Berkeley', 9300, -4300], ['Marin', -10400, -1500], ['Golden Gate', -9200, -10250, 'water']]
+const TOWNS = [['Richmond', 3900, 3300], ['San Francisco', -2300, -14300], ['Angel Island', -5000, -7400, 'water'], ['Berkeley', 9300, -4300], ['Marin', -10400, -1500], ['Golden Gate', -9200, -10250, 'water']]
 // Set a little inland, so the names stay clear of the water where you sail.
 const CLOSE = [['Point Richmond', 750, 900], ['Ferry Point', 60, -330], ['Brooks Island', 2300, -1650], ['Marina Bay', 2750, 250]]
 const MIDDLE = [-1500, -4300], FINE = 4400, PORT = 2000, WAY = 9000   // the middle of the whole bay, and how many meters across the finer shore, the docks, and the way you sail begin to show
@@ -13,6 +13,8 @@ const MIDDLE = [-1500, -4300], FINE = 4400, PORT = 2000, WAY = 9000   // the mid
 export function createMini(canvas) {
   const g = canvas.getContext('2d')
   let base = null, made = ''
+  // On the open map no name goes under its buttons or under the mark in the corner that folds it.
+  const over = () => { const b = canvas.nextElementSibling; return b ? [[0, 0, 32, 32], [b.offsetLeft - 4, b.offsetTop - 4, b.offsetLeft + b.offsetWidth, b.offsetTop + b.offsetHeight]] : [] }
   // The land only needs drawing again when the view, the size or the colors change, or when the boat has come to the edge of what's drawn.
   function land(span, w, h, ratio, pal, mid, spot, k) {
     const key = [span, w, h, ratio, pal.water, pal.dark, spot.world ? spot.name : '', ...mid].join()
@@ -41,9 +43,9 @@ export function createMini(canvas) {
       c.strokeStyle = pal.soft; c.lineWidth = 2; path(PIER); c.stroke(); c.setLineDash([5, 4]); path(WALL); c.stroke(); c.setLineDash([])
     }
   }
-  function names(list, X, Y, w, h, pal, boat) {
+  function names(list, X, Y, w, h, pal, boat, keep) {
     g.font = '600 12px Barlow, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.lineJoin = 'round'
-    const taken = [[boat[0] - 13, boat[1] - 13, boat[0] + 13, boat[1] + 13]]
+    const taken = [[boat[0] - 13, boat[1] - 13, boat[0] + 13, boat[1] + 13], ...keep]
     for (const [name, e, n, on] of list) {
       const lines = w < 200 ? name.split(' ') : [name], half = Math.max(...lines.map((l) => g.measureText(l).width)) / 2 + 3, tall = 7 * lines.length
       const x = Math.max(half, Math.min(w - half, X(e))), y = Y(n), box = [x - half, y - tall, x + half, y + tall]
@@ -70,7 +72,7 @@ export function createMini(canvas) {
       const X = (e) => w / 2 + (e - mid[0]) * k, Y = (n) => h / 2 - (n - mid[1]) * k
       g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(base, Math.round(((set[0] - mid[0]) * k - spare) * ratio), Math.round((-(set[1] - mid[1]) * k - spare) * ratio)); g.setTransform(ratio, 0, 0, ratio, 0, 0)
       const x = X(at[0]), y = Y(at[1])
-      if (!small) names(spot.world ? spot.names.map((n) => [n.name, 0, 0]) : span > WAY ? w < 180 ? [['Richmond', 3900, 3300], ['S.F.', -2300, -14000]] : TOWNS : CLOSE, X, Y, w, h, pal, [x, y])
+      if (!small) names(spot.world ? spot.names.map((n) => [n.name, 0, 0]) : span > WAY ? w < 180 ? [['Richmond', 3900, 3300], ['S.F.', -2300, -14000]] : TOWNS : CLOSE, X, Y, w, h, pal, [x, y], over())
       if (span <= WAY) {
         g.strokeStyle = pal.ink; g.lineWidth = 1.2; g.beginPath()
         for (const p of trail) { const [e, n] = spot.back(p.x, p.z); g.lineTo(X(e), Y(n)) }

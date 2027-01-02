@@ -92,7 +92,9 @@ grid-template-areas:"runs runs runs" "bar bar bar" "task task task" "mini open d
 #stage[data-first]:not([data-view=water]) #dial{display:none}#dial:disabled{cursor:default;pointer-events:none}
 #dial canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;pointer-events:none;transition:opacity .2s}#dial[aria-expanded=false] #rose,#dial[aria-expanded=true] #round{opacity:0}
 #stage[data-state=race] :is(#dial,#mini)[aria-expanded=true]{background-color:transparent;border-color:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
-#dial::after,#mini::after{content:"";position:absolute;bottom:calc(14.6% - 10px);width:20px;height:20px;border-radius:50%;background:linear-gradient(var(--text),var(--text)) 6px 6px/2px 8px no-repeat,linear-gradient(var(--text),var(--text)) 6px 12px/8px 2px no-repeat,#10293b;box-shadow:0 0 0 1px var(--edge);transition:rotate .25s}#dial::after{left:calc(14.6% - 10px)}#mini::after{right:calc(14.6% - 10px);scale:-1 1}:is(#dial,#mini)[aria-expanded=true]::after{rotate:180deg}#dial:disabled::after{display:none}
+#dial::after,#mini::after{content:"";position:absolute;bottom:calc(14.6% - 10px);width:20px;height:20px;border-radius:50%;background:linear-gradient(var(--text),var(--text)) 6px 6px/2px 8px no-repeat,linear-gradient(var(--text),var(--text)) 6px 12px/8px 2px no-repeat,#10293b;box-shadow:0 0 0 1px var(--edge);transition:rotate .25s,translate .25s}#dial::after{left:calc(14.6% - 10px)}#mini::after{right:calc(14.6% - 10px);scale:-1 1}:is(#dial,#mini)[aria-expanded=true]::after{rotate:180deg}#dial:disabled::after{display:none}
+/* The open map has its corner mark in its own corner, where it hides nothing. */
+#mini[aria-expanded=true]{border-radius:var(--r2)}#mini[aria-expanded=true]::after{translate:calc(16px - .854*var(--dialsize)) calc(16px - .854*var(--dialsize))}
 #mini canvas{display:block;width:100%;height:100%;border-radius:50%;pointer-events:none;transition:opacity .2s}#mini[aria-expanded=true] canvas{opacity:0}
 #stage[data-first] #mini{display:none}
 /* The map, open: it comes out from under the small one, to the right and down. */
@@ -223,6 +225,8 @@ grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini . dial sheet" 
 #stage:not([data-shows~=call],[data-shows~=reef],[data-shows~=jib],[data-shows~=again]) #tip{grid-row-end:-1}
 #ropes{align-self:stretch;margin-top:var(--s2)}#tiller{margin-top:var(--s1);grid-template-rows:minmax(80px,1fr) auto;padding-block:var(--s1)}.swing{height:88px}
 }
+/* Sideways the open map ends before the middle and Reset zoom stands to the left, so the boat keeps the whole height. */
+@media(max-height:560px) and (min-aspect-ratio:1/1){#bayMap{width:calc(50% - 60px)}#loose{justify-self:start}}
 @media(max-height:560px) and (min-aspect-ratio:1/1) and (max-width:640px){#hud:has(#means:not([hidden])) :is(#gauges,#bayMap){display:none}}
 @media(max-height:320px) and (min-aspect-ratio:1/1){#stage{--dialsize:56px;--rope:136px}#stage #tiller .hint,#stage[data-first] #acts small{display:none}#stage[data-first] #acts span{grid-row:1/-1;align-self:center}}
 /* A low phone on its side keeps its height for the words. */
