@@ -1,7 +1,7 @@
 // Measures the real boxes of the sailing screen and fails when two overlap or text is cut off.
 // Runs inside the page, in one go, so nothing of it is ever painted. Only a real browser gives a true answer.
 //   const { failures } = window.layoutCheck()          every state at the window's current size
-const PANELS = ['bar', 'task', 'mini', 'dial', 'gauges', 'runs', 'note', 'means', 'coach', 'tiller', 'sheet', 'which', 'call', 'act', 'flash']
+const PANELS = ['bar', 'task', 'mini', 'dial', 'gauges', 'bayMap', 'loose', 'runs', 'note', 'means', 'coach', 'tiller', 'sheet', 'which', 'call', 'act', 'flash']
 const TEXT = ['leg', 'clock', 'speed', 'how2', 'taskText', 'note', 'means', 'coach', 'helmName', 'helmHint', 'callWord', 'callWhy', 'actWord', 'actWhy', 'whichMain', 'whichJib', 'view', 'look', 'pause']
 const LONG = {
   task: 'Man overboard! Shout, throw something that floats, and come back to stop beside them, under 1 knot.',
@@ -36,6 +36,7 @@ export function look(where = '') {
     if (p.left < stage.left - 1 || p.top < stage.top - 1 || p.right > stage.right + 1 || p.bottom > stage.bottom + 1) bad.push(`${where}: ${a} runs off the screen`)
     for (const b of ids.slice(i + 1)) {
       const q = box[b], x = Math.min(p.right, q.right) - Math.max(p.left, q.left), y = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top)
+      if (a === 'mini' && b === 'bayMap' && p.left >= q.left - 1 && p.top >= q.top - 1) continue   // and the open map from the small one
       if (a === 'dial' && b === 'gauges' && p.right <= q.right + 1 && p.top >= q.top - 1) continue   // the open instruments hang from the dial
       if (x > 1 && y > 1) bad.push(`${where}: ${a} covers ${b} by ${Math.round(x)} × ${Math.round(y)}`)
     }

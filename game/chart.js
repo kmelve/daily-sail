@@ -9,6 +9,7 @@ import { tagOf } from './traffic.js'
 import { ROUND, PACE, REEF, bearingTo, clamp, norm, goalOf, overGround, blanketed, jibAngle, jibAback, unseen } from './sim.js'
 const rad = Math.PI / 180, TAU = Math.PI * 2
 const LEAST = { motor: 66, fishing: 76, tug: 86, ferry: 104 }   // points on the chart
+const ACROSS = 5200, IN = 10   // how far you can zoom: no more meters across than the shore is drawn for, and no closer than the docks are
 const YOURS = 86, SLOOP = 73, READ = 36, CLOSE = 6.2, MOST = 14   // your boat and another sailboat in points, the least yours may shrink to, how far the chart comes in for that, and how many of the nearest boats are kept apart
 
 const hash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s) }
@@ -21,7 +22,7 @@ export function palette(el, night = false) {
 
 export function createChart(canvas) {
   const g = canvas.getContext('2d')
-  let float = null, scale = 0, w = 0, h = 0, ratio = 0
+  let float = null, scale = 0, hand = 0, ends = [0.16, IN], w = 0, h = 0, ratio = 0   // hand: how close you've zoomed it yourself, or 0 when it sees to that
   // As sharp as the screen, up to three points a pixel. A phone that can't keep up with that gets two, which is less than half the work.
   let most = 3, pace = 0, slow = 0
   function keepUp(dt) { if (most === 3 && devicePixelRatio > 2 && dt > 0) { pace += (dt - pace) * 0.05; slow = pace > 1 / 40 ? slow + dt : 0; if (slow > 1.5) most = 2 } }
@@ -101,7 +102,7 @@ export function createChart(canvas) {
     g.strokeStyle = '#ff3a20'; g.globalAlpha = 0.85 * (1 - far); g.lineWidth = 2.5; g.stroke(ring); g.globalAlpha = 0.25 * (1 - far); g.lineWidth = 10; g.stroke(ring); g.globalAlpha = 1
   }
   // How long each boat is drawn, in points: as large as you can read, and down to its real size as two come close. In a harbor all of them are at their real size.
-  const wished = (o, i, k) => { const real = (kindOf(o.kind)?.long ?? 7.8) * k, in1 = clamp((k - 2.6) / 3.4, 0, 1), far = i === 0 ? YOURS : SLOOP; return !kindOf(o.kind) || o.kind === 'sloop' ? Math.max(real, far + (real - far) * in1) : Math.max(real, (LEAST[o.kind] ?? 0) * (1 + (k * 7.8 / SLOOP - 1) * in1)) }
+  const wished = (o, i, k) => { const real = (kindOf(o.kind)?.long ?? 7.8) * k, in1 = clamp((k - 2.6) / 3.4, 0, 1), far = (i === 0 ? YOURS : SLOOP) * clamp(Math.sqrt(k / 0.55), 0.6, 1); return !kindOf(o.kind) || o.kind === 'sloop' ? Math.max(real, far + (real - far) * in1) : Math.max(real, (LEAST[o.kind] ?? 0) * (1 + (k * 7.8 / SLOOP - 1) * in1)) }
   function longs(fleet, k) { const wide = fleet.map((o, i) => wished(o, i, k)), keep = keeps(fleet.slice(0, MOST), wide, k); return new Map(fleet.map((o, i) => { const real = (kindOf(o.kind)?.long ?? 7.8) * k; return [o, real + (wide[i] - real) * (keep[i] ?? 1)] })) }
   function nearer(fleet, wish) {
     const fine = (k) => longs(fleet, k).get(fleet[0]) >= READ; if (fleet.length < 2 || wish >= CLOSE || fine(wish)) return wish
@@ -121,8 +122,11 @@ export function createChart(canvas) {
     const tight = !course.harbor ? 0 : course.berth ? Math.max(clamp((80 - Math.hypot(course.berth.x - b.x, course.berth.z - b.z)) / 45, 0, 1), 0.45 * clamp((34 - closeTo(b, course)) / 20, 0, 1)) : clamp((62 - closeTo(b, course)) / 40, 0, 1)
     const wish = clamp(room / Math.max(40, far), course.far && course.far !== 'short' ? 0.55 : 0.75, 2.6) * (1 - tight) + 7.5 * tight
     // Boats that come close are drawn at their real size too, so they look like they touch when they do and never before (contact.js). Then the chart comes in, so you still see them.
-    const off = (o) => Math.hypot(o.x - b.x, o.z - b.z), fleet = [b, ...(b.others ?? []).filter((o) => o.kind !== 'person').sort((p, q) => off(p) - off(q))], beside = fleet.filter((o) => o === b || off(o) < 70 + (kindOf(o.kind)?.long ?? 8) / 2)
-    const want = nearer(beside, wish); scale = scale ? scale + (want - scale) * Math.min(1, dt * (want > scale && want > wish ? 3 : 1.2)) : want
+    const off = (o) => Math.hypot(o.x - b.x, o.z - b.z), fleet = [b, ...(b.others ?? []).filter((o) => o.kind !== 'person').sort((p, q) => off(p) - off(q))], beside = fleet.filter((o) => o === b || off(o) < (hand ? 25 : 70) + (kindOf(o.kind)?.long ?? 8) / 2)
+    // Zoomed by hand it stays as you set it, until you come close to your berth or to another boat.
+    ends = [Math.min(0.5, Math.max(w, h) / ACROSS), IN]; if (hand) hand = clamp(hand, ...ends)
+    const kept = hand ? hand + Math.max(0, wish - hand) * (landing ? tight : 0) : wish, want = nearer(beside, kept)
+    scale = scale ? scale + (want - scale) * Math.min(1, dt * (hand && want === hand ? 14 : want > scale && want > kept ? 3 : 1.2)) : want
     const drawn = longs(fleet, scale), mine = drawn.get(b)
     const X = (x) => cx + (x - b.x) * scale, Y = (z) => cy - (z - b.z) * scale
 
@@ -158,13 +162,14 @@ export function createChart(canvas) {
       }
       if (spot.walls) walls(spot.walls, X, Y, pal)
       g.textAlign = 'center'; g.textBaseline = 'middle'
-      for (const n of spot.names) {
+      const said = []; for (const n of spot.names) {
         const x = X(n.at[0]), y = Y(n.at[1])
         // Names stay in the open water, clear of the instruments.
         if (x < -80 || x > w + 80 || y < insetTop + 10 || y > h - insetBottom - 10) continue
         g.font = (n.on === 'water' ? 'italic ' : '600 ') + '15px Barlow, sans-serif'
         g.fillStyle = n.on === 'water' ? pal.soft : pal.ink
-        g.fillText(n.name, clamp(x, 60, w - 60), y)
+        const at = clamp(x, 60, w - 60), half = (g.measureText(n.name).width ?? 90) / 2 + 6; if (said.some((t) => Math.abs(t[0] - at) < t[2] + half && Math.abs(t[1] - y) < 20)) continue   // zoomed out they'd lie on top of each other
+        said.push([at, y, half]); g.fillText(n.name, at, y)
       }
     }
 
@@ -447,7 +452,11 @@ export function createChart(canvas) {
     else sail(0, -29, jibAngle(b), jibLong, 4, 2, b.two ? b.jibLuff : b.luff, blanketed(b))
     g.restore()
   }
-  return { draw, reset() { scale = 0; float = null } }
+  return {
+    draw, reset() { scale = hand = 0; float = null },
+    /** Closer or farther by hand, and back to where it sees to that by itself. */
+    zoom(by) { if (scale) hand = clamp((hand || scale) * by, ...ends) }, loose() { hand = 0 }, get held() { return hand > 0 }, get scale() { return scale },
+  }
 }
 
 /* The angle a step asks for, as a band on the ring, on the side you're on. Open with two end lines while you're outside, and filled with a

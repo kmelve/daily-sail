@@ -13,7 +13,9 @@ test("a key counts by what it says, in America and in Norway", () => {
   assert.equal(press("L", "KeyL", { shiftKey: true }), "l"); assert.equal(press("7", "Digit7"), "7"); assert.equal(press("7", "Numpad7"), "7");
   assert.equal(press("?", "Slash", { shiftKey: true }), "?"); assert.equal(press("?", "Minus", { shiftKey: true }), "?");   // beside the zero in Norway
   // The letters only Norway has, and what stands where America keeps its signs, do nothing.
-  for (const [k, code] of [["ø", "Semicolon"], ["æ", "Quote"], ["å", "BracketLeft"], ["-", "Slash"], ["/", "Digit7"], ["'", "Backslash"]]) assert.equal(press(k, code, { shiftKey: k === "/" }), "", k);
+  for (const [k, code] of [["ø", "Semicolon"], ["æ", "Quote"], ["å", "BracketLeft"], ["/", "Digit7"], ["'", "Backslash"]]) assert.equal(press(k, code, { shiftKey: k === "/" }), "", k);
+  // Plus and minus zoom, where they stand in Norway and in America, and with Ctrl or ⌘ they stay the browser's.
+  assert.equal(press("-", "Slash"), "-"); assert.equal(press("+", "Minus"), "+"); assert.equal(press("-", "Minus"), "-"); assert.equal(press("=", "Equal"), "+"); assert.equal(press("=", "Equal", { metaKey: true }), "");
   assert.equal(press("&", "Digit1"), "1"); assert.equal(press("в", "KeyD"), "d"); assert.equal(press(" ", "Space"), "Space");
 });
 

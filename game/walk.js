@@ -247,6 +247,24 @@ export async function walk({ only = '', n = Infinity } = {}) {
     } else must('there was no 3D to look round in', false)
     t.state('menu')
   }
+  // The chart and the map zoom with two fingers, and the map opens from the small one and folds back. Waits for pictures, not for a time.
+  if (wants('map')) {
+    const must = (what, ok) => { places++; if (!ok) bad.add(`The map: ${what}`) }, until = async (ok) => { for (let i = 0; i < 300 && !ok(); i++) { await new Promise(requestAnimationFrame); await rest(16) } return ok() }
+    const open = () => !$('bayMap').hidden, settled = () => until(() => !$('bayMap').getAnimations().length), span = () => t.zoomed(), far = () => $('mapOut').getAttribute('aria-disabled') === 'true', near = () => $('mapIn').getAttribute('aria-disabled') === 'true'
+    const touch = (on, id, type, x, y) => on.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', bubbles: true, cancelable: true, clientX: x, clientY: y }))
+    const pinch = (on, from, to) => { const r = on.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height * 0.42; touch(on, 81, 'pointerdown', x - from, y); touch(on, 82, 'pointerdown', x + from, y); touch(on, 81, 'pointermove', x - to, y); touch(on, 82, 'pointermove', x + to, y); touch(on, 81, 'pointerup', x - to, y); touch(on, 82, 'pointerup', x + to, y) }
+    t.sail('daily'); document.activeElement?.blur(); stage.dataset.view = 'chart'; t.gauges(false); await rest(60)
+    const sea = $('chart'), steered = t.hold(0).tiller, whole = span().chart; must('the chart offers to reset a zoom it doesn’t have', $('loose').hidden)
+    pinch(sea, 30, 80); must('two fingers don’t bring the chart closer', await until(() => span().chart > whole * 1.3)); must('two fingers on the chart moved the tiller', t.hold(0).tiller === steered); must('there’s no way back from a zoomed chart', visible($('loose'))); await at('The chart, zoomed in', stage)
+    for (let i = 0; i < 6; i++) pinch(sea, 90, 30); await at('The chart, zoomed out', stage); $('loose').click(); must('Reset zoom stays', $('loose').hidden)
+    const small = span().map; $('mini').click(); must('a press on the small map doesn’t open it', open() && $('mini').getAttribute('aria-expanded') === 'true'); await settled(); await at('The map, open', stage)
+    for (let i = 0; i < 12 && !far(); i++) $('mapOut').click(); must('it doesn’t say where the map ends', far()); await at('The map, all the way out', stage)
+    for (let i = 0; i < 12 && !near(); i++) $('mapIn').click(); must('it doesn’t say how close the map comes', near() && span().map < small); const close = span().map; pinch($('bayMap'), 60, 30); must('two fingers don’t zoom the map', span().map > close); must('two fingers on the map zoomed the chart', $('loose').hidden); await at('The map, close', stage)
+    t.gauges(true); await settled(); await at('The map and the instruments', stage)
+    if (!open()) { $('mini').click(); await settled() } must('the small map doesn’t open again', open()); $('mini').click(); must('a second press doesn’t fold the map', await until(() => !open() && !visible($('bayMap')))); t.gauges(false)
+    $('mini').click(); await settled(); $('mini').focus(); $('mini').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); must('Escape on the small map doesn’t fold it', await until(() => !open() && !visible($('bayMap'))) && t.now() === 'race'); document.activeElement?.blur()
+    t.sail('steer'); must('the first lessons have the map', !visible($('bayMap')) && !visible($('mini'))); t.state('menu')
+  }
   if (wants('page')) {
     t.fresh(); await at('The very first time', stage); await edge('The very first time', $('menu')); { // The opening: all of it in the window, over a sea that fills it, and its button leads to the ways to sail.
       const tall = [...document.querySelectorAll('#hail :is(h1,p,button)')]; t.opening(); await rest(80); await at('The opening', $('hail')); t.opening(); await rest(80)
