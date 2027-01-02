@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { boatMesh } from '../game/nalu/boat-mesh.js'
 import { sailsFor } from '../game/nalu/sails.js'
 import { joint, sailor, tillerAt } from '../game/blood/sailor.js'
+import { seatOf } from '../game/deck.js'
 
 type Pose = { sits?: number, tiller?: number, heel?: number, aboard?: boolean, time?: number }
 const drawn = (pose: Pose) => { const mesh = boatMesh(); sailor(mesh, pose); return mesh as { verts: number[], radii: number[], indices: number[] } }
@@ -26,7 +27,7 @@ test('a hand stays on the tiller, wherever it is', () => {
 test('the arm that holds it is joined to the hand', () => {
   // From the cockpit the sleeve starts by your shoulder and ends at the glove, with no gap on the way.
   for (const sits of [-1, 0, 1]) for (const tiller of [-1, 0, 1]) {
-    const list = points(drawn({ sits, tiller, aboard: true })), from = [sits * 0.62, 1.66, -3.02], to = tillerAt(tiller, 0.79)
+    const list = points(drawn({ sits, tiller, aboard: true })), from = [sits * 0.59, 1.44, -2.55], to = tillerAt(tiller, 0.79)
     let at = from; for (let i = 0; i < 60 && apart(at, to) > 0.12; i++) { const next = list.filter((p) => apart(p, at) < 0.16).sort((a, b) => apart(a, to) - apart(b, to))[0]; assert.ok(next && apart(next, to) < apart(at, to) - 1e-4 || apart(at, to) < 0.12, `a gap at ${at.map((v) => v.toFixed(2))}`); at = next }
     assert.ok(apart(at, to) < 0.14)
   }
@@ -51,4 +52,9 @@ test('and they sit on the side away from the sail', () => {
 })
 test('a knee bends, and never comes apart', () => {
   const k = joint([0, 0, 0], [0.5, 0, 0], 0.4, 0.4, [0, 1, 0]); assert.ok(Math.abs(apart(k, [0, 0, 0]) - 0.4) < 1e-9 && Math.abs(apart(k, [0.5, 0, 0]) - 0.4) < 1e-9 && k[1] > 0)
+})
+test('there is one seat, to windward, and only a tack takes them across', () => {
+  let seat = seatOf({ boom: 12 }, 0); assert.equal(seat, -1, 'the boom is to starboard, so they sit to port')
+  for (const boom of [12, 4, 1, 0, -1, 1]) { seat = seatOf({ boom }, seat, 1); assert.equal(seat, -1, 'a sail that flaps in the middle moves nobody') }
+  let across = 0; while (seat < 1) { const was = seat; seat = seatOf({ boom: -5 }, seat, 1 / 60); assert.ok(seat > was); across += 1 / 60 } assert.ok(across > 1 && across < 2)
 })
