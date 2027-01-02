@@ -20,7 +20,7 @@ bundle('storm', 'sounds'); for (const f of ['sounds.css', 'sounds-card.jpg']) cp
 writeFileSync(out + '/sounds.html', readFileSync(at('storm/sounds.html'), 'utf8').replaceAll('{home}', home))   // a shared link shows its picture only by its whole address
 if (preview) {
   // None of it may take the place of a file the game itself has: the page would open and stay empty.
-  const both = readdirSync(at('bench')).filter((f) => existsSync(at('web/' + f)))
+  const both = readdirSync(at('bench')).filter((f) => !f.startsWith('try-') && existsSync(at('web/' + f)))
   if (both.length) throw new Error(`bench/ and the game both have ${both.join(', ')}. Give the bench's file another name.`)
   // The test bench shows the app in frames of any size, so a preview may be framed by itself, and by its own other addresses (bench/two.html).
   cpSync(at('bench'), out, { recursive: true })

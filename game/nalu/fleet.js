@@ -1,6 +1,6 @@
 // Written for Daily sail. The other boats, drawn from their real shapes and sizes: a motorboat, a fishing boat, a tugboat, a ferry, a
-// container ship, a tanker and a passenger ship. Metres, bow towards +z, the loaded waterline at 0. The sizes and the places of the
-// lights are in ../fleet.js. No real ship's name, colors or mark is copied.
+// container ship, a tanker, a passenger ship, and the ones that are out there for work: pilots, rescue, patrols and a navy ship. Metres, bow towards +z, the loaded waterline at 0. The sizes and the places of the
+// lights are in ../fleet.js. No real ship's name, colors or mark is copied, and no service's either.
 import { boatMesh } from './boat-mesh.js'
 import { FLEET } from '../fleet.js'
 const { sin, cos, PI, min, max, sqrt, abs } = Math
@@ -8,6 +8,7 @@ const clamp = (v, a = 0, b = 1) => max(a, min(b, v)), mix = (a, b, k) => a + (b 
 // The last number is the finish: 5 gloss, 6 satin, 8 matte, 10 glass, 7 bare metal.
 const white = [0.93, 0.93, 0.9, 5], cream = [0.9, 0.88, 0.8, 5], glass = [0.05, 0.075, 0.1, 10], steel = [0.72, 0.74, 0.75, 6], black = [0.045, 0.05, 0.06, 6], rubber = [0.05, 0.05, 0.055, 8]
 const orange = [0.93, 0.33, 0.06, 5], boot = [0.42, 0.1, 0.075, 6], deckGrey = [0.46, 0.48, 0.49, 8], deckGreen = [0.2, 0.33, 0.29, 8], deckRed = [0.4, 0.17, 0.12, 8], wood = [0.52, 0.36, 0.2, 8], yellow = [0.92, 0.67, 0.1, 5]
+const BLUE = [0.05, 0.2, 0.85, 10]   // the glass of a blue light
 
 /** What every one of them is built with. */
 function yard() {
@@ -62,7 +63,7 @@ function yard() {
   const radar = (x, y, z, w) => { box(x - 0.12 * w, x + 0.12 * w, y, y + 0.14 * w, z - 0.12 * w, z + 0.12 * w, white); box(x - w / 2, x + w / 2, y + 0.14 * w, y + 0.24 * w, z - 0.05 * w, z + 0.05 * w, white) }
   const lamp = (l, r) => { if (l) mesh.globe(l, [r, r, r], black) }
   /** The boxes its lights sit in. */
-  const lights = (kind, r) => { const k = FLEET[kind]; for (const l of [k.red, k.green, k.stern, ...(k.mast ?? [])]) lamp(l, r); for (const [x, y, z] of [k.stern, ...(k.mast ?? [])]) tube([x, y - 14 * r, z], [x, y, z], 0.4 * r, steel, 6) }
+  const lights = (kind, r) => { const k = FLEET[kind]; const up = [...(k.mast ?? []), ...(k.round ?? []).map(([, at]) => at)]; for (const l of [k.red, k.green, k.stern, ...up]) lamp(l, r); if (k.blue) mesh.globe(k.blue, [1.6 * r, 1.8 * r, 1.6 * r], BLUE); for (const [x, y, z] of [k.stern, ...up]) tube([x, y - 14 * r, z], [x, y, z], 0.4 * r, steel, 6) }
   return { ...mesh, mesh, hull, box, house, panes, front, rail, edge, drum, post, radar, lights }
 }
 
@@ -225,4 +226,110 @@ export function linerShip() {
   tube([0, last.y1, 58], [0, 46, 58], 0.4, white, 8); radar(0, 42, 58.6, 4.4); tube([-2.4, 44, 58], [2.4, 44, 58], 0.18, white); tube([0, last.y1 + 5, -20], [0, 57, -20], 0.32, white, 8); for (const s of [-1, 1]) globe([s * 7, last.y1 + 4.6, -4], [2.1, 2.1, 2.1], white)
   edge(at, 0.87, 0.985, 8, { r: 0.05, wires: 3, in: 0.94 }); lights('liner', 0.35); return mesh
 }
-export const SHAPES = { motor: motorBoat, fishing: fishingBoat, tug: tugBoat, ferry: ferryBoat, coaster: coasterShip, ship: containerShip, tanker: tankerShip, liner: linerShip }
+/** A pilot boat of fifteen metres: rubber all round, rails to hold on to, and a clear way from the wheelhouse to the bow. */
+export function pilotBoat() {
+  const { mesh, hull, box, house, panes, front, rail, tube, globe, radar, lights } = yard(), pine = [0.05, 0.13, 0.11, 5], sun = [0.9, 0.72, 0.16, 5]
+  const at = hull({ long: 15, beam: 4.7, deck: (t) => 1.5 + 1.0 * max(0, t - 0.3) ** 1.5, fine: 0.5, blunt: 2.1, tail: 0.92, rake: 1.5, foot: 0.7, waist: 0.84, lip: 0.14, bands: [[0.16, boot], [0.28, white], [Infinity, pine]] })
+  // It lies against the side of a ship while somebody climbs over, so it has rubber where others have paint.
+  for (const s of [-1, 1]) for (let i = 0; i < 22; i++) { const p = (k) => { const [w, h, z] = at(k, 0.9); return [s * (w + 0.07), h, z] }; tube(p(i / 22), p((i + 1) / 22), 0.13, rubber, 7) }
+  const low = house({ w: 3.0, y0: 1.35, y1: 2.5, z0: -2.9, z1: 3.1, lean: 0.35, narrow: 0.06, paint: sun }); panes(low.side, 1.78, 2.2, -2.4, 2.3, 4, 0.5)
+  const top = house({ w: 2.9, y0: 2.5, y1: 4.2, z0: -1.7, z1: 2.5, lean: -0.35, narrow: 0.1, paint: sun, roof: white, eave: 0.16 }); panes(top.side, 3.12, 3.92, -1.45, 2.35, 4, 0.12); front(2.6, 3.12, 3.92, top.front, 4, 0.1)
+  box(-1.1, 1.1, 1.5, 2.15, -4.6, -3.5, white)   // over the engines
+  // The rails go all the way from the cabin to the bow, because that's where the pilot stands.
+  for (const s of [-1, 1]) rail([[s * 1.3, 4.3, -1.5], [s * 1.3, 4.3, 0.4], [s * 1.3, 4.3, 2.4]], 0.45, 1, 0.022)
+  rail([[-1.75, 1.72, 2.9], [-1.5, 1.95, 4.2], [-0.95, 2.1, 5.6], [-0.95, 2.2, 6.2]], 1.0, 2, 0.022); rail([[1.75, 1.72, 2.9], [1.5, 1.95, 4.2], [0.95, 2.1, 5.6], [0.95, 2.2, 6.2]], 1.0, 2, 0.022)
+  rail([[-2.05, 1.5, -6.9], [-0.9, 1.5, -7.25], [0.9, 1.5, -7.25], [2.05, 1.5, -6.9]], 0.95, 2, 0.022)
+  tube([0, 4.3, 0.1], [0, 7.3, 0.1], 0.06, steel, 7); tube([-0.7, 5.3, 0.1], [0.7, 5.3, 0.1], 0.035, steel); radar(0, 5.3, 0.45, 1.1)
+  for (const s of [-1, 1]) { tube([s * 0.9, 4.25, -1.2], [s * 1.0, 7.0, -1.6], 0.014, white); globe([s * 0.95, 4.5, 2.1], [0.15, 0.15, 0.12], white); globe([s * 1.5, 1.98, -2.65], [0.1, 0.34, 0.34], orange) }
+  lights('pilot', 0.07); return mesh
+}
+
+/** A rescue boat of sixteen metres: closed all over, so that it comes up again if a wave turns it, and low in the side aft, to reach people. */
+export function rescueBoat() {
+  const { mesh, hull, box, house, panes, front, rail, tube, globe, surface, radar, lights } = yard(), grey = [0.34, 0.37, 0.39, 8]
+  const at = hull({ long: 16, beam: 5.1, deck: (t) => 1.35 + 1.75 * max(0, t - 0.28) ** 1.35, fine: 0.5, blunt: 2.3, tail: 0.9, rake: 1.3, foot: 0.8, waist: 0.86, lip: 0.12, bands: [[0.18, boot], [0.95, orange], [1.12, white], [Infinity, orange]] })
+  for (const s of [-1, 1]) for (let i = 0; i < 20; i++) { const p = (k) => { const [w, h, z] = at(k, 0.95); return [s * (w + 0.04), h, z] }; tube(p(i / 20), p((i + 1) / 20), 0.09, rubber, 6) }
+  const low = house({ w: 3.4, y0: 1.3, y1: 2.75, z0: -2.6, z1: 3.9, lean: 1.5, narrow: 0.25, paint: white }); panes(low.side, 1.95, 2.35, -2.0, 2.2, 4, 0.55)
+  const top = house({ w: 3.05, y0: 2.75, y1: 4.15, z0: -2.0, z1: 2.1, lean: 0.75, narrow: 0.3, paint: white, roof: orange, eave: 0.06 }); panes(top.side, 3.15, 3.8, -1.6, 1.15, 3, 0.16); front(2.45, 3.15, 3.8, top.front, 3, 0.1)
+  // Where you steer from in the open, and the arch behind it.
+  surface(10, 1, (u, v) => { const a = PI * (u - 0.5); return [0.95 * sin(a), 4.2 + 0.55 * v, -0.15 + 0.6 * cos(a) - 0.1 * v] }, white)
+  for (const s of [-1, 1]) tube([s * 1.15, 4.2, -1.75], [s * 0.85, 5.7, -1.9], 0.08, white, 8)
+  tube([-0.88, 5.7, -1.9], [0.88, 5.7, -1.9], 0.08, white, 8); radar(0, 5.72, -1.75, 1.2); tube([0, 5.7, -1.95], [0, 7.0, -1.95], 0.04, white)
+  for (const s of [-1, 1]) { globe([s * 0.62, 5.95, -1.75], [0.17, 0.17, 0.14], steel); tube([s * 0.85, 5.7, -1.95], [s * 0.95, 7.7, -2.3], 0.014, white) }
+  // The small boat on its ramp at the stern.
+  for (const s of [-1, 1]) { tube([s * 0.72, 1.85, -7.1], [s * 0.72, 1.98, -4.2], 0.24, grey, 9); tube([s * 0.72, 1.98, -4.2], [0, 2.12, -3.3], 0.24, grey, 9) }
+  box(-0.6, 0.6, 1.5, 1.75, -7.1, -3.9, orange); box(-0.3, 0.3, 1.75, 2.35, -5.6, -5.2, white); box(-0.22, 0.22, 1.7, 2.5, -7.5, -7.1, black)
+  for (const s of [-1, 1]) { rail([[s * 2.15, 1.35, -2.8], [s * 2.2, 1.45, -0.8], [s * 2.15, 1.72, 1.2], [s * 1.85, 2.1, 3.2], [s * 1.3, 2.5, 5.0], [s * 0.5, 2.85, 6.6]], 0.85, 2, 0.02); globe([s * 1.92, 1.75, -2.9], [0.3, 0.3, 0.12], orange) }
+  lights('rescue', 0.07); return mesh
+}
+
+/** A patrol boat of eighteen metres, with its blue light on the roof. Whose it is, it doesn't say. */
+export function patrolBoat() {
+  const { mesh, hull, box, house, panes, front, rail, tube, globe, radar, lights } = yard(), slate = [0.3, 0.35, 0.4, 5], dark = [0.1, 0.14, 0.19, 5], grey = [0.2, 0.22, 0.24, 8]
+  const at = hull({ long: 18, beam: 5.1, deck: (t) => 1.55 + 1.2 * max(0, t - 0.32) ** 1.4, fine: 0.44, blunt: 1.9, tail: 0.94, rake: 2.0, foot: 0.7, waist: 0.8, lip: 0.14, bands: [[0.16, black], [1.15, slate], [1.32, white], [Infinity, slate]] })
+  for (const s of [-1, 1]) for (let i = 0; i < 20; i++) { const p = (k) => { const [w, h, z] = at(k, 0.96); return [s * (w + 0.03), h, z] }; tube(p(i / 20), p((i + 1) / 20), 0.07, rubber, 6) }
+  const low = house({ w: 3.2, y0: 1.4, y1: 2.6, z0: -3.4, z1: 3.9, lean: 1.2, narrow: 0.02, paint: white }); panes(low.side, 1.85, 2.25, -2.8, 3.0, 5, 0.6)
+  const top = house({ w: 3.15, y0: 2.6, y1: 4.25, z0: -2.2, z1: 2.9, lean: 1.0, narrow: 0.18, paint: white, roof: dark, eave: 0.12 }); panes(top.side, 3.1, 3.9, -1.9, 1.75, 4, 0.12); front(2.65, 3.1, 3.9, top.front, 3, 0.08)
+  // An arch with everything on it that looks and listens.
+  for (const s of [-1, 1]) { tube([s * 1.3, 4.3, -1.9], [s * 0.95, 5.9, -2.3], 0.1, dark, 8); tube([s * 1.3, 4.3, -0.9], [s * 0.95, 5.9, -2.1], 0.08, dark, 8) }
+  box(-1.05, 1.05, 5.85, 6.02, -2.5, -1.95, dark); radar(0, 6.02, -2.2, 1.5); tube([0, 6.0, -2.35], [0, 7.5, -2.35], 0.05, white)
+  // The blue lights: one on a short post, where it shows all round, and a bar over the front windows.
+  tube([0, 4.3, 0.4], [0, 4.95, 0.4], 0.05, steel); box(-0.85, 0.85, 4.37, 4.44, 1.15, 1.4, dark); for (const s of [-1, 1]) box(s * 0.55 - 0.28, s * 0.55 + 0.28, 4.44, 4.6, 1.16, 1.39, BLUE)
+  for (const s of [-1, 1]) { globe([s * 1.2, 4.55, 0.9], [0.15, 0.15, 0.12], steel); tube([s * 0.95, 6, -2.3], [s * 1.05, 8.3, -2.8], 0.014, white) }
+  // A rubber boat on the stern, ready to slide off.
+  for (const s of [-1, 1]) { tube([s * 0.78, 1.95, -8.4], [s * 0.78, 2.1, -5.3], 0.25, grey, 9); tube([s * 0.78, 2.1, -5.3], [0, 2.28, -4.3], 0.25, grey, 9) }
+  box(-0.65, 0.65, 1.6, 1.85, -8.4, -5, grey); box(-0.28, 0.28, 1.85, 2.5, -6.9, -6.5, white); box(-0.22, 0.22, 1.8, 2.6, -8.75, -8.4, black)
+  rail([[-2.15, 1.55, -3.2], [-2.2, 1.6, -0.6], [-2.1, 1.75, 2.0], [-1.65, 2.05, 4.4], [-0.9, 2.4, 6.6], [0, 2.65, 8.1], [0.9, 2.4, 6.6], [1.65, 2.05, 4.4], [2.1, 1.75, 2.0], [2.2, 1.6, -0.6], [2.15, 1.55, -3.2]], 0.85, 2, 0.02)
+  lights('patrol', 0.07); return mesh
+}
+
+/** Rubber boats hanging in their frames, one on each side. */
+const davits = ({ tube, box }, x, y, z, grey) => { for (const s of [-1, 1]) { for (const k of [-0.75, 0.75]) tube([s * (x + k), y, z - 3], [s * (x + k), y, z + 1.8], 0.32, grey, 9); tube([s * (x - 0.75), y, z + 1.8], [s * x, y + 0.2, z + 3.2], 0.32, grey, 9); tube([s * (x + 0.75), y, z + 1.8], [s * x, y + 0.2, z + 3.2], 0.32, grey, 9); box(s * x - 0.6, s * x + 0.6, y - 0.4, y - 0.05, z - 3, z + 2, grey); box(s * x - 0.3, s * x + 0.3, y, y + 0.9, z - 0.8, z - 0.3, white); for (const q of [-2.2, 1.6]) { tube([s * (x - 1.3), y - 1.6, z + q], [s * (x - 1.1), y + 2, z + q], 0.14, steel, 6); tube([s * (x - 1.1), y + 2, z + q], [s * x, y + 2.1, z + q], 0.12, steel, 6) } } }
+/** A flat deck at the stern for a helicopter: a ring to land in, and nets along the edge. */
+const pad = ({ surface, tube }, at, y, z0, z1, r) => { const z = (z0 + z1) / 2, line = [0.86, 0.87, 0.85, 8]; surface(40, 1, (u, v) => [(r + 0.35 * v) * sin(2 * PI * u), y + 0.04, z + (r + 0.35 * v) * cos(2 * PI * u)], line); surface(1, 1, (u, v) => [0.16 * (2 * u - 1), y + 0.04, mix(z1, z0, v)], line); const along = (k) => { let t = 0; while (t < 1 && at(t, 1)[2] < k) t += 0.005; return at(t, 1)[0] }; for (const s of [-1, 1]) for (let i = 0; i < 8; i++) { const a = mix(z0, z1, i / 8), b = mix(z0, z1, (i + 1) / 8); tube([s * along(a), y - 0.1, a], [s * (along(a) + 0.5), y + 0.35, a], 0.05, steel, 5); tube([s * (along(a) + 0.5), y + 0.35, a], [s * (along(b) + 0.5), y + 0.35, b], 0.05, steel, 5) } }
+
+/** A patrol ship of eighty-two metres, as coast guards have them: a high bow for bad weather, and room for a helicopter aft. */
+export function patrolShip() {
+  const y = yard(), { mesh, hull, box, house, panes, front, rail, tube, globe, post, radar, lights, edge } = y, pale = [0.66, 0.69, 0.69, 6], dark = [0.16, 0.2, 0.23, 6], grey = [0.24, 0.26, 0.28, 8]
+  const at = hull({ long: 82, beam: 12.4, deck: (t) => 5.2 + 2.6 * clamp((t - 0.5) / 0.08) + 1.5 * max(0, t - 0.7) * 2, fine: 0.55, blunt: 1.9, tail: 0.86, rake: 6, foot: 1.6, waist: 0.84, lip: 0.35, n: 44, bands: [[0.5, boot], [0.75, black], [Infinity, pale]] })
+  pad(y, at, 4.95, -39.5, -21, 4.6)
+  // One deck after the other, each a little shorter than the one below.
+  const low = house({ w: 10.4, y0: 4.8, y1: 8.2, z0: -18, z1: 6, paint: white }); panes(low.side, 6.3, 7.0, -16, 2, 9, 0.62)
+  const mid = house({ w: 9.4, y0: 8.2, y1: 11, z0: -6, z1: 15, lean: 0.8, narrow: 0.2, paint: white, eave: 0.15 }); panes(mid.side, 9.2, 9.9, -4, 13, 7, 0.6); front(8, 9.2, 9.9, mid.front, 5, 0.5)
+  const top = house({ w: 10, y0: 11, y1: 14, z0: 5.5, z1: 14, lean: -0.5, narrow: 0, paint: white, roof: pale, eave: 0.4 }); panes(top.side, 12.1, 13.3, 6.1, 13.8, 6, 0.12); front(9.8, 12.1, 13.3, top.front, 9, 0.1)
+  for (const s of [-1, 1]) box(s * 5.7 - 0.8, s * 5.7 + 0.8, 10.9, 12.1, 10.5, 13.4, white)
+  // The shed for the helicopter, with its door, and the funnel on top of it.
+  box(-3.1, 3.1, 5, 7.9, -18.1, -17.9, grey); house({ w: 4.2, y0: 8.2, y1: 13.2, z0: -12.5, z1: -7.5, lean: 0.9, narrow: 0.5, paint: dark }); for (const s of [-1, 1]) tube([s * 0.8, 13.1, -10.4], [s * 0.8, 14.1, -10.9], 0.28, black, 8)
+  // The mast: three legs, two radars.
+  for (const [x, z] of [[-1.3, 6.4], [1.3, 6.4], [0, 9.4]]) tube([x, 14, z], [0, 21.5, 7], 0.18, pale, 7); tube([0, 21, 7], [0, 24.6, 7], 0.14, pale, 7); tube([-2.2, 19, 7], [2.2, 19, 7], 0.1, pale); radar(0, 17.2, 8.5, 3.2); radar(0, 21.4, 7.7, 2.2); for (const s of [-1, 1]) { tube([s * 4.2, 14.1, 6.5], [s * 4.5, 20, 6], 0.04, white); globe([s * 3.4, 15.2, 6.2], [0.8, 0.85, 0.8], white); post([s * 3.4, 14, 6.2], 0.6, 0.3, white) }
+  davits(y, 5.1, 10.2, -11.2, grey)
+  // Forward: the winch, and a hose for fires.
+  box(-2.6, 2.6, 7.6, 9.1, 17.5, 20, white); post([0, 9.1, 18.8], 0.9, 0.3, grey); tube([0, 10, 18.6], [0, 10.7, 20.4], 0.2, grey, 8); for (const s of [-1, 1]) y.drum([s * 1.5, 9.0, 27], 0.6, 1.4, deckGreen); tube([0, 8.3, 31], [0, 15.6, 31], 0.16, white, 7)
+  tube([0, 9.5, 38.5], [0, 12, 38.7], 0.05, white); edge(at, 0.63, 0.97, 9, { r: 0.035, wires: 3, in: 0.93 }); lights('cutter', 0.22); return mesh
+}
+
+/** A navy ship of a hundred and thirty metres, grey, with sides that lean so that radar slides off. No country's in particular. */
+export function navyShip() {
+  const y = yard(), { mesh, hull, box, house, panes, front, tube, globe, post, radar, drum, lights, edge, quad } = y, haze = [0.47, 0.51, 0.53, 8], deep = [0.33, 0.36, 0.38, 8], grey = [0.2, 0.22, 0.24, 8]
+  const at = hull({ long: 130, beam: 16, deck: (t) => 6.6 + 1.2 * clamp((t - 0.2) / 0.06) + 2.6 * max(0, t - 0.6) ** 1.3 * 2, fine: 0.5, blunt: 1.75, tail: 0.84, rake: 9, foot: 2, waist: 0.86, lip: 0.05, n: 48, floor: deep, bands: [[0.55, boot], [0.95, black], [Infinity, haze]] })
+  pad(y, at, 6.6, -63, -42, 5.6)
+  // The house runs from one side to the other, and leans in as it goes up.
+  house({ w: 14.6, y0: 7.2, y1: 13.2, z0: -39, z1: -16, lean: 0.8, narrow: 1.3, paint: haze, roof: deep }); box(-6, -0.6, 7.5, 12.2, -39.1, -38.9, grey); box(0.6, 6, 7.5, 12.2, -39.1, -38.9, grey)
+  house({ w: 14.8, y0: 7.2, y1: 10.4, z0: -16.4, z1: 8, paint: haze, roof: deep, narrow: 0.7 })
+  house({ w: 14.8, y0: 7.3, y1: 13.6, z0: 6, z1: 29, lean: 2.6, narrow: 1.3, paint: haze, roof: deep }); const top = house({ w: 12, y0: 13.6, y1: 17.2, z0: 9, z1: 25.4, lean: 1.2, narrow: 0.9, paint: haze, roof: deep })
+  front(10, 15.0, 16.2, top.front, 9, 0.16); panes(top.side, 15.0, 16.2, 17, 24, 5, 0.2)
+  // The mast is a tower with flat sides. The funnels stand behind it.
+  const tower = house({ w: 7, y0: 17.2, y1: 25.5, z0: 11, z1: 18.6, lean: 2.2, narrow: 2, paint: haze }); for (const s of [-1, 1]) { const X = (h) => s * (tower.side(h) + 0.05); quad([X(19.5), 19.5, 12.6], [X(19.5), 19.5, 15.8], [X(22.6), 22.6, 15.3], [X(22.6), 22.6, 12.6], deep) }
+  tube([0, 25.5, 14], [0, 31, 14], 0.22, haze, 8); tube([-2.6, 27.4, 14], [2.6, 27.4, 14], 0.1, haze); radar(0, 25.6, 15.3, 3); globe([0, 31.1, 14], [0.5, 0.35, 0.5], haze)
+  for (const z of [-3.5, -12]) { house({ w: 5.4, y0: 10.4, y1: 17, z0: z - 3, z1: z + 3, lean: 0.9, narrow: 0.8, paint: haze }); box(-1.7, 1.7, 17, 17.5, z - 2.2, z + 1.4, black) }
+  post([0, 13.2, -24], 2.2, 1.0, haze); globe([0, 17, -24], [1.7, 1.9, 1.7], white); globe([-4, 18.2, 12], [1, 1.1, 1], white); globe([4, 18.2, 12], [1, 1.1, 1], white)
+  // Forward: one gun, and the hatches behind it.
+  post([0, 8.3, 43], 0.7, 2.1, haze); house({ w: 3.4, y0: 9, y1: 11.3, z0: 41, z1: 45.2, lean: 1.5, narrow: 0.7, paint: haze }); tube([0, 10.3, 44.4], [0, 11.3, 50.5], 0.15, deep, 8)
+  box(-3, 3, 8, 9, 31.5, 37.5, haze); for (let i = 0; i < 4; i++) for (let k = 0; k < 2; k++) box(-2.6 + i * 1.35, -1.5 + i * 1.35, 9, 9.06, 32.1 + k * 2.6, 34.2 + k * 2.6, deep)
+  davits(y, 6.6, 12.2, -8, grey); for (const s of [-1, 1]) { tube([s * 5.4, 13.4, 27], [s * 6.2, 21.5, 26.5], 0.05, white); drum([s * 1.9, 9.5, 54], 0.6, 1.2, deep) }
+  tube([0, 9.2, 47], [0, 9.9, 47], 0.2, haze); tube([0, 17.2, 23.4], [0, 20.4, 23.4], 0.14, haze, 7); tube([0, 10.6, 62.5], [0, 13.6, 62.8], 0.06, haze); edge(at, 0.02, 0.2, 7, { r: 0.04, wires: 3, in: 0.99 }); edge(at, 0.75, 0.975, 9, { r: 0.04, wires: 3, in: 0.95 })
+  lights('warship', 0.3); return mesh
+}
+
+export const SHAPES = { motor: motorBoat, fishing: fishingBoat, tug: tugBoat, ferry: ferryBoat, coaster: coasterShip, ship: containerShip, tanker: tankerShip, liner: linerShip,
+  pilot: pilotBoat, rescue: rescueBoat, patrol: patrolBoat, cutter: patrolShip, warship: navyShip }

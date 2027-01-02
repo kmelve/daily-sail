@@ -9,7 +9,7 @@ import { FLEET } from '../fleet.js'
 const rad = Math.PI / 180
 const FORMATS = { rgba8unorm: 1, bgra8unorm: 3 }
 // Which mesh is which.
-const M = { hull: 0, sails: 1, land: 2, lit: 3, buoy: 4, sloop: 5, racer: 7, person: 9, motor: 10, fishing: 11, tug: 12, ferry: 13, ship: 14, tanker: 15, liner: 16, coaster: 17 }
+const M = { hull: 0, sails: 1, land: 2, lit: 3, buoy: 4, sloop: 5, racer: 7, person: 9, motor: 10, fishing: 11, tug: 12, ferry: 13, ship: 14, tanker: 15, liner: 16, coaster: 17, pilot: 18, rescue: 19, patrol: 20, cutter: 21, warship: 22 }   // there's room for 24 (blood/view.blood)
 const half = (kind) => FLEET[kind] ? FLEET[kind].long * 0.38 : 0.6   // metres from the middle to where the waves lift each end
 const THINGS = 48, SPARKS = 460, PARAMS = 52
 

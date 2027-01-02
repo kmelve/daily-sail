@@ -3,13 +3,14 @@
 import { berthOf, closeTo, HALF } from './dock.js'
 import { colorsOf } from './colors.js'
 import { lit } from './sky.js'
-import { kindOf, isBig, isHuge, outline } from './fleet.js'
+import { kindOf, isBig, isHuge, outline, atWork, flashing } from './fleet.js'
 import { keeps } from './contact.js'
 import { tagged, tagOf } from './traffic.js'
 import { ROUND, PACE, REEF, bearingTo, clamp, norm, goalOf, overGround, blanketed, jibAngle, jibAback, unseen } from './sim.js'
 import { heightOf } from './sea.js'
 const rad = Math.PI / 180, TAU = Math.PI * 2
-const LEAST = { motor: 66, fishing: 76, tug: 86, ferry: 104 }   // points on the chart
+const LEAST = { motor: 66, pilot: 74, rescue: 76, patrol: 78, fishing: 76, tug: 86, ferry: 104 }   // points on the chart
+const BLUE = '#2f6bff'   // the blue light of a patrol
 const YOURS = 86, SLOOP = 73, READ = 36, CLOSE = 6.2, MOST = 14   // your boat and another sailboat in points, the least yours may shrink to, how far the chart comes in for that, and how many of the nearest boats are kept apart
 
 const hash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s) }
@@ -243,6 +244,7 @@ export function createChart(canvas) {
       lamps(cx, cy, b.h, 'sloop', Math.max(24, mine * 0.53))
       const m = marks[b.next]; if (m && b.t % 2.5 < 1.1) glow(X(m.x), Y(m.z) - 6, 26, '255,179,92')
     }
+    for (const o of (b.others ?? []).filter(atWork)) { const k = flashing(b.t, s.still); g.globalAlpha = k; glow(X(o.x), Y(o.z), Math.max(40, (drawn.get(o) ?? 0) * 0.7), '47,107,255'); g.globalAlpha = 1 }
     for (const o of b.others ?? []) { const x = X(o.x), y = Y(o.z); other(o, x, y, pal, clock, x - cx, y - cy, drawn.get(o)) }
     const taken = [[cx - 34, cy - 40, 68, 80], ...s.busy ?? []]; for (const [o, x, y] of (b.others ?? []).filter(tagged).map((o) => [o, X(o.x), Y(o.z)]).sort((p, q) => Math.hypot(p[1] - cx, p[2] - cy) - Math.hypot(q[1] - cx, q[2] - cy))) tag(o, x, y, pal, insetTop, insetBottom, taken, drawn.get(o))
 
@@ -308,6 +310,7 @@ export function createChart(canvas) {
     fan(0, 112.5, '36,224,106'); fan(-112.5, 0, '255,59,48'); fan(112.5, 247.5, '255,243,214')
     g.restore()
     if (kind !== 'sloop') glow(x, y, 9, '255,243,214')
+    if (kindOf(kind)?.round) glow(x, y + 8, 8, '255,59,48')   // white over red
   }
   // Docks at their real width, never thinner than you can see. Rocks look like a heap of stones.
   function walls(list, X, Y, pal) {
@@ -357,7 +360,7 @@ export function createChart(canvas) {
     // Where it's going, for the ones that won't turn for you.
     if (o.v > 0.5 && isBig(o.kind)) { g.setLineDash([10, 8]); g.strokeStyle = pal.mark; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -L / 2); g.lineTo(0, -L / 2 - (isHuge(o.kind) ? 260 : 78) * scale); g.stroke(); g.setLineDash([]) }
     round(o.kind, L, B)
-    g.fillStyle = { ship: pal.soft, tanker: pal.soft, coaster: pal.soft, tug: pal.soft }[o.kind] ?? pal.ghost; g.fill(); g.strokeStyle = pal.ink; g.lineWidth = line; g.stroke(); g.lineWidth = line * 0.7
+    g.fillStyle = { ship: pal.soft, tanker: pal.soft, coaster: pal.soft, tug: pal.soft, warship: pal.soft }[o.kind] ?? pal.ghost; g.fill(); g.strokeStyle = pal.ink; g.lineWidth = line; g.stroke(); g.lineWidth = line * 0.7
     if (o.kind === 'motor') { box(-0.62, 0.36, 0.62, 0.7, pal.hull); path([-0.62, 0.36], [0, 0.27], [0.62, 0.36]); path([-0.7, 0.86], [0.7, 0.86]) }
     if (o.kind === 'fishing') { box(-0.6, 0.27, 0.6, 0.48, pal.hull); box(-0.56, 0.78, 0.56, 0.87, pal.flow); path([-0.72, 0.95], [0.72, 0.95]); path([0, 0.48], [0, 0.95]) }
     if (o.kind === 'tug') { box(-0.62, 0.24, 0.62, 0.62, pal.hull); box(-0.42, 0.3, 0.42, 0.5, pal.ghost); spot(-0.36, 0.67, 0.07, pal.ink); spot(0.36, 0.67, 0.07, pal.ink); spot(0, 0.82, 0.08, pal.ink) }
@@ -368,6 +371,11 @@ export function createChart(canvas) {
       box(-0.8, 0.84, 0.8, 0.93, pal.hull); path([-1, 0.85], [1, 0.85])
     }
     if (o.kind === 'tanker') { for (const a of B > 22 ? [-0.14, 0, 0.14] : [0]) path([a, 0.12], [a, 0.82]); for (const l of [0.45, 0.49, 0.53]) path([-0.8, l], [0.8, l]); box(-0.76, 0.83, 0.76, 0.93, pal.hull); path([-1, 0.84], [1, 0.84]) }
+    if (o.kind === 'pilot') { box(-0.62, 0.29, 0.62, 0.69, pal.hull); box(-0.58, 0.34, 0.58, 0.61, pal.ghost); path([-0.5, 0.29], [-0.3, 0.09]); path([0.5, 0.29], [0.3, 0.09]) }
+    if (o.kind === 'rescue') { path([-0.66, 0.35], [0, 0.27], [0.66, 0.35]); box(-0.66, 0.35, 0.66, 0.66, pal.hull); box(-0.34, 0.71, 0.34, 0.95, pal.flow) }
+    if (o.kind === 'patrol') { path([-0.62, 0.36], [0, 0.29], [0.62, 0.36]); box(-0.62, 0.36, 0.62, 0.68, pal.hull); box(-0.34, 0.74, 0.34, 0.97, pal.ghost); spot(0, 0.48, 0.11, BLUE) }
+    if (o.kind === 'cutter') { box(-0.82, 0.32, 0.82, 0.72, pal.hull); box(-0.8, 0.33, 0.8, 0.43, pal.ghost); box(-0.34, 0.59, 0.34, 0.65, pal.ink); spot(0, 0.86, 0.33, pal.ghost); spot(0, 0.37, 0.07, BLUE) }
+    if (o.kind === 'warship') { box(-0.88, 0.28, 0.88, 0.8, pal.ghost); box(-0.66, 0.31, 0.66, 0.42, pal.hull); for (const l of [0.5, 0.57]) box(-0.3, l, 0.3, l + 0.045, pal.ink); spot(0, 0.17, 0.13, pal.hull); path([0, 0.155], [0, 0.11]); spot(0, 0.9, 0.3, pal.ghost) }
     if (o.kind === 'liner') { box(-0.84, 0.17, 0.84, 0.92, pal.hull); box(-0.34, 0.32, 0.34, 0.42, pal.flow); box(-0.3, 0.6, 0.3, 0.68, pal.ghost); path([-1, 0.21], [1, 0.21]); if (B > 14) for (let i = 0; i < 8; i++) for (const s of [-1, 1]) spot(s * 0.91, 0.26 + i * 0.075, 0.03, pal.hull) }
     g.restore()
   }

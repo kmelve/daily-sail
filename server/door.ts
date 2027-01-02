@@ -127,7 +127,7 @@ const routes: Record<string, Run> = Object.fromEntries([
   // Real boats near a rounded place. Only the game itself gets them, and nothing about them is kept longer than a few minutes.
   write("/api/boats", "SOME", async (r, env) => {
     const b = await body(r, 200), at = placeOf(b); if (!at) return bad();
-    const a = await outside(env).boats(at); return a ? json(b.kinds ? a : older(a)) : json({ error: "busy" }, 429, { "retry-after": "60" });
+    const a = await outside(env).boats(at); return a ? json(older(a, b.kinds)) : json({ error: "busy" }, 429, { "retry-after": "60" });
   }),
   // What was opened, started or finished, as one word from a list. Who it was isn't asked, and isn't kept (lib/tally.ts).
   write("/api/tally", "MANY", async (r, env) => { const line = lineOf(await body(r, 200)); if (!line) return bad(); if (!asksNot(r)) tally(env.TALLY, line); return new Response(null, { status: 204 }); }),
