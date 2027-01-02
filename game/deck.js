@@ -1,7 +1,7 @@
 // The view from behind the boat, on nalu.js water, or on the one written in Blood where the browser has WebGPU (view.js in blood/).
 // Loaded only when asked for, and dropped again if the device can't keep up.
 import { turning } from './turning.js'
-import { clamp, norm, PACE, jibAngle, jibAback, unseen } from './sim.js'
+import { clamp, norm, PACE, blanketed, jibAngle, jibAback, unseen } from './sim.js'
 import { createLamps } from './lamps.js'
 import { berthOf } from './dock.js'
 import { createBeat } from './beat.js'
@@ -30,7 +30,7 @@ export function seaScene(sea, kn) {
 // What the sails and the tiller look like, from what the boat is doing. Whatever a control changes has to show here (test/drawn.test.ts).
 export const rigOf = (b, time) => ({
   boom: b.boom, side: b.side, luff: b.luff, furled: b.furled ?? 0, lowered: b.lowered ?? 0, reef: b.reefing ?? 0, tiller: b.tiller ?? 0, time,
-  jibLuff: b.two ? b.jibLuff : b.luff, jib: jibAngle(b), backed: jibAback(b), collapsed: b.jib === 'held' ? 0 : clamp((b.a - 160) / 12, 0, 1),
+  jibLuff: b.two ? b.jibLuff : b.luff, jib: jibAngle(b), backed: jibAback(b), collapsed: blanketed(b),
 })
 // Fenders on the side of the dock, and once a line is ashore one from the bow and one from the stern, to the two posts of the
 // berth. In the boat's own metres: to starboard, up, ahead.
