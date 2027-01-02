@@ -3,8 +3,8 @@
 import { createHash } from "node:crypto";
 import { LATEST_PROTOCOL_VERSION, SUPPORTED_PROTOCOL_VERSIONS } from "@modelcontextprotocol/server";
 
-export const ABOUT = { name: "daily-sail", version: "2.1.0", title: "Daily sail" };
-const SAYS = "Your crew's sailing practice from Daily sail: streaks, races, lessons and the wind. It only reads.", CARD = "application/mcp-server-card+json";
+export const ABOUT = { name: "daily-sail", version: "2.2.0", title: "Daily sail" };
+const SAYS = "Your crew's sailing practice from Daily sail: streaks, races, wind and news. It only reads.", CARD = "application/mcp-server-card+json";
 /** The newest one has no session and no handshake, and the SDK lists it apart. */
 export const VERSIONS = [...new Set(["2026-07-28", LATEST_PROTOCOL_VERSION, ...SUPPORTED_PROTOCOL_VERSIONS])].filter((v) => v >= "2025-03-26");
 export const cardOf = (at: string) => ({

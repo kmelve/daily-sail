@@ -29,7 +29,7 @@ Nobody needs a sign-in to sail: the log stays on the phone. A crew is for sharin
 
 ## Claude and other apps
 
-`/mcp` speaks MCP, the newest protocol (2026-07-28) and the ones before it. It has three tools that read, and two events.
+`/mcp` speaks MCP, the newest protocol (2026-07-28) and the ones before it. It has four tools that read (`sailing_stats`, `sailing_log`, `sailing_wind` and `sailing_news`), and two events. People find the steps for their app at `/#agents`, which `app/agents.js` holds.
 
 **Connecting.** Add `https://dailysail.app/mcp` in the app. It opens a page of ours, `/oauth/authorize`, where somebody in a crew says yes with one tap if they're signed in there, else with their passkey, else with a code from “Connect an app”. Any app may ask (`server/lib/clients.ts`). The page names it by the address the answer goes to, because an app can call itself anything. That address is on the open internet or on the same device, and matches what the app registered to the letter. Each yes is a connection of its own, eight at most for a person (`server/lib/links.ts`). It stands in the crew screen, and “Disconnect” ends it at once. So does leaving the crew.
 
@@ -56,7 +56,9 @@ claude mcp add --transport http daily-sail https://dailysail.app/mcp
 CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1 claude
 ```
 
-Type `/mcp` to sign in, and ask: “Tell me when somebody in my crew finishes a sail, or when the game gets something new.”
+Type `/mcp` to sign in, and ask: “Subscribe to crew.result and game.updated.” Claude Code asks for your yes, and listens until you close it.
+
+An app that can't listen, or a Claude Code started without that setting, checks now and then instead. `sailing_log` and `sailing_news` are made for that: each answer has a `latest`, and with that as `after` the next answer holds only what's new. Their descriptions say how often is enough: every 15 minutes for the log, once a day for the news.
 
 ## The live race
 
@@ -111,7 +113,7 @@ A day at a glance, in California time, with Cloudflare's [SQL API](https://devel
 SELECT blob1 AS did, blob2 AS what, SUM(_sample_interval) AS times,
   SUM(IF(blob3 = 'yes', _sample_interval, 0)) AS first_of_a_visit
 FROM daily_sail
-WHERE toDate(timestamp, 'America/Los_Angeles') = toDate(NOW(), 'America/Los_Angeles')
+WHERE formatDateTime(timestamp, '%Y-%m-%d', 'America/Los_Angeles') = formatDateTime(NOW(), '%Y-%m-%d', 'America/Los_Angeles')
 GROUP BY did, what ORDER BY did, times DESC
 ```
 
