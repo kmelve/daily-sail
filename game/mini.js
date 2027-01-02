@@ -61,9 +61,11 @@ export function createMini(canvas) {
       if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph }
       // Zoomed all the way out the map stands still, with the whole bay in it. The closer you come, the more it goes along with the boat.
       const span = spanFor(want, spot), at = spot.back(boat.x, boat.z), k = Math.max(w, h) / span, out = Math.min(1, Math.max(0, Math.log(span / FINE) / Math.log(reach(spot)[1] / FINE)))
-      const far = spot.world ? spot.at : MIDDLE, mid = at.map((v, i) => v + (far[i] - v) * out)
+      const far = spot.world ? spot.at : MIDDLE, free = at.map((v, i) => v + (far[i] - v) * out), edge = small ? 12 : 28
+      // Wherever the middle is, the boat stays on the map, also on one that's wide and low.
+      const mid = free.map((v, i) => { const room = Math.max(0, (i ? h : w) / 2 - edge) / k; return Math.min(at[i] + room, Math.max(at[i] - room, v)) }), still = out === 1 && mid.every((v, i) => v === free[i])
       // What's drawn reaches past the edge, so it's drawn again only now and then.
-      const spare = Math.round(Math.max(w, h) / 6), hop = spare / k, set = out === 1 ? mid : mid.map((v) => Math.round(v / hop) * hop)
+      const spare = Math.round(Math.max(w, h) / 6), hop = spare / k, set = still ? mid : mid.map((v) => Math.round(v / hop) * hop)
       land(span, w + 2 * spare, h + 2 * spare, ratio, pal, set, spot, k)
       const X = (e) => w / 2 + (e - mid[0]) * k, Y = (n) => h / 2 - (n - mid[1]) * k
       g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(base, Math.round(((set[0] - mid[0]) * k - spare) * ratio), Math.round((-(set[1] - mid[1]) * k - spare) * ratio)); g.setTransform(ratio, 0, 0, ratio, 0, 0)
