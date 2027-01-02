@@ -37,9 +37,20 @@ pnpm web && pnpm walk          # every screen in Chrome, a few minutes
 - **The sailing** is a small simulation in plain JavaScript (`game/sim.js`): wind, sails, heel, waves, tide and current. The phone runs all of it.
 - **The water** is drawn on the graphics chip: in WebGPU by a program written in [Blood](https://github.com/anomalyco/blood), and elsewhere in WebGL by [nalu.js](https://github.com/kylemcdonald/nalu.js). Where neither works you sail on the chart.
 - **The server** is one [Cloudflare Worker](https://developers.cloudflare.com/workers/). Each crew has a [Durable Object](https://developers.cloudflare.com/durable-objects/) of its own with its log, its passkeys and its race, so a thousand crews are a thousand small servers.
-- **Agents** can read your crew's log and hear about new results over [MCP](https://modelcontextprotocol.io), at `https://dailysail.app/mcp`.
+- **Agents** can read your crew's log and hear about new results over [MCP](https://modelcontextprotocol.io): see [Connect your agent](#connect-your-agent).
 
 [How it runs](docs/how-it-runs.md) has the rest: crews, reminders, the live race, the limits and how a change goes live.
+
+## Connect your agent
+
+The assistant or coding agent you already use can read your crew's log, look up the wind and tell you what's new. It only reads. You need a crew, and a crew of one is fine: start it at [dailysail.app](https://dailysail.app), with a first name. The address is `https://dailysail.app/mcp`.
+
+- **Claude Code:** `claude mcp add --transport http --scope user daily-sail https://dailysail.app/mcp`, then `/mcp` to sign in.
+- **Codex:** `codex mcp add daily-sail --url https://dailysail.app/mcp`, then `codex mcp login daily-sail`.
+- **opencode:** `opencode mcp add daily-sail --url https://dailysail.app/mcp --global`, then `opencode mcp auth daily-sail`.
+- **Claude, ChatGPT, Grok Build (was Cursor) and VS Code:** the steps and the install links are at [dailysail.app/#agents](https://dailysail.app/#agents).
+
+Then ask: “How is my sailing going this week?”
 
 ## What's where
 

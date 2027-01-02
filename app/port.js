@@ -157,6 +157,7 @@ function renderCrew() {
     $('crewTitle').textContent = welcome.made ? `Your crew is ready, ${name}` : `You’re in, ${name}`
     $('inWho').textContent = others.length ? `You sail with ${list(others)}.${welcome.along ? ' What you sailed on this phone before is in the log too.' : ''}` : `It’s only you so far. Invite someone now, or later: tap “Your crew” on the first screen.${welcome.keys ? ' Your passkey is saved, so you can get back in on any phone of yours.' : ''}`
     $('inKey').hidden = $('inSave').hidden = !canKey() || !!welcome.keys; $('inMore').hidden = !$('inSave').hidden || others.length > 0
+    $('inAgent').hidden = !welcome.made   // once, for somebody who starts a crew: this screen doesn't come back
   } else if (now === 'crewLost') $('crewTitle').textContent = $('lostDone').hidden ? 'Sign out everywhere else' : 'Signed out everywhere else'
   else if (now === 'crewIs') {
     $('crewTitle').textContent = 'You and your crew'
@@ -238,6 +239,7 @@ const go = (withKey) => busy($('makeGo'), () => make(withKey))()
 $('makeBare').onclick = () => go(false)
 $('inMore').onclick = () => { welcome = null; write('welcome', null); renderCrew(); $('crewInvite').click() }
 $('inGo').onclick = () => $('crewBox').close()
+$('inAgentGo').onclick = () => { $('crewBox').close(); dispatchEvent(new Event('agents')) }
 
 /* For somebody else, and for another phone of yours: each has a code of its own that works once. */
 const linkFor = (code) => `${home}/crew#join=${code}`, scan = async (code, says) => { try { return (await import('./qr.js')).picture(linkFor(code), says) ?? '' } catch { return '' } }
@@ -260,16 +262,13 @@ $('crewPhone').onclick = busy($('crewPhone'), async () => {
 /* Claude and other apps. The app opens a page of ours, and there you say yes with the sign-in you have. A code is for a browser that has neither. */
 let apps = null   // which are connected, or null until the server has said it
 $('crewClaude').onclick = () => {
-  const address = `${home}/mcp`, said = line('p', ''), steps = document.createElement('ol'), first = line('li', 'Add this address in the app you use, where it asks for an MCP server. In Claude that’s a custom connector, in Settings under Connectors: '), code = document.createElement('div'); code.id = 'claudeCode'
-  first.append(line('strong', address)); steps.append(first, line('li', 'Connect there. A page from Daily sail opens and says which app is asking. Say yes with the sign-in or the passkey you have.'))
-  const copy = button('Copy the address', () => navigator.clipboard.writeText(address).then(() => { said.textContent = 'Copied.' }, () => { said.textContent = 'This browser didn’t let us copy it. Press and hold the address instead.' }))
+  const code = document.createElement('div'), all = button('See the steps for your app', () => dispatchEvent(new Event('agents'))); code.id = 'claudeCode'   // the steps stand in agents.js
   const get = button('Get a code', async () => {
     get.disabled = true
     try { const { code: letters, minutes } = await call('/api/code', { for: 'claude' }); code.replaceChildren(line('p', `Type this on that page. It works once, within ${minutes} minutes.`), strong(letters)) } catch (e) { code.replaceChildren(line('p', WRONG[e.code] ?? FAILED())) }
     get.disabled = false
   }); get.className = 'link'
-  const more = document.createElement('details'); more.append(line('summary', 'Hear when somebody sails'), line('p', 'Not every app can do it. Claude Code can, in a terminal:'), line('pre', `claude mcp add --transport http daily-sail ${address}`), line('pre', 'CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1 claude'), line('p', 'There, type /mcp to sign in. Then ask: “Tell me when somebody in my crew finishes a sail, or when the game gets something new.” It listens until you close it.'))
-  $('claudeNew').replaceChildren(steps, copy, said, line('p', 'Not signed in on that page, and no passkey there? Then use a code.'), get, code, more)
+  $('claudeNew').replaceChildren(all, line('p', 'At the end, a page from Daily sail asks if that app may read your log. Not signed in on that page, and no passkey there? Then use a code.'), get, code)
 }
 function renderApps() {
   $('appsAll').replaceChildren(...(apps ?? []).map((a) => {

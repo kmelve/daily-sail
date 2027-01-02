@@ -10,7 +10,7 @@ const site = join(root, 'game'), icons = join(root, 'icon')
 rmSync(out, { recursive: true, force: true }); mkdirSync(out)
 cpSync(site, out, { recursive: true })
 cpSync(join(src, 'fonts'), join(out, 'fonts'), { recursive: true })
-for (const f of ['bring.js', 'move.js', 'port.js', 'qr.js', 'remind.js', 'tally.js', 'wire.js']) cpSync(join(src, f), join(out, f))
+for (const f of ['agents.js', 'bring.js', 'move.js', 'port.js', 'qr.js', 'remind.js', 'tally.js', 'wire.js']) cpSync(join(src, f), join(out, f))
 cpSync(join(icons, 'icon-512.png'), join(out, 'icon-512.png'))
 cpSync(join(src, 'share'), join(out, 'share'), { recursive: true })   // what a message shows with a link: tools/blood-picture.mjs drew them
 // Other apps want the picture's whole address: `home`. A branch has its own (see address.mjs).
@@ -50,6 +50,25 @@ html = swap(html, '    <div class="row share"><claude-share></claude-share></div
 // before you join, a crew you're new in offers to save your place, and everything else waits for when you come back.
 // At the app's second address, one line on the page leads to a screen that takes the phone along to the first (app/move.js).
 html = swap(html, '  <p id="fresh" hidden>', '  <p id="moved" hidden><button id="movedGo" type="button" class="link"><b>Daily sail has moved.</b> <span>Take this phone along</span></button></p>\n  <p id="fresh" hidden>')
+// How to connect an assistant: one link at the bottom of the page, and a page of its own (app/agents.js).
+html = swap(html, '<a id="builtGo" href="#built">How this was built</a>', '<a id="builtGo" href="#built">How this was built</a> <a id="agentsGo" href="#agents">Connect your agent</a>')
+html = swap(html, '<dialog id="built"', `<dialog id="agents" data-frame="page" tabindex="-1" aria-labelledby="agentsTitle">
+  <header><strong id="agentsTitle">Connect your agent</strong><button id="agentsClose" type="button"></button></header>
+  <div class="two">
+  <div class="lead">
+    <p>The assistant or coding agent you already use can read your crew’s log, look up the wind and tell you what’s new here. It only reads, and can’t change anything.</p>
+    <p>Once it’s connected, you can ask it:</p>
+    <ul id="agentsAsk"><li>“How is my sailing going this week?”</li><li>“Where’s the better wind this afternoon, Newport or Bergen?”</li><li>“What’s new in Daily sail?”</li></ul>
+    <div id="agentsCrew"><p>It signs in with your crew. Just you is fine, and takes a first name.</p><button id="agentsStart" type="button">Start or join a crew</button></div>
+  </div>
+  <div class="rest">
+    <section><h3>The address it needs</h3><div id="agentsAt"></div></section>
+    <section><h3>Pick your app</h3><div id="agentsList"></div>
+      <p>A page from Daily sail then opens and says which app is asking. Say yes with the sign-in or the passkey you have. You can disconnect it again under your crew.</p></section>
+  </div>
+  </div>
+</dialog>
+<dialog id="built"`)
 html = swap(html, '<dialog id="book"', `<dialog id="moveBox" data-frame="page" tabindex="-1" aria-labelledby="moveTitle">
   <header><strong id="moveTitle">Daily sail has moved</strong><button id="moveClose" type="button"></button></header>
   <p id="moveWhy" role="status"></p>
@@ -107,6 +126,7 @@ html = swap(html, '<dialog id="book"', `<dialog id="moveBox" data-frame="page" t
     <p id="inWho"></p>
     <div id="inKey"><p>One more thing, so you never lose your place: save it with your face, your finger or your screen lock. Then you get back in on any phone of yours.</p><p id="inSay" role="alert"></p></div>
     <div class="row"><button id="inSave" type="button" class="main">Save my place</button><button id="inMore" type="button" class="main">Invite someone</button><button id="inGo" type="button">Start sailing</button></div>
+    <p id="inAgent">Do you use an assistant such as Claude or ChatGPT? It can read this log too. <button id="inAgentGo" type="button" class="link">See how</button></p>
   </div>
   <div id="crewIs" hidden>
     <section><h3>Your crew</h3><ul id="crewAll"></ul><p>An invite lets one person in. They see everyone’s first name, points and laps here.</p><button id="crewInvite" type="button" class="main">Invite someone</button><div id="inviteNew" role="status"></div>
@@ -157,7 +177,7 @@ html = swap(html, '  <div id="fine">\n', `  <div id="fine">
     <p id="version" data-made="${[made, process.env.WORKERS_CI_COMMIT_SHA?.slice(0, 7)].filter(Boolean).join(', ')}">Version from ${made}. <button id="upNow" type="button" class="link">Check for a newer one</button> <span id="upSay" role="status"></span></p>
     <p id="counts">We count how often Daily sail is opened, and which sails are started and finished. No cookies, no names, and nothing that says it was you.</p>
 `)
-html = swap(html, '<script type="module" src="app.js"></script>', '<script type="module" src="bring.js"></script>\n<script type="module" src="move.js"></script>\n<script type="module" src="port.js"></script>\n<script type="module" src="tally.js"></script>\n<script type="module" src="app.js"></script>\n<script type="module" src="remind.js"></script>')
+html = swap(html, '<script type="module" src="app.js"></script>', '<script type="module" src="bring.js"></script>\n<script type="module" src="move.js"></script>\n<script type="module" src="port.js"></script>\n<script type="module" src="tally.js"></script>\n<script type="module" src="app.js"></script>\n<script type="module" src="agents.js"></script>\n<script type="module" src="remind.js"></script>')
 writeFileSync(join(out, 'index.html'), html)
 for (const kind of ['race', 'crew']) writeFileSync(join(out, kind + '.html'), swap(swap(html, shows(LINKS.index), shows(LINKS[kind])), `<link rel="canonical" href="${home}/">`, '<meta name="robots" content="noindex">'))   // the same game, with another card, and not for search engines
 
@@ -169,6 +189,7 @@ writeFileSync(join(out, 'fonts/fonts.css'), [
 ].join('\n') + '\n')
 writeFileSync(join(out, 'app.css'), `/* Only in the app: the crew, the two addresses, the reminder and the version. */
 #moved{margin:0 0 -22px}#moved[hidden]{display:none}#movedGo{min-height:44px;text-align:start;text-decoration:none;font-weight:400}#movedGo b{margin-inline-end:6px}#movedGo span{text-decoration:underline;text-underline-offset:4px}@media(min-width:900px){#moved{grid-column:1/-1}}
+#agents .rest{gap:26px}#agents section,#agentsAt,#agentsCrew,#agentsList details>div{display:grid;gap:10px;justify-items:start;min-width:0}#agents :is(h3,p){margin:0;max-width:60ch;overflow-wrap:anywhere}#agentsCrew[hidden]{display:none}#agentsAsk{display:grid;gap:8px}#agentsAt strong{font-size:19px;overflow-wrap:anywhere}#agentsList{width:100%}#agentsList details{border-top:1px solid color-mix(in srgb,var(--soft) 40%,transparent)}#agentsList details:last-child{border-bottom:1px solid color-mix(in srgb,var(--soft) 40%,transparent)}#agentsList summary{min-height:54px}#agentsList details>div{padding-bottom:18px}#agentsList ol{list-style:decimal;padding-inline-start:1.4em;display:grid;gap:10px;width:100%;box-sizing:border-box}#agentsList pre{margin:8px 0;padding:10px;border-radius:8px;background:color-mix(in srgb,var(--soft) 18%,transparent);font:15px/1.4 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}#agentsList .go{display:inline-flex;align-items:center;min-height:44px;font-weight:600}#inAgent{margin-top:8px;color:var(--soft)}#inAgent[hidden]{display:none}
 #moveBox>:is(p,ol){max-width:480px;margin:0 0 14px}#moveBox [hidden],#moveBox p:empty{display:none}#moveWhy{font-size:18px}#moveSteps{padding-inline-start:1.3em;display:grid;gap:10px}#moveSay{font-weight:600;color:var(--wind)}#moveBox strong{overflow-wrap:anywhere}#moveBox strong.code{display:block;font:600 22px/1.4 ui-monospace,Menlo,monospace;letter-spacing:.05em}
 /* The way in: the second button of the opening. On a wide screen it stays as a name tag once the card is there. */
 #crewOpen{display:flex;align-items:center;justify-content:center;gap:10px}

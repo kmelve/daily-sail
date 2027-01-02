@@ -676,7 +676,11 @@ const isNew = () => newHere === 'test' || newHere && who === 'me' && !entries().
 /* What's new waits to be opened: one line on the page ashore, never on the opening, on the sheet or on the water. It comes a few times and goes by itself. */
 const news = due(today)
 let caught = catchUp(store.get('news', null), isNew(), news); store.set('news', caught.keep)
-$('newsList').replaceChildren(...byDay(news).map(({ on, list }) => el('section', {}, el('h3', { textContent: dayWord(on) }), ...list.map((n) => el('p', {}, el('b', { textContent: n.what }), el('span', { textContent: n.say }))))))
+// The newest day stands open. On a phone the days before it are one line each, until you press one.
+$('newsList').replaceChildren(...byDay(news).map(({ on, list }, i) => {
+  const all = list.map((n) => el('p', {}, el('b', { textContent: n.what }), el('span', { textContent: n.say }))); if (!i) return el('section', {}, el('h3', { textContent: dayWord(on) }), ...all)
+  return el('details', { open: innerWidth >= 900 }, el('summary', {}, el('h3', { textContent: dayWord(on) }), el('small', { textContent: list.length === 1 ? '1 thing' : `${list.length} things` })), el('div', {}, ...all))
+}))
 function openNews() { caught = catchUp(null, true, news); store.set('news', caught.keep); $('news').showModal(); $('fresh').hidden = true }
 $('freshGo').onclick = openNews; $('newsClose').onclick = () => $('news').close(); $('builtClose').onclick = () => $('built').close()
 // Both have an address of their own, to send to somebody. Pressed here, they open in place.

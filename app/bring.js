@@ -39,7 +39,7 @@ export const here = (page = globalThis.document, at = globalThis.location, kept 
   const { old, sends } = is.dataset
   return { home: is.content, was: old, sends, old: sends === 'test' ? kept.getItem(key('plays-old')) !== null : sends === 'yes' && at.origin === old }
 }
-const THEN = 'daily-sail-then', CODE = /^[\w-]{8,40}$/, ON = /^#((dare|join)=[\w-]+|new|built)$/
+const THEN = 'daily-sail-then', CODE = /^[\w-]{8,40}$/, ON = /^#((dare|join)=[\w-]+|new|built|agents)$/
 /** The link as it came: #bring=what was packed, `as` a code that signs in the same person here, and `to` what the link was for in the first place. */
 export async function take(hash, { ask = confirm, store = localStorage, tab = sessionStorage, kept, go = (to) => { history.replaceState(null, '', to); location.reload() } } = {}) {
   const [text, ...rest] = hash.slice(7).split('&'), q = new URLSearchParams(rest.join('&')), as = q.get('as') ?? '', to = q.get('to') ?? '', on = ON.test(to) ? to : ''
