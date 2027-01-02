@@ -5,7 +5,7 @@ import { colorsOf } from './colors.js'
 import { lit } from './sky.js'
 import { kindOf, isBig, isHuge, outline } from './fleet.js'
 import { keeps } from './contact.js'
-import { tagOf } from './traffic.js'
+import { tagged, tagOf } from './traffic.js'
 import { ROUND, PACE, REEF, bearingTo, clamp, norm, goalOf, overGround, blanketed, jibAngle, jibAback, unseen } from './sim.js'
 const rad = Math.PI / 180, TAU = Math.PI * 2
 const LEAST = { motor: 66, fishing: 76, tug: 86, ferry: 104 }   // points on the chart
@@ -243,7 +243,7 @@ export function createChart(canvas) {
       const m = marks[b.next]; if (m && b.t % 2.5 < 1.1) glow(X(m.x), Y(m.z) - 6, 26, '255,179,92')
     }
     for (const o of b.others ?? []) { const x = X(o.x), y = Y(o.z); other(o, x, y, pal, clock, x - cx, y - cy, drawn.get(o)) }
-    const taken = [[cx - 34, cy - 40, 68, 80], ...s.busy ?? []]; for (const [o, x, y] of (b.others ?? []).filter((o) => o.real).map((o) => [o, X(o.x), Y(o.z)]).sort((p, q) => Math.hypot(p[1] - cx, p[2] - cy) - Math.hypot(q[1] - cx, q[2] - cy))) tag(o, x, y, pal, insetTop, insetBottom, taken, drawn.get(o))
+    const taken = [[cx - 34, cy - 40, 68, 80], ...s.busy ?? []]; for (const [o, x, y] of (b.others ?? []).filter(tagged).map((o) => [o, X(o.x), Y(o.z)]).sort((p, q) => Math.hypot(p[1] - cx, p[2] - cy) - Math.hypot(q[1] - cx, q[2] - cy))) tag(o, x, y, pal, insetTop, insetBottom, taken, drawn.get(o))
 
     if (ghost) {
       g.globalAlpha = 0.55
@@ -370,7 +370,7 @@ export function createChart(canvas) {
     if (o.kind === 'liner') { box(-0.84, 0.17, 0.84, 0.92, pal.hull); box(-0.34, 0.32, 0.34, 0.42, pal.flow); box(-0.3, 0.6, 0.3, 0.68, pal.ghost); path([-1, 0.21], [1, 0.21]); if (B > 14) for (let i = 0; i < 8; i++) for (const s of [-1, 1]) spot(s * 0.91, 0.26 + i * 0.075, 0.03, pal.hull) }
     g.restore()
   }
-  // What a real one is and how fast it goes, under it, or over it near the bottom. The nearest first, and none on top of another.
+  // What it's called, what it is and how fast it goes, under it, or over it near the bottom. The nearest first, and none on top of another.
   function tag(o, x, y, pal, top, bottom, taken, L) {
     const [what, fast] = tagOf(o), out = Math.max(26, Math.abs(Math.cos(o.h * rad)) * L / 2) + 14, end = h - bottom
     if (x < -20 || x > w + 20 || y < top - out || y > end + out) return

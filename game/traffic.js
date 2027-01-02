@@ -6,7 +6,7 @@ import { givesWay } from './rules.js'
 import { clearance, blocked } from './geo.js'
 import { between, circling, owe } from './contact.js'
 import { FLEET, isBig, isHuge } from './fleet.js'
-import { onAir } from './radio.js'
+import { SHIPS, onAir } from './radio.js'
 const rad = Math.PI / 180, KN = 0.514444 * 1.7   // knots to metres a second, at the pace of the game
 export const ROOM = 45                            // how far apart two boats pass, for a careful skipper, metres
 const SOON = 26                                   // how early a careful skipper acts, seconds
@@ -45,15 +45,23 @@ const yields = (a, b) => {
   const [i] = givesWay(asRule(a, b, 'a'), asRule(b, a, 'b')); return i === 0 || i === 'both'
 }
 
+/* Names for the made-up ones. None of them goes on a real boat. */
+const CALLED = {
+  sloop: ['Second Wind', 'Windflower', 'Salt & Pepper', 'Little Dipper', 'Slow Dance', 'Blue Hour', 'Maybe Tomorrow', 'Kittiwake'],
+  motor: ['Short Notice', 'Marmalade', 'Loose Change', 'Sunday Best', 'Full Kettle'], fishing: ['Early Riser', 'Patient Anna', 'Lucky Herring'],
+  tug: ['Stubborn Mule', 'Little Giant', 'Big Shoulders'], ferry: ['Island Hopper', 'Quarter Past', 'Morning Star'], ...SHIPS,
+}
 /** The boats of one sail. The same date gives everyone the same ones. */
 export function makeTraffic(course, date, real = []) {
   const roll = seeded(date + 'boats'), pick = (a, b) => a + (b - a) * roll(), others = [], spot = course.spot
+  // Its own dice, so that a name never changes where a boat goes.
+  const dice = seeded(date + 'names'), taken = new Set(), called = (kind) => { const l = CALLED[kind], i = Math.floor(dice() * l.length), name = [...l.slice(i), ...l.slice(0, i)].find((q) => !taken.has(q)); taken.add(name); return name }
   const free = (x, z, room = 70) => !spot || (!blocked(spot, x, z) && clearance(spot, x, z) > room)
   const somewhere = (near, far) => { for (let i = 0; i < 40; i++) { const a = pick(0, 360) * rad, d = pick(near, far), x = 40 + Math.sin(a) * d, z = 80 + Math.cos(a) * d; if (free(x, z)) return { x, z } } return null }
   for (const kind of ['sloop', 'sloop', 'motor']) {
     let at = null; for (let i = 0; i < 8 && !(at && Math.hypot(at.x, at.z) > 120); i++) at = somewhere(130, 230)   // room to get going first
     const to = somewhere(60, 200); if (!at || !to || Math.hypot(at.x, at.z) < 100) continue
-    others.push({ kind, ...at, h: Math.atan2(to.x - at.x, to.z - at.z) / rad, v: 0, to, tack: roll() < 0.5 ? 1 : -1, held: 0, skill: pick(0.85, 1), seed: Math.floor(pick(0, 1e6)) })
+    others.push({ kind, name: called(kind), ...at, h: Math.atan2(to.x - at.x, to.z - at.z) / rad, v: 0, to, tack: roll() < 0.5 ? 1 : -1, held: 0, skill: pick(0.85, 1), seed: Math.floor(pick(0, 1e6)) })
   }
   // A big one far off, straight past the lap, where there's water for it. Another kind on another day, and the small ones come closer.
   // One day in three it comes right by the marks, as when you sail across a channel. Then you have to look out for it.
@@ -61,14 +69,14 @@ export function makeTraffic(course, date, real = []) {
   if (!real.some((o) => o.v > 0.5)) for (let i = 0; i < 24; i++) {
     const kind = i < 12 ? big : small, slow = FLEET[kind].pace < 8, h = pick(0, 360), off = (roll() < 0.5 ? -1 : 1) * (across ? pick(60, 200) : slow ? pick(230, 420) : pick(420, 800)), long = slow ? 420 : 800, s = Math.sin(h * rad), c = Math.cos(h * rad), at = (d) => [off * c + s * d, -off * s + c * d]
     if (![-1, -0.6, -0.2, 0.2, 0.6, 1, 1.6, 2.2].every((k) => free(...at(k * long), isHuge(kind) ? 220 : 90))) continue
-    const [x, z] = at(-long); others.push({ kind, x, z, h, v: FLEET[kind].pace, straight: true }); break
+    const [x, z] = at(-long); others.push({ kind, name: called(kind), x, z, h, v: FLEET[kind].pace, straight: true }); break
   }
   return { others: [...others, ...real.map((o) => ({ ...o }))], met: new Map(), gave: 0, asked: 0, mine: 0, theirs: 0, tip: null, roll }
 }
 /** Real boats from the server, metres east and north of the rounded place, laid into this course. Nothing on land, and nothing on top of your start. */
 export function layIn(list, course, origin) {
   const { spot } = course
-  return list.filter((o) => FLEET[o.kind]).map((o) => { const [x, z] = spot.turn([origin[0] + o.e, origin[1] + o.n]); return { kind: o.kind, word: o.word, x, z, h: norm(o.h - course.from), v: o.v, real: true, straight: true } })
+  return list.filter((o) => FLEET[o.kind]).map((o) => { const [x, z] = spot.turn([origin[0] + o.e, origin[1] + o.n]); return { kind: o.kind, word: o.word, ...(o.name ? { name: o.name } : {}), x, z, h: norm(o.h - course.from), v: o.v, real: true, straight: true } })
     .filter((o) => Math.hypot(o.x, o.z) < 6000 && Math.hypot(o.x, o.z) > 150).map((o) => afloat(o, spot)).filter(Boolean)
 }
 /** Where all of a boat is on the water. Positions are rounded to 50 metres and the shore is drawn from a chart, so a ship at its berth can come
@@ -198,8 +206,12 @@ function touching(b, me, o, T) {
   else { b.note = TOUCH.theirs; o.owes = 360; o.spin = Math.sign(norm(Math.atan2(o.x - b.x, o.z - b.z) / rad - o.h)) || 1; T.met.delete(o) }
 }
 export const wordOf = (o) => o.word ?? FLEET[o.kind]?.word
-/** What a real boat's tag says: what it is, and how fast. */
-export const tagOf = (o) => { const n = Math.round(o.v); return [`Real ${wordOf(o).toLowerCase()}`, o.v > 0.5 ? `${n || 1} ${n > 1 ? 'knots' : 'knot'}` : 'not moving'] }
+/** How fast, in words. */
+export const fastOf = (o) => { const n = Math.round(o.v); return o.v > 0.5 ? `${n || 1} ${n > 1 ? 'knots' : 'knot'}` : 'not moving' }
+/** What a boat's tag says, in two lines: its name, what it is and how fast. A real one always says that it's real. */
+export const tagOf = (o) => { const what = o.real ? `Real ${wordOf(o).toLowerCase()}` : wordOf(o); return o.name ? [o.name, `${what}, ${fastOf(o)}`] : [what, fastOf(o)] }
+/** Whether it gets a tag: every real one, and the made-up ones. Whoever races you has a label of their own. */
+export const tagged = (o) => !!(o.real || o.name && !o.live)
 const many = (w, n) => n === 1 ? `a ${w}` : `${n} ${w.endsWith('y') ? w.slice(0, -1) + 'ies' : w + 's'}`, and = (l) => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`
 /** A list of them in a few words: “2 ferries, a tanker and a tugboat”. The most common kinds first, and the rest together. */
 export function kindsOf(list, most = 4) {

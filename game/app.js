@@ -784,7 +784,7 @@ function putBoats() {
   if (on) { boat.traffic = T.makeTraffic(course, course.real ? seed() : today, real); boat.others.push(...boat.traffic.others) }
   const from = real.length ? around.from.filter((k) => CREDIT[k]) : []
   $('boatFrom').hidden = !real.length
-  $('boatFrom').replaceChildren(...(real.length ? [`${real.length} real ${real.length === 1 ? 'boat' : 'boats'}, from `, link('Open Waters AIS', 'https://openwaters.io/ais/'), ...from.flatMap((k) => ['. ', link(...CREDIT[k])]), '. Changed: rounded, and without names. Not for navigation.'] : []))
+  $('boatFrom').replaceChildren(...(real.length ? [`${real.length} real ${real.length === 1 ? 'boat' : 'boats'}, from `, link('Open Waters AIS', 'https://openwaters.io/ais/'), ...from.flatMap((k) => ['. ', link(...CREDIT[k])]), '. Changed: rounded, and the names tidied up. Not for navigation.'] : []))
   if (real.length) note(`For real out here: ${T.kindsOf(real, 3)}. ${from.map((k) => CREDIT[k][0]).join('. ')}`, 9)
   listBoats()
 }
@@ -793,12 +793,12 @@ function listBoats() {
   const list = boat.others.filter((o) => o.real).map((o) => ({ o, d: Math.hypot(o.x - boat.x, o.z - boat.z) })).sort((a, b) => a.d - b.d), most = list.length > 4 ? 3 : 4
   const far = (d) => d < 926 ? metric() ? `${Math.round(d / 50) * 50} meters` : `${Math.round(d * 3.281 / 100) * 100} feet` : `${(d / 1852).toFixed(1)} nautical ${(d / 1852).toFixed(1) === '1.0' ? 'mile' : 'miles'}`
   $('boatList').hidden = !list.length
-  $('boatList').replaceChildren(...list.slice(0, most).map(({ o, d }) => { const [, fast] = T.tagOf(o); return el('li', {}, el('b', { textContent: T.wordOf(o) }), `, ${fast}, ${far(d)} to the ${compassWord(Math.round((course.from + Math.atan2(o.x - boat.x, o.z - boat.z) * 180 / Math.PI) / 45) * 45)}`) }), ...(list.length > most ? [el('li', { textContent: `And ${T.kindsOf(list.slice(most).map(({ o }) => o), 3)}` })] : []))
+  $('boatList').replaceChildren(...list.slice(0, most).map(({ o, d }) => { return el('li', {}, el('b', { textContent: o.name ?? T.wordOf(o) }), `, ${o.name ? T.wordOf(o).toLowerCase() + ', ' : ''}${T.fastOf(o)}, ${far(d)} to the ${compassWord(Math.round((course.from + Math.atan2(o.x - boat.x, o.z - boat.z) * 180 / Math.PI) / 45) * 45)}`) }), ...(list.length > most ? [el('li', { textContent: `And ${T.kindsOf(list.slice(most).map(({ o }) => o), 3)}` })] : []))
 }
-/* In the 3D view a tag stands over each real boat you can see: the nearest first, and none on top of another or of the controls. */
+/* In the 3D view a tag stands over each boat you can see: the nearest first, and none on top of another or of the controls. */
 const tags = Array.from({ length: 4 }, () => { const t = el('span', { hidden: true }, el('b', {}), el('small', {})); $('tags').append(t); return t })
 function tagBoats(top, bottom, spot = deck && ((...at) => deck.spot(...at))) {
-  const used = [], hits = (a, b) => a[0] < b[0] + b[2] + 6 && b[0] < a[0] + a[2] + 6 && a[1] < b[1] + b[3] + 6 && b[1] < a[1] + a[3] + 6, w = stage.clientWidth, h = stage.clientHeight, list = !spot || state !== 'race' ? [] : boat.others.filter((o) => o.real).map((o) => ({ o, d: Math.hypot(o.x - boat.x, o.z - boat.z) })).sort((a, b) => a.d - b.d)
+  const used = [], hits = (a, b) => a[0] < b[0] + b[2] + 6 && b[0] < a[0] + a[2] + 6 && a[1] < b[1] + b[3] + 6 && b[1] < a[1] + a[3] + 6, w = stage.clientWidth, h = stage.clientHeight, list = !spot || state !== 'race' ? [] : boat.others.filter(T.tagged).map((o) => ({ o, d: Math.hypot(o.x - boat.x, o.z - boat.z) })).sort((a, b) => a.d - b.d)
   for (const { o } of list) {
     if (used.length === tags.length) break
     const is = FLEET[o.kind], top = is.mast ? is.mast.at(-1)[1] : 10.5, at = spot(o.x, o.z, top); if (!at || at.metre * is.long < 7) continue   // too far off to see
@@ -2291,7 +2291,7 @@ if (walks) {
     /** Other boats: every rule you can hear, with real ones and their credits, or without. */
     boats(real) {
       this.sail('real'); const w = waterAt()
-      around = real ? { key: `${w.lat},${w.lon}`, at: Date.now(), origin: course.spot.at, from: Object.keys(CREDIT), boats: Array.isArray(real) ? real : [{ kind: 'liner', word: 'Passenger ship', e: 900, n: 700, h: 90, v: 11 }, { kind: 'fishing', word: 'Fishing boat', e: -700, n: 500, h: 20, v: 6 }] } : { key: '', at: 0, boats: [], from: [], failed: true }
+      around = real ? { key: `${w.lat},${w.lon}`, at: Date.now(), origin: course.spot.at, from: Object.keys(CREDIT), boats: Array.isArray(real) ? real : [{ kind: 'liner', word: 'Passenger ship', name: 'Wilhelmina Mammoth W', e: 900, n: 700, h: 90, v: 11 }, { kind: 'fishing', word: 'Fishing boat', e: -700, n: 500, h: 20, v: 6 }] } : { key: '', at: 0, boats: [], from: [], failed: true }
       putBoats(); const me = { kind: 'sloop', x: 0, z: 0, h: 45, v: 5 }, at = (o) => ({ kind: 'sloop', x: 60, z: 60, h: -45, v: 5, ...o }), long = 'Passenger ship behind you. '
       return [T.duty(me, at({})), T.duty({ ...me, h: -45 }, at({ h: 45, x: -60 })), T.duty(me, at({ kind: 'motor', h: -90 })), T.duty(me, at({ kind: 'ferry' })), T.duty(me, at({ kind: 'liner' })), T.duty(me, at({ kind: 'fishing' })), T.duty(me, at({ kind: 'tug' })), T.duty(me, at({ real: true })), T.duty({ ...me, v: 7 }, at({ kind: 'motor', x: 40, z: 40, h: 45, v: 3 })), T.duty(me, at({ x: 60, z: 10, h: 45 })), T.duty(me, at({ x: -60, z: -10, h: 45 }))].map(([, why]) => long + why).concat(T.TOUCH.tacked, T.TOUCH.theirs, T.TOUCH.soft, T.TOUCH.yours(T.duty(me, at({ real: true }))[1]), CIRCLE, 'You had to give way there. Turn early, and so much that they can see it.')
     },

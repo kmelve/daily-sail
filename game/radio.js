@@ -109,8 +109,8 @@ export const COURSES = [['The BoatUS Foundation', 'https://boatus.org/marine-rad
    ones see it coming from far enough to call you first, and never more than once in a sail. They call on 16, because that's where a small
    boat listens. The other way round, you call them on 13 in US waters. */
 export const ON = { sure: 5, call: [15, 40], blow: 13, near: 25, wait: 13, trust: 9, told: 7, last: 5 }   // seconds, and near in metres
-const NAMES = { ship: ['Ocean Juniper', 'Pacific Larch', 'Atlantic Birch'], tanker: ['Silver Tern', 'Polar Willow', 'Blue Heron'], liner: ['Queen of Clubs', 'Star of the North'] }
-export const nameFor = (o, i = 0) => { const l = NAMES[o.kind] ?? NAMES.ship; return l[Math.abs(Math.floor((o.seed ?? 0) + i)) % l.length] }
+export const SHIPS = { ship: ['Ocean Juniper', 'Pacific Larch', 'Atlantic Birch'], tanker: ['Silver Tern', 'Polar Willow', 'Blue Heron'], liner: ['Queen of Clubs', 'Star of the North'] }
+export const nameFor = (o, i = 0) => { if (o.name) return o.name; const l = SHIPS[o.kind] ?? SHIPS.ship; return l[Math.abs(Math.floor((o.seed ?? 0) + i)) % l.length] }
 /** Where you are, seen from their boat, in the words they'd use. whose: 'my' when they say it, 'your' when you do. */
 export function whereFrom(o, me, whose = 'my') {
   const s = norm(Math.atan2(me.x - o.x, me.z - o.z) / rad - o.h), side = s > 0 ? 'starboard' : 'port', a = Math.abs(s), them = whose === 'my' ? 'me' : 'you'
