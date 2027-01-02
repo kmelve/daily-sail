@@ -490,10 +490,14 @@ function aground(b, course) {
   b.events.push('aground')
 }
 
-// Where the jib's foot points, degrees off the bow line. A jib whose sheet stays cleated keeps its place, whatever the boat does.
-export const jibAngle = (b) => b.jib === 'held' ? b.jibAt : (b.jibBoom ?? b.boom) * 0.8 + b.side * 9
+/** How much of the jib's wind the mainsail takes, from 0 to 1. With the wind nearly behind you the jib hangs limp, however it's trimmed. */
+export const blanketed = (b) => { const k = b.jib === 'held' ? 0 : clamp((b.a - 150) / 20, 0, 1); return k * k * (3 - 2 * k) }
+// Where the jib's foot points, degrees off the bow line: on the mainsail's side, a little inside it, and hanging in where it has no wind.
+// A jib whose sheet stays cleated keeps its place, whatever the boat does.
+const trimmedTo = (b) => (b.jibBoom ?? b.boom) * 0.8 + b.side * 9
+export const jibAngle = (b) => b.jib === 'held' ? b.jibAt : trimmedTo(b) * (1 - 0.4 * blanketed(b))
 export function holdJib(b, on = b.jib !== 'held') {
-  if (on) { b.jibAt = b.side * clamp(Math.abs(jibAngle(b)), 14, 60); b.jibSide = b.side }
+  if (on) { b.jibAt = b.side * clamp(Math.abs(trimmedTo(b)), 14, 60); b.jibSide = b.side }
   b.jib = on ? 'held' : 'free'
 }
 export const jibAback = (b) => b.jib === 'held' && b.side !== b.jibSide
@@ -565,8 +569,8 @@ export function coach(b, course) {
     : ['irons', 'Tiller hard over to one side and hold it. Drift back until the wind is on your side, then haul in.']
   if (course.strong && Math.abs(b.heel) > 24) return ['heel', course.real && b.fresh && !b.reef ? 'Too much sail for this wind. Ease the sheet, then haul the reef line down.' : 'Too much heel. Ease the sheet until the boat stands up.']
   if (b.t - b.lastTurn < 2.2) return ['turn', b.a < 90 ? 'Center the tiller when you reach the new course.' : 'Let the sheet run out on the new side.']
-  if (b.pinch > 0.15) return ['pinch', 'Too close to the wind. Bear away until the sail stops flapping.']
-  if (course.sea?.loss > 0.07 && b.a < 47 && b.v < 4.2 && b.luff < 0.12) return ['chop', 'The waves are stopping you. Bear away a little and ease the sheet to keep your speed.']
+  if (b.pinch > 0.15) return ['pinch', 'Too close to the wind. Turn away from it until the sail stops flapping.']
+  if (course.sea?.loss > 0.07 && b.a < 47 && b.v < 4.2 && b.luff < 0.12) return ['chop', 'The waves are stopping you. Turn a little away from the wind and ease the sheet to keep your speed.']
   // With two sheets the jib comes first, because its wind reaches the mainsail too.
   if (b.two && b.a < 150) {
     if (b.jibOver > 0.1) return ['jib', b.choke > 0.2 ? 'The jib is too tight, so its wind makes the mainsail flutter. Let the jib out.' : 'The jib is too tight. Let it out a little.']
@@ -576,12 +580,12 @@ export function coach(b, course) {
   }
   if (b.luff > 0.12) return ['luff', b.luff > 0.6 ? 'The sail is flapping. Haul in.' : 'The front edge is fluttering. Haul in until it just stops.']
   if (b.over > 0.1) return ['tight', 'Looks full, but it’s too tight. When in doubt, let it out.']
-  if (b.a > 166) return ['run', 'Almost dead downwind. To jibe, haul the sheet in first.']
+  if (b.a > 166) return ['run', 'The wind is almost straight behind you. To jibe, haul the sheet in first.']
   if (mark) {
     const rel = norm(bearingTo(b, mark) - b.wind.from), here = norm(b.h - b.wind.from)
     if (Math.abs(rel) < 46) {
       if (Math.sign(here) * rel < -43) return ['lay', 'You can reach the mark on the other tack now. Ready about!']
-      return b.a > 60 ? ['up', 'The mark is upwind. Head up to about 45° and haul in.'] : ['groove', 'In the groove. Tack when the mark is square off your side.']
+      return b.a > 60 ? ['up', 'The mark is upwind. Turn towards the wind, to about 45°, and haul in.'] : ['groove', 'In the groove. Tack when the mark is straight out to your side.']
     }
     const slide = norm(overGround(b).h - bearingTo(b, mark))
     if (Math.hypot(...b.drift) > 0.35 && Math.abs(slide) > 8 && Math.abs(norm(bearingTo(b, mark) - b.h)) < 25) return ['set', `The current is carrying you ${slide > 0 ? 'right' : 'left'}. Aim a little further ${slide > 0 ? 'left' : 'right'}.`]
