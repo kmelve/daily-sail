@@ -52,8 +52,21 @@ const PRESS = 'button, a[href], input, select, summary'
 // A person who wants what's under "More below" scrolls on, so it's out of the way here. honest() looks at the sign itself.
 const signs = document.head.appendChild(document.createElement('style'))
 export function inspect(where, root) { signs.textContent = '.cue{visibility:hidden!important}'; try { return look(where, root) } finally { signs.textContent = '' } }
+/* A mark in a field that the browser drew, or an arrow that stands nearer the edge than the words on the other side, or over the words. */
+const PLAIN = ['none', 'textfield']
+function borrowed(el) {
+  const s = getComputedStyle(el), kind = el.tagName === 'SELECT' ? 'drop-down' : { checkbox: 'check box', radio: 'round box', number: 'number', date: 'date', search: 'search field' }[el.type]
+  if (!kind || s.opacity === '0') return ''   // drawn by its label instead
+  if (!PLAIN.includes(s.appearance)) return `the browser draws the ${kind} ${nameOf(el)} itself`
+  if (el.tagName !== 'SELECT') return ''
+  const arrow = /right (?:calc\()?([\d.]+)px/.exec(s.backgroundPosition.split(',').at(-1)) ?? /calc\(100% - ([\d.]+)px\)/.exec(s.backgroundPosition.split(',').at(-1)), from = parseFloat(s.paddingInlineStart), end = parseFloat(s.paddingInlineEnd)
+  if (s.backgroundImage === 'none' || !arrow) return `the drop-down ${nameOf(el)} has no arrow`
+  if (Math.abs(+arrow[1] - from) > 1) return `the arrow in ${nameOf(el)} stands ${arrow[1]} from the edge, and the words ${from}`
+  const g = document.createElement('canvas').getContext('2d'); g.font = s.font; const room = el.clientWidth - from - end, long = Math.max(0, ...[...el.selectedOptions].map((o) => g.measureText(o.text).width))
+  return end < +arrow[1] + 13 + 4 || long > room + 2 ? `the words in ${nameOf(el)} run under its arrow` : ''
+}
 function look(where, root) {
-  const bad = [], lines = [], hidden = (el) => { for (; el && el !== root; el = el.parentElement) { const s = getComputedStyle(el); if (s.position === 'absolute' && s.clipPath !== 'none') return true } return false }
+  const bad = [...root.querySelectorAll('select, input')].filter(visible).map(borrowed).filter(Boolean).map((b) => `${where}: ${b}`), lines = [], hidden = (el) => { for (; el && el !== root; el = el.parentElement) { const s = getComputedStyle(el); if (s.position === 'absolute' && s.clipPath !== 'none') return true } return false }
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), spots = new Map()
   while (walker.nextNode()) {
     const node = walker.currentNode, el = node.parentElement

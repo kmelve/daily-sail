@@ -80,8 +80,9 @@ These hold for every screen. Borrowed rules have an E, stand in other files, and
 - **Applies to:** every panel, box and small game.
 - **Why:** a system is there to prevent these errors.
 - **Good:** a panel fills its slot, so its edges are the bar's edges, or the edge beside the mainsheet. Sideways, the tip and the buttons share one center.
-- **Bad:** a part that is narrower than its slot, or a game with a layout of its own.
-- **Caught by:** `game/layout-check.js` and `test/screens.test.ts`.
+- **Good:** we draw every mark inside a control ourselves: the arrow in a drop-down, the tick in a check box, the cross in a search field. An arrow stands as far from the right edge as the words from the left, and the words end before it. Only where a system swaps our colors for its own few do the browser's marks come back.
+- **Bad:** a part that is narrower than its slot, or a game with a layout of its own. Or a field with our border and our padding, and the browser's own arrow outside both.
+- **Caught by:** `game/layout-check.js` and `test/screens.test.ts`. The marks by `game/walk.js`, which looks at every field it sees, and by `test/design.test.ts`, which knows each kind of field there is.
 
 ## R11. One way in, and no leftovers
 
