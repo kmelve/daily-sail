@@ -25,7 +25,7 @@ body.frames{background:#8a9aa5;display:grid;place-content:center;min-height:100v
 /* Narrow: what's said on top, the radio under it, and its lower end goes behind what you can say. */
 @media(max-aspect-ratio:1/1){
 #play[open]{grid-template:"head" auto "ask" auto "art" minmax(0,1fr) "keys" auto/minmax(0,1fr);padding-inline:0}#play>:is(header,.f-ask){padding-inline:16px}#play .f-ask{font-size:21px;margin:2px 0 8px;padding-inline:16px}
-#play .f-art:has(.radio){border-radius:0}.air{inset:12px 14px auto}#play .ship{right:-4%;width:66%;bottom:calc(min(100vw - 20px,400px)*.8)}.radio{left:max(10px,50% - 200px);right:max(10px,50% - 200px);bottom:0;height:calc(min(100vw - 20px,400px)*.925)}
+#play .f-art:has(.radio){border-radius:0}.air{inset:12px 14px auto}#play .ship{display:none}.radio{left:max(10px,50% - 200px);right:max(10px,50% - 200px);bottom:0;height:calc(min(100vw - 20px,400px)*.925)}
 #play .f-keys{background:var(--panel);padding:12px 16px 0;z-index:1}#play .f-say{display:none}}
 @media(min-aspect-ratio:1/1){
 #play[open]{--tall:min(100dvh - 104px,720px);grid-template:"head head" auto "art ." minmax(0,1fr) "art ask" auto "art keys" auto "art ." minmax(0,1fr)/minmax(0,1.5fr) minmax(0,1fr);row-gap:0;--gap:clamp(20px,3.4vw,48px)}
