@@ -1991,7 +1991,7 @@ function advance(dt) {
 let sheetWas = 0, hauled = 0, far = null, farTold = '', landAt = 0, land = false
 // What you'd hear now and then. The first foghorn or thunder of a sail comes with a line on the screen, so nobody needs to hear it.
 const FAR_SAYS = { foghorn: 'A foghorn, far off. You can’t see far today, and neither can they.', thunder: 'Thunder, far off. On a real boat you’d head for the harbor now.' }
-const ABOARD = ['snap', 'crack', 'line', 'boom']   // the sail, the sheet and the boom
+const ABOARD = ['tick', 'crack', 'line', 'boom']   // the sail, the sheet and the boom
 function hearFar(dt) {
   if ((landAt -= dt) <= 0) { landAt = 2; land = nearLand(course, boat) }
   const h = course.real ? course.hour : null, from = { near: land, day: (stageCourse.sky?.height ?? 90) > -4, miles: h?.miles, words: h?.words, blood: red || bled }, name = far.step(dt, from)
@@ -2005,7 +2005,7 @@ function hear(dt) {
   sound.sail({ wind: S.apparent(boat.wind.speed, boat.twa, boat.v).speed, speed: boat.v, luff: boat.hove ? 0 : Math.max(boat.luff, boat.two ? boat.jibLuff * 0.8 : 0), sail: 1 - S.REEF * 1.6 * (boat.reefing ?? 0), chop: stageCourse.sea ? stageCourse.sea.H / 0.6 : 0.2 }, dt)
   if (shows('sheet')) {
     hauled += sheetWas - rope()
-    if (hauled > 0.045) { hauled = 0; sound.play('haul') } else if (hauled < -0.12) { hauled = 0; sound.play('rope') }
+    if (hauled > 0.045) { hauled = 0; sound.play('click') } else if (hauled < -0.12) { hauled = 0; sound.play('rope') }
   }
   sheetWas = rope()
 }

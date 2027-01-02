@@ -1,10 +1,12 @@
 // What a sailor hears beside the steady wind and water. Now and then a gull near the shore, a foghorn when you can't see far, thunder when the
-// forecast has it: seldom, and never two at once. And the sail, which snaps while it isn't trimmed. Never the only sign of anything.
-/* The files, and how loud each one is among the other sounds. Made with blood-sound: see tools/sounds/. */
+// forecast has it: seldom, and never two at once. And the sail, which cracks while it isn't trimmed. Never the only sign of anything.
+/* The files, and how loud each one is among the other sounds. Made in Blood: see tools/sounds/. */
 export const FILES = {
-  gull: 0.2, foghorn: 0.3, thunder: 0.55, 'snap-1': 1.1, 'snap-2': 1.1, 'snap-3': 1.1, 'crack-1': 1.6, 'crack-2': 1.6, 'crack-3': 1.6,
-  'line-1': 0.3, 'line-2': 0.3, 'boom-1': 0.7, 'boom-2': 0.95,
+  gull: 0.2, foghorn: 0.3, thunder: 0.55, 'tick-1': 0.55, 'tick-2': 0.55, 'tick-3': 0.55, 'tick-4': 0.55, 'crack-1': 1.5, 'crack-2': 1.5, 'crack-3': 1.5, 'crack-4': 1.5,
+  'line-1': 0.5, 'line-2': 0.5, 'line-3': 0.5, 'boom-1': 1, 'boom-2': 1.3,
 }
+/* What starts at once stays as it was made: an MP3 smears the moment before it. */
+export const fileOf = (f) => f + (/^(gull|foghorn|thunder)$/.test(f) ? '.mp3' : '.wav')
 /* Seconds before the first one, and between two: the least and the most. */
 export const GAPS = { gull: [15, 60, 80, 200], foghorn: [6, 14, 45, 75], thunder: [5, 20, 30, 80] }
 export const FOG = 2   // miles
@@ -39,20 +41,32 @@ export function nearLand(course, b, r = 260) {
 
 /* How much the sail shakes, 0 to 1, from how far it's out of trim. Nothing below a tenth: that's a trimmed sail. */
 export const shaking = (luff) => Math.min(1, Math.max(0, (luff - 0.1) / 0.9))
-/* The single snaps over the flutter: light flicks while only the front edge shakes, heavy cracks when the whole sail flogs. More wind makes them
-   harder and closer together, and never at even times. A trimmed sail gives none, from that very moment. Call it with the seconds that went by.
-   It gives { file, loud, rate, late: seconds from now }, or null. */
-export function createSnaps(random = Math.random) {
-  let left = 0, was = ''
+/* How many times a second loose cloth of this length, in metres, beats in this wind, in knots. Measured on flags it's about half the wind's speed
+   over the length (arxiv.org/abs/2602.06237: 0.53), and it strikes on the way out and on the way back. */
+export const beats = (wind, long) => 2 * 0.53 * wind * 0.5144 / long
+const WHOLE = 3, EDGE = 0.3   // the whole sail from the mast to its edge, and the strip at the front that shakes first
+/* A sail that isn't trimmed, hit by hit. Only the front edge: light ticks that run together, in gusts. The whole sail: single heavy cracks, each with
+   a few ticks after it. More wind makes them harder and faster, and they never come at even times. A trimmed sail gives none, from that very moment.
+   Call it with the seconds that went by. It gives a list of { file, loud, rate, late: seconds from now }. */
+export function createFlogging(random = Math.random) {
+  const was = { tick: 0, crack: 0 }, between = (a, b) => a + (b - a) * random()
+  let crack = 0, tick = 0, run = 0
+  const one = (kind, loud, late) => { let n = 1 + Math.floor(random() * 4); if (n === was[kind]) n = n % 4 + 1; was[kind] = n; const file = `${kind}-${n}`; return { file, loud: FILES[file] * loud, rate: between(0.88, 1.14), late } }
   return {
     step(dt, s) {
-      const l = shaking(s.luff), push = Math.min(1.3, Math.max(0.15, s.wind / 18)); if (!l) { left = 0.1 * random(); return null }
-      if ((left -= dt) > 0) return null
-      const heavy = random() < (l - 0.35) * 1.7, kind = heavy ? 'crack' : 'snap'
-      left = (heavy ? 0.5 : 0.34) * (1 - 0.35 * l) / (0.5 + 0.6 * push) * (0.4 + 1.8 * random() ** 1.5)
-      let n = 1 + Math.floor(random() * 3); if (`${kind}-${n}` === was) n = n % 3 + 1
-      was = `${kind}-${n}`
-      return { file: was, loud: FILES[was] * (0.25 + 0.6 * push) * (0.6 + 0.4 * random()) * (s.sail ?? 1), rate: (heavy ? 0.85 : 0.9) + 0.3 * random(), late: 0.05 * random() }
+      const l = shaking(s.luff), out = []; if (!l) { crack = between(0, 0.15); tick = run = 0; return out }
+      const push = Math.min(1.25, 0.3 + s.wind / 24) * (s.sail ?? 1), all = Math.min(1, Math.max(0, (l - 0.3) / 0.4)), often = Math.min(34, beats(s.wind, EDGE))
+      if (all > 0.1) for (; crack < dt; crack += Math.max(0.09, (0.35 + 1.3 * random()) / Math.max(0.5, beats(s.wind, WHOLE) * all))) {
+        out.push(one('crack', push * (0.55 + 0.45 * all) * between(0.6, 1), Math.max(0, crack)))
+        run = Math.max(run, crack + between(0.1, 0.25)); tick = crack + between(0.03, 0.06)
+      }
+      crack -= dt
+      for (; tick < dt; tick += between(0.55, 1.45) / often) {
+        if (tick >= run) { if (all > 0.1) { tick = dt + 9; break } tick += between(0.04, 0.3); run = tick + between(0.25, 1.1); continue }
+        out.push(one('tick', push * (1 - 0.35 * all) * between(0.45, 1), Math.max(0, tick)))
+      }
+      tick -= dt; run -= dt
+      return out
     },
   }
 }
