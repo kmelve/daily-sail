@@ -385,7 +385,7 @@ function openCrew() {
   if (!me) { $('crewMyName').value = read('name', '') || ''; if (invite && !asked && !safari()) look(invite) }
   renderCrew(); fresh(); if (me && !apps) $('appsSay').textContent = 'Checking which apps are connected…'; lookUp().catch(() => { unasked = true; renderCrew(); if (!apps) $('appsSay').textContent = 'We couldn’t check which apps are connected. Open this screen again in a moment.' }); $('crewBox').showModal()
 }
-$('crewOpen').onclick = openCrew
+$('crewOpen').onclick = $('crewToo').onclick = openCrew
 $('crewClose').onclick = () => $('crewBox').close()
 $('crewBox').onclose = () => { $('crewBack').hidden = true; asked = null; making = ways = lost = false; $('crewLetters').open = false; for (const id of ['inviteNew', 'phoneNew', 'claudeNew', 'crewMeSay', 'nameNew', 'crewSay', 'keyNo', 'startSay']) $(id).replaceChildren(); if (welcome) { welcome = null; write('welcome', null) } renderCrew() }
 $('crewHere').onclick = () => { stay = true; if (invite) look(invite); renderCrew() }

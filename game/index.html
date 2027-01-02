@@ -78,7 +78,7 @@
       <p>New to it? Start with lesson 1.</p>
     </div>
     <div id="ready" hidden>
-      <button id="tally" type="button"><span class="fairway" aria-hidden="true"></span><b id="tallyNow"></b><span id="tallyDays"></span></button>
+      <button id="tally" type="button"><span class="fairway" aria-hidden="true"></span><span id="tallyText"><span id="tallyWord">Points and badges</span><span><b id="tallyNow"></b> <span id="tallyDays"></span></span></span></button>
       <fieldset id="modes">
         <legend class="unseen">What do you want to sail?</legend>
         <label><input type="radio" name="mode" id="mode-learn" value="learn"><span>Lessons <small>24 short ones</small></span></label>
@@ -178,27 +178,33 @@
     <fieldset id="who" hidden></fieldset>
     <p id="saving" class="small"></p>
     <div class="row share"><claude-share></claude-share></div>
+    <div id="locker" role="group" aria-labelledby="lockerTitle">
+      <h3 id="lockerTitle">Badges</h3>
+      <div id="lockerFlags"></div>
+      <p id="lockerSay" aria-live="polite"></p>
+      <button id="lockerAll" type="button" class="link">All badges and your points</button>
+    </div>
   </section>
 
-  <section id="rest">
-    <button id="setGo" type="button">Settings</button>
-    <details id="about">
-      <summary>What’s real about this water</summary>
-      <p>The lessons and the daily course sail off Richmond, on San Francisco Bay, so everyone gets the same water. Realistic starts there too, until you pick a place of your own. The shore, the ship channel, the training wall and Brooks Island sit where they really are, traced by eye to about 50 meters, and the courses stay in water that a local sailing school uses for beginners.</p>
-      <p>In the lessons and the daily course, the wind is what’s usual off Richmond, mostly west-southwest, and the tide stands still. Realistic uses AccuWeather’s hourly wind for Richmond, or wind you enter yourself. Its tide comes from NOAA’s constants for Richmond, and lands within about 5 minutes of NOAA’s own table for December 28, 2026. Its current is an estimate, fitted to a week of published predictions for half a mile west of Point Richmond, and usually within 10 minutes of them at slack water.</p>
-      <p>The waves are an estimate too. Their height and length come from the wind, how far it has blown over open water and the depth, using a standard engineering formula. A current against the wind makes them shorter and steeper. At 15 to 19 knots they agree with a San Mateo County study of the Bay, but they haven’t been checked against measurements off Richmond. How much they slow and push the boat is our guess, and ship wakes and ocean swell are left out.</p>
-      <p>Real ships use the channel and the Long Wharf is a security zone, so keep clear of both on the day. The hills are rough shapes, the clouds are made up, the game stops at 22 knots, how often a missed call puts someone in the water is made up, and the jib trims itself unless you pick two sheets. Boats differ, so the one you learn on may have a smaller and more open cockpit than the one in the 3D view.</p>
-      <p>The instruments measure the boat in the game. Heading and the direction to the next mark count from true north, not from the compass’s magnetic north. There’s no depth on them, since the game knows none good enough to show.</p>
-      <p>In Realistic you meet other boats. Most are made up and keep the rules of the road. For right now, real ones show too, with a tag that says what they are and how fast they go, never a name. They come from Open Waters AIS, where somebody nearby listens for their signals and shares them. In many places nobody does, and many small boats send none, so not every boat is shown.</p>
-      <p>The sun stands where it really does off Richmond at that hour, in the daily course too. After dusk the game is much brighter than a real night, so that you can see to play, and the boats show their lights. The lights follow <a href="https://navcen.uscg.gov/navigation-rules-amalgamated">the Navigation Rules</a>. The moon and the bright stars are where they really are. The faint stars and the lights on shore are made up.</p>
-      <p>Not for navigation. Read more: <a href="https://www.tradewindssailing.com/graphics/sailareas.webp">the sailing school’s area</a>, <a href="https://nauticalcharts.noaa.gov/publications/coast-pilot/files/cp7/CPB7_C07_WEB.pdf">NOAA Coast Pilot 7</a>, <a href="https://www.windfinder.com/windstatistics/richmond_inner_harbor">wind records</a>, <a href="https://tidesandcurrents.noaa.gov/harcon.html?id=9414863">NOAA’s tide constants</a>, <a href="https://tidesnear.me/current_stations/2485">current predictions</a>, <a href="https://csherwood-usgs.github.io/jsed/Fetch%20and%20Depth%20Limited%20Waves,%20USGS.html">the wave formula</a>, <a href="https://fostercitylevee.org/wp-content/uploads/2021/01/coastal_flood_hazard_study.pdf">the San Mateo County study</a>. The shoreline on the small map is simplified from <a href="https://www.soest.hawaii.edu/pwessel/gshhg/">GSHHG</a> by Wessel and Smith, under the LGPL.</p>
-    </details>
-  </section>
 </main>
 <footer>
-  <p id="by">Made by Knut Melvær <span><a href="https://knut.fyi" target="_blank" rel="noopener">knut.fyi</a> <a href="https://www.linkedin.com/in/knutmelvaer" target="_blank" rel="noopener">LinkedIn</a> <a href="https://github.com/kmelve" target="_blank" rel="noopener">GitHub</a> <a href="https://x.com/kmelve" target="_blank" rel="noopener">X</a></span></p>
-  <p id="read"><a id="newsGo" href="#new">What’s new</a> <a id="builtGo" href="#built">How this was built</a> <button id="tell" type="button" aria-live="polite">Copy technical details</button></p>
-  <p>Water by <a href="https://github.com/kylemcdonald/nalu.js">nalu.js</a>, © 2026 Kyle McDonald, <a href="https://github.com/kylemcdonald/nalu.js/blob/main/LICENSE">MIT License</a>, changed for this game.</p>
+  <nav aria-label="Everything else">
+    <section><h2>The game</h2>
+      <button id="badgesGo" type="button">Points and badges</button>
+      <button id="setGo" type="button">Settings</button></section>
+    <section><h2>About it</h2>
+      <a id="newsGo" href="#new">What’s new</a>
+      <a id="builtGo" href="#built">How this was built</a>
+      <a href="https://github.com/kmelve/daily-sail" target="_blank" rel="noopener">The code on GitHub</a></section>
+    <section id="by"><h2>Made by Knut Melvær</h2>
+      <a href="https://knut.fyi" target="_blank" rel="noopener">knut.fyi</a>
+      <a href="https://www.linkedin.com/in/knutmelvaer" target="_blank" rel="noopener">LinkedIn</a>
+      <a href="https://github.com/kmelve" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://x.com/kmelve" target="_blank" rel="noopener">X</a></section>
+  </nav>
+  <div id="fine">
+    <p><button id="tell" type="button" class="link" aria-live="polite">Copy technical details</button></p>
+  </div>
 </footer>
 <dialog id="news" data-frame="page" tabindex="-1" aria-labelledby="newsTitle">
   <header><strong id="newsTitle">What’s new</strong><button id="newsClose" type="button"></button></header>
@@ -220,9 +226,30 @@
       <p>A single model works out how the boat moves: the wind, the trim of the sails, the heel, the waves and the current. The chart and the two 3D views only draw it, so a lap takes as long in all of them.</p>
       <p>In a browser with WebGPU, the 3D view is written in a programming language called Blood. In others it’s built on nalu.js, an ocean for the web.</p>
       <p>The rest is plain JavaScript. The sounds are made from noise and tones while you sail, so there are no recordings in it.</p></section>
-    <section><h3>Real wind, real shores</h3>
-      <p>Realistic starts from a forecast and a real shoreline. In the US the wind and the weather alerts come from the National Weather Service, and the tide from NOAA’s nearest station. Elsewhere, and for past days, they come from Open-Meteo, without alerts. The waves are an estimate from the wind, the depth and how far the wind has blown over open water.</p>
-      <p>Much is simplified, and it’s never for navigation. “What’s real about this water”, at the bottom of the page, says what’s measured, what’s estimated and what’s made up.</p></section>
+    <section id="waterReal"><h3>What’s real about the water</h3>
+      <p>Much is simplified, and it’s never for navigation. Real ships use the channel off Richmond, and the Long Wharf is a security zone, so keep clear of both on the day.</p>
+      <h4>Real, or a forecast</h4>
+      <ul>
+        <li><b>Wind:</b> Realistic uses a forecast hour by hour, with weather alerts in the US, or wind you enter yourself.</li>
+        <li><b>Tide:</b> within 15 kilometers of a NOAA station it’s NOAA’s prediction, and within 8 kilometers the current is too. Everywhere else both come from a model of the sea. Off Richmond your phone works out the tide from NOAA’s constants, within about 5 minutes of NOAA’s own table for December 28, 2026.</li>
+        <li><b>Shores:</b> they’re the real ones, and can be 100 meters or more off. Off Richmond the shore, the ship channel, the training wall and Brooks Island are traced by eye, to about 50 meters.</li>
+        <li><b>Sky:</b> the sun, the moon and the bright stars stand where they do at that hour, at the place you sail. After dusk the boats show the lights that the Navigation Rules ask for.</li>
+        <li><b>Some of the boats:</b> when you sail Realistic right now, real ones show too, with what they are and how fast they go, never a name. Somebody nearby has to listen for their signals and share them, and many small boats send none, so not every boat is shown.</li>
+      </ul>
+      <h4>Estimated</h4>
+      <ul>
+        <li><b>Waves:</b> worked out from the wind, the depth and how far the wind has blown over open water, with a standard engineering formula. A current against the wind makes them shorter and steeper. At 15 to 19 knots they agree with a San Mateo County study of the Bay, but they haven’t been checked against measurements off Richmond.</li>
+        <li><b>The current off Richmond:</b> fitted to a week of published predictions for half a mile west of Point Richmond, and usually within 10 minutes of them at slack water.</li>
+        <li><b>What waves do to the boat:</b> how much they slow and push her is our guess. Ship wakes and ocean swell are left out.</li>
+      </ul>
+      <h4>Made up, or simpler than it is</h4>
+      <ul>
+        <li><b>The lessons and the daily course:</b> they’re always off Richmond, in water that a local sailing school uses for beginners, so everyone gets the same. The wind is what’s usual there, mostly west-southwest, and the tide stands still.</li>
+        <li><b>Most other boats:</b> they’re made up, and keep the rules of the road.</li>
+        <li><b>Your boat:</b> the jib trims itself unless you pick two sheets, the wind stops at 22 knots, and how often a missed call puts someone in the water is made up. The one you learn on may have a smaller and more open cockpit.</li>
+        <li><b>The instruments:</b> they measure the boat in the game. Headings count from true north, not from the compass’s magnetic north. There’s no depth, since the game knows none good enough to show.</li>
+        <li><b>The view:</b> the hills are rough shapes, and the clouds, the faint stars and the lights on shore are made up. Nights are much brighter than real ones, so that you can see to play.</li>
+      </ul></section>
     <section><h3>How a change gets in</h3>
       <p>A script opens every screen at 13 sizes, then again with larger letters. It answers every question wrong, then right, and fails if a word is cut off or a button is covered. Other tests start a crew on five simulated phones and check that every control changes the picture.</p>
       <p>What a script can’t see is whether it looks good or feels right in your hand. That takes a person with a phone.</p></section>
@@ -236,6 +263,7 @@
         <li><b>Place names:</b> <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</li>
         <li><b>Real boats:</b> <a href="https://openwaters.io/ais/" target="_blank" rel="noopener">Open Waters AIS</a> and those it gathers from: its <a href="https://openwaters.io/ais/faq/license/" target="_blank" rel="noopener">volunteers</a>, under the Open Database License, <a href="https://www.aishub.net" target="_blank" rel="noopener">AISHub</a> contributors, the Norwegian Coastal Administration, under <a href="https://data.norge.no/nlod/en/2.0" target="_blank" rel="noopener">NLOD 2.0</a>, <a href="https://www.barentswatch.no/en/articles/api-terms-and-conditions/" target="_blank" rel="noopener">BarentsWatch</a>, and Fintraffic / <a href="https://www.digitraffic.fi/en/terms-of-service/" target="_blank" rel="noopener">digitraffic.fi</a>, CC BY 4.0. We round what they send and leave out the names.</li>
         <li><b>Rules of the road:</b> the US Coast Guard’s <a href="https://navcen.uscg.gov/navigation-rules-amalgamated" target="_blank" rel="noopener">Navigation Rules</a>. “On the radio” lists its own sources.</li>
+        <li><b>The water off Richmond:</b> <a href="https://nauticalcharts.noaa.gov/publications/coast-pilot/files/cp7/CPB7_C07_WEB.pdf" target="_blank" rel="noopener">NOAA Coast Pilot 7</a>, <a href="https://www.windfinder.com/windstatistics/richmond_inner_harbor" target="_blank" rel="noopener">wind records</a>, <a href="https://tidesnear.me/current_stations/2485" target="_blank" rel="noopener">current predictions</a>, <a href="https://www.tradewindssailing.com/graphics/sailareas.webp" target="_blank" rel="noopener">the sailing school’s area</a>, <a href="https://csherwood-usgs.github.io/jsed/Fetch%20and%20Depth%20Limited%20Waves,%20USGS.html" target="_blank" rel="noopener">the wave formula</a> and <a href="https://fostercitylevee.org/wp-content/uploads/2021/01/coastal_flood_hazard_study.pdf" target="_blank" rel="noopener">the San Mateo County study</a>.</li>
         <li><b>Letters:</b> Barlow, © 2017 The Barlow Project Authors, and Oranienbaum, © 2012 Oleg Pospelov and Jovanny Lemonad, under the <a href="fonts/OFL.txt" target="_blank">SIL Open Font License</a>.</li>
         <li><b>Rules for the screens:</b> some of them are adapted from <a href="https://github.com/emilkowalski/skills" target="_blank" rel="noopener">Emil Kowalski’s skills</a>, © 2026 Emil Kowalski, MIT License.</li>
       </ul></section>

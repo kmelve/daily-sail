@@ -212,21 +212,23 @@ export async function walk({ only = '', n = Infinity } = {}) {
   // The instruments: a press on the wind dial opens them where it stands, nothing else moves, and the first lessons have none.
   if (wants('gauges')) {
     const must = (what, ok) => { places++; if (!ok) bad.add(`Instruments: ${what}`) }, red = () => 'blood' in stage.dataset, was = red(), shown = () => !$('gauges').hidden
-    const gone = async () => { for (let i = 0; i < 40 && visible($('gauges')); i++) await rest(50); return !shown() && !visible($('gauges')) }   // it folds first
+    // These wait for a number of pictures, not for a time: on a busy machine a picture can take a second, and everything here moves from picture to picture.
+    const until = async (ok, most = 120) => { for (let i = 0; i < most && !ok(); i++) { await new Promise(requestAnimationFrame); await rest(16) } return ok() }, settled = () => until(() => !$('gauges').getAnimations().length)
+    const gone = () => until(() => !shown() && !visible($('gauges')))   // it folds first
     const finger = (el) => { el?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })); el?.click() }, where = () => ['dial', 'mini', 'bar', 'tiller', 'acts', 'ropes'].map((id) => { const r = $(id).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round).join() }).join(' ')
     t.sail('daily'); t.gauges(false); must('they show before you ask', !visible($('gauges'))); const still = (press) => { const before = where(); press(); return where() === before }   // in one go, since a tip may come or go by itself
-    must('something else moved when they opened', still(() => $('dial').click())); await rest(360); must('a press on the dial doesn’t open them', visible($('gauges')) && $('dial').getAttribute('aria-expanded') === 'true'); t.gauges(true); await at('Instruments, open', stage)
+    must('something else moved when they opened', still(() => $('dial').click())); await settled(); must('a press on the dial doesn’t open them', visible($('gauges')) && $('dial').getAttribute('aria-expanded') === 'true'); t.gauges(true); await at('Instruments, open', stage)
     must('a number is missing', [...$('readings').querySelectorAll('b')].length === 6 && [...$('readings').querySelectorAll('b')].every((b) => b.textContent.trim() && !/NaN|undefined/.test(b.textContent)))
-    finger($('dial')); await rest(40); finger($('dial')); await rest(360); must('a second press on the way doesn’t turn them round', shown() && visible($('gauges')))
-    must('something else moved when they folded', still(() => finger($('dial')))); must('a finger doesn’t fold them', await gone()); finger($('dial')); await rest(800)
-    $('dial').focus(); $('dial').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); must('Escape on the dial doesn’t fold them', await gone() && t.now() === 'race'); $('dial').click(); await rest(360); document.activeElement?.blur()
+    finger($('dial')); await rest(40); finger($('dial')); await settled(); must('a second press on the way doesn’t turn them round', shown() && visible($('gauges')))
+    must('something else moved when they folded', still(() => finger($('dial')))); must('a finger doesn’t fold them', await gone()); finger($('dial')); await settled(); await rest(440)
+    $('dial').focus(); $('dial').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); must('Escape on the dial doesn’t fold them', await gone() && t.now() === 'race'); $('dial').click(); await settled(); document.activeElement?.blur()
     // The clock and the speed beside it do one thing only, and never move the instruments.
     const f = $('facts').getBoundingClientRect(), spot = (k, dy) => document.elementFromPoint(f.left + f.width * k, (f.top + f.bottom) / 2 + dy); must('the clock is too small for a thumb', f.width >= 44 && f.height >= 44)
     must('something lies over the clock', [0.05, 0.3, 0.6, 0.95].every((k) => [-18, 0, 18].every((dy) => $('facts').contains(spot(k, dy)))))
     finger(spot(0.3, 14)); must('the clock doesn’t answer a tap', 'jabs' in $('clock').dataset); await rest(1800); must('the clock stays red', !('jabs' in $('clock').dataset)); must('a tap on the clock moved the instruments', shown())
     t.drip(); await rest(700); must('the red drop doesn’t show', 'drip' in $('facts').dataset && getComputedStyle($('clock'), '::after').opacity > 0.5); { const drop = $('facts').offsetWidth; delete $('facts').dataset.drip; must('the red drop moves the instruments', $('facts').offsetWidth === drop); $('facts').dataset.drip = '' }   // in the same breath, because the boat sails on and its numbers change width
-    for (let i = 0; i < 5; i++) finger($('clock')); must('five on the clock moved the instruments', shown()); for (let i = 0; i < 80 && red() === was; i++) await rest(100); must('five on the clock no longer turn it', red() !== was); await document.fonts.load('80px Oranienbaum'); for (let i = 0; i < 80 && !visible($('omen')); i++) await rest(50); must('the big words don’t come up', visible($('omen'))); await at('Instruments, blood mode', stage)   // while the big words show, in their own letters
-   ; t.blood(false); for (let i = 0; i < 60 && visible($('omen')); i++) await rest(50)   // the words fade out, and would lie over the next screen
+    for (let i = 0; i < 5; i++) finger($('clock')); must('five on the clock moved the instruments', shown()); await until(() => red() !== was, 600); must('five on the clock no longer turn it', red() !== was); await document.fonts.load('80px Oranienbaum'); await until(() => visible($('omen')), 600); must('the big words don’t come up', visible($('omen'))); await at('Instruments, blood mode', stage)   // while the big words show, in their own letters
+   ; t.blood(false); await until(() => !visible($('omen')), 600)   // the words fade out, and would lie over the next screen
     t.sail('steer'); must('the first lessons have them', !visible($('gauges'))); $('dial').click(); must('the first lessons can open them', !visible($('gauges')))
     t.sail('daily'); must('they don’t stay as you left them', visible($('gauges'))); $('dial').click(); must('a second press doesn’t close them', await gone()); t.state('menu')
   }
@@ -281,6 +283,11 @@ export async function walk({ only = '', n = Infinity } = {}) {
       $('agentsClose').click(); if ($('agents').open) bad.add('Connect your agent: the cross doesn’t close it')
     }
     if (!visible($('tell'))) bad.add('The bottom of the page: no way to copy the technical details')
+    for (const e of document.querySelectorAll('footer nav :is(a,button)')) { const r = e.getBoundingClientRect(); if (!visible(e) || r.height < 44 || r.width < 44) bad.add(`The bottom of the page: ${words(e.textContent)} is hidden, or smaller than a thumb`) }
+    // The badges under the log: each flag says what it takes, and a second press goes back to the one to aim for.
+    const says = () => $('lockerSay').textContent, first = $('lockerFlags').firstChild; first.click(); first.click(); const aim = says();   // the walk has filled the log behind its back if (!/^(One to aim for|Nearly yours|None is close yet|All of them)/.test(aim)) bad.add(`Badges under the log: nothing to aim for, “${aim}”`)
+    for (const f of $('lockerFlags').children) { f.click(); await at(`Badges under the log, ${f.id}`, $('locker')); if (!says().startsWith(f.getAttribute('aria-label').split(',')[0])) bad.add(`Badges under the log: ${f.id} says nothing about itself`); f.click(); if (says() !== aim) bad.add(`Badges under the log: ${f.id} stays when it’s pressed again`) }
+    for (const id of ['badgesGo', 'lockerAll']) { $(id).click(); await rest(60); if (!$('points').open || !visible($('badges'))) bad.add(`Badges: ${id} doesn’t open them`); $('points').close() }
     const set = $('settings'); $('setGo').click(); await at('Settings', set); await edge('Settings', set)
     for (const b of set.querySelectorAll('input')) { b.click(); await at(`Settings, ${b.id} switched`, set); b.click() }
     if ($('remind')) for (const state of window.dailySail.remind.every()) { await at(`Daily reminder, ${state}`, set); await edge(`Daily reminder, ${state}`, set) }
@@ -420,7 +427,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     t.dare('Maximiliane Ros'); t.done('day0', 0); await at('Done, a dare', stage); await edge('Done, a dare', $('done')); if (window.dailySail && !visible($('dare'))) bad.add('Done, a dare: no way to send one back'); t.noDare()
     if ($('lapBox')) { t.done('day0', 0); for (let i = 0; i < 200 && !await t.sends(); i++) await rest(50); await at('Send your lap', $('lapBox')); await edge('Send your lap', $('lapBox')); if (!visible($('lapPic'))) bad.add('Send your lap: no picture'); $('lapSay').textContent = 'This browser can’t copy a picture. Press it with the right button to save it.'; await at('A lap that wasn’t copied', $('lapBox')); $('lapBox').close() }
   }
-  if (wants('done')) { t.done('day0', 0); for (let i = 0; i < t.badges; i += 2) { t.win(i, i + 2); await at(`Done, new badges ${i + 1}`, stage) } await edge('Done, new badges', $('done')); t.win(0, 1); await at('Done, a first badge', stage) }
+  if (wants('done')) { t.done('day0', 0); for (let i = 0; i < t.badges; i += 2) { t.win(i, i + 2); await at(`Done, new badges ${i + 1}`, stage) } await edge('Done, new badges', $('done')); t.win(0, 1); await at('Done, a first badge', stage); $('won').querySelector('button').click(); await rest(60); if (!$('points').open) bad.add('Done, a first badge: it doesn’t lead to all of them'); $('points').close() }
   if (wants('done') && $('nameBox')) { t.state('menu'); t.named(); await at('What to call you', $('nameBox')); await edge('What to call you', $('nameBox')); $('nameSay').textContent = 'A first name, up to 16 letters.'; await at('Not a name', $('nameBox')); $('nameBox').close() }
   if (wants('done')) { t.done('day0', 0); for (const line of t.lines) { t.says(line); await at(`Done, the pelican, ${line.join(' ')}`, stage) } for (const line of t.warnings) { t.warn(line); await at(`Done, the pelican, ${line.id}`, stage) } }
   if (wants('games')) {
