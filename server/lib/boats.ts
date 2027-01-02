@@ -1,7 +1,8 @@
 // Boats that really are out there right now, from Open Waters AIS (https://openwaters.io/ais/): free for non-commercial use, no account.
 // The game gets a small picture of it, never the records: what kind of boat, its name, about where, which way and how fast. No number,
 // no time, no track. It's for this app only, and not a feed to pass on. The answer stays in this server's memory for two minutes and nowhere else.
-export interface Boat { /** One of the kinds in game/fleet.js. */ kind: "sloop" | "motor" | "fishing" | "tug" | "ferry" | "coaster" | "ship" | "tanker" | "liner"; word: string; /** As its radio gives it, tidied up. Some send none. */ name?: string; /** Metres east and north of the place asked for, to the nearest 50. */ e: number; n: number; h: number; v: number }
+export interface Boat { /** One of the kinds in game/fleet.js. */ kind: "sloop" | "motor" | "fishing" | "tug" | "ferry" | "coaster" | "ship" | "tanker" | "liner"; word: string; /** What it’s out there for, when there’s something to know about that. */ job?: Job; /** As its radio gives it, tidied up. Some send none. */ name?: string; /** Metres east and north of the place asked for, to the nearest 50. */ e: number; n: number; h: number; v: number }
+export type Job = "navy" | "patrol" | "rescue" | "pilot";
 export interface Around { boats: Boat[]; /** Who to credit, from CREDITS in game/index.html. */ from: string[] }
 type Fetch = typeof fetch;
 const MINUTE = 60_000, FRESH = 2 * MINUTE, KEPT = 60, KN = 0.514444, DEG = 111_195, rad = Math.PI / 180;
@@ -9,19 +10,25 @@ export const ASKS = 12; // a minute, for everyone together. Open Waters allows 2
 
 /** Each source has terms of its own. Only the ones that let an app show boats are used, so a new or unknown one stays out until somebody has read its terms. */
 const sourceOf = (s: unknown) => typeof s !== "string" ? null : s === "kystverket" || s === "barentswatch" || s === "digitraffic" || s === "aishub" ? s : /^(station|udp)(:|$)/.test(s) ? "volunteers" : null;
-/** What it is, from its type number and its length. Navy, police, rescue and boats that say nothing about themselves stay out. */
-function kindOf(type: unknown, long: number): [Boat["kind"], string] | null {
-  const t = Number(type), big = long >= 100;
+/** The hull that comes nearest, for those with no shape of their own yet. */
+const hull = (long: number): Boat["kind"] => long >= 100 ? "ship" : long >= 60 ? "coaster" : long >= 20 ? "tug" : "motor";
+/** What it is, from its type number and its length. The number says what a boat is for, not whose it is, so the words don't either. */
+function kindOf(type: unknown, long: number): [Boat["kind"], string, Job?] {
+  const t = Number(type), big = long >= 100, ship = long >= 50;
+  if (t === 35) return [hull(long), ship ? "Military ship" : "Military boat", "navy"];
+  if (t === 55) return [hull(long), ship ? "Patrol ship" : "Patrol boat", "patrol"];
+  if (t === 51) return [hull(long), ship ? "Rescue ship" : "Rescue boat", "rescue"];
   if (t === 36) return ["sloop", "Sailboat"];
   if (t === 37) return ["motor", "Motorboat"];
   if (t === 30) return ["fishing", "Fishing boat"];
   if (t === 31 || t === 32 || t === 52) return ["tug", "Tugboat"];
-  if (t === 50) return ["motor", "Pilot boat"];
+  if (t === 50) return [hull(long), "Pilot boat", "pilot"];
+  if (t === 33 || t === 34 || t === 53 || t === 54) return [hull(long), ship ? "Work ship" : "Work boat"]; // dredging, diving, port tenders and cleaning up oil
   if (t >= 40 && t < 50) return ["ferry", "Fast ferry"];
   if (t >= 60 && t < 70) return big ? ["liner", "Passenger ship"] : ["ferry", "Ferry"];
   if (t >= 70 && t < 80) return [big ? "ship" : "coaster", "Cargo ship"];
   if (t >= 80 && t < 90) return [big ? "tanker" : "coaster", "Tanker"];
-  return null;
+  return [hull(long), ship ? "Ship" : "Boat"]; // it doesn't say
 }
 /* A name is typed into a boat's radio by whoever is on board, so it's taken as a stranger's words: letters, digits and a few signs, and
    never longer than the 20 a radio can send. One with a long number in it, like a phone number, stays out. */
@@ -39,15 +46,17 @@ export function fromOpenWaters(answer: any, at: { lat: number; lon: number }, no
   const from = new Set<string>(), found: (Boat & { far: number })[] = [];
   for (const f of Array.isArray(answer?.features) ? answer.features : []) {
     const p = f?.properties ?? {}, lon = n(f?.geometry?.coordinates?.[0]), lat = n(f?.geometry?.coordinates?.[1]), source = sourceOf(p.source), long = n(p.length) ?? 0, kind = kindOf(p.type, long), sog = n(p.sog), cog = n(p.cog);
-    if (!source || !kind || lat === null || lon === null || sog === null || sog > 60) continue;
+    if (!source || lat === null || lon === null || sog === null || sog > 60) continue;
     const age = now - Date.parse(p.position_at), moving = sog >= 0.8 && cog !== null;
     // One that moves is where it was heading, for a few minutes. One that lies still only counts when it's big enough to sail around.
     if (!(age > -MINUTE) || age > (moving ? 6 : 30) * MINUTE || (!moving && long < 80)) continue;
+    // One that doesn't say what it is has to say something else, so that it isn't just noise.
+    if (/^(Boat|Ship)$/.test(kind[1]) && !(moving && (long > 0 || nameOf(p.name)))) continue;
     const h = moving ? cog! : n(p.heading) ?? cog ?? 0, gone = moving ? sog * KN * Math.max(0, age) / 1000 : 0;
     const e = (lon - at.lon) * DEG * Math.cos(at.lat * rad) + Math.sin(h * rad) * gone, north = (lat - at.lat) * DEG + Math.cos(h * rad) * gone, far = Math.hypot(e, north);
     if (far > 14_000) continue;
     const name = nameOf(p.name, source === "barentswatch");
-    from.add(source); found.push({ kind: kind[0], word: kind[1], ...(name ? { name } : {}), e: to(e, 50), n: to(north, 50), h: to(h, 5) % 360, v: moving ? to(sog, 0.5) : 0, far });
+    from.add(source); found.push({ kind: kind[0], word: kind[1], ...(kind[2] ? { job: kind[2] } : {}), ...(name ? { name } : {}), e: to(e, 50), n: to(north, 50), h: to(h, 5) % 360, v: moving ? to(sog, 0.5) : 0, far });
   }
   // The nearest first, and the moving ones before those at anchor.
   const boats = found.sort((a, b) => Number(!a.v) - Number(!b.v) || a.far - b.far).slice(0, 40).map(({ far, ...b }) => b);
