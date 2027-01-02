@@ -60,3 +60,8 @@ export function pieces(line) {
   if (at < line.length) out.push(line.slice(at))
   return out
 }
+/** A word you can tap keeps the full stop or comma after it, so that none of them ever starts a line: it goes along as the word's tail. */
+export const glued = (list) => list.flatMap((p, i) => {
+  if (typeof p !== 'string') { const tail = /^[.,:;!?”’)]+/.exec(typeof list[i + 1] === 'string' ? list[i + 1] : '')?.[0]; return [tail ? { ...p, tail } : p] }
+  const rest = i && typeof list[i - 1] !== 'string' ? p.replace(/^[.,:;!?”’)]+/, '') : p; return rest ? [rest] : []
+})

@@ -42,10 +42,13 @@ try {
   slow = true; const fresh = await phone(); await until('the phone starts to keep it', () => fresh.js(`navigator.serviceWorker.getRegistration().then((r) => !!r)`)); await fresh.go()
   await until('it opens once more, before the phone has it', () => fresh.js(`document.querySelectorAll('#gameList li').length > 4 && !navigator.serviceWorker.controller && (window.same = true)`)); await wait(4000); filled.open(); await until('the phone has it', () => fresh.js(`!!navigator.serviceWorker.controller`)); await wait(6000)
   if (!await fresh.js('window.same === true')) throw new Error('A new visitor’s page opened again by itself.'); await fresh.close(); slow = false; console.log('A new visitor’s page stays as it is.')
-  const ready = async (p) => { await until('the phone keeps it', () => p.js(`navigator.serviceWorker.ready.then(() => !!navigator.serviceWorker.controller)`)); await p.go(); await until('it opens from the phone', () => p.js(`document.querySelectorAll('#gameList li').length > 4`)); await p.js(`document.getElementById('begin').click()`); await wait(500) }
+  const ready = async (p) => { await until('the phone keeps it', () => p.js(`navigator.serviceWorker.ready.then(() => !!navigator.serviceWorker.controller)`)); await p.go(); await until('it opens from the phone', () => p.js(`document.querySelectorAll('#gameList li').length > 4`)); await p.js(`document.getElementById('begin').click()`); await wait(500)
+    // Somebody new gets the look round the controls, and “Skip” leads to lesson 1 with the other ways to sail on one line.
+    if (!await p.js(`document.getElementById('stage').hasAttribute('data-tour') && document.getElementById('stage').dataset.state === 'race'`)) throw new Error('Start sailing didn’t show somebody new the controls.')
+    await p.js(`document.getElementById('skip').click(); document.getElementById('ways').open = true; document.querySelector('#modes :checked').focus()`); await wait(300) }
   const has = (p) => p.js(`caches.keys().then((all) => all.some((k) => k.includes('newer-${version}')) && !window.same)`)
   const one = await phone(), two = await phone(); await ready(one); await ready(two)
-  if (!await one.js(`document.activeElement?.matches('#modes input')`)) throw new Error('Start sailing didn’t put the focus on a choice.')
+  if (!await one.js(`document.activeElement?.matches('#modes input')`)) throw new Error('The ways to sail can’t be picked from the keyboard.')
   await two.js(`document.getElementById('start').click()`); await until('the second one sails', () => two.js(`document.getElementById('stage').dataset.state === 'race'`))
   for (const p of [one, two]) await p.js('window.same = true'); version++
   await one.js(`document.getElementById('upNow').click()`); await two.js(`document.dispatchEvent(new Event('visibilitychange'))`)
