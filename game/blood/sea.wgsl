@@ -20,6 +20,7 @@ struct Frame {
   swim: vec4f,      // where the clouds have drifted, how sharp to draw the picture, and lights on the water
   tide: vec4f,      // how many metres from the hull the blood has come, while the sea turns. Then the weather: gray cloud, how much light a metre of air takes, and rain
   storm: vec4f,     // snow, a flash far off and the way to it, and the sun's light once gray cloud has spread it
+  swell: array<vec4f, 4>,   // long waves from far away: how fast each turns in x and z, how high it is, and where it has come to
 }
 struct Thing {
   at: vec4f,        // where and which way
@@ -244,6 +245,12 @@ fn plops(p: vec2f, wet: f32, fine: f32) -> vec3f {
   }
   return out;
 }
+/// The swell at a place: how high it carries the water, and its slope both ways. What floats on it is worked out the same way (sea.blood).
+fn swellAt(p: vec2f) -> vec3f {
+  var o = vec3f(0.0);
+  for (var i = 0; i < 4; i++) { let w = F.swell[i]; let a = dot(w.xy, p) + w.w; o += w.z * vec3f(cos(a), -sin(a) * w.xy); }
+  return o;
+}
 struct Look { height: vec3f, foam: f32, slope: vec2f, squeeze: f32, rough: f32 }
 
 /// How far a copy of the sea that's turned and moved takes over, so that no patch is seen twice. Not near the boat: what
@@ -298,7 +305,7 @@ struct Sea { @builtin(position) pos: vec4f, @location(0) p: vec3f, @location(1) 
     m += d;
   }
   let far = 1.0 - smoothstep(1500.0, 6000.0, r);
-  var p = vec3f(rest.x + m.x, m.y * far, rest.y + m.z);
+  var p = vec3f(rest.x + m.x, (m.y + swellAt(rest).x) * far, rest.y + m.z);
   let uv = wakeUV(p.xz);
   if (all(uv > vec2f(0.0)) && all(uv < vec2f(1.0))) { p.y += lifted(uv); }
   // The earth is round.
@@ -364,9 +371,10 @@ fn stain(p: vec3f, l: vec2f) -> vec2f {
   if (own && abs(l.y) < 4.4 && abs(l.x) < 1.8 && v.p.y < F.pose.x + 1.0 && inHull(l, v.p.y)) { discard; }
   let inMap = all(uv > vec2f(0.01)) && all(uv < vec2f(0.99));
   var lace = 0.0;
+  let long = swellAt(q);
   if (inMap) { s += vec2f(wx, wz) / (2.0 * cell); lace = w0.r; }
 
-  s /= max(0.45, 1.0 - 0.8 * clamp(squeeze, -0.8, 0.7));
+  s /= max(0.45, 1.0 - 0.8 * clamp(squeeze, -0.8, 0.7)); s += long.yz;
   let wet = F.tide.w; var splash = 0.0;
   if (wet > 0.0) {
     // Drops: rings near by, and farther off only a duller surface.
@@ -386,7 +394,7 @@ fn stain(p: vec3f, l: vec2f) -> vec2f {
   var r = reflect(-view, n); r.y = abs(r.y) + 0.004; r = normalize(r);
   let lod = clamp(log2(2.2 * sqrt(rough + 0.00004) / 0.0123), 0.0, 6.0);
   var seen = skyIn(r, lod);
-  let clip = project(vec3f(v.p.x, 0.0, v.p.z));
+  let clip = project(vec3f(v.p.x, long.x, v.p.z));
   let at = clip.xy / clip.w * vec2f(0.5, -0.5) + 0.5 + vec2f(dot(n.xz, F.right.xz), -abs(dot(n.xz, F.ahead.xz)) - 0.3 * length(n.xz)) * vec2f(0.24, 0.30) * F.up.w * min(1.0, 9.0 / dist);
   let image = textureSampleLevel(mirror, edge_, at, clamp(lod - 2.0, 0.0, 3.0));
   if (all(at > vec2f(0.0)) && all(at < vec2f(1.0))) { seen = seen * (1.0 - image.a) + image.rgb; }
@@ -398,7 +406,7 @@ fn stain(p: vec3f, l: vec2f) -> vec2f {
   let red = F.mood.x;
   let deep = mix(vec3f(0.0045, 0.034, 0.052), vec3f(0.30, 0.0060, 0.0080), red);
   let thin = mix(vec3f(0.010, 0.115, 0.095), vec3f(0.30, 0.006, 0.006), red);
-  let lift = clamp(v.p.y / max(0.25, F.mood.y) * 0.5 + 0.5, 0.0, 1.4);
+  let lift = clamp((v.p.y - long.x) / max(0.25, F.mood.y) * 0.5 + 0.5, 0.0, 1.4);
   let into = pow(max(dot(view, -normalize(vec3f(sun.x, 0.15, sun.z))), 0.0), 3.0);
   let steep = clamp(length(s) * 1.6, 0.0, 1.0);
   var body = deep * (day * 1.25 + sunny * max(sun.y, 0.05) * 0.42 * mix(0.55, 1.0, shade));
@@ -457,7 +465,7 @@ fn place(p: vec3f) -> vec3f { return ride(p) + vec3f(T.at.x, T.pose.x, T.at.y); 
   var o: Solid; var w = place(p); let m = ride(n);
   o.paint = paint; o.at = p; o.cover = 1.0;
   if (o.paint.w >= 16.0) { o.paint.w -= 16.0; }
-  if (T.kind.x > 0.5) { w.y = -w.y; }
+  if (T.kind.x > 0.5) { w.y = 2.0 * swellAt(T.at.xy).x - w.y; }
   if (radius > 0.0) {
     // A wire thinner than a point is drawn a point wide, and thinner in color instead.
     let far = max(0.3, dot(w - F.eye.xyz, F.ahead.xyz)); let need = 0.55 * far * F.size.w * 2.0 / F.up.w;
@@ -552,7 +560,7 @@ fn paintIt(v: Solid, front: bool) -> vec4f {
 @fragment fn shape(v: Solid, @builtin(front_facing) front: bool) -> @location(0) vec4f { return paintIt(v, front); }
 @fragment fn mirrored(v: Solid, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   let c = paintIt(v, front);
-  if (v.p.y > 0.0) { discard; }
+  if (v.p.y > swellAt(T.at.xy).x) { discard; }
   // A shore hides the ship behind it in the water too, and is itself only a tint there: the waves break it up.
   let a = c.a * select(1.0, 0.30, i32(v.paint.w + 0.5) == 14);
   return vec4f(c.rgb * a, a);

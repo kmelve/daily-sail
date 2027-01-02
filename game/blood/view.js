@@ -11,7 +11,7 @@ const FORMATS = { rgba8unorm: 1, bgra8unorm: 3 }
 // Which mesh is which.
 const M = { hull: 0, sails: 1, land: 2, lit: 3, buoy: 4, sloop: 5, racer: 7, person: 9, motor: 10, fishing: 11, tug: 12, ferry: 13, ship: 14, tanker: 15, liner: 16, coaster: 17 }
 const half = (kind) => FLEET[kind] ? FLEET[kind].long * 0.38 : 0.6   // metres from the middle to where the waves lift each end
-const THINGS = 48, SPARKS = 460, PARAMS = 36
+const THINGS = 48, SPARKS = 460, PARAMS = 52
 
 // Eleven numbers a point: where, which way it faces, its paint, and how thick a wire is. Wires come last, because they are see-through.
 function packed({ verts, radii, indices }) {
@@ -55,6 +55,8 @@ export async function createSea(device, { code, looks, format, few = false }) {
   let land = null, sails = 0, was = null, ready = null   // ready: seconds since the last picture, once the sea has been moved on for the next one
   const pose = [0, 0, 0, 0]
   function blow({ sea, knots = 10 }) { wasm.sea_wind(view, Math.max(0.02, sea?.H ?? 0.3), Math.max(1.2, sea?.L ?? 6), knots, sea?.caps ?? 0) }
+  // The swell has come this far by now: the same four waves for the boat, the buoys and the picture.
+  const swell = ({ sea }, t) => Array.from({ length: 4 }, (_, i) => { const m = sea?.swell?.parts[i]; return m ? [m.kx, m.kz, m.a, (m.p - m.w * t) % (2 * Math.PI)] : [0, 0, 0, 0] }).flat()
   const since = (t) => ready ??= was === null ? 0.016 : Math.min(0.1, Math.max(0, t - was))
   return {
     /** How everything lies on the waves in the picture that comes next: { own, marks, others }, each [metres up, bow up, over to starboard]. For the lights, which hang on all of them. */
@@ -62,7 +64,7 @@ export async function createSea(device, { code, looks, format, few = false }) {
       blow(scene)
       const [x, z, way, v] = scene.voyageAt(t), p = floats(at.params, PARAMS), marks = scene.marks ?? [], others = scene.others ?? []
       const all = [...marks.map((m) => [m.x, m.z, 0, 1]), ...others.map((o) => [o.x, o.z, o.h * rad, half(o.kind)])].slice(0, THINGS)
-      p[0] = since(t); p.set([x, z, way, (scene.heel ?? 0) * rad, v, scene.aboard ? 1 : 0, 1], 17)
+      p[0] = since(t); p.set([x, z, way, (scene.heel ?? 0) * rad, v, scene.aboard ? 1 : 0, 1], 17); p.set(swell(scene, t), 36)
       floats(at.afloat, all.length * 4).set(all.flat())
       wasm.sea_float(view, t, at.params, PARAMS, at.afloat, all.length * 4, at.lies, all.length * 3); wasm.sea_pose(view, at.pose, 4)
       const lies = floats(at.lies, all.length * 3), one = (i) => i < all.length ? [...lies.subarray(i * 3, i * 3 + 3)] : [0, 0, 0]
@@ -96,7 +98,7 @@ export async function createSea(device, { code, looks, format, few = false }) {
         // The night's light is the day's, as many stops weaker as nalu's view has it.
         night ? 2.6 * 2 ** (sim.exposure + 4.2) : 1, night, sim.haze ?? 0.1,
         x, z, way, (scene.heel ?? 0) * rad, v, scene.aboard ? 1 : 0, 1, scene.blood ?? 0, crisp, scene.lampCount ?? 0, night && !scene.glint ? 0 : scene.shine ?? 1, scene.bled ?? 0, scene.dim ?? 1,
-        air.veil ?? 0, air.murk ?? 0, air.rain ?? 0, air.snow ?? 0, air.flash ?? 0, air.flashAt ?? 0,
+        air.veil ?? 0, air.murk ?? 0, air.rain ?? 0, air.snow ?? 0, air.flash ?? 0, air.flashAt ?? 0, ...swell(scene, t),
       ])
       floats(at.things, put.length).set(put)
       const lit = scene.lampCount ?? 0, many = Math.min(SPARKS, scene.sparks?.count ?? 0)

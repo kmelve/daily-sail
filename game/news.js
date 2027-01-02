@@ -3,6 +3,7 @@
 // built. Small repairs stay out. `on` is the day it goes into the app, Pacific time. Never change an id: a phone remembers the last one it has seen.
 export const NEWS = [
   { id: 'each-day', on: '2027-01-04', what: 'A daily course that changes', say: 'The wind now runs from light air to fresh, and most days have a twist: puffs, a current, shifts or a longer lap. Everybody gets the same one.' },
+  { id: 'swell', on: '2027-01-02', what: 'Ocean swell', say: 'On open sea, long waves from far away lift the boat, as high as the sea model says they are this hour. Try “Off the Golden Gate” or “West of Bergen”. Settings can make it gentler.' },
   { id: 'own-weather', on: '2027-01-02', what: 'Weather you set yourself', say: 'In Realistic you can pick the sky, the wind, the waves and the light. Sail in a thunderstorm off Bergen, or in fog at sunset, and go back to the forecast with one tap.' },
   { id: 'service-boats', on: '2027-01-02', what: 'Pilots, patrols, rescue and navy', say: 'The real boats around you in Realistic now include these too. Come close to one, and you hear what to do near it on the water.' },
   { id: 'boat-names', on: '2027-01-02', what: 'The other boats have names', say: 'In Realistic you now see what the boats around you are called. Where the tag says “Real”, it’s the name of a boat that’s out there right now.' },

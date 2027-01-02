@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { test } from "node:test";
 import * as W from "../game/world.js";
-import { GOOD } from "../game/places.js";
+import { GOOD, OUT } from "../game/places.js";
+import * as Sea from "../game/sea.js";
 import { stretch } from "../game/routes.js";
 import * as G from "../game/geo.js";
 import * as C from "../game/conditions.js";
@@ -50,7 +51,7 @@ test("a robot can sail the lap off Bilbao and Oslo", () => {
   }
 });
 test("every good place we suggest can be sailed, short, medium and long, whatever the wind", () => {
-  for (const { name, lat, lon, country, where } of GOOD) for (const far of ["short", "medium", "long"]) for (const from of [0, 90, 180, 270]) {
+  for (const { name, lat, lon, country, where } of [...GOOD, ...OUT]) for (const far of ["short", "medium", "long"]) for (const from of [0, 90, 180, 270]) {
     const w = at(name, lat, lon); assert.ok(w && country && where, name); const c: any = stretch(C.makeReal({ t: NOW, kn: 11, gust: 14, from }, "2027-05-06", { world: w, f: null, name } as any), far); c.blocked = (x: number, z: number) => G.blocked(c.spot, x, z);
     const b: any = S.newBoat(c), helm = S.autopilot(); while (!b.done && b.t < 4000) { S.step(b, c, helm(b, c, 1 / 20), 1 / 20); b.events.length = 0; }
     assert.ok(b.done && !b.aground, `${name}, ${far}, wind from ${from}`); assert.ok(!c.short, `${name} has room for ${far}`);
@@ -62,6 +63,17 @@ test("tide and current come from the sea model, and are left out where it has no
   assert.ok(Math.abs(w.v - 1) < 0.01 && Math.round(w.to) === 90); assert.equal(w.tide.kind, "low"); assert.ok(Math.abs((w.tide.t - NOW) / H - 5.9) < 0.4, String((w.tide.t - NOW) / H));
   const dry: any = C.waterThere(fromOpenMeteo(wind, null, { lat: 43.4, lon: -3 }, NOW)!, NOW); assert.equal(dry.height, null); assert.equal(dry.known, false); assert.equal(dry.slack, true);
   assert.equal(C.judge({ t: NOW, kn: 10, gust: 12, from: 310, miles: 1 } as any, w, [], undefined, { lat: 43.4, lon: -3 } as any).why.includes("channel"), false);
+});
+test("the swell is the sea model's where the water is open, and the shore keeps it out of a harbor", () => {
+  const n = 34, waves = { ...sea, hourly: { ...sea.hourly, wind_wave_height: Array(n).fill(0.9), wind_wave_period: Array(n).fill(4.2), swell_wave_height: Array(n).fill(3.1), swell_wave_period: Array(n).fill(12), swell_wave_direction: Array(n).fill(290) } };
+  const off = OUT[0]!, go = (name: string, lat: number, lon: number): any => C.makeReal({ t: NOW, kn: 11, gust: 14, from: 310 }, "2027-05-06", { world: at(name, lat, lon), f: fromOpenMeteo(wind, waves, { lat, lon }, NOW), name } as any);
+  const out = go(off.name, off.lat, off.lon).sea; assert.ok(Math.abs(out.swell.H - 3.1) < 0.01 && out.swell.way === -20 && out.swell.L > 200); assert.ok(Sea.heightOf(out) > 3.1);
+  assert.equal(C.judge({ t: NOW, kn: 11, gust: 14, from: 310, miles: 10 } as any, go(off.name, off.lat, off.lon).water, [], out, { lat: off.lat, lon: off.lon } as any).go, false); assert.match(C.seaWord(out, true), /swell from the west-northwest, 3.1 meters high and 12 seconds apart/);
+  const oslo = go("Oslo", 59.913, 10.746).sea; assert.equal(oslo.swell, undefined, "no ocean swell at the head of a fjord");
+  const still = go("Oslo", 59.913, 10.746); assert.ok(still.sea.H < 1);
+});
+test("the swell rises and falls as high as it says", () => {
+  const s = Sea.swellOf(3, 11, 30), all = Array.from({ length: 20_000 }, (_, i) => Sea.swellAt(s, 0, 0, i * 0.5)); assert.ok(Math.abs(4 * Math.sqrt(all.reduce((a, b) => a + b * b, 0) / all.length) - 3) < 0.1); assert.equal(Sea.swellAt(undefined, 1, 2, 3), 0);
 });
 test("only a rounded place gets in", () => {
   assert.deepEqual(placeOf({ lat: 43.4, lon: -3 }), { lat: 43.4, lon: -3 }); assert.equal(placeOf({ lat: 43.263, lon: -3 }), null); assert.equal(placeOf({ lat: 99, lon: 0 }), null); assert.equal(placeOf({ lat: "43", lon: 0 }), null); assert.equal(placeOf(null), null);

@@ -51,7 +51,9 @@ pub const P_MURK: u64 = 31
 pub const P_RAIN: u64 = 32
 pub const P_SNOW: u64 = 33
 pub const P_FLASH: u64 = 34
-pub const P_COUNT: u64 = 36
+/// The swell: four waves, each with how fast it turns in x and z, how high it is and where it has come to.
+pub const P_SWELL: u64 = 36
+pub const P_COUNT: u64 = 52
 
 priv struct Mesh {
     points: u64 = 0

@@ -8,7 +8,7 @@ import { skyFor, crossing, lit } from './sky.js'
 import { drawWater, tideDay, letters } from './start.js'
 import { worldAt, pieceOf, roughly } from './world.js'
 import { spotFor, blocked, compassWord, showing, HOME, ORIGIN, MAINLAND, BROOKS, FLATS, WALL, PIER, CHANNEL, NAMES as PLACES } from './geo.js'
-import { heightWord, SEA, seaOf } from './sea.js'
+import { heightOf, heightWord, SEA, seaOf } from './sea.js'
 import { createMini } from './mini.js'
 import { createGames, GAMES, gameOfDay, knotOfDay, question, TIES } from './games.js'
 import { KNOTS } from './knots.js'
@@ -37,7 +37,7 @@ import { createScreens } from './screens.js'
 import { byDay, catchUp, due, headline } from './news.js'
 import * as A from './again.js'
 import { ideasFor, IDEAS, KINDS, LONGER, QUESTIONS } from './ideas.js'
-import { GOOD } from './places.js'
+import { GOOD, OUT } from './places.js'
 import { QUIZ } from './quiz.js'
 import * as Ask from './ask.js'
 import { createGaze } from './gaze.js'
@@ -133,7 +133,7 @@ function skyOf(c) {
 function showControls() {
   stage.dataset.shows = (course.shows ?? ['call', 'sheet', ...(course.real || course.twist && course.strong ? ['reef'] : []), ...(options.two ? ['both'] : [])]).join(' ')
 }
-const options = { wheel: false, two: false, risk: true, daylight: false, brack: true, far: 'medium', sound: true, silent: false, ...store.get('options', {}) }
+const options = { wheel: false, two: false, risk: true, daylight: false, gentle: calm, brack: true, far: 'medium', sound: true, silent: false, ...store.get('options', {}) }
 for (const gone of ['spot', 'mini', 'boats']) delete options[gone]   // no switches: the green mark, the small map and other boats are always there
 const sound = createSound({ on: options.sound, loud: options.silent, able: !asks })
 let water = [72, 170], free = null   // the open water above and below, as the layout leaves it
@@ -528,7 +528,7 @@ function cleanForecast(f, most = 14) {
 function useForecast(f, quiet = false) {
   const t = quiet && hourAt ? hours()[hourAt]?.t : null
   // An answer without water leaves the water that was there.
-  if (there) { const o = there.f ?? {}, tide = f.level ? f : o, flow = f.current ? f : o; there.f = { ...f, level: tide.level ?? null, tideAt: tide.tideAt, turns: tide.turns, current: flow.current ?? null, currentAt: flow.currentAt }; keepThere() } else forecast = f
+  if (there) { const o = there.f ?? {}, tide = f.level ? f : o, flow = f.current ? f : o; there.f = { ...f, level: tide.level ?? null, tideAt: tide.tideAt, turns: tide.turns, current: flow.current ?? null, currentAt: flow.currentAt, waves: f.waves ?? o.waves ?? null }; keepThere() } else forecast = f
   hourAt = 0
   if (t) hourAt = Math.max(0, hours().findIndex((h) => h.t === t))
   if (!quiet && !yours) call = null
@@ -579,12 +579,12 @@ function renderReal() {
   const f = wind0(), list = hours(), h = course.hour, w = course.water, known = f.source !== 'usual', old = isOld(f), when = (hourAt || past) && list[hourAt] ? bayTime(h.t) : 'right now'
   $('title').textContent = `${there?.name ?? 'Richmond'}${past ? `, ${`${Past.dateWord(past.day)}, ${when.replace(':00', '')}`.replace(/\s/g, '\u00a0')}` : yours ? ', your weather' : hourAt ? ' at ' + when.replace(':00', '') : old ? '' : ' right now'}`
   // Three numbers to look at. The sentences are under “More about this water”.
-  const ft = course.sea.H / 0.3048, tile = (name, value, unit, line, words) => el('div', {}, el('dt', { textContent: name }), el('dd', { title: words }, el('b', { textContent: value }), ' ' + unit, el('small', { textContent: line })))
+  const high = heightOf(course.sea), ft = high / 0.3048, rough = course.sea.swell?.H > course.sea.H ? 'long swell' : SEA[course.sea.rough].toLowerCase(), tile = (name, value, unit, line, words) => el('div', {}, el('dt', { textContent: name }), el('dd', { title: words }, el('b', { textContent: value }), ' ' + unit, el('small', { textContent: line })))
   $('tiles').replaceChildren(
     tile('Wind', h.kn, h.kn === 1 ? 'knot' : 'knots', `from ${letters(h.from)}`, C.windWord(h)),
     tile('Gusts', h.gust, h.gust === 1 ? 'knot' : 'knots', h.gust > h.kn + 1 ? `${h.gust - h.kn} more` : 'steady', ''),
-    metric() ? course.sea.H < 0.95 ? tile('Waves', Math.max(5, Math.round(course.sea.H * 20) * 5), 'cm', SEA[course.sea.rough].toLowerCase(), '') : tile('Waves', course.sea.H.toFixed(1), 'meters', SEA[course.sea.rough].toLowerCase(), '')
-      : ft < 0.95 ? tile('Waves', Math.max(1, Math.round(ft * 12)), Math.round(ft * 12) > 1 ? 'inches' : 'inch', SEA[course.sea.rough].toLowerCase(), '') : tile('Waves', ft < 3 ? ft.toFixed(1) : Math.round(ft), 'feet', SEA[course.sea.rough].toLowerCase(), ''))
+    metric() ? high < 0.95 ? tile('Waves', Math.max(5, Math.round(high * 20) * 5), 'cm', rough, '') : tile('Waves', high.toFixed(1), 'meters', rough, '')
+      : ft < 0.95 ? tile('Waves', Math.max(1, Math.round(ft * 12)), Math.round(ft * 12) > 1 ? 'inches' : 'inch', rough, '') : tile('Waves', ft < 3 ? ft.toFixed(1) : Math.round(ft), 'feet', rough, ''))
   $('tiles').classList.toggle('guess', !known); renderFar()
   renderTide(list); $('tideWord').firstChild.textContent = `${there && w.height === null ? 'Wind by the hour' : past ? 'Tide that day' : 'Tide today'}${abroad() ? `, ${there?.name ?? 'Richmond'} time` : ''} `
   const row = (name, text) => el('div', {}, el('dt', { textContent: name }), el('dd', { textContent: text }))
@@ -605,7 +605,7 @@ function renderReal() {
   // Buttons for the wind stand in the way only while the wind is a guess, or old with no newer one.
   const home = known && !(old && windNote) ? $('moreWind') : $('askWind'); if ($('windRow').parentNode !== home) home.append($('windRow'))
   // They make the call first, then hear what a careful skipper would say.
-  const j = C.judge(h, w, f.alerts, course.sea, there?.world.here)
+  const j = C.judge(h, w, f.alerts, course.sea, there && { ...there.world.here, metric: metric() })
   $('wouldYou').hidden = !known || call !== null
   $('verdict').textContent = call === null || !known ? '' : `${call === j.go ? (j.go ? 'Agreed, go.' : 'Good call, stay in.') : j.go ? 'You could go.' : 'Better to stay in.'} ${j.why}${j.go ? '' : ' Sail it here instead.'}${j.go && !f.alerts && !past && !yours ? ' Look for weather warnings first, since they aren’t included here.' : ''}${course.capped ? ` The game stops at ${C.TOP} knots.` : ''}`
 }
@@ -860,8 +860,8 @@ function cleanAway(f, most) {
   const own = cleanForecast(f, most); if (!own) return null
   const list = (v, keys) => Array.isArray(v) && v.length > 12 && v.length < 60 && v.every((p) => p && keys.every((k) => num(p[k]))) ? v.map((p) => Object.fromEntries(keys.map((k) => [k, p[k]]))) : null
   let zone = f.zone; try { new Intl.DateTimeFormat('en-US', { timeZone: zone }) } catch { zone = 'UTC' }
-  const level = list(f.level, ['t', 'm']), current = list(f.current, ['t', 'kn', 'to'])
-  return { ...own, zone, level, current, ...Past.stationsOf(f, level, current) }
+  const level = list(f.level, ['t', 'm']), current = list(f.current, ['t', 'kn', 'to']), waves = list(f.waves, Past.WAVE)
+  return { ...own, zone, level, current, waves, ...Past.stationsOf(f, level, current) }
 }
 // Kept on this phone only: the place, rounded where it came from the phone itself, and its last forecast.
 const keepThere = () => store.set('there', there && { name: there.name, lat: there.lat, lon: there.lon, country: there.country, zone: there.zone, f: there.f })
@@ -894,7 +894,7 @@ function openWhere() {
   // Where you've been comes first, and is only on this phone. Then the water the lessons are on, and good places elsewhere.
   const been = been4 ?? store.get('been', []), more = GOOD.filter((p) => !been.some((q) => q.name === p.name)), home = el('button', { type: 'button', id: 'whereHome' }, el('strong', { textContent: 'Richmond' }), el('small', { textContent: 'California, USA, where the lessons are' }))
   home.onclick = () => { goHome(); settle() }
-  $('whereList').replaceChildren(...(been.length ? [el('h3', { textContent: 'Where you’ve sailed' }), ...been.map(placeRow)] : []), el('h3', { textContent: 'Good places to sail' }), home, ...more.map(placeRow))
+  $('whereList').replaceChildren(...(been.length ? [el('h3', { textContent: 'Where you’ve sailed' }), ...been.map(placeRow)] : []), el('h3', { textContent: 'Good places to sail' }), home, ...more.map(placeRow), el('h3', { textContent: 'Out at sea, where the swell runs' }), ...OUT.filter((p) => !been.some((q) => q.name === p.name)).map(placeRow))
   $('where').showModal()
 }
 $('whereGo').onclick = openWhere
@@ -1330,7 +1330,7 @@ function finish() {
   $('detail').replaceChildren(...bits.filter(Boolean).map((b) => el('li', { textContent: b })))
   if (course.real) {
     const w = course.water, set = Math.abs(w.v).toFixed(1)
-    bits.push(`${course.hour.own ? 'You set the weather yourself. ' : ''}Wind ${C.windWord(course.hour)}, current ${w.known === false ? 'unknown' : w.slack ? 'slack' : `${set} knots`}, waves about ${heightWord(course.sea.H, metric())}.${course.hour.kn > 13 && !boat.reef ? ' A reef would have made this easier.' : ''}`)
+    bits.push(`${course.hour.own ? 'You set the weather yourself. ' : ''}Wind ${C.windWord(course.hour)}, current ${w.known === false ? 'unknown' : w.slack ? 'slack' : `${set} knots`}, waves about ${heightWord(heightOf(course.sea), metric())}.${course.hour.kn > 13 && !boat.reef ? ' A reef would have made this easier.' : ''}`)
   }
   const before0 = again(), race = before0 ? { name: 'your earlier sail', ms: before0.ms } : course.real || live ? null : other ? { name: other.name || 'your friend', ms: other.ms } : rival(), gap = race ? Math.round((ms - race.ms) / 1000) : 0
   $('versus').hidden = !race
@@ -1433,7 +1433,7 @@ for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => look
 /* Controls: two pointers at once, or the keyboard */
 function applyOptions() {
   options.wheel = $('opt-wheel').checked; options.two = $('opt-two').checked
-  options.daylight = $('opt-day').checked
+  options.daylight = $('opt-day').checked; options.gentle = $('opt-gentle').checked; if (deck) deck.gentle = options.gentle
   store.set('options', options); showMini(); showControls()
   if (stageCourse && !stageCourse.steps) { stageCourse.sky = skyOf(stageCourse); repaint() }
   // The daily course and Realistic only. Lessons stay gentle.
@@ -1461,8 +1461,8 @@ $('opt-silent').onchange = () => turnSilent($('opt-silent').checked)
 function turnSound(on) { options.sound = on; store.set('options', options); showSound(); sound.turn(on) }
 $('opt-sound').onchange = () => turnSound($('opt-sound').checked)
 showSound()
-$('opt-wheel').checked = options.wheel; $('opt-two').checked = options.two; $('opt-risk').checked = options.risk !== false; $('opt-brack').checked = options.brack !== false; $('opt-day').checked = options.daylight
-for (const id of ['wheel', 'two', 'risk', 'brack', 'day']) $('opt-' + id).onchange = applyOptions
+$('opt-wheel').checked = options.wheel; $('opt-two').checked = options.two; $('opt-risk').checked = options.risk !== false; $('opt-brack').checked = options.brack !== false; $('opt-day').checked = options.daylight; $('opt-gentle').checked = options.gentle
+for (const id of ['wheel', 'two', 'risk', 'brack', 'day', 'gentle']) $('opt-' + id).onchange = applyOptions
 $('setGo').onclick = $('tune').onclick = () => { app?.remind?.show?.(); showRuns(); $('settings').showModal() }
 $('settingsClose').onclick = () => $('settings').close()
 const keys = new Set()
@@ -1764,7 +1764,7 @@ async function loadWater(back = false) {
     let made = null
     if (odd && seas.blood()) seas.drop(Runs.CLOSED)
     if (seas.blood() && !odd) try { made = await soon(async () => make(await seas.open())); seas.fine() } catch (e) { console.warn(e); seas.drop(reason(e), !/load|fetch|import/i.test(e?.message)); freshSea() }
-    deck = made ?? await make(null); deckLoading = false; look(); tally('view', deck.blood ? 'blood' : 'webgl')
+    deck = made ?? await make(null); deck.gentle = options.gentle; deckLoading = false; look(); tally('view', deck.blood ? 'blood' : 'webgl')
     if (back) note('')
     if (back || !flat || state === 'menu') showWater()   // late, and you sail already: still the 3D view, unless you picked the chart
     showSeat(); cast(true); hailWhy()

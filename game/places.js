@@ -8,3 +8,8 @@ export const GOOD = [
   { name: 'Palma', where: 'Mallorca, Spain', country: 'ES', lat: 39.558, lon: 2.638 },
   { name: 'Cape Town', where: 'South Africa', country: 'ZA', lat: -33.905, lon: 18.43 },
 ]
+// Miles from land, for anyone who wants to feel the ocean. The waves there come from the sea model, hour by hour.
+export const OUT = [
+  { name: 'Off the Golden Gate', where: 'Pacific Ocean, USA', country: 'US', lat: 37.72, lon: -122.8 },
+  { name: 'West of Bergen', where: 'North Sea, Norway', country: 'NO', lat: 60.35, lon: 4.5 },
+]

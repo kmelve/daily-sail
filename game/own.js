@@ -5,11 +5,11 @@ const HOUR = 36e5, num = (v) => typeof v === 'number' && Number.isFinite(v)
     in the gusts. wave: how high the waves are, where the wind alone wouldn't say it. */
 export const KINDS = [
   { key: 'clear', name: 'Clear', words: 'Clear', miles: 10, gust: 1.25 }, { key: 'clouds', name: 'Clouds', words: 'Cloudy', miles: 10, gust: 1.25 },
-  { key: 'rain', name: 'Rain', words: 'Rain', miles: 4, gust: 1.4, least: 14 }, { key: 'thunder', name: 'Thunder', words: 'Thunderstorms', miles: 3, gust: 1.6, least: 20, wave: 1.5 },
+  { key: 'rain', name: 'Rain', words: 'Rain', miles: 4, gust: 1.4, least: 14 }, { key: 'thunder', name: 'Thunder', words: 'Thunderstorms', miles: 3, gust: 1.6, least: 20, wave: 2.5 },
   { key: 'fog', name: 'Fog', words: 'Fog', miles: 0.25, gust: 1.1, most: 5 }, { key: 'snow', name: 'Snow', words: 'Snow', miles: 1, gust: 1.5, least: 12 },
 ]
 /** Heights you can pick, in metres, each in the middle of its word in sea.js. */
-export const WAVES = [0.05, 0.15, 0.35, 0.6, 1, 1.5]
+export const WAVES = [0.05, 0.15, 0.35, 0.6, 1, 1.5, 2.5]
 export const LIGHTS = [['now', 'As it is now'], ['noon', 'Midday'], ['sunset', 'Sunset'], ['night', 'Night']]
 const kindOf = (key) => KINDS.find((k) => k.key === key)
 /** The one that looks most like a forecast's hour. */

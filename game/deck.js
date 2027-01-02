@@ -6,17 +6,20 @@ import { createLamps } from './lamps.js'
 import { FAIR, flash, murkOf, toward } from './weather.js'
 import { berthOf } from './dock.js'
 import { createBeat } from './beat.js'
-const rad = Math.PI / 180, KN = 0.514444
+import { heightOf, swellAt } from './sea.js'
+const rad = Math.PI / 180, KN = 0.514444, CALM = 0.3   // CALM: how much of the swell is left for somebody who gets seasick
 
 // The sea in nalu's own terms. It takes the steepness of a band of waves, not their height, and
 // the middle of that band sits at much shorter waves than the ones that stand highest.
 const WIDTH = 0.8, SHORT = Math.exp(-2 * WIDTH ** 2), TALL = 4 / (2 * Math.PI) * SHORT * Math.exp(WIDTH ** 2)
 export function seaScene(sea, kn) {
-  const L = Math.max(1.2, sea.L), H = Math.max(0.02, sea.H), long = 0.5 * H, short = Math.sqrt(H * H - long * long)
+  const L = Math.max(1.2, sea.L), H = Math.max(0.02, sea.H), far = sea.swell, long = far ? 0 : 0.5 * H, short = Math.sqrt(H * H - long * long)
   return {
     waves: clamp(short / (TALL * L), 0.015, 0.26), peak: L * SHORT, waveWidth: WIDTH, tiles: [clamp(6 * L, 41, 72), 4.8, 287],
     // A quarter of the energy goes into longer, straighter crests, so the waves come in groups.
     swell: long * 2 * Math.PI / (4 * 1.35 * L * 1.12), wavelength: 1.35 * L, swellHeading: 180, swellWidth: 0.34, swellSpread: 0.3,
+    // Real swell takes that band over, with its own length and side, in a patch wide enough to hold a few of them.
+    ...(far ? { swell: far.H * 2 * Math.PI / (4 * far.L * 1.12), wavelength: far.L, swellHeading: 180 + far.way, swellWidth: 0.16, swellSpread: 0.16, tiles: [clamp(6 * L, 41, 72), 4.8, clamp(5 * far.L, 287, 1400)] } : {}),
     ripples: 0.14 * clamp((kn + 1) / 10, 0.35, 1.4), capillaryStrength: 0.088 * clamp((kn + 1) / 10, 0.35, 1.25),
     whitecaps: sea.caps, capSize: short / 4, capWay: [0, -L / sea.T],
   }
@@ -93,7 +96,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
     scene.air = { veil: air.veil, murk, rain: still ? 0 : air.rain, snow: still ? 0 : air.snow, flash: bright, flashAt: way }
   }
   const lamps = createLamps()
-  let at = 0, shoreOf = null, seaOf = null, trail = [], yaw = null, close = 0
+  let at = 0, shoreOf = null, seaOf = null, eased = false, tick = 0, trail = [], yaw = null, close = 0
   // How many lines to draw. Measured before the first sail, then watched while you sail.
   // full stands in for the canvas's own size while measuring, because the picture ashore is smaller.
   let full = null
@@ -162,6 +165,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
     helm: false, whole: false, turn: 0, look,   // turn: how far the sea has turned to blood, 0 to 1 (turning.js)
     blood: !!blood,
     restart() { trail = []; yaw = null; close = 0 },
+    gentle: false,   // for somebody who gets seasick: the swell stays small in the picture, and the sailing is the same
     draw({ boat: b, course, weather = null, clock, dt, still = false, ghost = null, insetTop = 0, insetBottom = 0, insetLeft = 0 }) {
       scene.aboard = this.helm
       sits += (clamp(-b.boom / 12, -1, 1) - sits) * Math.min(1, dt * 1.6)   // whoever steers changes sides when the boat tacks
@@ -170,10 +174,12 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
       if (shoreOf !== shore) { shoreOf = shore; scene.land = course.spot ? landMesh(course.spot, course.green, slot) : null }
       const turned = turning(at = this.turn), red = turned.sky, sky = turned.night ? EMBER : course.sky ?? null; if (skyOf !== sky) { light(sky); under = { lowCover: scene.sim.lowCover, haze: scene.sim.haze } }
       breathe(weather, clock, dt, still, at > 0)
-      if (seaOf !== course) {
-        seaOf = course
-        Object.assign(scene, seaScene(course.sea, course.wind.speed), { sea: course.sea, knots: course.wind.speed })
+      if (seaOf !== course || eased !== this.gentle) {
+        seaOf = course; eased = this.gentle
+        const far = course.sea?.swell, sea = far && eased ? { ...course.sea, swell: { ...far, H: far.H * CALM, parts: far.parts.map((m) => ({ ...m, a: m.a * CALM })) } } : course.sea
+        Object.assign(scene, seaScene(sea, course.wind.speed), { sea, knots: course.wind.speed })
       }
+      tick = clock
       const last = trail.at(-1)
       if (last && Math.hypot(b.x - last.x, b.z - last.z) > 12) trail = []   // put back for another try
       if (!last || clock > last.t) trail.push({ t: clock, x: b.x, z: b.z, h: b.h, v: Math.max(0, b.v) * KN * PACE })
@@ -184,8 +190,8 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
       const back = aspect < 1 ? 22 : 19, a = yaw * rad
       // Coming alongside you look down on the boat and the dock from higher up, so the gap between them is what you see.
       const near = course.berth && b.next === course.marks.length - 1 ? clamp((48 - Math.hypot(course.berth.x - b.x, course.berth.z - b.z)) / 28, 0, 1) : 0
-      close += (near - close) * Math.min(1, dt * 1.1); const k = close * close * (3 - 2 * close), mix = (p, q) => p + (q - p) * k, behind = mix(back, 13), above = mix(aspect < 1 ? 8.2 : 7, 17)
-      scene.camera = { pos: [b.x - Math.sin(a) * behind, b.z - Math.cos(a) * behind], yaw: a, height: above, pitch: mix(aspect < 1 ? -0.16 : -0.09, -0.82) }
+      close += (near - close) * Math.min(1, dt * 1.1); const k = close * close * (3 - 2 * close), mix = (p, q) => p + (q - p) * k, behind = mix(back, 13), low = 3.4 * clamp((heightOf(scene.sea ?? { H: 0 }) - 0.7) / 2, 0, 1), above = mix((aspect < 1 ? 8.2 : 7) - low, 17)   // in a big sea you look at it from lower down, so a crest can hide the horizon
+      scene.camera = { pos: [b.x - Math.sin(a) * behind, b.z - Math.cos(a) * behind], yaw: a, height: above, pitch: mix((aspect < 1 ? -0.16 : -0.09) + low / behind, -0.82) }
       if (look.yaw || look.pitch) around(b, course, a, behind, above, scene.camera.pitch, dt); else reach = 1
       scene.focal = focal * clamp(aspect * 0.95, 0.72, 0.92)
       // The boat goes in the middle of the water you can see, and shrinks to fit it.
@@ -193,6 +199,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
       scene.level = 270 - clamp(270 * (insetBottom - insetTop) / h, -60, 190)
       scene.focal *= clamp(free / 0.62, 0.62, 1)
       if (this.whole && !this.helm) fromShore(b, h, insetTop, insetBottom)
+      if (blood) scene.camera.height += swellAt(scene.sea?.swell, b.x, b.z, clock)   // whoever follows the boat rides the same swell
       if (insetLeft) scene.camera.yaw -= Math.atan(270 * insetLeft / h / scene.focal)   // the menu stands on the left, so the boat goes right
       if (this.helm) fromHelm(b, aspect, (insetBottom - insetTop) / h)
       scene.turned = turned; scene.blood = red; scene.dim = turned.dim * (1 - 0.3 * air.storm); scene.bled = red < 1 ? Math.min(1e6, turned.front) : 0; scene.shine = turned.night ? turned.moon : 1; scene.glint = shine * scene.shine
@@ -290,7 +297,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
     /** Where a point over the water stands on the picture, in points from the top left, and how large a metre is there. Null when it's behind you. */
     spot(x, z, up) {
       const [w, h] = size(), { pos: [cx, cz], yaw: a, pitch: p, height } = scene.camera, dx = x - cx, dz = z - cz, unit = h / 540
-      const side = dx * Math.cos(a) - dz * Math.sin(a), on = dx * Math.sin(a) + dz * Math.cos(a), high = up - height, far = on * Math.cos(p) + high * Math.sin(p)
+      const side = dx * Math.cos(a) - dz * Math.sin(a), on = dx * Math.sin(a) + dz * Math.cos(a), high = up + (blood ? swellAt(scene.sea?.swell, x, z, tick) : 0) - height, far = on * Math.cos(p) + high * Math.sin(p)
       if (far < 1) return null
       const k = scene.focal / far; return { x: w / 2 + side * k * unit, y: h / 2 - ((high * Math.cos(p) - on * Math.sin(p)) * k + 270 - scene.level) * unit, metre: k * unit }
     },

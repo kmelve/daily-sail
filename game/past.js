@@ -26,23 +26,25 @@ export function sailOf({ course, f, there, track, ms, two, at = Date.now() }) {
   const h = course.hour, near = (list) => list?.filter((p) => p.t > h.t - 5 * HOUR && p.t < h.t + 16 * HOUR) ?? null
   let step = 0.5, way = track; while (way.length > 4800) { const less = []; for (let i = 0; i < way.length; i += 6) less.push(way[i], way[i + 1], way[i + 2]); way = less; step *= 2 }
   return { id: at, seed: course.date, hour: h, source: f.source, far: course.far ?? 'short', ms, two: !!two, step, track: way,
-    place: there ? { name: there.name, lat: there.lat, lon: there.lon, country: there.country, zone: there.zone } : null, level: there ? near(f.level) : null, current: there ? near(f.current) : null, ...(there ? stationsOf({ ...f, turns: near(f.turns) }, f.level, f.current) : {}) }
+    place: there ? { name: there.name, lat: there.lat, lon: there.lon, country: there.country, zone: there.zone } : null, level: there ? near(f.level) : null, current: there ? near(f.current) : null, waves: there ? near(f.waves) : null, ...(there ? stationsOf({ ...f, turns: near(f.turns) }, f.level, f.current) : {}) }
 }
+/** What each hour of the sea model's waves holds. */
+export const WAVE = ['t', 'wind', 'beat', 'swell', 'long', 'from']
 const list = (v, keys) => Array.isArray(v) && v.length > 1 && v.length < 60 && v.every((p) => p && keys.every((k) => num(p[k]))) ? v : null
 export function cleanSail(s) {
   const h = s?.hour, p = s?.place
   if (!num(s?.id) || !num(s.ms) || !h || ![h.t, h.kn, h.gust, h.from].every(num) || !/^\d{4}-\d\d-\d\d$/.test(s.seed) || !['short', 'medium', 'long'].includes(s.far) || (p && !(num(p.lat) && num(p.lon) && typeof p.name === 'string'))) return null
   if ([h.wave, h.sun].some((v) => v != null && !num(v))) return null
   const way = Array.isArray(s.track) && s.track.length > 5 && s.track.length % 3 === 0 && s.track.every(num) ? s.track : null
-  const level = list(s.level, ['t', 'm']), current = list(s.current, ['t', 'kn', 'to'])
-  return { ...s, tideAt: undefined, turns: undefined, currentAt: undefined, track: way, step: num(s.step) && s.step > 0 ? s.step : 0.5, level, current, ...stationsOf(s, level, current) }
+  const level = list(s.level, ['t', 'm']), current = list(s.current, ['t', 'kn', 'to']), waves = list(s.waves, WAVE)
+  return { ...s, tideAt: undefined, turns: undefined, currentAt: undefined, track: way, step: num(s.step) && s.step > 0 ? s.step : 0.5, level, current, waves, ...stationsOf(s, level, current) }
 }
 export const cleanSails = (v) => (Array.isArray(v) ? v : []).map(cleanSail).filter(Boolean).slice(0, MOST)
 /** The sails with this one in it. Sailed again, it keeps its place and the faster of the two ways.
  * @param {any[]} sails @param {any} s @param {number | null} [again] */
 export const withSail = (sails, s, again = null) => again === null ? [s, ...sails].slice(0, MOST) : sails.map((o) => o.id === again && s.ms < o.ms ? { ...s, id: o.id } : o)
 /** The forecast that brings a kept sail back: just its own hour. */
-export const windOf = (s) => ({ source: s.source, at: s.id, hours: [s.hour], alerts: null, level: s.level, current: s.current, ...stationsOf(s, s.level, s.current) })
+export const windOf = (s) => ({ source: s.source, at: s.id, hours: [s.hour], alerts: null, level: s.level, current: s.current, waves: s.waves, ...stationsOf(s, s.level, s.current) })
 export const sailWord = (s, zone, metric = false) => {
   const when = new Date(s.hour.t).toLocaleString('en-US', { timeZone: s.place?.zone ?? zone, month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric' }).replace(/, (?=\d+ [AP]M)/, ' at ')
   return { name: `${s.place?.name ?? 'Richmond'}, ${when}`, more: `${count(s.hour.kn, 'knot')} from the ${compassWord(s.hour.from)}, ${s.far}, in ${clock(s.ms)}${s.two ? ', both sails' : ''}${s.hour.own ? ', your weather' : ''}` }

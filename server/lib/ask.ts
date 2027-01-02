@@ -36,9 +36,10 @@ export function outside(env: Env): OutsideAsks {
  *  there's nothing recent. An app from before January 2, 2027 doesn't know Yr's answer, and says so by not saying `yr`. */
 export async function weatherFor(env: Env, at: { lat: number; lon: number }, yr = true): Promise<Away | null> {
   const from = outside(env), quiet = <T>(p: Promise<T>) => p.catch((e) => { console.warn(String(e)); return null; }), [us, nordic, sea] = await Promise.all([quiet(from.us(at)), yr ? quiet(from.nordic(at)) : null, quiet(from.water(at))]), own = us ?? nordic;
-  const rest = own && sea?.level && sea.current ? null : await (own ? quiet(from.away(at)) : from.away(at)), wind = own ?? rest; if (!wind) return null;
+  // The sea model is asked every time, because nobody else knows the waves.
+  const rest = await (own ? quiet(from.away(at)) : from.away(at)), wind = own ?? rest; if (!wind) return null;
   const { source, hours, alerts } = wind, zone = "zone" in wind ? wind.zone : rest?.zone ?? nordicZone(at); return {
-    source, at: wind.at, hours, alerts, zone, level: sea?.level ?? rest?.level ?? null, current: sea?.current ?? rest?.current ?? null,
+    source, at: wind.at, hours, alerts, zone, level: sea?.level ?? rest?.level ?? null, current: sea?.current ?? rest?.current ?? null, waves: rest?.waves ?? null,
     ...(sea?.level ? { tideAt: sea.tideAt, turns: sea.turns } : {}), ...(sea?.current ? { currentAt: sea.currentAt } : {}),
   };
 }

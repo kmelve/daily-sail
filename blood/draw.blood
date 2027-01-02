@@ -79,6 +79,7 @@ pub fn View.float(mut v: View, t: f64, p: [f32]) {
     if v.afloat { return }
     v.afloat = true
     v.sea.step(t, p[P_DT])
+    for i in 0..16u64 { v.sea.swell[i] = p[P_SWELL + i] }
     if p[P_OWN] > 0.5 { v.pose = float(v.sea, hull_of(p), v.pose, p[P_DT]) }
 }
 
@@ -169,6 +170,7 @@ pub fn View.draw(mut v: View, encoder: u64, page: u64, t: f64, p: [f32], things:
     put(mut u, drift * 1.4, drift * 5.2, p[P_CRISP], p[P_WET])
     put(mut u, p[P_FRONT], veil, murk, p[P_RAIN])
     put(mut u, p[P_SNOW], p[P_FLASH], p[P_FLASH + 1], spread)
+    for i in 0..4u64 { put(mut u, p[P_SWELL + i * 4], p[P_SWELL + i * 4 + 1], p[P_SWELL + i * 4 + 2], p[P_SWELL + i * 4 + 3]) }
     Wire.floats(q, v.buffers[B_FRAME], u)
     v.uniform = move u
     if lamps.len() > 0 { Wire.floats(q, v.buffers[B_LAMPS], lamps) }

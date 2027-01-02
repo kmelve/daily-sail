@@ -7,6 +7,7 @@ import { kindOf, isBig, isHuge, outline } from './fleet.js'
 import { keeps } from './contact.js'
 import { tagged, tagOf } from './traffic.js'
 import { ROUND, PACE, REEF, bearingTo, clamp, norm, goalOf, overGround, blanketed, jibAngle, jibAback, unseen } from './sim.js'
+import { heightOf } from './sea.js'
 const rad = Math.PI / 180, TAU = Math.PI * 2
 const LEAST = { motor: 66, fishing: 76, tug: 86, ferry: 104 }   // points on the chart
 const YOURS = 86, SLOOP = 73, READ = 36, CLOSE = 6.2, MOST = 14   // your boat and another sailboat in points, the least yours may shrink to, how far the chart comes in for that, and how many of the nearest boats are kept apart
@@ -45,8 +46,8 @@ export function createChart(canvas) {
       lg = low.getContext('2d'); bits = lg.createImageData(cols, rows); field = new Float32Array(cols * rows)
     }
     field.fill(0)
-    const d = CELL / WIDE, x0 = b.x - cx / WIDE, z0 = b.z + cy / WIDE, t = b.t * PACE, sigma = sea.H / 4
-    for (const m of sea.parts) {
+    const d = CELL / WIDE, x0 = b.x - cx / WIDE, z0 = b.z + cy / WIDE, t = b.t * PACE, high = heightOf(sea), sigma = high / 4
+    for (const m of sea.swell ? [...sea.parts, ...sea.swell.parts] : sea.parts) {
       // Turn by a fixed angle from cell to cell, which costs far less than a cosine for each.
       const cs = Math.cos(m.kx * d), sn = Math.sin(m.kx * d)
       for (let j = 0, n = 0; j < rows; j++) {
@@ -57,7 +58,7 @@ export function createChart(canvas) {
     }
     const dark = pal.dark, blood = pal.blood ?? 0, tint = (a, b) => a.map((v, i) => v + (b[i] - v) * blood)
     const up = tint(dark ? [150, 200, 222] : [255, 255, 255], dark ? [226, 120, 112] : [255, 226, 220]), down = tint(dark ? [2, 14, 26] : [30, 96, 130], dark ? [18, 0, 3] : [112, 10, 18])
-    const strength = clamp(0.22 + sea.H * 1.1, 0.22, 0.8) * clamp(sea.H / 0.06, 0, 1) * (still ? 0.6 : 1), px = bits.data
+    const strength = clamp(0.22 + high * 1.1, 0.22, 0.8) * clamp(high / 0.06, 0, 1) * (still ? 0.6 : 1), px = bits.data
     for (let n = 0, p = 0; n < field.length; n++, p += 4) {
       const v = clamp(field[n] / sigma, -2.2, 2.2), top = v > 0, c = top ? up : down
       px[p] = c[0]; px[p + 1] = c[1]; px[p + 2] = c[2]

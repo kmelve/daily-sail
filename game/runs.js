@@ -46,7 +46,7 @@ export function scene({ mode, course, boat, view, input }) {
   return [`${mode}${course.lesson ? `, lesson ${course.lesson}` : ''}, ${view}`,
     `Boat at ${n(boat.x)}, ${n(boat.z)} m, heading ${n(((boat.h % 360) + 360) % 360)}°, ${n(boat.v, 1)} knots, heel ${n(boat.heel)}°${boat.reef ? ', reefed' : ''}${boat.tacking || Math.abs(boat.turn ?? 0) > 3 ? ', turning' : ''}, ${n(boat.t)} s in`,
     `Tiller ${n(input.tiller, 2)}, sheet ${n(input.sheet, 2)}`,
-    `Wind ${n(course.wind.speed)} knots${course.sea ? `, waves ${n(course.sea.H, 1)} m` : ''}`]
+    `Wind ${n(course.wind.speed)} knots${course.sea ? `, waves ${n(course.sea.H, 1)} m${course.sea.swell ? ` and swell ${n(course.sea.swell.H, 1)} m, ${n(course.sea.swell.T)} s` : ''}` : ''}`]
 }
 /** Everything worth sending to whoever looks into it. Nothing in it says who you are or where you sail. */
 export function details(s) {

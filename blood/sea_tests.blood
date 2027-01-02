@@ -77,3 +77,16 @@ test "on the inside of a tight turn the wake has no room, and on the outside it 
     }
     assert inside > 20
 }
+
+test "the swell carries everything on top of the wind's own waves" {
+    let s = Sea.new(Wind { height: 0.2, length: 5.0, knots: 8.0, caps: 0.0 })
+    s.step(4.0, 0.016)
+    let before = s.level(12.0, -30.0)
+    s.swell[0] = 0.03
+    s.swell[1] = -0.04
+    s.swell[2] = 1.5
+    s.swell[3] = 0.7
+    let high = 1.5 * std.f32.cos(0.03 * 12.0 + 0.04 * 30.0 + 0.7)
+    assert std.f32.abs(s.long(12.0, -30.0) - high) < 0.001
+    assert std.f32.abs(s.level(12.0, -30.0) - before - high) < 0.001
+}
