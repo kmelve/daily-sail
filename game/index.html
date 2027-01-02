@@ -32,6 +32,7 @@
       <div id="tools">
         <button id="view" type="button">3D view</button>
         <button id="look" type="button">Cockpit</button>
+        <button id="skip" type="button" aria-label="Skip this and go to lesson 1">Skip</button>
         <button id="pause" type="button">Pause</button>
       </div>
     </div>
@@ -74,18 +75,15 @@
     <button id="begin" data-press="Enter" type="button" class="main">Start sailing</button>
   </div></div>
   <div id="menu" class="sheet">
-    <div id="hello">
-      <p>New to it? Start with lesson 1.</p>
-    </div>
     <div id="ready" hidden>
       <button id="tally" type="button"><span class="fairway" aria-hidden="true"></span><span id="tallyText"><span id="tallyWord">Points and badges</span><span><b id="tallyNow"></b> <span id="tallyDays"></span></span></span></button>
-      <fieldset id="modes">
+      <details id="ways" open><summary><span>Other ways to sail <small>A new course each day, or today’s real wind</small></span></summary><fieldset id="modes">
         <legend class="unseen">What do you want to sail?</legend>
         <label><input type="radio" name="mode" id="mode-learn" value="learn"><span>Lessons <small>24 short ones</small></span></label>
         <label><input type="radio" name="mode" id="mode-daily" value="daily"><span>Daily course <small>New each day</small></span></label>
         <label><input type="radio" name="mode" id="mode-real" value="real"><span>Realistic <small>Today’s wind</small></span></label>
         <label id="toRace" hidden><input type="radio" name="mode" id="mode-race" value="race"><span>Live race <small>With your crew</small></span></label>
-      </fieldset>
+      </fieldset></details>
       <button id="calling" type="button" hidden></button>
       <div id="drill"><p id="kicker"></p><button id="openBook" type="button" class="link">All lessons</button><h2 id="title"></h2><button id="whereGo" type="button" class="link" aria-label="Change place" hidden>Change</button><p id="idea"></p></div>
       <p id="needs" class="small" hidden></p>
@@ -336,7 +334,7 @@
 <dialog id="book" data-frame="page" tabindex="-1" aria-labelledby="bookTitle">
   <header><strong id="bookTitle">All lessons</strong><span id="bookCount"></span><button id="bookClose" type="button"></button></header>
   <div class="two">
-  <div class="lead"><p>Follow the buoys, or go straight to the one you want.</p><button id="bookNext" type="button" class="main"></button></div>
+  <div class="lead"><p>Follow the buoys, or go straight to the one you want.</p><button id="bookNext" type="button" class="main"></button><button id="controlsGo" type="button" class="link">Try the controls first</button></div>
   <div id="bookList" class="rest"></div>
   </div>
 </dialog>
@@ -356,6 +354,7 @@
     <label class="check"><input type="checkbox" id="opt-risk"><span>Mistakes have consequences</span></label>
     <label class="check"><input type="checkbox" id="opt-day"><span>Always daylight</span></label>
     <label class="check"><input type="checkbox" id="opt-brack"><span><span id="brackName"></span> the pelican comments</span></label>
+    <button id="controlsToo" type="button">Try the controls again</button>
     <button id="allKeys" class="desk" type="button">Keyboard shortcuts</button></section></div>
   <div class="rest"><section><h3>Sound</h3>
     <label class="check"><input type="checkbox" id="opt-sound"><span>Sound</span></label>

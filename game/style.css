@@ -181,6 +181,13 @@ grid-template-areas:"runs runs runs" "bar bar bar" "task task task" "mini open d
 @media(prefers-reduced-motion:no-preference){#act[data-on=go] .down{animation:haul 1.4s ease-in-out infinite}}@keyframes haul{0%,100%{transform:none}50%{transform:translateY(4px)}}
 /* Where there's more width than height, the words stand beside the line. */
 #stage[data-first] #acts button{min-height:76px;grid-template:"art word" 1fr "art why" 1fr/66px minmax(0,1fr);row-gap:2px;padding:0 var(--s3) 0 var(--s2);justify-items:start;text-align:start;font-size:17px}#stage[data-first] #acts .line{grid-area:art;height:76px;max-height:none}#stage[data-first] #acts span{align-self:end}#stage[data-first] #acts small{align-self:start}#stage[data-first] #acts span{grid-area:word}
+/* What the crew has for now: you see it, and it rests. In the look round the controls the one to try is lit. */
+#stage[data-rests~=sheet] #sheet,#stage[data-rests~=both] #which,#stage[data-rests~=call] #call,#stage[data-rests~=reef] #act,#stage[data-tour]:not([data-lit=tiller]) #tiller,#stage[data-tour]:not([data-lit=dial]) #dial{opacity:.42}
+#stage[data-rests~=sheet] #sheet,#stage[data-rests~=both] #which,#stage[data-rests~=call] #call,#stage[data-rests~=reef] #act,#stage[data-tour]:not([data-lit=dial]) #dial{pointer-events:none}
+#stage[data-rests~=sheet] :is(#sheet .hint,#spot){visibility:hidden}
+:is(#tiller,#sheet,#which,#call,#act,#dial){transition:opacity .25s}
+#stage[data-lit=tiller] #tiller,#stage[data-lit=sheet] #sheet,#stage[data-lit=jib] #which,#stage[data-lit=call] #call,#stage[data-lit=reef] #act,#stage[data-lit=dial] #dial{border-color:#fff;box-shadow:0 0 0 3px var(--mark)}
+#stage[data-plain] #leg{grid-area:1/1/3/2;align-self:center}#stage[data-plain] :is(#clock,#how2),#stage[data-tour] :is(#view,#look,#mini),#stage:not([data-tour]) #skip{display:none}
 /* What a lesson doesn't use takes no room. */
 #stage:not([data-shows~=sheet]) #ropes,#stage:not([data-shows~=both]) :is(#which,#other),#stage:not([data-shows~=call]) #call,#stage:not([data-shows~=reef],[data-shows~=jib],[data-shows~=again]) #act,#stage:not([data-shows~=call],[data-shows~=reef],[data-shows~=jib],[data-shows~=again]) #acts{display:none}
 /* Lining up: every panel fills its place in the grid, so its edges are the bar's edges or the edge beside the mainsheet. */
@@ -309,6 +316,9 @@ grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini . dial sheet" 
 @media(max-height:560px) and (min-aspect-ratio:1/1){#hailSays{width:min(400px,54%);padding:0 0 18px calc(26px + var(--sl));gap:8px}#hailSays h1{font-size:34px}#hailSays>p{font-size:17px}#hailSays button{min-height:46px;font-size:17px}}
 @media(prefers-reduced-motion:reduce){#stage[data-state=menu],#stage[data-state=menu] #sea{transition:none}}
 /* The very first time: the ways to sail in a few words each, and where to start. Points come once there are some. */
+body[data-new=learn] #stage[data-state=menu]{--pic:calc(clamp(108px,100svh - 480px,44svh) + var(--st))}
+/* Somebody new meets one lesson, and the other ways to sail on one line under it. After the first sail they stand on top, in the open. */
+#ways>summary{line-height:1.3}#ways>summary small{display:block;font-weight:400;font-size:14px;color:var(--soft)}body:not([data-new=learn]) #ways>summary,body[data-new=learn] #more{display:none}body[data-new=learn] #ways{order:1}body[data-new=learn] #ready>.go{order:2}.sheet #ways>fieldset{margin-top:0}body[data-new=learn] #ways>fieldset{margin-top:10px}
 body[data-new] #tally,body:not([data-new]) #modes small{display:none}#modes small{font-weight:400;font-size:13px;line-height:1.2}#modes span{height:100%;box-sizing:border-box}
 /* Realistic's map, north up, with the wind and the current on it. */
 #bay{position:relative;margin:0 0 14px;height:230px;border-radius:10px;overflow:hidden}#stage[data-night] #bay{color-scheme:dark}#scene{display:block;width:100%;height:100%;background:var(--shoal)}
@@ -396,7 +406,7 @@ ol,ul{list-style:none;margin:0;padding:0}
 main details{border-top:1px solid var(--rule)}
 #all{margin-top:20px;border-bottom:1px solid var(--rule)}#all>:not(summary){margin-bottom:14px}
 summary::after{content:"";width:9px;height:9px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 6px 4px;flex:none}details[open]>summary::after{transform:rotate(-135deg);margin-bottom:-4px}
-.sheet details>:not(summary){margin-top:10px}#hello,#ready{display:grid;gap:12px}#ready[hidden]{display:none}
+.sheet details>:not(summary){margin-top:10px}#ready{display:grid;gap:12px}#ready[hidden]{display:none}
 #map svg{display:block;width:100%;height:auto;border-radius:8px}
 summary{min-height:48px;display:flex;align-items:center;gap:10px;justify-content:space-between;cursor:pointer;font-weight:600;list-style:none}
 summary::-webkit-details-marker{display:none}
