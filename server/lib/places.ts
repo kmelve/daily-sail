@@ -8,7 +8,7 @@ import { isDark, type Forecast, type Hour } from "./wind";
 /** The place where a tide or a current was worked out: its name and where it is. */
 export interface Gauge { name: string; lat: number; lon: number }
 export interface Away {
-  source: "Open-Meteo" | "NWS"; at: number; hours: Hour[]; alerts: Forecast["alerts"]; zone: string;
+  source: "Open-Meteo" | "NWS" | "Yr"; at: number; hours: Hour[]; alerts: Forecast["alerts"]; zone: string;
   /** Meters above mean sea level, or above the chart's zero when NOAA worked it out at a station, and the current in knots with where it goes to. Null where nobody knows. */
   level: { t: number; m: number }[] | null; current: { t: number; kn: number; to: number }[] | null;
   /** NOAA's station for each, and its own times of high and low water. Left out when it's from the sea model. */

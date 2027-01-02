@@ -7,7 +7,7 @@ import { share, type Kind } from "./share";
 import type { Store } from "./store";
 
 export interface Hour { t: number; kn: number; gust: number; from: number; miles: number | null; rain: number | null; words: string; dark: boolean }
-export interface Forecast { source: "NWS" | "AccuWeather"; at: number; hours: Hour[]; alerts: { name: string; start: number; end: number }[] | null }   // null when we couldn't look for warnings, or this source has none to give
+export interface Forecast { source: "NWS" | "AccuWeather" | "Yr"; at: number; hours: Hour[]; alerts: { name: string; start: number; end: number }[] | null }   // null when we couldn't look for warnings, or this source has none to give
 
 export const SPOT = { lat: 37.907, lon: -122.363 }; // Richmond Inner Harbor
 const RICHMOND = "337216"; // AccuWeather's number for Richmond, CA
@@ -77,7 +77,7 @@ async function json(get: Fetch, url: string, headers: Record<string, string>) {
   return r.json();
 }
 class NotThere extends Error {}
-type Source = Forecast["source"];
+type Source = "NWS" | "AccuWeather";
 interface Kept { tried?: Partial<Record<Source, number>>; NWS?: Forecast; AccuWeather?: Forecast }
 const saved = (s: Store) => s.read("wind", {} as Kept);
 const ASK = { "user-agent": AGENT, accept: "application/geo+json" }, NWS = "https://api.weather.gov";
@@ -125,7 +125,7 @@ const askAccuWeather = async (get: Fetch, key: string, now: number) =>
 /** Everyone shares one forecast. A weather service is asked at most every 30 minutes, and once a minute when it fails,
  *  however often a phone or a stranger asks. "open" is a phone that isn't signed in: it gets the free forecast. */
 export async function wind(s: Store, use: "game" | "claude" | "open", { get = fetch, key = process.env.ACCUWEATHER_API_KEY, now = Date.now(), pause = 600 }: { get?: Fetch; key?: string; now?: number; pause?: number } = {}): Promise<Forecast> {
-  const tries: [Forecast["source"], () => Promise<Forecast | null>][] = [];
+  const tries: [Source, () => Promise<Forecast | null>][] = [];
   if (use === "game" && key) tries.push(["AccuWeather", () => askAccuWeather(get, key, now)]);
   tries.push(["NWS", () => askNws(s, get, now)]);
   let last: unknown = null;

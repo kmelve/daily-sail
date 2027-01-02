@@ -2,11 +2,11 @@ import { z } from "zod";
 import { outside, weatherFor } from "../lib/ask";
 import { tool } from "../lib/tool";
 
-const HOME = "Richmond, California, USA", FROM = { NWS: "National Weather Service, weather.gov", "Open-Meteo": "Open-Meteo, open-meteo.com" };
+const HOME = "Richmond, California, USA", FROM = { NWS: "National Weather Service, weather.gov", Yr: "Yr, from MET Norway, yr.no", "Open-Meteo": "Open-Meteo, open-meteo.com" };
 export default tool({
   name: "sailing_wind",
   title: "Wind for sailing",
-  description: "The next 12 hours of wind for a town by the sea, in knots, with gusts and direction. In the US it comes from the National Weather Service, with any weather alerts for the town and the water beside it, and elsewhere from Open-Meteo, which has no alerts. Without a place it's Richmond, California, where the game's lessons and daily course are. Alerts are null when nobody could look for them: that isn't the same as none. For practice, not for navigation.",
+  description: "The next 12 hours of wind for a town by the sea, in knots, with gusts and direction. In the US it comes from the National Weather Service, with any weather alerts for the town and the water beside it, in the Nordic countries from Yr, and elsewhere from Open-Meteo. Those two come without alerts. Without a place it's Richmond, California, where the game's lessons and daily course are. Alerts are null when nobody could look for them: that isn't the same as none. For practice, not for navigation.",
   world: true,
   input: z.object({ place: z.string().min(2).max(60).optional().describe("A town by the sea, such as Newport or Bergen") }),
   async run({ place }, _me, { env }) {

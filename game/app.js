@@ -494,10 +494,10 @@ const feet = (v) => (Math.round(v * 10) / 10 || 0).toFixed(1)
 const COMPASS = Array.from({ length: 16 }, (_, i) => i * 22.5)
 function cleanForecast(f, most = 14) {
   const n = (v) => typeof v === 'number' && Number.isFinite(v)
-  if (!f || !n(f.at) || !['AccuWeather', 'NWS', 'hand', 'Open-Meteo'].includes(f.source) || !Array.isArray(f.hours)) return null
+  if (!f || !n(f.at) || !['AccuWeather', 'NWS', 'hand', 'Yr', 'Open-Meteo'].includes(f.source) || !Array.isArray(f.hours)) return null
   const list = f.hours.filter((h) => h && n(h.t) && n(h.kn) && n(h.from)).slice(0, most).map((h) => ({ t: h.t, kn: S.clamp(h.kn, 0, 99), gust: n(h.gust) ? S.clamp(h.gust, h.kn, 150) : h.kn, from: ((h.from % 360) + 360) % 360, miles: n(h.miles) ? h.miles : null, rain: n(h.rain) ? h.rain : null, words: String(h.words ?? '').slice(0, 40), dark: h.dark === true }))
-  // null when nobody could look for warnings, which isn't the same as none. Open-Meteo has none to give.
-  const alerts = !Array.isArray(f.alerts) || f.source === 'Open-Meteo' ? null : f.alerts.filter((a) => a && n(a.start) && n(a.end)).slice(0, 8).map((a) => ({ name: String(a.name).slice(0, 60), start: a.start, end: a.end }))
+  // null when nobody could look for warnings, which isn't the same as none. Yr and Open-Meteo give us none.
+  const alerts = !Array.isArray(f.alerts) || f.source === 'Open-Meteo' || f.source === 'Yr' ? null : f.alerts.filter((a) => a && n(a.start) && n(a.end)).slice(0, 8).map((a) => ({ name: String(a.name).slice(0, 60), start: a.start, end: a.end }))
   return list.length ? { source: f.source, at: f.at, hours: list, alerts } : null
 }
 // A newer forecast that arrives by itself leaves the hour you picked and your answer alone.
@@ -575,9 +575,9 @@ function renderReal() {
     ...(h.words ? [row('Sky', `${h.words}${h.miles != null ? `, you can see ${C.count(h.miles, 'mile')}` : ''}.`)] : []),
   )
   $('whenNow').hidden = !past; $('whenGo').hidden = !!haven && !past
-  $('source').textContent = past ? pastWord(f) : (old && f.source !== 'hand' ? `${getting ? 'Getting newer wind…' : windNote} This forecast is from ${ago(f.at)}.`.trim() : getting ? 'Getting today’s wind…' : windNote ? `${windNote} These numbers are ${known ? `from ${bayTime(f.at)}` : 'a guess'}.` : { AccuWeather: `AccuWeather, ${bayTime(f.at)}.`, NWS: `National Weather Service, ${bayTime(f.at)}.`, hand: `Wind entered by hand${old ? ` ${ago(f.at)}` : `, ${bayTime(f.at)}`}.`, 'Open-Meteo': `Open-Meteo, ${bayTime(f.at)}.`, usual: 'No forecast yet, so the wind is a guess.' }[f.source]) + (there?.note ? ' ' + there.note : '') + unwarned(f) + ' Not for navigation.'
+  $('source').textContent = past ? pastWord(f) : (old && f.source !== 'hand' ? `${getting ? 'Getting newer wind…' : windNote} This forecast is from ${ago(f.at)}.`.trim() : getting ? 'Getting today’s wind…' : windNote ? `${windNote} These numbers are ${known ? `from ${bayTime(f.at)}` : 'a guess'}.` : { AccuWeather: `AccuWeather, ${bayTime(f.at)}.`, NWS: `National Weather Service, ${bayTime(f.at)}.`, hand: `Wind entered by hand${old ? ` ${ago(f.at)}` : `, ${bayTime(f.at)}`}.`, Yr: `Yr, from MET Norway, ${bayTime(f.at)}.`, 'Open-Meteo': `Open-Meteo, ${bayTime(f.at)}.`, usual: 'No forecast yet, so the wind is a guess.' }[f.source]) + (there?.note ? ' ' + there.note : '') + unwarned(f) + ' Not for navigation.'
   $('getWind').hidden = !canAsk() || !!past; $('byHand').hidden = !!past; $('getWind').disabled = getting
-  $('getWind').textContent = ['AccuWeather', 'NWS', 'Open-Meteo'].includes(f.source) && !(old && windNote) ? 'Refresh the wind' : windNote ? 'Try again' : 'Get today’s wind'
+  $('getWind').textContent = ['AccuWeather', 'NWS', 'Yr', 'Open-Meteo'].includes(f.source) && !(old && windNote) ? 'Refresh the wind' : windNote ? 'Try again' : 'Get today’s wind'
   // Buttons for the wind stand in the way only while the wind is a guess, or old with no newer one.
   const home = known && !(old && windNote) ? $('moreWind') : $('askWind'); if ($('windRow').parentNode !== home) home.append($('windRow'), $('hand'))
   // They make the call first, then hear what a careful skipper would say.
@@ -588,7 +588,7 @@ function renderReal() {
 // A day that has been: where its wind comes from, and what the water rests on.
 const pastWord = (f) => `${past.sail ? `Your own sail, in the same wind and water${past.sail.track && course.far === past.sail.far ? '. The way you went then sails beside you' : ''}.` : 'Open-Meteo’s wind for that day, hour by hour.'} ${Past.waterWord(past.day, there, f)}${there?.note ? ' ' + there.note : ''} Not for navigation.`
 // Warnings we couldn't look for are said, or the page would sound as if there were none.
-const unwarned = (f) => f.source === 'usual' || f.alerts ? '' : f.source === 'NWS' || f.source === 'Open-Meteo' && inUs() ? ' Weather warnings couldn’t be loaded.' : f.source === 'Open-Meteo' ? ' Weather warnings aren’t included, because we only have them for the US.' : ' Weather warnings aren’t included.'
+const unwarned = (f) => f.source === 'usual' || f.alerts ? '' : f.source === 'NWS' || f.source === 'Open-Meteo' && inUs() ? ' Weather warnings couldn’t be loaded.' : f.source === 'Open-Meteo' || f.source === 'Yr' ? ' Weather warnings aren’t included, because we only have them for the US.' : ' Weather warnings aren’t included.'
 // When it gets dark, or light again, at the place you sail.
 function sunWord(t) {
   const next = crossing(t, herePlace().lat, herePlace().lon)
