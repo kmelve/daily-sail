@@ -126,6 +126,12 @@ pub fn View.draw(mut v: View, encoder: u64, page: u64, t: f64, p: [f32], things:
     let sun: [f32; 3] = [p[P_SUN], p[P_SUN + 1], p[P_SUN + 2]]
     let night = p[P_NIGHT]
     let light = sunlight(sun[1], p[P_HAZE])
+    // Under gray cloud the sun's own light spreads out over the whole sky: what it loses here, the sky gets in `airMap`.
+    let veil = p[P_VEIL]
+    let murk = p[P_MURK]
+    let spread = (0.21 * light[0] + 0.72 * light[1] + 0.07 * light[2]) * 0.42 * std.f32.max(sun[1], 0.0) * 0.30 * (1.0 - 0.32 * std.f32.max(p[P_RAIN], p[P_SNOW]))   // rain clouds are thicker
+    let left = (1.0 - 0.97 * veil) * std.f32.exp(-murk * 260.0 / std.f32.max(sun[1], 0.2))
+    for c in 0..3u64 { light[c] *= left }
     let across: f32 = if v.few { 150.0 } else { 220.0 }
     // The sun sees the boat from the side, in a square of 17 metres.
     let up0: [f32; 3] = if std.f32.abs(sun[1]) < 0.95 { [0.0, 1.0, 0.0] } else { [0.0, 0.0, 1.0] }
@@ -147,7 +153,7 @@ pub fn View.draw(mut v: View, encoder: u64, page: u64, t: f64, p: [f32], things:
     put(mut u, cp * sy, sp, cp * cy, (270.0 - p[P_LEVEL]) / 270.0)
     put(mut u, p[P_WIDE], p[P_TALL], 1.0 / p[P_WIDE], 1.0 / p[P_TALL])
     put(mut u, sun[0], sun[1], sun[2], p[P_COVER])
-    put(mut u, light[0], light[1], light[2], mixed(exposure(sun[1]), 0.215, night) * p[P_DIM])
+    put(mut u, light[0], light[1], light[2], mixed(exposure(sun[1]), 0.215, night) * p[P_DIM] * (1.0 + 0.5 * veil))
     put(mut u, v.sea.bands[0].tile, v.sea.bands[1].tile, v.sea.bands[2].tile, v.sea.wind.knots)
     put(mut u, hull.x, hull.z, hull.way, p[P_ABOARD])
     put(mut u, v.pose.up, v.pose.trim, v.pose.list, if own { hull.speed } else { -9.0 })
@@ -161,7 +167,8 @@ pub fn View.draw(mut v: View, encoder: u64, page: u64, t: f64, p: [f32], things:
     put(mut u, start, wide, across, strips.to_f32())
     let drift = std.f64.rem_euclid(t, 100000.0).to_f32()
     put(mut u, drift * 1.4, drift * 5.2, p[P_CRISP], p[P_WET])
-    put(mut u, p[P_FRONT], 0.0, 0.0, 0.0)
+    put(mut u, p[P_FRONT], veil, murk, p[P_RAIN])
+    put(mut u, p[P_SNOW], p[P_FLASH], p[P_FLASH + 1], spread)
     Wire.floats(q, v.buffers[B_FRAME], u)
     v.uniform = move u
     if lamps.len() > 0 { Wire.floats(q, v.buffers[B_LAMPS], lamps) }
@@ -170,9 +177,9 @@ pub fn View.draw(mut v: View, encoder: u64, page: u64, t: f64, p: [f32], things:
     v.stage(things, n)
 
     // The air changes with the sun. The clouds drift, so the small sky that the water mirrors is made again now and then.
-    let now: [f32; 7] = [sun[0], sun[1], sun[2], p[P_HAZE], night, p[P_BRIGHT], red]
+    let now: [f32; 9] = [sun[0], sun[1], sun[2], p[P_HAZE], night, p[P_BRIGHT], red, veil, murk * 100.0]
     let changed = false
-    for c in 0..7u64 { if std.f32.abs(now[c] - v.lit[c]) > 0.0004 { changed = true } }
+    for c in 0..9u64 { if std.f32.abs(now[c] - v.lit[c]) > 0.0004 { changed = true } }
     let pipes = v.pipes
     v.since += 1
     if changed {
@@ -270,6 +277,8 @@ priv fn View.stage(mut v: View, things: [f32], n: u64) needs { Wire } {
             all[at + 6] = lies.list
             all[at + 7] = if own { 1.0 } else { 0.0 }
             all[at + 8] = m.to_f32()
+            // The buoys you sail for show farther through fog than anything else. Mesh 3 and 4, as view.js has them.
+            all[at + 9] = if things[i * 6] == 3.0 || things[i * 6] == 4.0 { 1.0 } else { 0.0 }
         }
     }
     Wire.floats(v.queue, v.buffers[B_THINGS], all)

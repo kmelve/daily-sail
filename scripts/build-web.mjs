@@ -218,6 +218,13 @@ writeFileSync(join(out, 'robots.txt'), [
 ].join('\n'))
 if (!preview) writeFileSync(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${home}/</loc></url></urlset>\n`)
 
+// A preview can show any weather, whatever the forecast says, to look at it.
+if (preview) {
+  cpSync(join(root, 'bench/weather.js'), join(out, 'try-weather.js'))
+  writeFileSync(join(out, 'app.js'), swap(readFileSync(join(out, 'app.js'), 'utf8'), 'const otherSky = () => null', 'const otherSky = () => globalThis.skyToTry'))
+  writeFileSync(join(out, 'index.html'), swap(readFileSync(join(out, 'index.html'), 'utf8'), '</body>', '<script type="module" src="try-weather.js"></script>\n</body>'))
+}
+
 const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p] })
 const files = walk(out).map((p) => relative(out, p)).filter((f) => !/(\.md|\.txt|\.xml)$|^shore|^share\/|^(race|crew)\.html$/.test(f)).sort()
 const hash = createHash('sha256'); for (const f of files) hash.update(f).update(readFileSync(join(out, f)))

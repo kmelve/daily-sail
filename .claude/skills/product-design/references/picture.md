@@ -32,6 +32,15 @@
 - Somebody holds the tiller (`game/blood/sailor.js`): a lifejacket, a cap, dark glasses and gloves, and nobody in particular. Never make them look like a real person. From the cockpit that's you, so there you see only your own arm, and the picture moves up so that the hand stays above the controls on a phone. The hand never leaves the tiller, and on a tack they duck under the boom to the other side. Look at them from behind, from the cockpit on both sides and by night before a change goes out.
 - What you need to sail shows in both: your sails and your course, other boats, marks, land, docks and lights. Look at both before a change to those goes out: `tools/blood-picture.mjs` draws the one in Blood without a browser, also in the three harbors (`HARBOR=marina`).
 
+## The weather
+
+- A Realistic sail has the forecast's own sky: its words say clouds, gray, rain, snow or thunder, and its visibility says how far you see (`game/weather.js`). Lessons, the daily course, races and the first screen have a fair day, and blood mode has its own night.
+- Never draw more than the forecast says. Rain shows from an even chance. Below that the sky is only grayer.
+- The weather is a picture. It changes nothing about the wind, the water or a time, and lightning is never something to play with. The advice on the page is what says stay ashore.
+- It comes over gradually, from one hour into the next. With less motion nothing falls through the air and nothing flashes. Lightning is one glow on the horizon at a time, never the whole sky.
+- You still have to sail by it: under a gray sky the instruments let less through, and a mark shows nearly three times as far through fog as a hull does.
+- The older view only gets more clouds and haze. To look at any weather, pick it on a preview, or `SKY=Rain,80,3` for `tools/blood-picture.mjs`: the words, the chance and the miles.
+
 ## The light of the hour
 
 - `sky.js` works out where the sun stands, from the clock and the place. Daily course uses now, Realistic the hour you pick, and lessons keep daylight, except “Lights at night”. “Always daylight” in Settings turns it off.

@@ -3,6 +3,7 @@
 import { turning } from './turning.js'
 import { clamp, norm, PACE, jibAngle, jibAback, unseen } from './sim.js'
 import { createLamps } from './lamps.js'
+import { FAIR, flash, murkOf, toward } from './weather.js'
 import { berthOf } from './dock.js'
 import { createBeat } from './beat.js'
 const rad = Math.PI / 180, KN = 0.514444
@@ -80,6 +81,17 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
     places.here = { name: 'Here', where: '', latitude: sky.lat, longitude: sky.lon, zone: 0 }
     Object.assign(scene.sim, { place: 'here', day, exposure: noon.exposure - 0.7 * clamp((9 - Math.abs(sky.height - 2)) / 9, 0, 1), hour: at.getUTCHours() + at.getUTCMinutes() / 60, north: sky.north + scene.simHeading, sunElevation: sky.height, sunAzimuth: sky.bearing + scene.simHeading })
   }
+  // The weather of a Realistic sail. It comes over gradually, also when you pick another hour. The night's sky has fewer clouds to begin with.
+  let air = null, under = scene.sim
+  function breathe(weather, clock, dt, still, red) {
+    const next = red ? FAIR : weather ?? FAIR
+    air = !air || still ? { ...next } : toward(air, next, 1 - Math.exp(-dt / 0.9))
+    const murk = murkOf(air.sight), [bright, way] = still ? [0, 0] : flash(clock, air.storm)
+    scene.sim.lowCover = clamp(under.lowCover + (air.cover - FAIR.cover) * (under.lowCover < 0.4 ? 0.6 : 1), 0, 1)
+    // The older view has only its own two settings for this: how many clouds, and haze.
+    if (!blood) scene.sim.haze = under.haze + Math.min(0.5, murk * 220)
+    scene.air = { veil: air.veil, murk, rain: still ? 0 : air.rain, snow: still ? 0 : air.snow, flash: bright, flashAt: way }
+  }
   const lamps = createLamps()
   let at = 0, shoreOf = null, seaOf = null, trail = [], yaw = null, close = 0
   // How many lines to draw. Measured before the first sail, then watched while you sail.
@@ -150,13 +162,14 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
     helm: false, whole: false, turn: 0, look,   // turn: how far the sea has turned to blood, 0 to 1 (turning.js)
     blood: !!blood,
     restart() { trail = []; yaw = null; close = 0 },
-    draw({ boat: b, course, clock, dt, still = false, ghost = null, insetTop = 0, insetBottom = 0, insetLeft = 0 }) {
+    draw({ boat: b, course, weather = null, clock, dt, still = false, ghost = null, insetTop = 0, insetBottom = 0, insetLeft = 0 }) {
       scene.aboard = this.helm
       sits += (clamp(-b.boom / 12, -1, 1) - sits) * Math.min(1, dt * 1.6)   // whoever steers changes sides when the boat tacks
       const side = Math.abs(b.boom) > 2 ? -Math.sign(b.boom) : Math.sign(seat) || 1; seat = trail.length ? seat + clamp(side - seat, -dt * 1.5, dt * 1.5) : side
       const slot = berthOf(course), shore = slot ? course.marks : course.spot
       if (shoreOf !== shore) { shoreOf = shore; scene.land = course.spot ? landMesh(course.spot, course.green, slot) : null }
-      const turned = turning(at = this.turn), red = turned.sky, sky = turned.night ? EMBER : course.sky ?? null; if (skyOf !== sky) light(sky)
+      const turned = turning(at = this.turn), red = turned.sky, sky = turned.night ? EMBER : course.sky ?? null; if (skyOf !== sky) { light(sky); under = { lowCover: scene.sim.lowCover, haze: scene.sim.haze } }
+      breathe(weather, clock, dt, still, at > 0)
       if (seaOf !== course) {
         seaOf = course
         Object.assign(scene, seaScene(course.sea, course.wind.speed), { sea: course.sea, knots: course.wind.speed })
@@ -182,7 +195,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
       if (this.whole && !this.helm) fromShore(b, h, insetTop, insetBottom)
       if (insetLeft) scene.camera.yaw -= Math.atan(270 * insetLeft / h / scene.focal)   // the menu stands on the left, so the boat goes right
       if (this.helm) fromHelm(b, aspect, (insetBottom - insetTop) / h)
-      scene.turned = turned; scene.blood = red; scene.dim = turned.dim; scene.bled = red < 1 ? Math.min(1e6, turned.front) : 0; scene.shine = turned.night ? turned.moon : 1; scene.glint = shine * scene.shine
+      scene.turned = turned; scene.blood = red; scene.dim = turned.dim * (1 - 0.3 * air.storm); scene.bled = red < 1 ? Math.min(1e6, turned.front) : 0; scene.shine = turned.night ? turned.moon : 1; scene.glint = shine * scene.shine
       scene.bodyColor = BLUE.map((v, i) => v + (RED[i] - v) * red)
       scene.heel = b.heel ?? 0
       scene.rig = { ...rigOf(b, clock), moor: slot && moored(b, slot), torch: +turned.night, sits: this.helm ? sits : seat }

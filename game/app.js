@@ -1,4 +1,5 @@
 import * as S from './sim.js'
+import { weatherAt, weatherOf } from './weather.js'
 import { createChart, createDial, palette } from './chart.js'
 import { LESSONS, GROUPS, lessonOf, makeLesson } from './lessons.js'
 import * as C from './conditions.js'
@@ -99,6 +100,9 @@ const hours = () => { if (past) return past.f.hours; const f = wind0(), left = C
 let haven = null
 const seed = () => past?.sail?.seed ?? past?.day ?? today, placed = () => there && past ? { ...there, f: past.f } : there
 const realCourse = (i = Math.min(hourAt, hours().length - 1)) => (haven && makeHarbor(hours()[i], seed(), placed(), haven)) || stretch(C.makeReal(hours()[i], seed(), placed()), options.far)
+// The weather you see is the forecast's: for the hour you picked, and from one hour over into the next when it's right now. Everything else, the first screen too, has a fair day.
+const otherSky = () => null   // a preview puts other weather here, to look at (bench/weather.js)
+const weatherFor = (c) => !c?.real || 'opening' in stage.dataset ? null : otherSky() ? weatherOf(otherSky()) : hourAt || past ? weatherOf(c.hour) : weatherAt(wind0().hours, Date.now())
 function setCourse() {
   const what = who ? modeNow() : 'daily'
   if (what === 'learn') course = makeLesson(lessonKey ??= nextLesson(), spotFor)
@@ -2077,8 +2081,9 @@ function frame(now) {
   if (!free) measure()
   const [top, bottom] = water
   free = free && dt < 0.2 ? [free[0] + (top - free[0]) * Math.min(1, dt * 5), free[1] + (bottom - free[1]) * Math.min(1, dt * 5)] : [top, bottom]
-  scene = { boat, course: stageCourse, still: calm, trail, ghost: state === 'race' ? ghostNow() : null, clock, pal, dt, dial: state === 'race' || wide >= 720,
+  scene = { boat, course: stageCourse, weather: weatherFor(stageCourse), still: calm, trail, ghost: state === 'race' ? ghostNow() : null, clock, pal, dt, dial: state === 'race' || wide >= 720,
     insetTop: free[0], insetBottom: free[1], insetLeft: left, busy, corner: state === 'race' ? corner : null }
+  stage.toggleAttribute('data-gray', stage.dataset.view === 'water' && !turn && (scene.weather?.veil > 0.5 || scene.weather?.sight < 4000))
   if (stage.dataset.view === 'water' && deck) {
     // Ashore half the frames are enough, and a picture nobody has touched for a while stands still.
     if (deck.due(now, race ? 60 : 30)) try {
