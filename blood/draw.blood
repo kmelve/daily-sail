@@ -53,7 +53,10 @@ priv fn View.fan(mut v: View, eye: f32, p: [f32], tall: f32) -> (f32, f32, u32) 
     let y = down * cp + sp
     let z = cp - down * sp
     let half = 270.0 * aspect / focal
-    let near = if y < -0.02 && z > 0.02 { eye * z / -y } else if y < -0.02 { 0.0 } else { eye * 20.0 }
+    // A crest under the lens comes closer to it than flat water would, so the fan starts nearer in a big sea.
+    let crest = std.f32.max(0.0, v.sea.wind.height * 0.8 - 0.4) + std.f32.abs(v.sea.swell[2]) + std.f32.abs(v.sea.swell[6]) + std.f32.abs(v.sea.swell[10]) + std.f32.abs(v.sea.swell[14])
+    let over = std.f32.max(0.3, eye - crest)
+    let near = if y < -0.02 && z > 0.02 { over * z / -y } else if y < -0.02 { 0.0 } else { eye * 20.0 }
     let side = if z > 0.05 { std.f32.atan(half / z) } else { std.f32.PI }
     let top_z = cp - (270.0 - shift) / focal * sp
     let other = if top_z > 0.05 { std.f32.atan(half / top_z) } else { std.f32.PI }

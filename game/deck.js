@@ -190,7 +190,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
       const back = aspect < 1 ? 22 : 19, a = yaw * rad
       // Coming alongside you look down on the boat and the dock from higher up, so the gap between them is what you see.
       const near = course.berth && b.next === course.marks.length - 1 ? clamp((48 - Math.hypot(course.berth.x - b.x, course.berth.z - b.z)) / 28, 0, 1) : 0
-      close += (near - close) * Math.min(1, dt * 1.1); const k = close * close * (3 - 2 * close), mix = (p, q) => p + (q - p) * k, behind = mix(back, 13), low = 3.4 * clamp((heightOf(scene.sea ?? { H: 0 }) - 0.7) / 2, 0, 1), above = mix((aspect < 1 ? 8.2 : 7) - low, 17)   // in a big sea you look at it from lower down, so a crest can hide the horizon
+      close += (near - close) * Math.min(1, dt * 1.1); const k = close * close * (3 - 2 * close), mix = (p, q) => p + (q - p) * k, behind = mix(back, 13), low = 4.6 * clamp((heightOf(scene.sea ?? { H: 0 }) - 0.7) / 2, 0, 1), above = mix((aspect < 1 ? 8.2 : 7) - low, 17)   // in a big sea you look at it from lower down, so a crest can hide the horizon
       scene.camera = { pos: [b.x - Math.sin(a) * behind, b.z - Math.cos(a) * behind], yaw: a, height: above, pitch: mix((aspect < 1 ? -0.16 : -0.09) + low / behind, -0.82) }
       if (look.yaw || look.pitch) around(b, course, a, behind, above, scene.camera.pitch, dt); else reach = 1
       scene.focal = focal * clamp(aspect * 0.95, 0.72, 0.92)

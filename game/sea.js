@@ -55,7 +55,7 @@ function seaLike(wave, kn, over, against) {
   const feel = wave.H / 0.3048 * Math.sqrt(steep / 0.045)      // steep waves feel bigger than they are
   const rough = [0.3, 0.75, 1.5, 2.4].filter((v) => feel >= v).length
   return {
-    ...wave, steep, against, rough, caps: wave.H < 0.09 ? 0 : clamp((over - 12) / 22, 0, 0.5) + clamp((steep - 0.062) / 0.06, 0, 0.3) * clamp((kn - 5) / 6, 0, 1) + clamp((wave.H - 1) / 4, 0, 0.3) * clamp((kn - 12) / 8, 0, 1),
+    ...wave, steep, against, rough, caps: wave.H < 0.09 ? 0 : clamp((over - 12) / 22, 0, 0.5) + clamp((steep - 0.062) / 0.06, 0, 0.3) * clamp((kn - 5) / 6, 0, 1) + clamp((wave.H - 1) / 5, 0, 0.28) * clamp((kn - 12) / 8, 0, 1),
     loss: 0.16 * (wave.H / 0.45) ** 1.3 * Math.sqrt(steep / 0.05) * Math.exp(-((Math.log(wave.L / 7) / 1.1) ** 2)),
     parts: parts(wave),
   }
