@@ -329,8 +329,19 @@ body[data-new] #tally,body:not([data-new]) #modes small{display:none}#modes smal
 #tide .body{fill:color-mix(in srgb,var(--flow) 20%,transparent)}#tide .curve{fill:none;stroke:var(--flow);stroke-width:2.6;stroke-linejoin:round}#tide .night{fill:color-mix(in srgb,var(--ink) 13%,transparent)}#tide .gone{fill:color-mix(in srgb,var(--panel) 62%,transparent)}
 #tide .base{stroke:var(--soft);stroke-width:1;opacity:.6}#tide text{font:500 12.5px Barlow,sans-serif;fill:var(--ink);text-anchor:middle;user-select:none}#tide .tick{fill:var(--soft)}#tide .turn{font-weight:600;paint-order:stroke;stroke:var(--panel);stroke-width:3px}
 #tide .mark{stroke:var(--ink);stroke-width:2}#tide .dot{fill:var(--panel);stroke:var(--ink);stroke-width:2.6}#tide .pill{fill:var(--ink)}#tide .when{fill:var(--panel);font-weight:600;font-size:13px}
-select,input[type=number]{font:500 16px/1.2 Barlow,Arial,sans-serif;min-height:44px;padding:8px 10px;border-radius:8px;border:1.5px solid var(--soft);background:var(--panel);color:inherit;max-width:100%}
-input[type=number]{width:84px}#real{display:grid;gap:12px}
+/* FIELDS. We draw every mark in a field or a box ourselves: a browser puts its own where it likes, outside our padding. An arrow stands as far from
+   the right edge as the words from the left, in the color of the words, and the words end before it. */
+select,input:is([type=number],[type=search],[type=date]){-webkit-appearance:none;appearance:none;--in:14px;--line:#0000 calc(50% - 1.3px),currentColor calc(50% - .8px) calc(50% + .8px),#0000 calc(50% + 1.3px)}
+select,input[type=number]{font:500 16px/1.2 Barlow,Arial,sans-serif;min-height:44px;padding:8px var(--in);border-radius:8px;border:1.5px solid var(--soft);background-color:var(--panel);color:inherit;max-width:100%}
+select,input[type=date]{background-image:linear-gradient(45deg,var(--line)),linear-gradient(-45deg,var(--line));background-size:7px 7px;background-position:right calc(var(--in) + 6px) center,right var(--in) center;background-repeat:no-repeat}
+select{padding-inline-end:calc(var(--in) + 23px);text-overflow:ellipsis;cursor:pointer}select:disabled{cursor:default;opacity:.7}
+input[type=number]{width:72px;-moz-appearance:textfield;appearance:textfield}input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+input::-webkit-search-decoration{display:none}input::-webkit-search-cancel-button{-webkit-appearance:none;width:13px;height:13px;margin:0 0 0 10px;cursor:pointer;background:linear-gradient(45deg,var(--line)),linear-gradient(-45deg,var(--line))}
+/* The whole right end of a date opens the browser's calendar. */
+input[type=date]{position:relative}input::-webkit-calendar-picker-indicator{position:absolute;inset:0 0 0 auto;width:44px;height:auto;margin:0;padding:0;opacity:0;cursor:pointer}input::-webkit-date-and-time-value{margin:0;text-align:start}
+/* With a system's own few colors a browser takes our arrows away, so there its own come back. */
+@media(forced-colors:active){select{-webkit-appearance:auto;appearance:auto;padding-inline-end:10px}input[type=date]{padding-inline-end:6px}input::-webkit-calendar-picker-indicator{position:static;width:1em;height:1em;opacity:1}}
+#real{display:grid;gap:12px}
 dl{margin:0;display:grid;gap:8px}#water div{display:grid;grid-template-columns:74px minmax(0,1fr);gap:10px}#water dt{color:var(--soft);font-weight:600}#water dd{margin:0}
 #verdict:empty{display:none}#verdict{font-weight:500}
 #needs button{padding:0;min-height:32px;font-size:15px}
@@ -341,7 +352,7 @@ fieldset label{flex:1 1 84px;position:relative}#who{margin-top:12px}#who label{f
 fieldset input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
 fieldset span{display:grid;place-items:center;min-height:44px;border:1.5px solid var(--soft);border-radius:8px;font-weight:600;padding:4px 8px}
 fieldset input:checked+span{background:var(--wind);border-color:var(--wind);color:var(--panel)}
-.check{display:flex;gap:10px;align-items:center;min-height:44px}.check input{width:22px;height:22px;accent-color:var(--wind);flex:none}
+.check{display:flex;gap:10px;align-items:center;min-height:44px}.check input{-webkit-appearance:none;appearance:none;display:grid;place-items:center;width:22px;height:22px;margin:0;border:1.5px solid var(--soft);border-radius:5px;background:var(--panel);flex:none;cursor:pointer}.check input::after{content:"";width:6px;height:11px;border:solid var(--panel);border-width:0 2.5px 2.5px 0;transform:translateY(-1.5px) rotate(45deg);opacity:0}.check input:checked{background:var(--wind);border-color:var(--wind)}.check input:checked::after{opacity:1}
 .row{display:flex;flex-wrap:wrap;gap:8px}
 #answers{display:grid;gap:8px;margin-top:8px}
 #answers button{text-align:start;font-weight:500;border-color:var(--soft)}
@@ -473,10 +484,10 @@ dialog[data-frame]{--gap:20px}dialog[data-frame][open]{padding-bottom:max(10px,v
 /* A row of choices has no room for a key beside the word, so it sits on the corner. */
 /* Somewhere else than Richmond. */
 #drill{grid-template-columns:minmax(0,1fr) auto;align-items:baseline;column-gap:12px}#drill>:not(#title,#whereGo,#kicker,#openBook){grid-column:1/-1}:is(#title,#kicker):has(+[hidden]){grid-column:1/-1}#openBook{font-size:15px;margin:-10px 0;padding-inline:0}#drill>#whereGo{margin-block:-10px}#whereGo{font-size:15px;margin:0;padding-inline:0}
-#whereForm{display:grid;gap:6px}#whereForm label{font-weight:600}#whereForm .row{flex-wrap:nowrap}#whereName{flex:1;min-width:0;font:500 17px/1 Barlow,Arial,sans-serif;padding:12px;border-radius:8px;border:1.5px solid var(--landsoft);background:var(--panel);color:var(--ink)}
+#whereForm{display:grid;gap:6px}#whereForm label{font-weight:600}#whereForm .row{flex-wrap:nowrap}#whereName{flex:1;min-width:0;font:500 17px/1 Barlow,Arial,sans-serif;padding:12px var(--in);border-radius:8px;border:1.5px solid var(--landsoft);background:var(--panel);color:var(--ink)}
 #whereList,#havenList,#sailList{display:grid}:is(#whereList,#havenList,#sailList) button{border:0;border-top:1px solid color-mix(in srgb,var(--soft) 40%,transparent);border-radius:0;width:100%;text-align:start;display:flex;align-items:baseline;gap:8px;padding:12px 0;font-weight:600}:is(#whereList,#havenList,#sailList) small{font-weight:400;font-size:15px;color:var(--soft);flex:1 1 auto}#whereSay:empty{display:none}#whereSay{font-weight:600}
 #title{min-width:0;overflow-wrap:anywhere}:is(#whereList,#havenList,#sailList) button{flex-wrap:wrap}:is(#whereList,#havenList,#sailList) strong,:is(#whereList,#havenList,#sailList) small{min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
-#dayRow{margin:-8px 0;gap:0 var(--s4)}#dayRow .link{font-size:15px;padding-inline:0}#dayForm{display:grid;gap:6px}#dayForm label,#daySay{font-weight:600}#daySay:empty{display:none}#dayIs{flex:1 1 150px;min-width:0;min-height:var(--tap);font:500 17px/1 Barlow,Arial,sans-serif;padding:10px 12px;border-radius:8px;border:1.5px solid var(--landsoft);background:var(--panel);color:var(--ink)}#sailsGone{justify-self:start}
+#dayRow{margin:-8px 0;gap:0 var(--s4)}#dayRow .link{font-size:15px;padding-inline:0}#dayForm{display:grid;gap:6px}#dayForm label,#daySay{font-weight:600}#daySay:empty{display:none}#dayIs{flex:1 1 150px;min-width:0;min-height:var(--tap);font:500 17px/1 Barlow,Arial,sans-serif;padding:10px var(--in);border-radius:8px;border:1.5px solid var(--landsoft);background-color:var(--panel);color:var(--ink)}#sailsGone{justify-self:start}
 /* Points. The little boat sails along the fairway to the buoy, the goal of the day. */
 .fairway{position:relative;display:block;height:30px;min-width:70px;flex:1}
 .fairway svg{position:absolute;bottom:0;display:block}.fairway .sea{left:0;width:100%;height:8px;bottom:1px}.fairway .sea path{fill:none;stroke:var(--flow);stroke-width:2;vector-effect:non-scaling-stroke;opacity:.75}
@@ -489,7 +500,7 @@ dialog[data-frame]{--gap:20px}dialog[data-frame][open]{padding-bottom:max(10px,v
 #goals{border:0;padding:0;margin:4px 0;display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}#goals legend{font-weight:600;padding:0;margin-bottom:8px}#goals label{position:relative;display:grid}#goals input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
 #goals span{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 12px;text-align:start;padding:10px 12px;border:1.5px solid var(--soft);border-radius:10px}#goals b{font-weight:600}#goals small{font-size:14px;color:var(--soft)}#goals input:checked+span{background:var(--ink);border-color:var(--ink);color:var(--panel)}#goals input:checked+span small{color:inherit}#goals input:focus-visible+span{outline:3px solid var(--wind);outline-offset:3px}
 /* The pelican. Its outline stays dark on a dark page, as the drawing needs, and the page around it stays quiet. */
-#named{display:grid;gap:8px;margin-top:6px}#named label{font-weight:600}#named input{width:100%;box-sizing:border-box;font:600 18px/1.2 Barlow,Arial,sans-serif;padding:12px;min-height:50px;border-radius:8px;border:1.5px solid var(--soft);background:var(--panel);color:var(--ink)}#nameSay{margin:0;font-weight:600}#nameSay:empty{display:none}#calls[hidden]{display:none}
+#named{display:grid;gap:8px;margin-top:6px}#named label{font-weight:600}#named input{width:100%;box-sizing:border-box;font:600 18px/1.2 Barlow,Arial,sans-serif;padding:12px 14px;min-height:50px;border-radius:8px;border:1.5px solid var(--soft);background:var(--panel);color:var(--ink)}#nameSay{margin:0;font-weight:600}#nameSay:empty{display:none}#calls[hidden]{display:none}
 #brack{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center}#brack[hidden]{display:none}#brack p{margin:0;padding:10px 14px;border-radius:12px;border-bottom-left-radius:3px;border:1.5px solid color-mix(in srgb,var(--soft) 40%,transparent)}#brackWho{display:block;font-size:15px;color:var(--soft)}
 #brackIs{border:0;padding:0;background:none;width:78px;height:98px;display:grid;place-items:center}
 .brack{width:74px;height:98px;overflow:visible;--l:light-dark(#17283a,#071521)}.brack :is(path,circle,rect){stroke:var(--l);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}

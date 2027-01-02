@@ -52,8 +52,21 @@ const PRESS = 'button, a[href], input, select, summary'
 // A person who wants what's under "More below" scrolls on, so it's out of the way here. honest() looks at the sign itself.
 const signs = document.head.appendChild(document.createElement('style'))
 export function inspect(where, root) { signs.textContent = '.cue{visibility:hidden!important}'; try { return look(where, root) } finally { signs.textContent = '' } }
+/* A mark in a field that the browser drew, or an arrow that stands nearer the edge than the words on the other side, or over the words. */
+const PLAIN = ['none', 'textfield']
+function borrowed(el) {
+  const s = getComputedStyle(el), kind = el.tagName === 'SELECT' ? 'drop-down' : { checkbox: 'check box', radio: 'round box', number: 'number', date: 'date', search: 'search field' }[el.type]
+  if (!kind || s.opacity === '0') return ''   // drawn by its label instead
+  if (!PLAIN.includes(s.appearance)) return `the browser draws the ${kind} ${nameOf(el)} itself`
+  if (el.tagName !== 'SELECT') return ''
+  const arrow = /right (?:calc\()?([\d.]+)px/.exec(s.backgroundPosition.split(',').at(-1)) ?? /calc\(100% - ([\d.]+)px\)/.exec(s.backgroundPosition.split(',').at(-1)), from = parseFloat(s.paddingInlineStart), end = parseFloat(s.paddingInlineEnd)
+  if (s.backgroundImage === 'none' || !arrow) return `the drop-down ${nameOf(el)} has no arrow`
+  if (Math.abs(+arrow[1] - from) > 1) return `the arrow in ${nameOf(el)} stands ${arrow[1]} from the edge, and the words ${from}`
+  const g = document.createElement('canvas').getContext('2d'); g.font = s.font; const room = el.clientWidth - from - end, long = Math.max(0, ...[...el.selectedOptions].map((o) => g.measureText(o.text).width))
+  return end < +arrow[1] + 13 + 4 || long > room + 2 ? `the words in ${nameOf(el)} run under its arrow` : ''
+}
 function look(where, root) {
-  const bad = [], lines = [], hidden = (el) => { for (; el && el !== root; el = el.parentElement) { const s = getComputedStyle(el); if (s.position === 'absolute' && s.clipPath !== 'none') return true } return false }
+  const bad = [...root.querySelectorAll('select, input')].filter(visible).map(borrowed).filter(Boolean).map((b) => `${where}: ${b}`), lines = [], hidden = (el) => { for (; el && el !== root; el = el.parentElement) { const s = getComputedStyle(el); if (s.position === 'absolute' && s.clipPath !== 'none') return true } return false }
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), spots = new Map()
   while (walker.nextNode()) {
     const node = walker.currentNode, el = node.parentElement
@@ -211,7 +224,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
     const f = $('facts').getBoundingClientRect(), spot = (k, dy) => document.elementFromPoint(f.left + f.width * k, (f.top + f.bottom) / 2 + dy); must('the clock is too small for a thumb', f.width >= 44 && f.height >= 44)
     must('something lies over the clock', [0.05, 0.3, 0.6, 0.95].every((k) => [-18, 0, 18].every((dy) => $('facts').contains(spot(k, dy)))))
     finger(spot(0.3, 14)); must('the clock doesn’t answer a tap', 'jabs' in $('clock').dataset); await rest(1800); must('the clock stays red', !('jabs' in $('clock').dataset)); must('a tap on the clock moved the instruments', shown())
-    const wide = $('facts').offsetWidth; t.drip(); await rest(700); must('the red drop doesn’t show', 'drip' in $('facts').dataset && getComputedStyle($('clock'), '::after').opacity > 0.5); must('the red drop moves the instruments', $('facts').offsetWidth === wide)
+    t.drip(); await rest(700); must('the red drop doesn’t show', 'drip' in $('facts').dataset && getComputedStyle($('clock'), '::after').opacity > 0.5); { const drop = $('facts').offsetWidth; delete $('facts').dataset.drip; must('the red drop moves the instruments', $('facts').offsetWidth === drop); $('facts').dataset.drip = '' }   // in the same breath, because the boat sails on and its numbers change width
     for (let i = 0; i < 5; i++) finger($('clock')); must('five on the clock moved the instruments', shown()); for (let i = 0; i < 80 && red() === was; i++) await rest(100); must('five on the clock no longer turn it', red() !== was); await document.fonts.load('80px Oranienbaum'); for (let i = 0; i < 80 && !visible($('omen')); i++) await rest(50); must('the big words don’t come up', visible($('omen'))); await at('Instruments, blood mode', stage)   // while the big words show, in their own letters
    ; t.blood(false); for (let i = 0; i < 60 && visible($('omen')); i++) await rest(50)   // the words fade out, and would lie over the next screen
     t.sail('steer'); must('the first lessons have them', !visible($('gauges'))); $('dial').click(); must('the first lessons can open them', !visible($('gauges')))

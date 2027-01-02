@@ -63,3 +63,17 @@ test("every lesson opens, in any order", () => {
   const app = read("game/app.js"), book = app.slice(app.indexOf("function openBook()"), app.indexOf("function drawWay()"));
   assert.match(book, /b\.onclick = \(\) => \{ \$\('book'\)\.close\(\); pickLesson\(l\.key\) \}/); assert.doesNotMatch(book, /disabled|locked|aria-disabled/);
 });
+
+test("every mark inside a field is ours, and a new kind of field has to say how it's drawn", () => {
+  const kinds = new Set([...page.matchAll(/<input\b[^>]*?\btype="(\w+)"/g), ...read("game/app.js").matchAll(/el\('input', \{ type: '(\w+)'/g)].map((m) => m[1])); if (page.includes("<select")) kinds.add("select");
+  const ours: Record<string, RegExp[]> = {
+    select: [/select,[^{]*\{-webkit-appearance:none;appearance:none/, /select,input\[type=date\]\{background-image:/],
+    date: [/type=date\]\)\{-webkit-appearance:none/, /::-webkit-calendar-picker-indicator\{/],
+    search: [/type=search\],\[type=date\]\)\{-webkit-appearance:none/, /::-webkit-search-cancel-button\{-webkit-appearance:none/],
+    number: [/input\[type=number\]\{[^}]*appearance:textfield/, /::-webkit-inner-spin-button[^{]*\{-webkit-appearance:none/],
+    checkbox: [/\.check input\{-webkit-appearance:none;appearance:none/, /\.check input:checked::after\{/],
+    radio: [/fieldset input\{[^}]*opacity:0/], range: [/#tide input\{[^}]*opacity:0/],   // drawn by the label beside it, and by the tide itself
+  };
+  for (const k of kinds) { assert.ok(ours[k], `${k}: a field of a kind we haven't drawn`); for (const r of ours[k]) assert.match(css, r, k); }
+  for (const [, body] of page.matchAll(/<input\b([^>]*type="checkbox"[^>]*)>/g)) assert.match(page, new RegExp(`<label class="check"[^>]*><input${body.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}>`), body);
+});
