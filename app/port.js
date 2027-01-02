@@ -107,7 +107,7 @@ window.dailySail = {
   // Before you're in a crew, the game keeps its own log on this phone, and brings it along when you join one.
   async use(name) { return name === 'user' ? { can: async () => true } : name === 'db' && me ? log : null },
   wind: () => call('/api/wind'),
-  place: (lat, lon) => call('/api/place', { lat, lon, best: true }), day: (lat, lon, day) => call('/api/day', { lat, lon, day }), find: async (name) => (await call('/api/find', { name })).places,
+  place: (lat, lon) => call('/api/place', { lat, lon, best: true, yr: true }), day: (lat, lon, day) => call('/api/day', { lat, lon, day }), find: async (name) => (await call('/api/find', { name })).places,
   boats: (lat, lon) => call('/api/boats', { lat, lon, kinds: 2 }),
   harbors: async (lat, lon) => (await call('/api/harbors', { lat, lon })).harbors, harbor: (lat, lon) => call('/api/harbors', { lat, lon, close: true }),
   // The live race: who in your crew is at the start, and the line to them (wire.js).
@@ -385,7 +385,7 @@ function openCrew() {
   if (!me) { $('crewMyName').value = read('name', '') || ''; if (invite && !asked && !safari()) look(invite) }
   renderCrew(); fresh(); if (me && !apps) $('appsSay').textContent = 'Checking which apps are connected…'; lookUp().catch(() => { unasked = true; renderCrew(); if (!apps) $('appsSay').textContent = 'We couldn’t check which apps are connected. Open this screen again in a moment.' }); $('crewBox').showModal()
 }
-$('crewOpen').onclick = openCrew
+$('crewOpen').onclick = $('crewToo').onclick = openCrew
 $('crewClose').onclick = () => $('crewBox').close()
 $('crewBox').onclose = () => { $('crewBack').hidden = true; asked = null; making = ways = lost = false; $('crewLetters').open = false; for (const id of ['inviteNew', 'phoneNew', 'claudeNew', 'crewMeSay', 'nameNew', 'crewSay', 'keyNo', 'startSay']) $(id).replaceChildren(); if (welcome) { welcome = null; write('welcome', null) } renderCrew() }
 $('crewHere').onclick = () => { stay = true; if (invite) look(invite); renderCrew() }

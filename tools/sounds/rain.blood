@@ -1,0 +1,16 @@
+/// The rain in Daily sail, as blood-sound (MIT, © 2026 Anomaly) makes it: close drops on the deck, and a sheet of it far out on the water.
+/// tools/sounds/make.sh runs this.
+namespace sounds_examples.rain
+
+pub fn main() -> u8 {
+    provide { std.sys.SystemFs, std.sys.SystemStdio, std.sys.SystemEnv } {
+        let args = std.os.args(); let dir = if args.len() >= 1 { args[0].clone() } else { "target" }; let rate = sounds.SampleRate.studio()
+        let deck = sounds.RainConfig { intensity: 0.30, drop_gain: 1.5, wind: 0.0, surface: .Roof, closeness: 1.0 }
+        let sea = sounds.RainConfig { intensity: 1.0, drop_gain: 0.25, wind: 0.0, surface: .StonePuddle, closeness: 0.35 }
+        try {
+            sounds.io.write_wav_i16("${dir}/rain-deck.wav", sounds.render_rain_loop(rate, deck, 7.0, 11u64))?
+            sounds.io.write_wav_i16("${dir}/rain-sea.wav", sounds.render_rain_loop(rate, sea, 7.0, 12u64))?
+            0u8
+        } catch { sounds.SoundError { detail } => { std.sys.Stdio.eprintln(detail); 1u8 } }
+    }
+}

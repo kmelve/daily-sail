@@ -46,8 +46,6 @@ ${shows(LINKS.index)}
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="app.css">`)
 html = swap(html, '    <div class="row share"><claude-share></claude-share></div>\n', '')
-html = swap(html, 'Realistic uses AccuWeather’s hourly wind for Richmond, or wind you enter yourself. Its tide comes from NOAA’s constants for Richmond, and lands', 'Realistic uses a forecast hour by hour, from the National Weather Service in the US and from Open-Meteo elsewhere, or wind you enter yourself. Within 15 kilometers of a NOAA station, the tide is NOAA’s prediction for that station, and within 8 kilometers the current is too. Everywhere else they come from a model of the sea. Off Richmond your phone works out the tide itself from NOAA’s constants, and it lands')
-html = swap(html, 'Its current is an estimate, fitted', 'The current there is an estimate, fitted')
 // You and your crew: one button on the first screen opens one screen, and that shows one thing at a time. An invite says whose it is
 // before you join, a crew you're new in offers to save your place, and everything else waits for when you come back.
 // At the app's second address, one line on the page leads to a screen that takes the phone along to the first (app/move.js).
@@ -174,9 +172,10 @@ html = swap(html, '<p id="soundWhy" class="small"></p></section>\n', `<p id="sou
   </section>
 `)
 const made = new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-html = swap(html, '<footer>\n', `<footer>
-  <p id="version" data-made="${[made, process.env.WORKERS_CI_COMMIT_SHA?.slice(0, 7)].filter(Boolean).join(', ')}">Version from ${made}. <button id="upNow" type="button" class="link">Check for a newer one</button> <span id="upSay" role="status"></span></p>
-  <p id="counts">We count how often Daily sail is opened, and which sails are started and finished. No cookies, no names, and nothing that says it was you.</p>
+html = swap(html, '      <button id="setGo" type="button">', '      <button id="crewToo" type="button">Your crew</button>\n      <button id="setGo" type="button">')
+html = swap(html, '  <div id="fine">\n', `  <div id="fine">
+    <p id="version" data-made="${[made, process.env.WORKERS_CI_COMMIT_SHA?.slice(0, 7)].filter(Boolean).join(', ')}">Version from ${made}. <button id="upNow" type="button" class="link">Check for a newer one</button> <span id="upSay" role="status"></span></p>
+    <p id="counts">We count how often Daily sail is opened, and which sails are started and finished. No cookies, no names, and nothing that says it was you.</p>
 `)
 html = swap(html, '<script type="module" src="app.js"></script>', '<script type="module" src="bring.js"></script>\n<script type="module" src="move.js"></script>\n<script type="module" src="port.js"></script>\n<script type="module" src="tally.js"></script>\n<script type="module" src="app.js"></script>\n<script type="module" src="agents.js"></script>\n<script type="module" src="remind.js"></script>')
 writeFileSync(join(out, 'index.html'), html)
@@ -223,8 +222,8 @@ const files = walk(out).map((p) => relative(out, p)).filter((f) => !/(\.md|\.txt
 const hash = createHash('sha256'); for (const f of files) hash.update(f).update(readFileSync(join(out, f)))
 const version = 'daily-sail-' + hash.digest('hex').slice(0, 12)
 const marks = (which) => JSON.stringify(Object.fromEntries(which.map((f) => [f === 'index.html' ? '/' : '/' + f, createHash('sha256').update(readFileSync(join(out, f))).digest('hex').slice(0, 12)])))
-// The view for WebGPU is downloaded by the phones that draw with it, and the voices when a call on the radio opens. They stay on them from then on.
-const later = files.filter((f) => /^(blood|voices)\//.test(f)), first = files.filter((f) => !later.includes(f))
+// The view for WebGPU is downloaded by the phones that draw with it, and the sounds and the radio’s voices by those that play them. They stay on them from then on.
+const later = files.filter((f) => /^(blood|sounds|voices)\//.test(f)), first = files.filter((f) => !later.includes(f))
 writeFileSync(join(out, 'sw.js'), readFileSync(join(src, 'sw.js'), 'utf8').replace('__VERSION__', version).replace('__FILES__', marks(first)).replace('__LATER__', marks(later)))
 const size = (which) => Math.round(which.reduce((n, f) => n + statSync(join(out, f)).size, 0) / 1024) + ' KB'
-console.log(version, first.length, 'files,', size(first), 'and', size(later), 'for WebGPU and the voices')
+console.log(version, first.length, 'files,', size(first), 'and', size(later), 'for WebGPU, the sounds and the voices')

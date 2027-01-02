@@ -22,6 +22,7 @@ import type { Store } from "./store";
 import type { Dataset } from "./tally";
 import type { Water } from "./tides";
 import type { Forecast, UsWind } from "./wind";
+import type { NordicWind } from "./yr";
 
 type Spot = { lat: number; lon: number };
 /** What somebody takes along from one crew to another. */
@@ -51,6 +52,8 @@ export interface DeskAsks { put(hash: string, crew: string, exp: number): Promis
 export interface OutsideAsks {
   /** The US Weather Service's forecast, or null where it has none. */
   us(at: Spot): Promise<UsWind | null>;
+  /** MET Norway's forecast for a place in the Nordic countries, or null where it has none. */
+  nordic(at: Spot): Promise<NordicWind | null>;
   /** Tide and current from NOAA's nearest stations. */
   water(at: Spot): Promise<Water | null>;
   wind(use: "game" | "claude" | "open"): Promise<Forecast>; away(at: Spot): Promise<Away | null>; day(at: Spot, day: string): Promise<Away | null>; find(name: string): Promise<Place[] | null>;

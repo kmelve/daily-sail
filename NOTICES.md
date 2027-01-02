@@ -9,6 +9,7 @@ The code of Daily sail is under the [MIT License](LICENSE). These parts come fro
 | `game/nalu/` | [nalu.js](https://github.com/kylemcdonald/nalu.js), © 2026 Kyle McDonald. Changed: see [CHANGES.md](game/nalu/CHANGES.md) | MIT, in [LICENSE.txt](game/nalu/LICENSE.txt) |
 | `game/blood/sgl-gpu.js`, and the driver inside `game/blood/sea.wasm` | [SGL for Blood](https://github.com/stevepryde/sgl-blood), © 2026 Stephen Pryde | MIT, in [LICENSE.txt](game/blood/LICENSE.txt) |
 | The runtime inside `game/blood/sea.wasm` | [Blood](https://github.com/anomalyco/blood), © 2026 Anomaly, with parts of musl and FDLIBM | MIT and the notices in [LICENSE.txt](game/blood/LICENSE.txt) |
+| `game/sounds/` | Made with [blood-sound](https://github.com/anomalyco/blood-sound), © 2026 Anomaly. Nothing in them is recorded | MIT, in [LICENSE.txt](game/sounds/LICENSE.txt) |
 | `shore/` | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), by way of [geo-maps](https://github.com/simonepri/geo-maps) | [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | `test/harbors/` | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) | [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | `game/bay.js` | Simplified from [GSHHG](https://www.soest.hawaii.edu/pwessel/gshhg/) 2.3 by Paul Wessel and Walter H. F. Smith | GNU Lesser General Public License, [version 3](licenses/LGPL-3.0.txt) or later, which adds to the [GPL](licenses/GPL-3.0.txt) |
@@ -22,7 +23,7 @@ The code of Daily sail is under the [MIT License](LICENSE). These parts come fro
 
 The server asks these services, and nothing of theirs is kept in this repository. If you run your own copy, their terms are yours to keep.
 
-- **Wind and weather alerts:** the US [National Weather Service](https://www.weather.gov/), public domain. [Open-Meteo](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), free for uses that aren't commercial.
+- **Wind and weather alerts:** the US [National Weather Service](https://www.weather.gov/), public domain. Based on data from [MET Norway](https://developer.yr.no/), by way of Yr, for the Nordic countries, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Open-Meteo](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), free for uses that aren't commercial.
 - **Tide and current:** [NOAA](https://tidesandcurrents.noaa.gov/), public domain, and Open-Meteo.
 - **Harbors:** [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Open Database License.
 - **Place names:** [GeoNames](https://www.geonames.org/), CC BY 4.0, through Open-Meteo.

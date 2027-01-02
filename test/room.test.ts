@@ -63,7 +63,9 @@ test("a phone that floods the room is put out, and the other one sails on", asyn
   b.ws.send("x".repeat(500)); await shut(b); assert.equal(b.closed, 1008);
 });
 test("a touch counts only when both phones saw it, and then both hear the same answer", async () => {
-  const a = await phone("ada"), b = await phone("bo"), n = a.last("room")?.race?.n ?? 0; for (const p of [a, b]) p.tell({ t: "ready", on: true, date: today, risk: true }); const race = (await a.until((m) => (m.race?.n ?? 0) > n)).race; await rest(Math.max(0, race.start - Date.now()) + 50);
+  const a = await phone("ada"), b = await phone("bo"), n = a.last("room")?.race?.n ?? 0; for (const p of [a, b]) p.tell({ t: "ready", on: true, date: today, risk: true }); const race = (await a.until((m) => (m.race?.n ?? 0) > n)).race;
+  // Like the phones in the game they ask what time it is while they wait, so the room doesn't fall asleep just as the race starts.
+  while (Date.now() < race.start + 50) { for (const p of [a, b]) p.tell({ t: "time", c: 1 }); await rest(Math.min(1000, Math.max(10, race.start + 50 - Date.now()))); }
   const at = () => Date.now() - race.start, port = [0, 0, 500, 500, 0, 60_000], starboard = [30, 30, -500, 500, 0, 60_000], touches = (p: any) => p.all.filter((m: any) => m.t === "touch"), saw = (p: any, where: number[], when = at()) => p.tell({ t: "touch", id: race.id, at: when, p: where });
   saw(a, port); saw(a, port); await rest(60); assert.equal(touches(a).length + touches(b).length, 0, "one phone alone decides nothing"); saw(b, starboard, at() + 2500); await rest(60); assert.equal(touches(b).length, 0, "nor do two different moments");
   for (const junk of [["x", 0, 0, 0, 0, 0], [1], null]) b.tell({ t: "touch", id: race.id, at: at(), p: junk }); b.tell({ t: "touch", id: "other", at: at(), p: starboard }); await rest(60); assert.equal(touches(a).length, 0);
