@@ -36,7 +36,7 @@ const box = (to, name) => { const d = make('div', '', to); d.className = 'one'; 
 pair($('whole'), 'a short sail', WHOLE)
 for (const name in SAIL) pair(box($('sail'), name), name.toLowerCase(), SAIL[name])
 for (const name in GEAR) { const r = box($('gear'), name), cues = GEAR[name]; pair(r, name, { long: 3.5, cues }); pair(r, name, { long: 5, cues: cues.map(([t, n]) => [t + 1, n]), sea: () => SEA }, ', in a sail') }
-const one = (to, text, f, sea) => { const b = make('button', text, to); b.ariaPressed = 'false'; b.onclick = async () => { const again = b.ariaPressed === 'true'; stop(); if (again) return; await wake(); b.ariaPressed = 'true'; $('now').textContent = `${b.ariaLabel ?? text}.`; const from = ctx.currentTime, long = heard[f].duration + (sea ? 3 : 0.3); kit.lay(heard[f], FILES[f], from + (sea ? 1.5 : 0.01)); timer = setInterval(() => { if (ctx.currentTime - from > long) stop(); else if (sea) kit.set(SEA, 0.05) }, 50) }; return b }
+const one = (to, text, f, sea) => { const b = make('button', text, to); b.ariaPressed = 'false'; b.onclick = async () => { const again = b.ariaPressed === 'true'; stop(); if (again) return; await wake(); b.ariaPressed = 'true'; $('now').textContent = `${b.ariaLabel ?? text}.`; const from = ctx.currentTime, long = heard[f].duration + (sea ? 3 : 0.3); kit.lay(heard[f], Math.min(1, FILES[f]), from + (sea ? 1.5 : 0.01)); timer = setInterval(() => { if (ctx.currentTime - from > long) stop(); else if (sea) kit.set(SEA, 0.05) }, 50) }; return b }
 for (const [name, f] of [['A gull', 'gull'], ['A foghorn', 'foghorn'], ['Thunder, far off', 'thunder']]) { const r = box($('far'), name); one(r, 'Alone', f).ariaLabel = name + ', alone'; one(r, 'In a sail', f, true).ariaLabel = name + ', in a sail' }
 for (const [name, f] of [['Light snap', 'snap-'], ['Heavy crack', 'crack-'], ['Rope', 'line-'], ['Boom', 'boom-']]) for (const k in FILES) if (k.startsWith(f)) one($('bits'), `${name} ${k.at(-1)}`, k)
 
@@ -44,6 +44,8 @@ for (const [name, f] of [['Light snap', 'snap-'], ['Heavy crack', 'crack-'], ['R
 const db = (v) => v > 1e-7 ? 20 * Math.log10(v) : -140, rms = (d) => Math.sqrt(d.reduce((n, v) => n + v * v, 0) / d.length), RATE = 44100
 const small = (d) => { const o = new Float32Array(d.length), k = 1 / (1 + 2 * Math.PI * 350 / RATE); let x = 0, y = 0; for (let i = 0; i < d.length; i++) { y = k * (y + d[i] - x); x = d[i]; o[i] = y } return o }
 const loudest = (d) => { let m = 0; const w = RATE * 0.1 | 0; for (let i = 0; i + w <= d.length; i += w >> 1) m = Math.max(m, rms(d.subarray(i, i + w))); return m }
+// Moments that stand out of the rest, a second: 20 ms that are 8 dB over the middle, on a phone.
+const standing = (d) => { const p = small(d), w = RATE * 0.02 | 0, e = []; for (let i = 0; i + w <= p.length; i += w) e.push(db(rms(p.subarray(i, i + w)))); const mid = [...e].sort((a, b) => a - b)[e.length >> 1]; return e.filter((v, i) => v > mid + 8 && !(e[i - 1] > mid + 8)).length / (d.length / RATE) }
 async function record(piece, fresh) {
   const c = new OfflineAudioContext(1, RATE * piece.long, RATE), k = makeSounds(c), files = fresh ? await load(c, {}) : {}, snaps = createSnaps(); let n = 0
   for (const [t, name] of piece.cues) k.cue(name, files, n++, t)
@@ -54,7 +56,7 @@ $('measure').onclick = async () => {
   const out = [], tell = (t) => { out.push(t); $('told').textContent = out.join('\n') }, line = (n, d) => { const p = small(d); let peak = 0; for (const v of d) peak = Math.max(peak, Math.abs(v)); tell(`${n}: loudest tenth ${db(loudest(d)).toFixed(0)} dB, on a phone ${db(loudest(p)).toFixed(0)} dB, all of it ${db(rms(d)).toFixed(0)} dB, peak ${db(peak).toFixed(0)} dB`) }
   for (const fresh of [false, true]) {
     const who = fresh ? 'New' : 'Today’s'
-    for (const name in SAIL) { const d = await record(SAIL[name], fresh), ms = [30, 60, 100, 200, 400].map((t) => { const i = RATE * (5.01 + t / 1000) | 0; return db(rms(d.subarray(i, i + RATE * 0.02 | 0))).toFixed(0) }); line(`${who}, ${name}`, d.subarray(RATE, RATE * 5)); tell(`   after the trim, at 30, 60, 100, 200 and 400 ms: ${ms.join(', ')} dB`) }
+    for (const name in SAIL) { const d = await record(SAIL[name], fresh), ms = [30, 60, 100, 200, 400].map((t) => { const i = RATE * (5.01 + t / 1000) | 0; return db(rms(d.subarray(i, i + RATE * 0.02 | 0))).toFixed(0) }); line(`${who}, ${name}`, d.subarray(RATE, RATE * 5)); tell(`   ${standing(d.subarray(RATE, RATE * 5)).toFixed(1)} a second stand out. After the trim, at 30, 60, 100, 200 and 400 ms: ${ms.join(', ')} dB`) }
     for (const name in GEAR) line(`${who}, ${name}`, await record({ long: 3.5, cues: GEAR[name] }, fresh))
   }
   tell('done')

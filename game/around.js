@@ -2,7 +2,7 @@
 // forecast has it: seldom, and never two at once. And the sail, which snaps while it isn't trimmed. Never the only sign of anything.
 /* The files, and how loud each one is among the other sounds. Made with blood-sound: see tools/sounds/. */
 export const FILES = {
-  gull: 0.2, foghorn: 0.3, thunder: 0.55, 'snap-1': 0.5, 'snap-2': 0.5, 'snap-3': 0.5, 'crack-1': 0.8, 'crack-2': 0.8, 'crack-3': 0.8,
+  gull: 0.2, foghorn: 0.3, thunder: 0.55, 'snap-1': 1.1, 'snap-2': 1.1, 'snap-3': 1.1, 'crack-1': 1.6, 'crack-2': 1.6, 'crack-3': 1.6,
   'line-1': 0.3, 'line-2': 0.3, 'boom-1': 0.7, 'boom-2': 0.95,
 }
 /* Seconds before the first one, and between two: the least and the most. */
