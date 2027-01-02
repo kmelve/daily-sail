@@ -3,7 +3,7 @@
 // same place shares one answer, and there's a limit on how many new places the whole app asks for in an hour. Nothing here is written to the logs.
 import { share, type Kind } from "./share";
 import type { Store } from "./store";
-import { isDark, type Forecast, type Hour } from "./wind";
+import { AHEAD, isDark, type Forecast, type Hour } from "./wind";
 
 /** The place where a tide or a current was worked out: its name and where it is. */
 export interface Gauge { name: string; lat: number; lon: number }
@@ -47,7 +47,7 @@ export function waterOf(sea: any, from = 0, to = Infinity): Pick<Away, "level" |
 }
 export const zoneOf = (wind: any): string => typeof wind?.timezone === "string" && /^[A-Za-z0-9_+\-/]{1,60}$/.test(wind.timezone) ? wind.timezone : "UTC";
 export function fromOpenMeteo(wind: any, sea: any, at: { lat: number; lon: number }, now: number): Away | null {
-  const hours = hoursOf(wind, at, Math.floor(now / HOUR) * HOUR, 13);
+  const hours = hoursOf(wind, at, Math.floor(now / HOUR) * HOUR, AHEAD);
   return hours.length ? { source: "Open-Meteo", at: now, hours, alerts: null, zone: zoneOf(wind), ...waterOf(sea) } : null;
 }
 
@@ -59,7 +59,7 @@ async function json(get: Fetch, url: string): Promise<any> {
 /** null when the limit for this hour is used up and there's nothing recent to give. */
 export const away = (s: Store, at: { lat: number; lon: number }, { get = fetch, now = Date.now(), pause = 500 }: { get?: Fetch; now?: number; pause?: number } = {}) => share<Away>(s, PLACES, `${at.lat},${at.lon}`, now, async () => {
   const where = `latitude=${at.lat}&longitude=${at.lon}&timeformat=unixtime&timezone=auto`, [wind, sea] = await Promise.all([
-    json(get, `https://api.open-meteo.com/v1/forecast?${where}&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,visibility,precipitation_probability,weather_code&wind_speed_unit=kn&past_hours=1&forecast_hours=15`),
+    json(get, `https://api.open-meteo.com/v1/forecast?${where}&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,visibility,precipitation_probability,weather_code&wind_speed_unit=kn&past_hours=1&forecast_hours=${AHEAD + 2}`),
     json(get, `https://marine-api.open-meteo.com/v1/marine?${where}&hourly=sea_level_height_msl,ocean_current_velocity,ocean_current_direction&past_hours=4&forecast_hours=30&cell_selection=sea`).catch(() => null),
   ]), f = fromOpenMeteo(wind, sea, at, now);
   if (!f) throw new Error("No wind in the answer."); return f;
