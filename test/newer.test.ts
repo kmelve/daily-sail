@@ -5,13 +5,14 @@ import { createNewer, SAYS } from "../app/newer.js";
 
 type Worker = { state: string; postMessage: (m: string) => void; addEventListener: (k: string, f: () => void) => void; to: (s: string) => void };
 function phone({ controller = true, active = true, kept = null as number | null, takes = true } = {}) {
+  const takesOver = (w: unknown) => { reg.active = sw.controller = w; on.controllerchange(); };
   const at = { now: 1e9, free: true, busy: false, online: true, kept, loads: 0, says: "", told: 0, later: [] as [number, () => void][], looks: 0, fails: false };
-  const on: Record<string, () => void> = {}, found: (() => void)[] = [], reg: any = { active: active ? {} : null, installing: null, waiting: null, addEventListener: (_: string, f: () => void) => found.push(f), update: async () => { at.looks++; if (at.fails) throw new TypeError("offline"); } };
-  const worker = (): Worker => { const hear: (() => void)[] = [], w: Worker = { state: "installing", postMessage: (m) => { assert.equal(m, "take over"); at.told++; if (takes) { reg.waiting = null; on.controllerchange(); } }, addEventListener: (_, f) => void hear.push(f),
+  const on: Record<string, () => void> = {}, found: (() => void)[] = [], first = active || controller ? {} : null, sw: any = { controller: controller ? first : null, addEventListener: (k: string, f: () => void) => (on[k] = f) }, reg: any = { active: active ? first : null, installing: null, waiting: null, addEventListener: (_: string, f: () => void) => found.push(f), update: async () => { at.looks++; if (at.fails) throw new TypeError("offline"); } };
+  const worker = (): Worker => { const hear: (() => void)[] = [], w: Worker = { state: "installing", postMessage: (m) => { assert.equal(m, "take over"); at.told++; if (takes) { reg.waiting = null; takesOver(w); } }, addEventListener: (_, f) => void hear.push(f),
     to(s) { w.state = s; if (s === "installed") { reg.installing = null; reg.waiting = w; } if (s === "redundant") reg.installing = null; for (const f of hear) f(); } }; return w; };
-  const n = createNewer({ sw: { controller: controller ? {} : null, addEventListener: (k: string, f: () => void) => (on[k] = f) } as any, free: () => at.free, busy: () => at.busy, say: (t: string) => (at.says = t), reload: () => void at.loads++, online: () => at.online, now: () => at.now,
+  const n = createNewer({ sw, free: () => at.free, busy: () => at.busy, say: (t: string) => (at.says = t), reload: () => void at.loads++, online: () => at.online, now: () => at.now,
     kept: { get: () => at.kept, set: (v: number | null) => void (at.kept = v) }, after: ((f: () => void, ms: number) => at.later.push([ms, f])) as any });
-  return { at, reg, n, on, wait(s: number) { for (let i = 0; i < s; i += 4) { at.now += 4000; n.tick(); } }, comes() { const w = worker(); reg.installing = w; for (const f of found) f(); return w; } };
+  return { at, reg, n, takesOver, wait(s: number) { for (let i = 0; i < s; i += 4) { at.now += 4000; n.tick(); } }, comes() { const w = worker(); reg.installing = w; for (const f of found) f(); return w; } };
 }
 
 test("a newer version waits for someone who sails or types, and then comes by itself", async () => {
@@ -26,7 +27,13 @@ test("when you ask for it, a field that still has the focus doesn't hold it back
 
 test("a page that no worker holds gets the newer one too", async () => {
   const p = phone({ controller: false }); await p.n.have(p.reg); p.comes().to("installed"); p.wait(4); assert.equal(p.at.loads, 1);
-  const q = phone({ controller: false, active: false }); await q.n.have(q.reg); q.on.controllerchange(); q.wait(20); assert.equal(q.at.loads, 0, "a new visitor has the newest on screen already");
+});
+
+test("a new visitor has the newest on screen already, however late the first worker takes over", async () => {
+  const p = phone({ controller: false, active: false }), w = (p.reg.installing = p.comes()); await p.n.have(p.reg); p.takesOver(w); p.wait(20); assert.equal(p.at.loads, 0);
+  // The page opened once more in between, as after starting a crew: the worker is active by then, and takes the page over after that.
+  const q = phone({ controller: false }); await q.n.have(q.reg); q.takesOver(q.reg.active); q.wait(20); assert.equal(q.at.loads, 0);
+  q.comes().to("installed"); q.wait(4); assert.equal(q.at.loads, 1, "and a newer one comes after that");
 });
 
 test("“Updating…” never stays: the page opens again once, and then it says what helps", async () => {
