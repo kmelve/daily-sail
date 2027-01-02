@@ -1,6 +1,6 @@
 // A small marine radio to hold in your hand: what its knobs do, and how it looks. Nothing on it sends anything. What happens in a call is in call.js.
 /* The channels you can turn to, with the use the US Coast Guard gives each. Other countries use some of them for other things. */
-export const CHANNELS = [[6, 'Ship to ship, for safety'], [9, 'Calling'], [13, 'Ships, bridges and locks'], [14, 'Harbor traffic'], [16, 'Calling, and danger'], ['22A', 'The Coast Guard'], [68, 'Talk'], [69, 'Talk'], [70, 'No talking. Digital calls'], [71, 'Talk'], [72, 'Talk'], ['78A', 'Talk']]
+export const CHANNELS = [[6, 'Ship to ship, for safety'], [9, 'Calling'], [13, 'Ships and bridges'], [14, 'Harbor traffic'], [16, 'Calling, and danger'], ['22A', 'The Coast Guard'], [68, 'Talk'], [69, 'Talk'], [70, 'No talking. Digital calls'], [71, 'Talk'], [72, 'Talk'], ['78A', 'Talk']]
 export const USE = Object.fromEntries(CHANNELS), TOP = 10, NOISE = 4, DEAF = 8   // the knobs go from 0 to TOP. Under NOISE you hear the hiss, from DEAF on you miss weak calls
 /** A radio as you pick it up: on, quiet, on 16 and at full power, but for what the call says. */
 export const pickUp = (start = {}) => ({ vol: 6, sq: 5, ch: 16, high: true, sending: false, heard: 0, ...start })
@@ -28,7 +28,7 @@ export const doing = (r, coming) => !isOn(r) ? '' : r.sending ? 'SENDING' : comi
 
 const X = { vol: 92, sq: 168 }
 /** The radio, in a drawing 300 wide. The buttons lie on top of it: see call.js. */
-export const body = () => `<svg viewBox="0 0 300 278" aria-hidden="true"><path d="M222 46V-190q0-9 9-9h6q9 0 9 9V46Z" fill="#0c2030"/><path d="M216 46V18q0-5 5-5h26q5 0 5 5V46Z" fill="#17344a"/>
+export const body = () => `<svg viewBox="0 0 300 278" aria-hidden="true"><path d="M222 46V-190q0-9 9-9h6q9 0 9 9V46Z" fill="#0c2030" stroke="#3b657f" stroke-width="1.5"/><path d="M216 46V18q0-5 5-5h26q5 0 5 5V46Z" fill="#17344a"/>
 ${Object.entries(X).map(([k, x]) => `<path d="M${x - 30} 46V12q0-6 6-6h48q6 0 6 6V46Z" fill="#0c2030"/><path d="M${x - 21} 15V40M${x - 13} 15V40M${x + 13} 15V40M${x + 21} 15V40" stroke="#3b657f" stroke-width="3"/><circle cx="${x}" cy="27" r="11" fill="#17344a"/><path data-knob="${k}" d="M${x} 27V17" stroke="#ff8a4a" stroke-width="4" stroke-linecap="round" style="transform-origin:${x}px 27px"/>`).join('')}
 <path d="M34 72Q34 42 64 42H262Q292 42 292 72V900H34Z" fill="#17344a"/><path d="M34 72Q34 42 64 42H262Q292 42 292 72" fill="none" stroke="#3b657f" stroke-width="3"/><path d="M285 80V900" stroke="#0c2030" stroke-width="6"/>
 <rect x="71" y="68" width="210" height="102" rx="11" fill="#0c2030"/><g stroke="#0c2030" stroke-width="6" stroke-linecap="round">${Array.from({ length: 7 }, (_, i) => `<path d="M98 ${297 + i * 15}H254"/>`).join('')}</g></svg>`

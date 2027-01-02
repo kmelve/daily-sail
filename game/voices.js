@@ -28,7 +28,7 @@ export function createAir({ ready, busy }) {
     hiss(v) { if (v !== loud || v && !gain) hiss(v) },
     /* A line, and how long it is. Your own wait for each other. */
     say(f, v, mine) { const a = ready(); if (!a) return 0; const from = mine ? Math.max(until, a.ctx.currentTime) : a.ctx.currentTime, long = play(f, mine ? 0.9 : 0.35 + 1.1 * v, from); if (mine) until = from + long; return long },
-    loading: (f) => !!files.get(f)?.busy,
+    state: () => `${[...files.values()].filter((f) => f.buffer).length} of ${wanted.length} files`, loading: (f) => !!files.get(f)?.busy,
     hush() { try { now?.stop() } catch { /* it hasn't started */ } now = null; until = 0 },
     tail: (v) => { play(ROUND[1], 0.3 + 0.5 * v) }, click: () => { play(ROUND[2], 0.8) },
   }
