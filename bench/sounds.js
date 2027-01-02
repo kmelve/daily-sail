@@ -1,46 +1,61 @@
-// The page to hear each new sound by itself and among the wind and the water (bench/sounds.html), and to measure them without ears.
+// The page to hear the new sounds beside the ones the game has now, alone and in a sail (bench/sounds.html), and to measure them without ears.
 import { makeSounds } from '/sound.js'
-import { createAround, FILES } from '/around.js'
-const $ = (id) => document.getElementById(id), EXTRA = { bell: 0.3, chain: 0.5, winch: 0.5 }, LOUD = { ...FILES, ...EXTRA }
-const ABOUT = {
-  'hull-1': ['The hull, first', 'Now and then when she heels more than 20°.'], 'hull-2': ['The hull, second', 'They take turns.'], gull: ['A gull', 'Seldom, by day and near the shore.'],
-  foghorn: ['A foghorn', 'Only when the forecast says you can see less than 2 miles. The first one comes with a line on the screen.'], thunder: ['Thunder, far off', 'Only when the forecast has thunder. The first one comes with a line on the screen.'],
-  bell: ['A ship’s bell', 'The marks have a bell of their own already.'], chain: ['An anchor chain', 'You never anchor in the game.'], winch: ['A heavy winch', 'The small clicks when you haul in fit this boat better.'],
-}
-const SAILS = {
-  'Fair wind, near the shore': { wind: 10, speed: 4.5, heel: 12, near: true }, 'Pressed hard': { wind: 20, speed: 6, heel: 27 }, 'In fog': { wind: 6, speed: 2.5, heel: 6, miles: 0.5 }, 'Thunder about': { wind: 15, speed: 5.5, heel: 18, words: 'Thunderstorms' },
-}
+import { createSnaps, FILES } from '/around.js'
+const $ = (id) => document.getElementById(id), make = (tag, text, to) => { const e = document.createElement(tag); e.textContent = text; to.append(e); return e }
 let ctx = null, kit = null, timer = 0; const raw = {}, heard = {}
-const bytes = (f) => raw[f] ??= fetch('/sounds/' + f + '.mp3').then((r) => r.arrayBuffer())
-const decode = async (c, f) => { const b = (await bytes(f)).slice(0); return new Promise((ok, no) => c.decodeAudioData(b, ok, no)) }
-const wake = () => { if (!ctx) { ctx = new (window.AudioContext ?? window.webkitAudioContext)(); kit = makeSounds(ctx) } return ctx.resume() }
-const stop = () => { clearInterval(timer); kit?.set(null); $('now').textContent = 'Nothing is playing.' }
-const SEA = { wind: 12, speed: 4.5, luff: 0, chop: 0.25 }
-async function play(f, sea) {
-  stop(); await wake(); const b = heard[f] ??= await decode(ctx, f); let t = 0
-  if (sea) { timer = setInterval(() => { t += 0.05; if (t > 7) stop(); else kit.set(SEA, 0.05) }, 50); kit.lay(b, LOUD[f], ctx.currentTime + 1.5) } else kit.lay(b, LOUD[f])
+const decode = async (c, f) => { raw[f] ??= fetch('/sounds/' + f + '.mp3').then((r) => r.arrayBuffer()); const b = (await raw[f]).slice(0); return new Promise((ok, no) => c.decodeAudioData(b, ok, no)) }
+const load = async (c, into) => { await Promise.all(Object.keys(FILES).map(async (f) => { into[f] ??= await decode(c, f) })); return into }
+const wake = async () => { if (!ctx) { ctx = new (window.AudioContext ?? window.webkitAudioContext)(); kit = makeSounds(ctx) } await ctx.resume(); await load(ctx, heard) }
+const stop = (say = 'Nothing is playing.') => { clearInterval(timer); kit?.set(null); $('now').textContent = say; for (const b of document.querySelectorAll('[aria-pressed=true]')) b.ariaPressed = 'false' }
+
+/* A piece of sailing: { long: seconds, sea(t): the boat at that moment or null, cues: [second, name], says: [second, words] } */
+const SEA = { wind: 14, speed: 4.5, luff: 0, chop: 0.25 }, every = (from, to, step, name) => Array.from({ length: Math.round((to - from) / step) }, (_, i) => [from + i * step, name]), slide = (t, a, b, x, y) => x + (y - x) * Math.min(1, Math.max(0, (t - a) / (b - a)))
+const WHOLE = {
+  long: 25, cues: [...every(4, 7, 0.14, 'haul'), ...every(13.5, 15.5, 0.24, 'rope'), [17, 'swing'], [21.5, 'crash']],
+  says: [[0, 'The sail flogs.'], [4, 'You haul in.'], [7, 'Only the front edge flutters.'], [9, 'Trimmed.'], [13.5, 'You let out.'], [17, 'You jibe, under control.'], [21.5, 'A crash jibe.']],
+  sea: (t) => ({ wind: 14, chop: 0.3, speed: slide(t, 6, 12, 1, 5), luff: t < 4 ? 1 : t < 7 ? slide(t, 4, 7, 1, 0.3) : t < 9 ? 0.3 : t > 17.1 && t < 17.5 ? 0.5 : t > 21.6 && t < 22.1 ? 0.8 : 0 }),
 }
-for (const f in LOUD) {
-  const d = document.createElement('div'); d.className = 'one'; d.innerHTML = `<div><b>${ABOUT[f][0]}</b><br>${ABOUT[f][1]}</div><div class="row"><button>Play</button><button>With wind and water</button></div>`
-  const [alone, among] = d.querySelectorAll('button'); alone.ariaLabel = 'Play: ' + ABOUT[f][0]; among.ariaLabel = 'With wind and water: ' + ABOUT[f][0]; alone.onclick = () => play(f); among.onclick = () => play(f, true); $(f in FILES ? 'in' : 'out').append(d)
+const sail = (wind, luff) => ({ long: 8, cues: [], says: [[0, 'Out of trim.'], [5, 'Trimmed.']], sea: (t) => ({ wind, chop: 0.2, speed: luff > 0.5 && t < 5 ? 1 : 4, luff: t < 5 ? luff : 0 }) })
+const SAIL = { 'Only the front edge, 12 knots': sail(12, 0.25), 'The whole sail, 12 knots': sail(12, 1), 'The whole sail, 22 knots': sail(22, 1) }
+const GEAR = { 'You let out': every(0.5, 2.3, 0.24, 'rope'), 'You haul in': every(0.5, 2.3, 0.14, 'haul'), 'The boom in a jibe or a tack': [[0.5, 'swing']], 'The boom in a crash jibe': [[0.5, 'crash']] }
+
+async function play(button, name, piece, fresh) {
+  const again = button.ariaPressed === 'true'; stop(); if (again) return
+  await wake(); button.ariaPressed = 'true'; const snaps = createSnaps(), cues = [...piece.cues], says = [...piece.says ?? []], from = ctx.currentTime; let was = 0, n = 0
+  timer = setInterval(() => {
+    const t = ctx.currentTime - from, sea = piece.sea?.(t); if (t > piece.long) return stop()
+    if (sea) { kit.set(sea, t - was); const one = fresh && snaps.step(t - was, sea); if (one) kit.snap(heard[one.file], one) }
+    while (cues.length && cues[0][0] <= t) kit.cue(cues.shift()[1], fresh ? heard : {}, n++)
+    while (says.length && says[0][0] <= t) $('now').textContent = `${fresh ? 'New' : 'Today’s'}: ${name}. ${says.shift()[1]}`
+    was = t
+  }, 50)
+  if (!says.length) $('now').textContent = `${fresh ? 'New' : 'Today’s'}: ${name}.`
 }
-for (const name in SAILS) {
-  const b = document.createElement('button'); b.textContent = name; $('sails').append(b)
-  b.onclick = async () => {
-    stop(); await wake(); for (const f in FILES) heard[f] ??= await decode(ctx, f)
-    const s = { luff: 0, chop: 0.3, day: true, ...SAILS[name] }, around = createAround(); let t = 0; $('now').textContent = name + '. Listen for it: the first one can take half a minute, a gull up to one.'
-    timer = setInterval(() => { t += 0.05; if (t > 60) return stop(); kit.set(s, 0.05); const f = around.step(0.05, s); if (f) { kit.lay(heard[f], FILES[f]); $('now').textContent = `${name}: ${ABOUT[f][0].toLowerCase()}, after ${Math.round(t)} seconds.` } }, 50)
-  }
-}
+const pair = (to, name, piece, more = '') => { for (const fresh of [false, true]) { const b = make('button', (fresh ? 'New' : 'Today’s') + more, to); b.ariaPressed = 'false'; b.ariaLabel = `${b.textContent}: ${name}`; b.onclick = () => play(b, name, piece, fresh) } }
+const box = (to, name) => { const d = make('div', '', to); d.className = 'one'; make('b', name, d); const r = make('div', '', d); r.className = 'row'; return r }
+pair($('whole'), 'a short sail', WHOLE)
+for (const name in SAIL) pair(box($('sail'), name), name.toLowerCase(), SAIL[name])
+for (const name in GEAR) { const r = box($('gear'), name), cues = GEAR[name]; pair(r, name, { long: 3.5, cues }); pair(r, name, { long: 5, cues: cues.map(([t, n]) => [t + 1, n]), sea: () => SEA }, ', in a sail') }
+const one = (to, text, f, sea) => { const b = make('button', text, to); b.ariaPressed = 'false'; b.onclick = async () => { const again = b.ariaPressed === 'true'; stop(); if (again) return; await wake(); b.ariaPressed = 'true'; $('now').textContent = `${b.ariaLabel ?? text}.`; const from = ctx.currentTime, long = heard[f].duration + (sea ? 3 : 0.3); kit.lay(heard[f], FILES[f], from + (sea ? 1.5 : 0.01)); timer = setInterval(() => { if (ctx.currentTime - from > long) stop(); else if (sea) kit.set(SEA, 0.05) }, 50) }; return b }
+for (const [name, f] of [['A gull', 'gull'], ['A foghorn', 'foghorn'], ['Thunder, far off', 'thunder']]) { const r = box($('far'), name); one(r, 'Alone', f).ariaLabel = name + ', alone'; one(r, 'In a sail', f, true).ariaLabel = name + ', in a sail' }
+for (const [name, f] of [['Light snap', 'snap-'], ['Heavy crack', 'crack-'], ['Rope', 'line-'], ['Boom', 'boom-']]) for (const k in FILES) if (k.startsWith(f)) one($('bits'), `${name} ${k.at(-1)}`, k)
+
 // Loudness in numbers: everything through the game's own mixer. What's left above 350 Hz is what a phone's small speaker can play.
-const db = (v) => v > 1e-7 ? 20 * Math.log10(v) : -140, rms = (d) => Math.sqrt(d.reduce((n, v) => n + v * v, 0) / d.length)
-const small = (d) => { const o = new Float32Array(d.length), k = 1 / (1 + 2 * Math.PI * 350 / 44100); let x = 0, y = 0; for (let i = 0; i < d.length; i++) { y = k * (y + d[i] - x); x = d[i]; o[i] = y } return o }
-const loudest = (d) => { let m = 0; const w = 44100 * 0.3 | 0; for (let i = 0; i + w <= d.length; i += w >> 1) m = Math.max(m, rms(d.subarray(i, i + w))); return m }
-async function record(seconds, make) { const c = new OfflineAudioContext(1, 44100 * seconds, 44100), k = makeSounds(c); await make(k, c); return (await c.startRendering()).getChannelData(0) }
+const db = (v) => v > 1e-7 ? 20 * Math.log10(v) : -140, rms = (d) => Math.sqrt(d.reduce((n, v) => n + v * v, 0) / d.length), RATE = 44100
+const small = (d) => { const o = new Float32Array(d.length), k = 1 / (1 + 2 * Math.PI * 350 / RATE); let x = 0, y = 0; for (let i = 0; i < d.length; i++) { y = k * (y + d[i] - x); x = d[i]; o[i] = y } return o }
+const loudest = (d) => { let m = 0; const w = RATE * 0.1 | 0; for (let i = 0; i + w <= d.length; i += w >> 1) m = Math.max(m, rms(d.subarray(i, i + w))); return m }
+async function record(piece, fresh) {
+  const c = new OfflineAudioContext(1, RATE * piece.long, RATE), k = makeSounds(c), files = fresh ? await load(c, {}) : {}, snaps = createSnaps(); let n = 0
+  for (const [t, name] of piece.cues) k.cue(name, files, n++, t)
+  if (piece.sea) for (let i = 1; i < piece.long * 20; i++) c.suspend(i / 20).then(() => { const s = piece.sea(i / 20); k.set(s, 0.05); const one = fresh && snaps.step(0.05, s); if (one) k.snap(files[one.file], one); c.resume() })
+  return (await c.startRendering()).getChannelData(0)
+}
 $('measure').onclick = async () => {
-  const out = [], line = (n, d, from = 0) => { const s = d.subarray(from), p = small(s); let peak = 0; for (const v of s) peak = Math.max(peak, Math.abs(v)); out.push(`${n}: loudest third of a second ${db(loudest(s)).toFixed(0)} dB, on a phone ${db(loudest(p)).toFixed(0)} dB, peak ${db(peak).toFixed(0)} dB`); $('told').textContent = out.join('\n') }
-  for (const [n, s] of Object.entries(SAILS)) line(n, await record(4, (k) => { for (let i = 0; i < 20; i++) k.set({ luff: 0, chop: 0.3, ...s }, 0.05) }), 44100 * 2)
-  for (const n of ['mark', 'click', 'rope', 'slam', 'horn']) line('(already there) ' + n, await record(3, (k) => k.hit(n, 0.05)))
-  for (const f in LOUD) line(ABOUT[f][0], await record(6, async (k, c) => k.lay(await decode(c, f), LOUD[f], 0.05)))
-  out.push('done'); $('told').textContent = out.join('\n')
+  const out = [], tell = (t) => { out.push(t); $('told').textContent = out.join('\n') }, line = (n, d) => { const p = small(d); let peak = 0; for (const v of d) peak = Math.max(peak, Math.abs(v)); tell(`${n}: loudest tenth ${db(loudest(d)).toFixed(0)} dB, on a phone ${db(loudest(p)).toFixed(0)} dB, all of it ${db(rms(d)).toFixed(0)} dB, peak ${db(peak).toFixed(0)} dB`) }
+  for (const fresh of [false, true]) {
+    const who = fresh ? 'New' : 'Today’s'
+    for (const name in SAIL) { const d = await record(SAIL[name], fresh), ms = [30, 60, 100, 200, 400].map((t) => { const i = RATE * (5.01 + t / 1000) | 0; return db(rms(d.subarray(i, i + RATE * 0.02 | 0))).toFixed(0) }); line(`${who}, ${name}`, d.subarray(RATE, RATE * 5)); tell(`   after the trim, at 30, 60, 100, 200 and 400 ms: ${ms.join(', ')} dB`) }
+    for (const name in GEAR) line(`${who}, ${name}`, await record({ long: 3.5, cues: GEAR[name] }, fresh))
+  }
+  tell('done')
 }

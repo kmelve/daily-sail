@@ -1487,7 +1487,7 @@ for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'])
 const playing = (e) => (state === 'race' && stage.contains(e.target)) || !!e.target.closest?.('.knot.tie')
 for (const type of ['touchstart', 'touchmove', 'touchend', 'selectstart', 'contextmenu', 'dragstart', 'gesturestart', 'dblclick'])
   document.addEventListener(type, (e) => { if (playing(e) && e.cancelable) e.preventDefault() }, { passive: false })
-const HEARD = { tack: 'swing', 'called-tack': 'swing', jibe: 'swing', 'crash-jibe': 'slam', mark: 'mark', aground: 'ground', step: 'step', again: 'wrong', scramble: 'slam', overboard: 'splash', rescued: 'done', 'picked-up': 'mark', rail: 'rail', 'round-up': 'letgo', knockdown: 'letgo', bump: 'slam', doubt: 'horn', circle: 'step', knock: 'slam', shove: 'step', lines: 'step', docked: 'mark', missed: 'wrong', furl: 'reef', 'gave-way': 'step', forced: 'wrong', ahead: 'wrong' }
+const HEARD = { tack: 'swing', 'called-tack': 'swing', jibe: 'swing', 'crash-jibe': 'crash', mark: 'mark', aground: 'ground', step: 'step', again: 'wrong', scramble: 'slam', overboard: 'splash', rescued: 'done', 'picked-up': 'mark', rail: 'rail', 'round-up': 'letgo', knockdown: 'letgo', bump: 'slam', doubt: 'horn', circle: 'step', knock: 'slam', shove: 'step', lines: 'step', docked: 'mark', missed: 'wrong', furl: 'reef', 'gave-way': 'step', forced: 'wrong', ahead: 'wrong' }
 const NOTED = ['scramble', 'overboard', 'rescued', 'picked-up', 'round-up', 'knockdown', 'bump', 'gave-way', 'forced', 'ahead', 'doubt']
 const buzz = (ms) => { try { if (small && !calm) navigator.vibrate?.(ms) } catch { /* not here */ } }
 // How often each key was used, so that its label can go once you know it.
@@ -1966,10 +1966,11 @@ function advance(dt) {
 let sheetWas = 0, hauled = 0, far = null, farTold = '', landAt = 0, land = false
 // What you'd hear now and then. The first foghorn or thunder of a sail comes with a line on the screen, so nobody needs to hear it.
 const FAR_SAYS = { foghorn: 'A foghorn, far off. You can’t see far today, and neither can they.', thunder: 'Thunder, far off. On a real boat you’d head for the harbor now.' }
+const ABOARD = ['snap', 'crack', 'line', 'boom']   // the sail, the sheet and the boom
 function hearFar(dt) {
   if ((landAt -= dt) <= 0) { landAt = 2; land = nearLand(course, boat) }
-  const h = course.real ? course.hour : null, from = { heel: boat.heel, near: land, day: (stageCourse.sky?.height ?? 90) > -4, miles: h?.miles, words: h?.words, blood: red || bled }, name = far.step(dt, from)
-  sound.need(wanted(from))
+  const h = course.real ? course.hour : null, from = { near: land, day: (stageCourse.sky?.height ?? 90) > -4, miles: h?.miles, words: h?.words, blood: red || bled }, name = far.step(dt, from)
+  sound.need([...wanted(from), ...ABOARD])
   if (name && sound.far(name) && FAR_SAYS[name] && !farTold.includes(name)) { farTold += name; boat.note = FAR_SAYS[name]; scold = boat.t + 6; coached = '' }
 }
 function hear(dt) {
@@ -1979,7 +1980,7 @@ function hear(dt) {
   sound.sail({ wind: S.apparent(boat.wind.speed, boat.twa, boat.v).speed, speed: boat.v, luff: boat.hove ? 0 : Math.max(boat.luff, boat.two ? boat.jibLuff * 0.8 : 0), sail: 1 - S.REEF * 1.6 * (boat.reefing ?? 0), chop: stageCourse.sea ? stageCourse.sea.H / 0.6 : 0.2 }, dt)
   if (shows('sheet')) {
     hauled += sheetWas - rope()
-    if (hauled > 0.045) { hauled = 0; sound.play('click') } else if (hauled < -0.12) { hauled = 0; sound.play('rope') }
+    if (hauled > 0.045) { hauled = 0; sound.play('haul') } else if (hauled < -0.12) { hauled = 0; sound.play('rope') }
   }
   sheetWas = rope()
 }

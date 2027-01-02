@@ -58,8 +58,8 @@ Whatever a crew does with a line looks and moves like one. `game/lines.js` draws
 
 ## Sound
 
-- `game/sound.js` makes the wind, the water, the sail and the signals from noise and tones, so they need no files. What you hear only now and then (`game/around.js`: the hull, a gull, a foghorn, thunder) is in small files from blood-sound, made by `tools/sounds/make.sh`. They load after the sail has begun, and the game is whole without them. Each needs a reason in the boat or the forecast, and one that means something also says so on the screen.
-- The sound teaches. Wind follows the wind over the deck, water follows the boat's speed, and the sail flutters at the front edge, flogs when it's far out, and goes quiet when it's trimmed. The winch clicks while you haul in.
+- `game/sound.js` makes the wind, the water, the sail and the signals from noise and tones, so they need no files. Single snaps of the sail, the rope, the boom, and what you hear only now and then (`game/around.js`: a gull, a foghorn, thunder) are in small files from blood-sound, made by `tools/sounds/make.sh`. They load after the sail has begun, and the game is whole without them. Each needs a reason in the boat or the forecast, and one that means something also says so on the screen.
+- The sound teaches. Wind follows the wind over the deck, water follows the boat's speed, and the sail flutters at the front edge, flogs when it's far out, and goes quiet the moment it's trimmed. Nothing may ring on after that. The winch clicks while you haul in.
 - Sound never tells anything alone. What it signals also stands on the screen.
 - It starts after a tap, plays only while you sail or answer, and sleeps under Pause, in the background and ashore. One switch, in Settings, is remembered.
 - It asks iOS for the `ambient` kind: Silent Mode mutes it, and the person's own music plays on. A web page can't see that switch, so the page says so in words. [What WebKit says](https://bugs.webkit.org/show_bug.cgi?id=237322).
