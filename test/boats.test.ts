@@ -5,7 +5,7 @@ import * as S from "../game/sim.js";
 import * as T from "../game/traffic.js";
 import * as C from "../game/conditions.js";
 import { blocked } from "../game/geo.js";
-import { ASKS, around, fromOpenWaters } from "../server/lib/boats";
+import { ASKS, around, fromOpenWaters, nameOf } from "../server/lib/boats";
 
 const me = { kind: "sloop", x: 0, z: 0, h: 45, v: 5 }, boat = (more: object) => ({ kind: "sloop", x: 60, z: 60, h: -45, v: 5, ...more });
 test("who gives way follows the rules of the road", () => {
@@ -36,9 +36,21 @@ test("the same day gives everyone the same boats", () => {
 const NOW = Date.UTC(2026, 11, 29, 2), at = { lat: 37.9, lon: -122.4 };
 const ship = (more: object = {}, where = [-122.41, 37.91]) => ({ type: "Feature", geometry: { type: "Point", coordinates: where }, properties: { mmsi: 366999999, name: "SOMEBODY'S BOAT", callsign: "WDX1234", imo: 9999999, destination: "HOME", type: 70, length: 180, sog: 10.3, cog: 121, heading: 120, position_at: new Date(NOW - 60_000).toISOString(), source: "aishub", ...more } });
 const read = (...f: object[]) => fromOpenWaters({ features: f }, at, NOW);
-test("a real boat is a kind, a rounded place, a way and a speed, and never a name or a number", () => {
-  const { boats, from } = read(ship()); assert.deepEqual(from, ["aishub"]); assert.deepEqual(Object.keys(boats[0]).sort(), ["e", "h", "kind", "n", "v", "word"]);
-  assert.equal(boats[0].word, "Cargo ship"); assert.equal(Math.abs(boats[0].e % 50), 0); assert.equal(Math.abs(boats[0].n % 50), 0); assert.equal(Math.abs(boats[0].h % 5), 0); assert.doesNotMatch(JSON.stringify(boats), /SOMEBODY|366999999|WDX|HOME|9999999|2026/);
+test("a real boat is a name, a kind, a rounded place, a way and a speed, and never a number", () => {
+  const { boats, from } = read(ship()); assert.deepEqual(from, ["aishub"]); assert.deepEqual(Object.keys(boats[0]).sort(), ["e", "h", "kind", "n", "name", "v", "word"]);
+  assert.equal(boats[0].word, "Cargo ship"); assert.equal(Math.abs(boats[0].e % 50), 0); assert.equal(Math.abs(boats[0].n % 50), 0); assert.equal(Math.abs(boats[0].h % 5), 0); assert.equal(boats[0].name, "Somebody's Boat"); assert.doesNotMatch(JSON.stringify(boats), /366999999|WDX|HOME|9999999|2026/);
+  assert.ok(!("name" in read(ship({ name: undefined })).boats[0]!), "one that sends no name is still there");
+});
+test("a name is a stranger's words: plain signs, short, tidy, and no numbers to call", () => {
+  for (const [sent, shown] of [["EVER GIVEN", "Ever Given"], ["MSC ANNA", "MSC Anna"], ["QUEEN OF THE BAY II", "Queen of the Bay II"], ["O'BRIEN", "O'Brien"], ["M/V ST. MARY", "M/V St. Mary"], ["SL-7", "SL-7"], ["SØLVFISK", "Sølvfisk"], ["iPad Jones", "iPad Jones"], ["TUG  BOB@@@@@@", "Tug Bob"], ["<b>HI</b>", "b HI /b"], ["A".repeat(60), "A" + "a".repeat(19)],
+    ["CALL 415-555-0100", undefined], ["366999999", undefined], ["12", undefined], ["", undefined], ["@@@", undefined], ["   ", undefined], [7, undefined], [null, undefined], ["\u202eTXT", "TXT"]] as const) assert.equal(nameOf(sent), shown, String(sent));
+  assert.equal(nameOf("MS VIKING", true), "MS VIKING", "BarentsWatch lets nobody change what it sends"); assert.equal(read(ship({ source: "barentswatch" })).boats[0]!.name, "SOMEBODY'S BOAT");
+});
+test("every made-up boat has a name, no two the same, and it keeps it", () => {
+  for (let k = 1; k < 29; k++) {
+    const date = `2027-05-${String(k).padStart(2, "0")}`, c = C.makeReal({ t: Date.UTC(2027, 4, 5, 20), kn: 10, gust: 12, from: 250 } as any, date), names = () => T.makeTraffic(c, date).others.map((o: any) => o.name), got = names();
+    assert.ok(got.length && got.every((x: string) => typeof x === "string" && x.length > 2 && x.length <= 20)); assert.equal(new Set(got).size, got.length); assert.deepEqual(names(), got);
+  }
 });
 test("what shouldn't be shown stays out", () => {
   for (const [why, f] of Object.entries({ navy: ship({ type: 35 }), police: ship({ type: 55 }), rescue: ship({ type: 51 }), "says nothing": ship({ type: 0 }), "unknown source": ship({ source: "someone-new" }), old: ship({ position_at: new Date(NOW - 20 * 60_000).toISOString() }), "from the future": ship({ position_at: new Date(NOW + 9 * 60_000).toISOString() }), far: ship({}, [-121.9, 37.9]), "small, at its dock": ship({ sog: 0, length: 12, type: 37 }), nonsense: { type: "Feature" } })) assert.equal(read(f).boats.length, 0, why);
@@ -52,8 +64,9 @@ test("we ask politely: once for everyone near, with the app's address, a rounded
   let none = 0; for (let i = 0; i < ASKS + 5; i++) none += +((await around({ lat: 40 + i, lon: 5 }, "https://example.test", { get, now: NOW + 1000 })) === null); assert.ok(none >= 5, "over the limit it says no"); assert.ok(asked.length <= ASKS);
   await assert.rejects(around({ lat: 1, lon: 1 }, "https://example.test", { get: (async () => new Response("", { status: 503 })) as any, now: NOW + 120_000 })); assert.ok(await around({ lat: 1, lon: 1 }, "https://example.test", { get, now: NOW + 121_000 }), "a failure isn't remembered");
 });
-test("a tag says what a real boat is and how fast, and a list says it in a few words", () => {
-  assert.deepEqual(T.tagOf({ kind: "tanker", word: "Tanker", v: 9.5, real: true }), ["Real tanker", "10 knots"]); assert.deepEqual(T.tagOf({ kind: "ferry", word: "Fast ferry", v: 1 }), ["Real fast ferry", "1 knot"]); assert.deepEqual(T.tagOf({ kind: "ship", v: 0 }), ["Real cargo ship", "not moving"]);
+test("a tag says what a boat is and how fast, and a list says it in a few words", () => {
+  assert.deepEqual(T.tagOf({ kind: "ferry", word: "Ferry", name: "Ana", v: 9.5, real: true }), ["Ana", "Real ferry, 10 knots"]); assert.deepEqual(T.tagOf({ kind: "sloop", name: "Blue Hour", v: 5 }), ["Blue Hour", "Sailboat, 5 knots"]); assert.ok(!T.tagged({ kind: "sloop", name: "Bo", live: true }));
+  assert.deepEqual(T.tagOf({ kind: "tanker", word: "Tanker", v: 9.5, real: true }), ["Real tanker", "10 knots"]); assert.deepEqual(T.tagOf({ kind: "ferry", word: "Fast ferry", v: 1, real: true }), ["Real fast ferry", "1 knot"]); assert.deepEqual(T.tagOf({ kind: "ship", v: 0, real: true }), ["Real cargo ship", "not moving"]);
   const of = (...words: string[]) => T.kindsOf(words.map((word) => ({ word })));
   assert.equal(of("Tanker"), "a tanker"); assert.equal(of("Ferry", "Tanker", "Ferry"), "2 ferries and a tanker"); assert.equal(of("Ferry", "Ferry", "Tanker", "Tugboat"), "2 ferries, a tanker and a tugboat");
   assert.equal(T.kindsOf(["Tugboat", "Tugboat", "Ferry", "Tanker", "Sailboat", "Motorboat"].map((word) => ({ word })), 3), "2 tugboats, a ferry and 3 more");
