@@ -60,7 +60,7 @@ html = swap(html, '<dialog id="built"', `<dialog id="agents" data-frame="page" t
   <div class="lead">
     <p>The assistant or coding agent you already use can read your crew’s log, look up the wind and tell you what’s new here. It only reads, and can’t change anything.</p>
     <p>Once it’s connected, you can ask it:</p>
-    <ul id="agentsAsk"><li>“How is my sailing going this week?”</li><li>“Where’s the better wind this afternoon, Newport or Bergen?”</li><li>“What’s new in Daily sail?”</li></ul>
+    <ul id="agentsAsk"><li>“How is my sailing going this week?”</li><li>“Where’s the better wind tomorrow, Newport, Rhode Island, or Bergen?”</li><li>“What’s new in Daily sail?”</li></ul>
     <div id="agentsCrew"><p>It signs in with your crew. Just you is fine, and takes a first name.</p><button id="agentsStart" type="button">Start or join a crew</button></div>
   </div>
   <div class="rest">
@@ -200,7 +200,7 @@ writeFileSync(join(out, 'app.css'), `/* Only in the app: the crew, the two addre
 #crewBox :is(section,form,#install,#crewIs,#crewIn,#inKey,#askNamed,#inviteNew,#phoneNew,#claudeNew,#claudeCode,#makeOld,#crewOther,#crewLost,#lostWhat,#lostDone){display:grid;gap:10px;justify-items:start;align-content:start}#crewBox :is(form,#askNamed,#crewLetters){width:100%}#crewBox :is(#install,#crewAsk,#crewMake,#crewIn,#crewLost,section,form){max-width:480px}#crewLost ul{list-style:disc;margin:0;padding-inline-start:1.2em;display:grid;gap:8px}#lostWhat>p:first-child{font-size:18px}#phoneNew+p{margin-top:8px}#crewBox [hidden]{display:none}
 #crewOut,#crewOut .rest{gap:26px var(--gap)}#crewBox #crewIs{grid-template-columns:minmax(0,1fr);gap:26px var(--gap)}@media(min-width:720px){#crewBox #crewIs{grid-template:auto auto 1fr auto/repeat(2,minmax(0,1fr))}#crewIs>section:first-child{grid-row:1/4}}#crewData{grid-column:1/-1;width:100%}#crewData p{max-width:60ch}#crewData[open]>*+*{margin-top:12px}
 #install ol{margin:0;padding-inline-start:1.3em;display:grid;gap:8px}#install p:first-child,#askWhy,#makeWhy,#inWho{font-size:18px}#crewLetters[open] form{margin-top:4px}#makeOld{border-top:1px solid color-mix(in srgb,var(--soft) 40%,transparent);padding-top:14px;width:100%}#crewMake[data-had] #makeOld{order:-1;border-width:0 0 1px;padding:0 0 18px;margin-bottom:8px}#crewStart,#crewStart+section{margin-top:16px}#crewMake[data-had] #makeWhy{order:-2}
-#crewBox label{font-weight:600}#crewBox h3{margin:0}#crewBox input,#nameIs{width:100%;box-sizing:border-box;font:inherit;font-size:18px;font-weight:600;line-height:1.2;padding:12px;border-radius:8px;border:1.5px solid var(--landsoft);background:var(--panel);color:var(--ink)}
+#crewBox label{font-weight:600}#crewBox h3{margin:0}#crewBox input,#nameIs{width:100%;box-sizing:border-box;font:inherit;font-size:18px;font-weight:600;line-height:1.2;padding:12px 14px;border-radius:8px;border:1.5px solid var(--landsoft);background:var(--panel);color:var(--ink)}
 #crewBox #crewCode{font-family:ui-monospace,Menlo,monospace;letter-spacing:.05em;text-transform:uppercase}#crewBox form:not(#crewAsk,#crewMake) .row{flex-wrap:nowrap;width:100%}#crewBox form .row input{flex:1;min-width:0}
 #crewBox :is(p,div):empty{display:none}#crewBox p:is([role=alert],[role=status]):not(#askWhy),#crewBack{font-weight:600}#crewBox [role=alert]{color:var(--wind)}
 #crewAll{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}#crewAll li{padding:6px 12px;border-radius:18px;background:color-mix(in srgb,var(--soft) 18%,transparent);font-weight:600;overflow-wrap:anywhere}

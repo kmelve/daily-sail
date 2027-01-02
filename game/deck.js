@@ -1,7 +1,7 @@
 // The view from behind the boat, on nalu.js water, or on the one written in Blood where the browser has WebGPU (view.js in blood/).
 // Loaded only when asked for, and dropped again if the device can't keep up.
 import { turning } from './turning.js'
-import { clamp, norm, PACE, jibAngle, jibAback, unseen } from './sim.js'
+import { clamp, norm, PACE, blanketed, jibAngle, jibAback, unseen } from './sim.js'
 import { createLamps } from './lamps.js'
 import { berthOf } from './dock.js'
 import { createBeat } from './beat.js'
@@ -23,7 +23,7 @@ export function seaScene(sea, kn) {
 // What the sails and the tiller look like, from what the boat is doing. Whatever a control changes has to show here (test/drawn.test.ts).
 export const rigOf = (b, time) => ({
   boom: b.boom, side: b.side, luff: b.luff, furled: b.furled ?? 0, lowered: b.lowered ?? 0, reef: b.reefing ?? 0, tiller: b.tiller ?? 0, time,
-  jibLuff: b.two ? b.jibLuff : b.luff, jib: jibAngle(b), backed: jibAback(b), collapsed: b.jib === 'held' ? 0 : clamp((b.a - 160) / 12, 0, 1),
+  jibLuff: b.two ? b.jibLuff : b.luff, jib: jibAngle(b), backed: jibAback(b), collapsed: blanketed(b),
 })
 // Fenders on the side of the dock, and once a line is ashore one from the bow and one from the stern, to the two posts of the
 // berth. In the boat's own metres: to starboard, up, ahead.
@@ -189,7 +189,7 @@ export async function createDeck(canvas, { small, kept = null, keep = () => {}, 
       scene.marks = (course.quiet ? [] : course.marks).map((m, i) => ({ x: m.show?.[0] ?? m.x, z: m.show?.[1] ?? m.z, lit: i === b.next, off: m.show === false || Array.isArray(m.show) || unseen(course, b, i) })).filter((m, i) => i >= b.next && !m.off)
       scene.others = (b.others ?? []).map((o) => ({ ...o, side: norm(-o.h) >= 0 ? -1 : 1 }))
       if (ghost?.dare) scene.others.push({ x: ghost.x, z: ghost.z, h: ghost.h, kind: 'sloop', live: true, side: norm(-ghost.h) >= 0 ? -1 : 1 })
-      lamps(scene, b, course, fps === 30 && (falls > 0 || share < 0.45), clock, ocean.pose?.(), still)
+      lamps(scene, b, course, fps === 30 && (falls > 0 || share < 0.45), clock, () => ocean.float?.(clock, scene) ?? { own: ocean.pose(), marks: [], others: [] }, still)   // in the other view the buoys and the other boats lie flat
       const height = Math.max(2, Math.round(share * sharp())), width = Math.max(2, Math.round(height * aspect))
       const up = Math.min(sharp(), height * 2.2) / height
       ocean.render(clock, scene, { width, height, picture: up > 1.08 ? [Math.round(width * up), Math.round(height * up)] : null })

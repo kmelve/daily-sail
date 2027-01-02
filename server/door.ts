@@ -20,6 +20,7 @@ import { ask, askStart, crewOfKey, startKey } from "./lib/passkey";
 import { placeOf } from "./lib/places";
 import { raceOn } from "./lib/race";
 import { asksNot, lineOf, tally } from "./lib/tally";
+import { brief } from "./lib/wind";
 import { bearer, resource, stranger } from "./mcp";
 
 type Run = (r: Request, env: Env) => Promise<Response>;
@@ -110,19 +111,19 @@ const routes: Record<string, Run> = Object.fromEntries([
   write("/api/race", "MANY", async (r, env) => raceOn() ? toCrew(r, env) : json({ error: "closed" }, 403)),
   read("/api/remind", "SOME"), write("/api/remind", "SOME"),
   // The forecast is for anyone who opens the game. The server asks for a new one every half hour at most (lib/wind.ts).
-  read("/api/wind", "SOME", async (r, env) => json(await outside(env).wind(crewAsking(r, originOf(r)) ? "game" : "open"))),
+  read("/api/wind", "SOME", async (r, env) => json(brief(await outside(env).wind(crewAsking(r, originOf(r)) ? "game" : "open")))),
   // Weather for a place anywhere, and places by name. Sent in the body and not in the address, so a place never lands in a log.
   write("/api/place", "SOME", async (r, env) => {
     // An app from before January 2027 doesn't say `best`, and knows Open-Meteo's answer only. One from before January 2 doesn't say `yr`.
     const b = await body(r, 200), at = placeOf(b); if (!at) return bad();
-    const f = b.best === true ? await weatherFor(env, at, b.yr === true) : await outside(env).away(at); return f ? json(f) : json({ error: "busy" }, 429, { "retry-after": "1800" });
+    const f = b.best === true ? await weatherFor(env, at, b.yr === true) : await outside(env).away(at); return f ? json(brief(f)) : json({ error: "busy" }, 429, { "retry-after": "1800" });
   }),
   // The same for a day that has been.
   write("/api/day", "SOME", async (r, env) => {
     const b = await body(r, 200), at = placeOf(b), day = dayOf(b?.day); if (!at || !day) return bad();
     const f = await outside(env).day(at, day); return f ? json(f) : json({ error: "busy" }, 429, { "retry-after": "1800" });
   }),
-  write("/api/find", "SOME", async (r, env) => { const name = (await body(r, 400))?.name, list = typeof name === "string" && name.length < 200 ? await outside(env).find(name) : null; return list ? json({ places: list }) : bad(); }),
+  write("/api/find", "SOME", async (r, env) => { const name = (await body(r, 400))?.name, list = typeof name === "string" && name.length < 200 ? await outside(env).find(name) : null; return list ? json({ places: list.slice(0, 6) }) : bad(); }),
   // Real boats near a rounded place. Only the game itself gets them, and nothing about them is kept longer than a few minutes.
   write("/api/boats", "SOME", async (r, env) => {
     const b = await body(r, 200), at = placeOf(b); if (!at) return bad();

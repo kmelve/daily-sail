@@ -1,8 +1,8 @@
 // Measures the real boxes of the sailing screen and fails when two overlap or text is cut off.
 // Runs inside the page, in one go, so nothing of it is ever painted. Only a real browser gives a true answer.
 //   const { failures } = window.layoutCheck()          every state at the window's current size
-const PANELS = ['bar', 'task', 'mini', 'dial', 'gauges', 'runs', 'note', 'coach', 'tiller', 'sheet', 'which', 'call', 'act', 'flash']
-const TEXT = ['leg', 'clock', 'speed', 'how2', 'taskText', 'note', 'coach', 'helmName', 'helmHint', 'callWord', 'callWhy', 'actWord', 'actWhy', 'whichMain', 'whichJib', 'view', 'look', 'pause']
+const PANELS = ['bar', 'task', 'mini', 'dial', 'gauges', 'runs', 'note', 'means', 'coach', 'tiller', 'sheet', 'which', 'call', 'act', 'flash']
+const TEXT = ['leg', 'clock', 'speed', 'how2', 'taskText', 'note', 'means', 'coach', 'helmName', 'helmHint', 'callWord', 'callWhy', 'actWord', 'actWhy', 'whichMain', 'whichJib', 'view', 'look', 'pause']
 const LONG = {
   task: 'Man overboard! Shout, throw something that floats, and come back to stop beside them, under 1 knot.',
   coach: 'Too close to the wind. Bear away until the sail stops flapping, then hold it there.',
@@ -36,6 +36,7 @@ export function look(where = '') {
     if (p.left < stage.left - 1 || p.top < stage.top - 1 || p.right > stage.right + 1 || p.bottom > stage.bottom + 1) bad.push(`${where}: ${a} runs off the screen`)
     for (const b of ids.slice(i + 1)) {
       const q = box[b], x = Math.min(p.right, q.right) - Math.max(p.left, q.left), y = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top)
+      if (a === 'dial' && b === 'gauges' && p.right <= q.right + 1 && p.top >= q.top - 1) continue   // the open instruments hang from the dial
       if (x > 1 && y > 1) bad.push(`${where}: ${a} covers ${b} by ${Math.round(x)} × ${Math.round(y)}`)
     }
   }
@@ -48,7 +49,7 @@ export function look(where = '') {
     if (w.left < h.left - 1 || w.right > h.right + 1 || w.top < h.top - 1 || w.bottom > h.bottom + 1) bad.push(`${where}: “${el.textContent.slice(0, 24)}” is cut off`)
   }
   for (const el of document.querySelectorAll('#readings dt, #readings dd')) { const r = seen(el); if (!r) continue; const w = words(el); if (w.right > r.right + 1) bad.push(`${where}: “${el.textContent.trim()}” is cut off by ${Math.round(w.right - r.right)}`) }
-  for (const b of document.querySelectorAll('#gauge, #tools button, #acts button, #which, #mini')) { const r = seen(b); if (r && (r.width < 44 || r.height < 44)) bad.push(`${where}: ${b.id} is smaller than a thumb, ${Math.round(r.width)} × ${Math.round(r.height)}`) }
+  for (const b of document.querySelectorAll('#dial, #tools button, #acts button, #which, #mini')) { const r = seen(b); if (r && (r.width < 44 || r.height < 44)) bad.push(`${where}: ${b.id} is smaller than a thumb, ${Math.round(r.width)} × ${Math.round(r.height)}`) }
   bad.push(...crooked(where, box))
   return bad
 }

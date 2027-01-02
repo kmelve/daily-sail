@@ -4,7 +4,7 @@
 // second apart. And when they turn us away, we leave them alone for a while.
 import { share, type Kind } from "./share";
 import type { Store } from "./store";
-import { AGENT, isDark, type Forecast, type Hour } from "./wind";
+import { AGENT, AHEAD, isDark, type Forecast, type Hour } from "./wind";
 
 type Spot = { lat: number; lon: number }; type Fetch = typeof fetch;
 const HOUR = 3_600_000, MINUTE = 60_000, n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
@@ -31,7 +31,7 @@ export function hoursOf(body: any, at: Spot, first: number, most: number): Hour[
   }).slice(0, most);
 }
 
-/** What we keep: more hours than a phone gets, so that an answer that still holds can be used again later, and the date to ask with. */
+/** What we keep: more hours than an agent can ask for, so that an answer that still holds can be used again later, and the date to ask with. */
 interface Kept { at: number; until: number; changed: string; hours: Hour[] }
 export type NordicWind = Forecast & { source: "Yr" };
 const YR: Kind = { folder: "yr", list: "yr-places", fresh: 30 * MINUTE, old: 6 * HOUR, kept: 1500, hour: 900 };
@@ -44,7 +44,7 @@ export async function nordicWind(s: Store, at: Spot, { get = fetch, now = Date.n
   const first = Math.floor(now / HOUR) * HOUR, f = await share<Kept>(s, YR, `${at.lat},${at.lon}`, now, async (had) => {
     if (now < rest) throw new Error("Yr asked us to wait.");
     await turn(apart);
-    const again = had && had.hours.at(-1)!.t > now + 14 * HOUR ? had : null;
+    const again = had && had.hours.at(-1)!.t > now + 40 * HOUR ? had : null;
     const r = await get(`https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=${at.lat}&lon=${at.lon}`, { headers: { "user-agent": AGENT, accept: "application/json", ...(again?.changed ? { "if-modified-since": again.changed } : {}) }, signal: AbortSignal.timeout(8000), redirect: "manual" });
     if (r.status === 429 || r.status === 403) rest = now + 10 * MINUTE;
     if (r.status === 203) console.warn("Yr will switch this version of its forecast off.");   // their way to say so
@@ -52,10 +52,10 @@ export async function nordicWind(s: Store, at: Spot, { get = fetch, now = Date.n
     const end = Date.parse(r.headers.get("expires") ?? ""), until = (end > now ? end : now + YR.fresh) + Math.floor(Math.random() * 3 * MINUTE);
     if (r.status === 304 && again) return { ...again, at: now, until };
     if (!r.ok) throw new Error(`api.met.no answered ${r.status}`);
-    const hours = hoursOf(await r.json(), at, first, 48); if (!hours.length) throw new Error("No wind in the answer.");
+    const hours = hoursOf(await r.json(), at, first, 72); if (!hours.length) throw new Error("No wind in the answer.");
     return { at: now, until, changed: r.headers.get("last-modified") ?? "", hours };
   }, pause);
-  const hours = f?.hours.filter((h) => h.t >= first).slice(0, 13); return hours?.length ? { source: "Yr", at: f!.at, hours, alerts: null } : null;
+  const hours = f?.hours.filter((h) => h.t >= first).slice(0, AHEAD); return hours?.length ? { source: "Yr", at: f!.at, hours, alerts: null } : null;
 }
 /** Only for the tests: as if nobody had been turned away. */
 export const forgive = () => { next = rest = 0; };

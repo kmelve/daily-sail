@@ -25,7 +25,7 @@ test("yr: for the Nordic coasts, and not for the neighbors'", () => {
 });
 test("yr: knots, the sky in our few words, and nothing we'd have to guess", async () => {
   const { asked, get } = yr(() => good()), f = (await nordicWind(fresh(), BERGEN, how(get)))!;
-  assert.deepEqual([f.source, f.alerts, f.hours.length], ["Yr", null, 13]); assert.deepEqual({ ...f.hours[0], dark: 0 }, { t: Date.parse("2027-01-02T12:00:00Z"), kn: 10, gust: 15, from: 0, miles: null, rain: 40, words: "Showers", dark: 0 });
+  assert.deepEqual([f.source, f.alerts, f.hours.length], ["Yr", null, 48]); assert.deepEqual({ ...f.hours[0], dark: 0 }, { t: Date.parse("2027-01-02T12:00:00Z"), kn: 10, gust: 15, from: 0, miles: null, rain: 40, words: "Showers", dark: 0 });
   assert.equal(asked[0]!.url, "https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=60.4&lon=5.3"); assert.match(asked[0]!.headers["user-agent"]!, /^daily-sail\/[\d.]+ \(https:\/\/dailysail\.app\)$/, "an app and a website, and nobody's name");
   assert.deepEqual(["clearsky_night", "fair_day", "partlycloudy_polartwilight", "cloudy", "fog", "lightrain", "heavyrain", "rainshowers_day", "sleet", "heavysnow", "snowshowers_day", "rainandthunder", "new_thing", 7].map(skyWord), ["Clear", "Partly cloudy", "Partly cloudy", "Cloudy", "Fog", "Drizzle", "Rain", "Showers", "Snow", "Snow", "Snow showers", "Thunderstorms", "", ""]);
   const none = yr(() => good()); assert.equal(await nordicWind(fresh(), { lat: 54.3, lon: 10.1 }, how(none.get)), null); assert.equal(none.asked.length, 0, "Kiel is never asked about");

@@ -12,12 +12,13 @@
 
 ## Instruments
 
-- A press on your speed opens one panel: a wind dial like the one at the top of a mast, and six numbers. It stays as you left it. The first lessons have none, and there's no key for it. On a wide screen it stands at the left, under the speed it opens from, with the bay map below it.
+- The wind dial in the upper right corner is the button. A press opens one panel in place: it comes out from under the dial, to the left and down, and the dial turns into the one at the top of a mast, with six numbers beside it. Another press folds it back, and so does Escape while the dial has the focus. Nothing else on the screen moves, the bay map least of all. With less motion it's simply there.
+- It stays as you left it. The first lessons have none, and there's no key for it. What says that it opens is the small corner at the dial's edge, and one line in a quiet moment. Where the open panel reaches past the middle, the boat keeps clear below it. On a small phone only the first numbers stay while there's something you have to do.
 - The solid needle, A, is the wind you feel on board. The hollow one, T, is the true wind. Both point to where the wind comes from, with the bow up. Red and green mark close-hauled on port and starboard.
 - Everything comes from the boat in `sim.js`, through `readings` in `gauges.js`. What the game doesn't know isn't shown and isn't guessed, so there is no depth.
 - Headings and bearings are true. Where the water moves, the speed shows through the water and over the ground.
 - At each mark the clock gives its place to the gap to the time to beat for three seconds: “4 s ahead”, “12 s behind” or “Even” (`game/gap.js`). It's one number, it takes no new room, and it never stands there while you sail between marks. The time to beat is the steady helmsman's, or your friend's in a dare. It's never somebody in your crew. Lessons, harbors and a live race have none.
-- The speed takes its own taps, so only the clock and the leg count towards blood mode. A tap that slips onto the speed in the middle of quick ones on the clock does nothing.
+- The speed is only a number. A tap on it counts towards blood mode, like one on the clock beside it.
 
 ## Two sheets
 
@@ -38,6 +39,10 @@ Whatever a crew does with a line looks and moves like one. `game/lines.js` draws
 
 ## Mistakes have consequences
 
+- A step says in plain words what to do and where the wind should be, and then gives the sailor's word for it: “until it comes from a little ahead of your side. That's a close reach.” The first lesson that needs a word explains it. The line above a daily course does the same, and stays short enough for the smallest phone. `test/words.test.ts` reads the first five lessons and every day's line as somebody who has never sailed.
+- Every sailing word in a step or a tip has a dotted line under it, and a tap says what it means, in one line in the tip's place (`game/words.js`). The boat waits meanwhile, except in a live race, and whatever you touch next sails on. A new word in a lesson goes in that list.
+- A step that asks for an angle to the wind shows it as a band on the dial, on the side you're on: open with a broken edge while you're outside, filled with a tick when the bow is in it. The tip says which way to push, towards the boom or away from it, says so when you turn the wrong way, and never praises the sail while the angle is wrong (`aim()` in `lessons.js`).
+- The jib goes with the mainsail. With the wind nearly behind you it hangs in and limp, because the mainsail takes its wind, and the run says that's normal. The chart and both 3D views take the angle and the limpness from `sim.js`, so they can't differ.
 - A lesson talks only about what's on the screen. Where the crew has the sail, they haul in for a jibe, and no message or pelican blames you for it.
 - Only in Daily course and Realistic, and only while "Mistakes have consequences" is on. Lessons stay gentle. `risks()`, `unready()` and `trouble()` in `sim.js` hold all of it.
 - Always a sign first, in words, sound and color. Turning without a call lights up "Ready about?" while there's still time. The first missed call is a warning. Heel puts the rail in the water, with foam and noise, at least 3 seconds before the rudder lets go.

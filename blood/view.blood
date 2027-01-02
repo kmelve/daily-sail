@@ -104,6 +104,8 @@ pub linear struct View {
     priv since: u32
     priv rings: Vec<f32>
     priv uniform: Vec<f32>
+    /// The sea and the boat have been moved on for the next picture already.
+    pub afloat: bool
 }
 
 // The buffers, in the order they are made.
@@ -152,9 +154,10 @@ priv const MESH_ATTRS: [u32; 24] = [
     0, 44, 0, 2, 24, 3,
     0, 44, 0, 3, 40, 5,
 ]
-priv const TRAIL_ATTRS: [u32; 12] = [
-    0, 24, 0, 0, 0, 1,
-    0, 24, 0, 1, 8, 3,
+priv const TRAIL_ATTRS: [u32; 18] = [
+    0, 28, 0, 0, 0, 1,
+    0, 28, 0, 1, 8, 3,
+    0, 28, 0, 2, 24, 5,
 ]
 
 priv fn layout_of(device: u64, bindings: [u32]) -> u64 needs { sgl.gpu.Driver } {
@@ -235,7 +238,7 @@ pub fn View.new(device: u64, queue: u64, canvas: u32, few: bool) -> View needs {
     let v = View {
         device, queue, few, sea: Sea.new(Wind { height: 0.3, length: 6.0, knots: 10.0, caps: 0.0 }), pose: Pose {}, wake: Wake {}, spray: Spray {}
         pipes: move pipes, thing, meshes: [], buffers: [], textures: [], views: [], samplers: [], groups: [], frame: Frame {}
-        lit: [-9.0; 7], since: 1000, rings: [], uniform: []
+        lit: [-9.0; 7], since: 1000, rings: [], uniform: [], afloat: false
     }
     for i in 0..24u64 { v.meshes.push(Mesh {}) }
     v
@@ -257,7 +260,7 @@ pub fn View.furnish(mut v: View) needs { sgl.gpu.Driver } {
     let uniform = sgl.gpu.BUF_UNIFORM | sgl.gpu.BUF_COPY_DST
     let sizes: [(u64, u32); 7] = [
         (512, uniform), (THINGS * 256, uniform), (4096 * 4, store), (MOST * 32, store), (512 * 48, store), (LAMPS * 32, store)
-        (140 * 6 * 24, sgl.gpu.BUF_VERTEX | sgl.gpu.BUF_COPY_DST)
+        (140 * 6 * 28, sgl.gpu.BUF_VERTEX | sgl.gpu.BUF_COPY_DST)
     ]
     for s in sizes { v.buffers.push(sgl.gpu.Driver.buffer(d, s.0, s.1)) }
     v.samplers.push(sgl.gpu.Driver.sampler(d, 0, 1, if v.few { 2 } else { 4 }))

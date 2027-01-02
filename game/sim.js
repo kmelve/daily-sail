@@ -76,19 +76,19 @@ export function weekday(date) {
 
 // One drill for each day of the week. The layout moves a little with the date.
 const DRILLS = [
-  { key: 'eye', title: 'Trim by eye', goal: 'The green mark on the sheet is gone today. Watch the front edge of the sail and find the spot yourself.',
+  { key: 'eye', title: 'Trim by eye', goal: 'No green mark today. Let the sail out until the front edge flutters, then pull it in until that just stops.',
     lay: (f, r) => ({ at: [0, 0], head: 90 * f, marks: [[80 * f, 165 + 25 * r], [215 * f, 60], [40 * f, -40]] }) },
-  { key: 'reach', title: 'Out and back', goal: 'Two reaches. Ease until the front edge flutters, haul in until it just stops.',
+  { key: 'reach', title: 'Out and back', goal: 'Out and back, with the wind from the side: a reach. Pull the sail in just until the front edge stops fluttering.',
     lay: (f, r) => ({ at: [0, 0], head: 90 * f, marks: [[230 * f, 10 + 30 * r], [110 * f, -60 - 20 * r], [-20 * f, 5]] }) },
-  { key: 'beat', title: 'The beat', goal: 'The first mark is straight upwind. You can’t point at it, so zigzag up at 45° and tack.',
+  { key: 'beat', title: 'The beat', goal: 'The first mark is straight into the wind, where no boat can sail. Zigzag up to it. Each turn is a tack.',
     lay: (f, r) => ({ at: [0, 0], head: 60 * f, marks: [[25 * (r - .5), 215 + 25 * r], [15 * f, 40]] }) },
-  { key: 'triangle', title: 'The triangle', goal: 'Every point of sail in one lap. New angle, new trim.',
+  { key: 'triangle', title: 'The triangle', goal: 'One lap at every angle to the wind. Pull the sail in as you turn towards it, and let it out as you turn away.',
     lay: (f, r) => ({ at: [0, 0], head: 60 * f, marks: [[10 * f, 180 + 25 * r], [165 * f, 85], [10 * f, -15]] }) },
-  { key: 'irons', title: 'Out of irons', goal: 'You start stopped, pointing at the wind. Sheet out, tiller hard over, drift back, then haul in.',
+  { key: 'irons', title: 'Out of irons', goal: 'You start stopped, pointing at the wind: in irons. Let the sail out, steer hard to one side, drift back, then pull in.',
     lay: (f, r) => ({ at: [0, 0], head: 0, stopped: true, marks: [[160 * f, 10 + 25 * r], [60 * f, 150], [0, 5]] }) },
-  { key: 'wager', title: 'The full lap', goal: 'Four marks instead of three, and every point of sail.', extra: true,
+  { key: 'wager', title: 'The full lap', goal: 'Four marks instead of three, at every angle to the wind.', extra: true,
     lay: (f, r) => ({ at: [0, 0], head: 60 * f, marks: [[-15 * f, 195 + 20 * r], [140 * f, 95], [20 * f, -60], [0, 40]] }) },
-  { key: 'jibe', title: 'Downhill jibes', goal: 'Haul the sheet in before the stern crosses the wind, then let it run out on the other side.',
+  { key: 'jibe', title: 'Downhill jibes', goal: 'Zigzag away from the wind. Pull the sail in before each turn, then let it run out on the other side. That’s a jibe.',
     lay: (f, r) => ({ at: [0, 0], head: 130 * f, marks: [[125 * f, -110 - 20 * r], [-70 * f, -235], [90 * f, -365]] }) },
 ]
 
@@ -123,9 +123,9 @@ export const NEW_DAYS = '2027-01-04'
 // The first number is how often. Each line stands after the drill's own.
 const TWISTS = [
   { key: 'plain', n: 3, say: '' },
-  { key: 'shifty', n: 2, say: 'The wind keeps shifting, so watch the dial.', on: (c) => { c.shifty = true; Object.assign(c.wind, { shift: 9, gust: 0.16 }) } },
-  { key: 'puffs', n: 2, say: 'Puffs come every 20 seconds. Ease when one hits.', on: (c, r) => { c.wind.puff = { first: 9 + 4 * r, every: 20, length: 6, add: Math.min(5, 19 - c.wind.speed) } } },
-  { key: 'current', n: 2, say: 'A current pushes you sideways, so aim off.', on: (c, r) => { const way = r < 0.5 ? -1 : 1, kn = Math.min(1.1, 0.1 * c.wind.speed); c.flow = [way * kn, 0]; c.current = () => c.flow } },
+  { key: 'shifty', n: 2, say: 'The wind keeps turning, so watch the dial.', on: (c) => { c.shifty = true; Object.assign(c.wind, { shift: 9, gust: 0.16 }) } },
+  { key: 'puffs', n: 2, say: 'Every 20 seconds it blows harder. Let the sail out a little then.', on: (c, r) => { c.wind.puff = { first: 9 + 4 * r, every: 20, length: 6, add: Math.min(5, 19 - c.wind.speed) } } },
+  { key: 'current', n: 2, say: 'A current carries you sideways. Aim to the side it comes from.', on: (c, r) => { const way = r < 0.5 ? -1 : 1, kn = Math.min(1.1, 0.1 * c.wind.speed); c.flow = [way * kn, 0]; c.current = () => c.flow } },
   { key: 'long', n: 2, say: 'The marks are further apart today.', not: 'wager', on: (c) => { for (const m of c.marks) { m.x = Math.round(m.x * 1.35); m.z = Math.round(m.z * 1.35) } } },
 ]
 /** What the wind is like, for people who don't think in knots. */
@@ -490,10 +490,14 @@ function aground(b, course) {
   b.events.push('aground')
 }
 
-// Where the jib's foot points, degrees off the bow line. A jib whose sheet stays cleated keeps its place, whatever the boat does.
-export const jibAngle = (b) => b.jib === 'held' ? b.jibAt : (b.jibBoom ?? b.boom) * 0.8 + b.side * 9
+/** How much of the jib's wind the mainsail takes, from 0 to 1. With the wind nearly behind you the jib hangs limp, however it's trimmed. */
+export const blanketed = (b) => { const k = b.jib === 'held' ? 0 : clamp((b.a - 150) / 20, 0, 1); return k * k * (3 - 2 * k) }
+// Where the jib's foot points, degrees off the bow line: on the mainsail's side, a little inside it, and hanging in where it has no wind.
+// A jib whose sheet stays cleated keeps its place, whatever the boat does.
+const trimmedTo = (b) => (b.jibBoom ?? b.boom) * 0.8 + b.side * 9
+export const jibAngle = (b) => b.jib === 'held' ? b.jibAt : trimmedTo(b) * (1 - 0.4 * blanketed(b))
 export function holdJib(b, on = b.jib !== 'held') {
-  if (on) { b.jibAt = b.side * clamp(Math.abs(jibAngle(b)), 14, 60); b.jibSide = b.side }
+  if (on) { b.jibAt = b.side * clamp(Math.abs(trimmedTo(b)), 14, 60); b.jibSide = b.side }
   b.jib = on ? 'held' : 'free'
 }
 export const jibAback = (b) => b.jib === 'held' && b.side !== b.jibSide
@@ -565,8 +569,8 @@ export function coach(b, course) {
     : ['irons', 'Tiller hard over to one side and hold it. Drift back until the wind is on your side, then haul in.']
   if (course.strong && Math.abs(b.heel) > 24) return ['heel', course.real && b.fresh && !b.reef ? 'Too much sail for this wind. Ease the sheet, then haul the reef line down.' : 'Too much heel. Ease the sheet until the boat stands up.']
   if (b.t - b.lastTurn < 2.2) return ['turn', b.a < 90 ? 'Center the tiller when you reach the new course.' : 'Let the sheet run out on the new side.']
-  if (b.pinch > 0.15) return ['pinch', 'Too close to the wind. Bear away until the sail stops flapping.']
-  if (course.sea?.loss > 0.07 && b.a < 47 && b.v < 4.2 && b.luff < 0.12) return ['chop', 'The waves are stopping you. Bear away a little and ease the sheet to keep your speed.']
+  if (b.pinch > 0.15) return ['pinch', 'Too close to the wind. Turn away from it until the sail stops flapping.']
+  if (course.sea?.loss > 0.07 && b.a < 47 && b.v < 4.2 && b.luff < 0.12) return ['chop', 'The waves are stopping you. Turn a little away from the wind and ease the sheet to keep your speed.']
   // With two sheets the jib comes first, because its wind reaches the mainsail too.
   if (b.two && b.a < 150) {
     if (b.jibOver > 0.1) return ['jib', b.choke > 0.2 ? 'The jib is too tight, so its wind makes the mainsail flutter. Let the jib out.' : 'The jib is too tight. Let it out a little.']
@@ -576,12 +580,12 @@ export function coach(b, course) {
   }
   if (b.luff > 0.12) return ['luff', b.luff > 0.6 ? 'The sail is flapping. Haul in.' : 'The front edge is fluttering. Haul in until it just stops.']
   if (b.over > 0.1) return ['tight', 'Looks full, but it’s too tight. When in doubt, let it out.']
-  if (b.a > 166) return ['run', 'Almost dead downwind. To jibe, haul the sheet in first.']
+  if (b.a > 166) return ['run', 'The wind is almost straight behind you. To jibe, haul the sheet in first.']
   if (mark) {
     const rel = norm(bearingTo(b, mark) - b.wind.from), here = norm(b.h - b.wind.from)
     if (Math.abs(rel) < 46) {
       if (Math.sign(here) * rel < -43) return ['lay', 'You can reach the mark on the other tack now. Ready about!']
-      return b.a > 60 ? ['up', 'The mark is upwind. Head up to about 45° and haul in.'] : ['groove', 'In the groove. Tack when the mark is square off your side.']
+      return b.a > 60 ? ['up', 'The mark is upwind. Turn towards the wind, to about 45°, and haul in.'] : ['groove', 'In the groove. Tack when the mark is straight out to your side.']
     }
     const slide = norm(overGround(b).h - bearingTo(b, mark))
     if (Math.hypot(...b.drift) > 0.35 && Math.abs(slide) > 8 && Math.abs(norm(bearingTo(b, mark) - b.h)) < 25) return ['set', `The current is carrying you ${slide > 0 ? 'right' : 'left'}. Aim a little further ${slide > 0 ? 'left' : 'right'}.`]
