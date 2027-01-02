@@ -20,9 +20,11 @@ export interface Wave { t: number; wind: number; beat: number; swell: number; lo
 export interface Place { name: string; where: string; country: string; lat: number; lon: number }
 type Fetch = typeof fetch;
 const HOUR = 3_600_000;
-/** In an hour, for everyone together. Open-Meteo allows 10,000 calls a day: each place takes two, a day that has been too (days.ts), and a name one. */
-export const NEW_PLACES = 120, NEW_NAMES = 90;
+/** In an hour, for everyone together. Open-Meteo allows 10,000 calls a day: each place takes two, a day that has been too (days.ts), a name one, and
+ *  the sea alone one. That has a list of its own: where somebody else knows the wind, asking for the waves must not use up what another place needs for its wind. */
+export const NEW_PLACES = 90, NEW_SEAS = 60, NEW_NAMES = 90;
 const PLACES: Kind = { folder: "place", list: "places", fresh: 45 * 60_000, old: 6 * HOUR, kept: 800, hour: NEW_PLACES };
+const SEAS: Kind = { folder: "sea", list: "seas", fresh: 45 * 60_000, old: 6 * HOUR, kept: 800, hour: NEW_SEAS };
 const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 /** Only a place that's already rounded gets in, so a phone can't send more than it should by mistake. */
@@ -67,11 +69,17 @@ async function json(get: Fetch, url: string): Promise<any> {
   if (!r.ok) throw new Error(`${new URL(url).host} answered ${r.status}`);
   return r.json();
 }
+const seaNow = (get: Fetch, at: { lat: number; lon: number }) => json(get, `https://marine-api.open-meteo.com/v1/marine?latitude=${at.lat}&longitude=${at.lon}&timeformat=unixtime&timezone=auto&hourly=${OF_THE_SEA}&past_hours=4&forecast_hours=30&cell_selection=sea`);
+/** The sea alone, for a place whose wind comes from somebody else. */
+export type Sea = { at: number; zone: string } & Pick<Away, "level" | "current" | "waves">;
+export const seaAt = (s: Store, at: { lat: number; lon: number }, { get = fetch, now = Date.now(), pause = 500 }: { get?: Fetch; now?: number; pause?: number } = {}) => share<Sea>(s, SEAS, `${at.lat},${at.lon}`, now, async () => {
+  const sea = await seaNow(get, at); return { at: now, zone: zoneOf(sea), ...waterOf(sea) };
+}, pause);
 /** null when the limit for this hour is used up and there's nothing recent to give. */
 export const away = (s: Store, at: { lat: number; lon: number }, { get = fetch, now = Date.now(), pause = 500 }: { get?: Fetch; now?: number; pause?: number } = {}) => share<Away>(s, PLACES, `${at.lat},${at.lon}`, now, async () => {
   const where = `latitude=${at.lat}&longitude=${at.lon}&timeformat=unixtime&timezone=auto`, [wind, sea] = await Promise.all([
     json(get, `https://api.open-meteo.com/v1/forecast?${where}&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,visibility,precipitation_probability,weather_code&wind_speed_unit=kn&past_hours=1&forecast_hours=${AHEAD + 2}`),
-    json(get, `https://marine-api.open-meteo.com/v1/marine?${where}&hourly=${OF_THE_SEA}&past_hours=4&forecast_hours=30&cell_selection=sea`).catch(() => null),
+    seaNow(get, at).catch(() => null),
   ]), f = fromOpenMeteo(wind, sea, at, now);
   if (!f) throw new Error("No wind in the answer."); return f;
 }, pause);

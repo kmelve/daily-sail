@@ -14,7 +14,7 @@ import { harborAt, harborsNear } from "./lib/harbors";
 import { app, type AppAsks, type CrewAsks, type DeskAsks, type Env, type OutsideAsks } from "./lib/here";
 import { objectFiles } from "./lib/object";
 import { part } from "./lib/part";
-import { away, find } from "./lib/places";
+import { away, find, seaAt } from "./lib/places";
 import type { Line } from "./lib/race";
 import { storeOn, type Store } from "./lib/store";
 import { waterNear } from "./lib/tides";
@@ -68,6 +68,7 @@ export class Outside extends DurableObject<Env> implements OutsideAsks {
   nordic(at: Parameters<OutsideAsks["nordic"]>[0]) { return nordicWind(this.s, at); }
   water(at: Parameters<OutsideAsks["water"]>[0]) { return waterNear(this.s, at); }
   away(at: Parameters<OutsideAsks["away"]>[0]) { return away(this.s, at); }
+  sea(at: Parameters<OutsideAsks["sea"]>[0]) { return seaAt(this.s, at); }
   day(at: Parameters<OutsideAsks["day"]>[0], day: string) { return pastDay(this.s, at, day); }
   find(name: string) { return find(name); }
   boats(at: Parameters<OutsideAsks["boats"]>[0]) { return around(at, appOrigin()); }

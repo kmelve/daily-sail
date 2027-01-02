@@ -9,7 +9,8 @@ import { stretch } from "../game/routes.js";
 import * as G from "../game/geo.js";
 import * as C from "../game/conditions.js";
 import * as S from "../game/sim.js";
-import { away, find, fromOpenMeteo, NEW_PLACES, placeOf } from "../server/lib/places";
+import { away, find, fromOpenMeteo, NEW_NAMES, NEW_PLACES, NEW_SEAS, placeOf, seaAt } from "../server/lib/places";
+import { NEW_DAYS } from "../server/lib/days";
 import { fresh } from "./kept";
 
 const piece = (lat: number, lon: number) => { const f = new URL(`../shore/${W.pieceOf(lat, lon)}.bin`, import.meta.url); return existsSync(f) ? readFileSync(f) : null; };
@@ -74,6 +75,11 @@ test("the swell is the sea model's where the water is open, and the shore keeps 
 });
 test("the swell rises and falls as high as it says", () => {
   const s = Sea.swellOf(3, 11, 30), all = Array.from({ length: 20_000 }, (_, i) => Sea.swellAt(s, 0, 0, i * 0.5)); assert.ok(Math.abs(4 * Math.sqrt(all.reduce((a, b) => a + b * b, 0) / all.length) - 3) < 0.1); assert.equal(Sea.swellAt(undefined, 1, 2, 3), 0);
+});
+test("asking for the sea alone never uses up what a place needs for its wind, and all of it stays below what we're allowed", async () => {
+  const db = memory(), asked: string[] = [], get = answers(asked), one = (await seaAt(db, { lat: 37.7, lon: -122.8 }, { get, now: NOW }))!; assert.ok(one.level && one.current && one.zone); assert.ok(asked.length === 1 && /marine/.test(asked[0]!));
+  for (let i = 1; i < NEW_SEAS; i++) assert.ok(await seaAt(db, { lat: i / 10, lon: 5 }, { get, now: NOW + 1000 })); assert.equal(await seaAt(db, { lat: 70, lon: 5 }, { get, now: NOW + 2000 }), null, "enough for this hour");
+  assert.ok(await away(db, { lat: 70, lon: 5 }, { get, now: NOW + 3000 }), "and the wind still comes"); assert.ok(24 * (2 * NEW_PLACES + NEW_SEAS + NEW_NAMES + 2 * NEW_DAYS) < 10_000);
 });
 test("only a rounded place gets in", () => {
   assert.deepEqual(placeOf({ lat: 43.4, lon: -3 }), { lat: 43.4, lon: -3 }); assert.equal(placeOf({ lat: 43.263, lon: -3 }), null); assert.equal(placeOf({ lat: 99, lon: 0 }), null); assert.equal(placeOf({ lat: "43", lon: 0 }), null); assert.equal(placeOf(null), null);
