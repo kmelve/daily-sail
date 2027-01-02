@@ -3,7 +3,7 @@
 // same place shares one answer, and there's a limit on how many new places the whole app asks for in an hour. Nothing here is written to the logs.
 import { share, type Kind } from "./share";
 import type { Store } from "./store";
-import { isDark, type Forecast, type Hour } from "./wind";
+import { AHEAD, isDark, type Forecast, type Hour } from "./wind";
 
 /** The place where a tide or a current was worked out: its name and where it is. */
 export interface Gauge { name: string; lat: number; lon: number }
@@ -47,7 +47,7 @@ export function waterOf(sea: any, from = 0, to = Infinity): Pick<Away, "level" |
 }
 export const zoneOf = (wind: any): string => typeof wind?.timezone === "string" && /^[A-Za-z0-9_+\-/]{1,60}$/.test(wind.timezone) ? wind.timezone : "UTC";
 export function fromOpenMeteo(wind: any, sea: any, at: { lat: number; lon: number }, now: number): Away | null {
-  const hours = hoursOf(wind, at, Math.floor(now / HOUR) * HOUR, 13);
+  const hours = hoursOf(wind, at, Math.floor(now / HOUR) * HOUR, AHEAD);
   return hours.length ? { source: "Open-Meteo", at: now, hours, alerts: null, zone: zoneOf(wind), ...waterOf(sea) } : null;
 }
 
@@ -59,12 +59,14 @@ async function json(get: Fetch, url: string): Promise<any> {
 /** null when the limit for this hour is used up and there's nothing recent to give. */
 export const away = (s: Store, at: { lat: number; lon: number }, { get = fetch, now = Date.now(), pause = 500 }: { get?: Fetch; now?: number; pause?: number } = {}) => share<Away>(s, PLACES, `${at.lat},${at.lon}`, now, async () => {
   const where = `latitude=${at.lat}&longitude=${at.lon}&timeformat=unixtime&timezone=auto`, [wind, sea] = await Promise.all([
-    json(get, `https://api.open-meteo.com/v1/forecast?${where}&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,visibility,precipitation_probability,weather_code&wind_speed_unit=kn&past_hours=1&forecast_hours=15`),
+    json(get, `https://api.open-meteo.com/v1/forecast?${where}&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,visibility,precipitation_probability,weather_code&wind_speed_unit=kn&past_hours=1&forecast_hours=${AHEAD + 2}`),
     json(get, `https://marine-api.open-meteo.com/v1/marine?${where}&hourly=sea_level_height_msl,ocean_current_velocity,ocean_current_direction&past_hours=4&forecast_hours=30&cell_selection=sea`).catch(() => null),
   ]), f = fromOpenMeteo(wind, sea, at, now);
   if (!f) throw new Error("No wind in the answer."); return f;
 }, pause);
 
+/** How many we ask for. A phone shows the first few; an agent hears of them all, because the one somebody means can be far down: Newport, Rhode Island, isn't among the first six. */
+const NAMESAKES = 30;
 /** Places with a name like this. The answers stay in the server's memory and in Cloudflare's cache (ask.ts) for a day at most, with nothing about who asked. */
 const known = new Map<string, Place[]>(); let hour = 0, names = 0;
 export async function find(words: unknown, { get = fetch, now = Date.now() }: { get?: Fetch; now?: number } = {}): Promise<Place[] | null> {
@@ -72,7 +74,7 @@ export async function find(words: unknown, { get = fetch, now = Date.now() }: { 
   if (q.length < 2 || q.length > 60) return null;
   const had = known.get(q); if (had) return had;
   const h = Math.floor(now / HOUR); if (h !== hour) { hour = h; names = 0; } if (++names > NEW_NAMES) throw new Error("Too many names this hour.");
-  const got = await json(get, `https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&name=${encodeURIComponent(q)}`), text = (v: unknown) => String(v ?? "").slice(0, 60);
+  const got = await json(get, `https://geocoding-api.open-meteo.com/v1/search?count=${NAMESAKES}&language=en&name=${encodeURIComponent(q)}`), text = (v: unknown) => String(v ?? "").slice(0, 60);
   const list = (Array.isArray(got?.results) ? got.results : []).flatMap((r: any): Place[] => {
     const lat = n(r?.latitude), lon = n(r?.longitude); if (lat === null || lon === null || !r?.name) return [];
     return [{ name: text(r.name), where: [r.admin1, r.country].filter((v, i, a) => v && v !== r.name && a.indexOf(v) === i).map(text).join(", "), country: text(r.country_code).slice(0, 2), lat: Math.round(lat * 1000) / 1000, lon: Math.round(lon * 1000) / 1000 }];
