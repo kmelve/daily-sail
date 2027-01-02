@@ -3,7 +3,7 @@
 /* The files, and how loud each one is among the other sounds. Made in Blood: see tools/sounds/. */
 export const FILES = {
   gull: 0.2, foghorn: 0.3, thunder: 0.55, 'tick-1': 0.55, 'tick-2': 0.55, 'tick-3': 0.55, 'tick-4': 0.55, 'crack-1': 1.5, 'crack-2': 1.5, 'crack-3': 1.5, 'crack-4': 1.5,
-  'line-1': 0.5, 'line-2': 0.5, 'line-3': 0.5, 'boom-1': 1, 'boom-2': 1.3,
+  'line-1': 0.2, 'line-2': 0.2, 'line-3': 0.2, 'boom-1': 1, 'boom-2': 1.3,
 }
 /* What starts at once stays as it was made: an MP3 smears the moment before it. */
 export const fileOf = (f) => f + (/^(gull|foghorn|thunder)$/.test(f) ? '.mp3' : '.wav')
