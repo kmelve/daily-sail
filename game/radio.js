@@ -85,10 +85,10 @@ export function voiceLines() {
   for (const l of RADIO) for (const i of itemsOf(l.key)) if (i.lines) for (const c of i.captain ? CAPTAINS : [OF]) for (const line of withCaptain(i, c).lines) { if (line.by === 'they') add(line.voice, line.text); else if (line.by === 'you') for (const d of DAISY) add(d, line.text) }
   return [...all].map(([file, words]) => [file.slice(7, file.lastIndexOf('-')), words, file])
 }
-// Two things that don't come next, for each line you have to find.
+// Two things that don't come next, for each thing you say.
 const NEVER = ['“Over and out.”', '“Hello? Can anybody hear me?”', '“Testing, one, two, three.”']
 export function nextOf(lines, at, random = Math.random) {
-  const later = lines.slice(at + 1).filter((l) => l.by !== 'they').map((l) => l.text), wrong = [...later.slice(0, 1), ...later.slice(1).sort(() => random() - 0.5), ...NEVER].slice(0, 2)
+  const later = [...new Set(lines.slice(at + 1).filter((l) => l.by === 'you' && l.text !== lines[at].text).map((l) => l.text))], wrong = [...later.slice(0, 1), ...later.slice(1).sort(() => random() - 0.5), ...NEVER].slice(0, 2)
   return [lines[at].text, ...wrong]
 }
 
