@@ -8,7 +8,7 @@ export const SAYS = {
 }
 /** free: nothing would be lost by opening the page again. busy: someone is typing or has just touched the screen. kept: what to remember across that. */
 export function createNewer({ sw, free, busy, say, reload, kept, online = () => true, now = Date.now, after = setTimeout }) {
-  let reg = null, hadOne = !!sw.controller, owed = false, going = false, last = now(), fails = 0
+  let reg = null, mine = sw.controller, owed = false, going = false, last = now(), fails = 0
   let asked = now() - (kept.get() ?? -Infinity) < HOLD ? now() : 0, ready = 0   // when you asked, and since when the newer one only had to take over
   const again = () => { going = true; reload() }
   // You asked for it, so a choice that still has the focus doesn't hold it back. An iPhone leaves the focus there after a tap on a button.
@@ -37,11 +37,11 @@ export function createNewer({ sw, free, busy, say, reload, kept, online = () => 
       before = next.state; swap()
     })
   }
-  sw.addEventListener('controllerchange', () => { if (hadOne) owed = true; hadOne = true; swap() })
+  // A new visitor's first one takes over a moment late, with the files already on screen. Only another one than this page began with is newer.
+  sw.addEventListener('controllerchange', () => { if (mine && sw.controller !== mine) owed = true; mine = sw.controller; swap() })
   return {
     tick, look,
-    /** The first one to take over a new visitor brings the version already on screen. Any other one brings a newer. */
-    have(r) { reg = r; if (r.active) hadOne = true; r.addEventListener('updatefound', () => watch(r.installing)); watch(r.installing); swap(); return look().then(() => { if (asked && !r.installing && !r.waiting && !owed) done('') }) },
+    have(r) { reg = r; mine ??= r.active ?? r.waiting ?? r.installing; r.addEventListener('updatefound', () => watch(r.installing)); watch(r.installing); swap(); return look().then(() => { if (asked && !r.installing && !r.waiting && !owed) done('') }) },
     back() { swap(); look() },
     ashore() { swap(); if (now() - last > 6e4) look() },
     async ask() {
