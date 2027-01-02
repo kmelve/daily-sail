@@ -1,11 +1,17 @@
 import test from "node:test"; import assert from "node:assert/strict";
-import * as S from "../game/sim.js"; import * as G from "../game/geo.js"; import { aim, LESSONS, lessonOf, makeLesson } from "../game/lessons.js"; import { MEANS, pieces } from "../game/words.js";
+import * as S from "../game/sim.js"; import * as G from "../game/geo.js"; import { aim, CONTROLS, LESSONS, lessonOf, makeLesson } from "../game/lessons.js"; import { MEANS, glued, pieces } from "../game/words.js";
 const names = (line: string) => pieces(line).flatMap((p: any) => typeof p === "string" ? [] : [p.name]), DT = 1 / 30;
 test("a line in pieces is still the same line, and finds its words", () => {
   for (const l of LESSONS as any[]) for (const line of [l.idea, l.how, l.aboard, ...l.steps.map((s: any) => s.say)]) assert.equal(pieces(line).map((p: any) => p.text ?? p).join(""), line);
   assert.deepEqual(names("Haul the sheet in, then head up to a close reach."), ["Haul in", "Head up", "Close reach"]); assert.deepEqual(names("You can reach the mark on the other tack now."), ["The other tack"]);
   assert.deepEqual(names("Let the sheet run out on the new side."), ["Sheet"]); assert.deepEqual(names("Jibe, and jibe back."), ["Jibe"], "each word once in a line");
   for (const [name, means] of MEANS as Map<string, string>) { assert.ok(means.length <= 100 && /[.]$/.test(means), name); assert.doesNotMatch(means, /[–—]/, name); }
+});
+test("no full stop or comma starts a line: it goes with the word before it", () => {
+  for (const line of [...[CONTROLS, ...LESSONS].flatMap((l: any) => [l.idea, l.how, ...l.steps.map((s: any) => s.say)]), "Jib."]) {
+    const list = glued(pieces(line)) as any[]; assert.equal(list.map((p) => typeof p === "string" ? p : p.text + (p.tail ?? "")).join(""), line);
+    list.forEach((p, i) => assert.ok(!(i && typeof p === "string" && /^[.,:;!?”’)]/.test(p)), line));
+  }
 });
 test("the first five lessons say what a word means before they use it", () => {
   // Where each word is explained, in plain words, in the lesson's own text.

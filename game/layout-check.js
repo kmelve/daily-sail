@@ -114,7 +114,7 @@ export function rope(canvas) {
 export function layoutCheck() {
   const $ = (id) => document.getElementById(id), stage = $('stage'), failures = [], list = states()
   const keep = { ...stage.dataset }, texts = [...TEXT, 'flash'].filter((id) => id !== 'pause').map((id) => [$(id), $(id).textContent])
-  const kept = ['menu', 'paused', 'done', 'hello', 'ready', 'real', 'next', 'again'].map((id) => [$(id), $(id).hidden]), said = ['result', 'line', 'next'].map((id) => [$(id), $(id).textContent])
+  const kept = ['menu', 'paused', 'done', 'ready', 'real', 'next', 'again'].map((id) => [$(id), $(id).hidden]), said = ['result', 'line', 'next'].map((id) => [$(id), $(id).textContent])
   const kept2 = [...document.querySelectorAll('#readings dt, #readings b, #readings small')].map((el) => [el, el.textContent]), LONGEST = [['Wind you feel', '28 kn', '179°'], ['True wind', '28 kn', '179°'], ['Water, ground', '10.1, 12.8', 'kn'], ['Heading', '358°', ''], ['Heel', '45°', ''], ['Next mark', '358°', '12.4 km']]
   const was = { gauges: $('gauges').hidden, hidden: $('task').hidden, on: $('call').dataset.on, gone: $('coach').className, flash: $('flash').className, y: scrollY }
   try {
@@ -138,7 +138,7 @@ export function layoutCheck() {
       stage.dataset.state = state.split(',')[0]
       for (const id of ['menu', 'paused', 'done']) $(id).hidden = id !== stage.dataset.state
       if (state === 'done') { $('result').textContent = 'You made it round'; $('line').textContent = '4:12, against 3:40 to beat.'; $('next').hidden = $('again').hidden = false; $('next').textContent = 'Next: trim on every point of sail' }
-      if (state === 'menu, Realistic') { $('hello').hidden = true; $('ready').hidden = $('real').hidden = false }
+      if (state === 'menu, Realistic') { $('ready').hidden = $('real').hidden = false }
       const sheet = [...stage.querySelectorAll('.sheet')].map(seen).find(Boolean), tools = seen($('tools')), note = seen($('note'))
       for (const [what, r] of [['buttons', tools], ['note', note]]) if (sheet && r && sheet.top < r.bottom - 1 && sheet.right > r.left + 1 && sheet.left < r.right - 1) failures.push(`${state}: the sheet covers the ${what}`)
       // Everything that can be opened, open.
