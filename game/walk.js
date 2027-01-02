@@ -417,8 +417,9 @@ export async function walk({ only = '', n = Infinity } = {}) {
   }
   if (wants('done')) {   // the same sheets and the water while the sea is blood, and with what runs shown over it
     $('opt-runs').click(); t.blood(true)
-    for (const view of ['chart', 'water']) { t.sail('real'); stage.dataset.view = view; $('runs').hidden = false; $('runs').textContent = 'Chart. nalu on WebGL is ready\n60 pictures a second, 1290 × 2796\nNot Blood: this browser has WebGPU, but no graphics chip for it'; $('note').textContent = 'The phone took the 3D view back, so it’s starting again. Sail on by the chart.'; await at(`Blood, on the water, ${view}`, $('hud')) }
-    t.state('paused'); await at('Blood, paused', stage); t.done('day0', 0); await at('Blood, done', stage); await edge('Blood, done', $('done')); for (let i = 0; i < 20 && !visible($('omen')); i++) await rest(50)   // it fades in
+    const taken = () => { $('note').textContent = 'The phone took the 3D view back, so it’s starting again. Sail on by the chart.' }   // the longest line, and it stays for 15 seconds
+    for (const view of ['chart', 'water']) { t.sail('real'); stage.dataset.view = view; $('runs').hidden = false; $('runs').textContent = 'Chart. nalu on WebGL is ready\n60 pictures a second, 1290 × 2796\nNot Blood: this browser has WebGPU, but no graphics chip for it'; taken(); await at(`Blood, on the water, ${view}`, $('hud')) }
+    t.boats(true); t.state('paused'); taken(); await at('Blood, paused', stage); t.done('day0', 0); taken(); await at('Blood, done', stage); await edge('Blood, done', $('done')); for (let i = 0; i < 20 && !visible($('omen')); i++) await rest(50)   // it fades in
     if (!visible($('omen'))) bad.add('Blood, done: the big time doesn’t show')
     t.blood(false); $('opt-runs').click()
   }
