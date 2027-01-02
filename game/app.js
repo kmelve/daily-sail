@@ -31,7 +31,7 @@ import * as Rk from './ranks.js'
 import { flag } from './flags.js'
 import { aName, everyone, nameOf, NOT_A_NAME, setNames, todayLine } from './people.js'
 import * as Pel from './pelican.js'
-import { MEANS, pieces } from './words.js'
+import { MEANS, pieces, glued } from './words.js'
 import { createEdges } from './edges.js'
 import { createScreens } from './screens.js'
 import { byDay, catchUp, due, headline } from './news.js'
@@ -1121,7 +1121,10 @@ function refreshDay(date) { today = date; setCourse(); renderLog(); renderPicks(
 // Touch the page only when the words change. Rewriting them 60 times a second costs battery.
 /* The sailing words in a line, each one a tap away from what it means. The boat waits while you read, except in a live race. */
 let reading = ''
-const worded = (id, line) => { const n = $(id); if (n.textContent !== line) n.replaceChildren(...pieces(line).map((p) => typeof p === 'string' ? p : el('button', { type: 'button', className: 'word', textContent: p.text, name: p.name, ariaExpanded: 'false', title: 'What’s this?' }))) }
+const worded = (id, line) => { const n = $(id); if (n.textContent !== line) n.replaceChildren(...glued(pieces(line)).map((p) => {
+  if (typeof p === 'string') return p
+  const word = el('button', { type: 'button', className: 'word', textContent: p.text, name: p.name, ariaExpanded: 'false', title: 'What’s this?' }); return p.tail ? el('span', { className: 'glue' }, word, p.tail) : word
+})) }
 function lookUp(name) {
   reading = name === reading ? '' : name; $('means').hidden = !reading
   if (reading) $('means').replaceChildren(el('b', { textContent: `${reading}: ` }), MEANS.get(reading), el('small', { textContent: live ? 'Tap to close' : 'The boat waits. Tap to sail on.' }))
