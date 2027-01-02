@@ -1,7 +1,7 @@
 // Boats that really are out there right now, from Open Waters AIS (https://openwaters.io/ais/): free for non-commercial use, no account.
-// The game gets a small picture of it, never the records: what kind of boat, about where, which way and how fast. No name, no number,
+// The game gets a small picture of it, never the records: what kind of boat, its name, about where, which way and how fast. No number,
 // no time, no track. It's for this app only, and not a feed to pass on. The answer stays in this server's memory for two minutes and nowhere else.
-export interface Boat { /** One of the kinds in game/fleet.js. */ kind: "sloop" | "motor" | "fishing" | "tug" | "ferry" | "coaster" | "ship" | "tanker" | "liner"; word: string; /** Metres east and north of the place asked for, to the nearest 50. */ e: number; n: number; h: number; v: number }
+export interface Boat { /** One of the kinds in game/fleet.js. */ kind: "sloop" | "motor" | "fishing" | "tug" | "ferry" | "coaster" | "ship" | "tanker" | "liner"; word: string; /** As its radio gives it, tidied up. Some send none. */ name?: string; /** Metres east and north of the place asked for, to the nearest 50. */ e: number; n: number; h: number; v: number }
 export interface Around { boats: Boat[]; /** Who to credit, from CREDITS in game/index.html. */ from: string[] }
 type Fetch = typeof fetch;
 const MINUTE = 60_000, FRESH = 2 * MINUTE, KEPT = 60, KN = 0.514444, DEG = 111_195, rad = Math.PI / 180;
@@ -23,6 +23,17 @@ function kindOf(type: unknown, long: number): [Boat["kind"], string] | null {
   if (t >= 80 && t < 90) return [big ? "tanker" : "coaster", "Tanker"];
   return null;
 }
+/* A name is typed into a boat's radio by whoever is on board, so it's taken as a stranger's words: letters, digits and a few signs, and
+   never longer than the 20 a radio can send. One with a long number in it, like a phone number, stays out. */
+const KEEP = /^(?:[IVX]+|MSC|CMA|CGM|MV|MS|MT|SS|FV|SV|USA|USS|NYK|OOCL|HMM|ONE|COSCO|APL|ZIM)$/, SMALL = /^(?:of|the|and|de|del|der|van|von|av|og|och)$/;
+const word = (w: string, i: number) => KEEP.test(w) || /\d/.test(w) || !/[AEIOUYÆØÅÄÖ]|^(ST|MRS?|DR|SR|JR)\b/.test(w) ? w : i && SMALL.test(w.toLowerCase()) ? w.toLowerCase() : w.toLowerCase().replace(/(^|[^a-zæøåäö'])([a-zæøåäö])|'([a-zæøåäö])(?=[a-zæøåäö])/g, (m) => m.toUpperCase());
+/** `asSent`: BarentsWatch doesn't let anyone change what it sends, so there the capitals stay. */
+export function nameOf(sent: unknown, asSent = false): string | undefined {
+  if (typeof sent !== "string") return undefined;
+  const clean = sent.slice(0, 60).replace(/@.*/s, "").replace(/[^A-Za-z0-9ÆØÅÄÖæøåäö .,'&/+()#-]/g, " ").replace(/\s+/g, " ").trim().slice(0, 20).trim();
+  if (!/[A-Za-zÆØÅÄÖæøåäö]/.test(clean) || /\d{6}/.test(clean.replace(/[ .,()/-]/g, ""))) return undefined;
+  return asSent || clean !== clean.toUpperCase() ? clean : clean.split(" ").map(word).join(" ");
+}
 const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null), to = (v: number, step: number) => Math.round(v / step) * step || 0;
 export function fromOpenWaters(answer: any, at: { lat: number; lon: number }, now: number): Around {
   const from = new Set<string>(), found: (Boat & { far: number })[] = [];
@@ -35,7 +46,8 @@ export function fromOpenWaters(answer: any, at: { lat: number; lon: number }, no
     const h = moving ? cog! : n(p.heading) ?? cog ?? 0, gone = moving ? sog * KN * Math.max(0, age) / 1000 : 0;
     const e = (lon - at.lon) * DEG * Math.cos(at.lat * rad) + Math.sin(h * rad) * gone, north = (lat - at.lat) * DEG + Math.cos(h * rad) * gone, far = Math.hypot(e, north);
     if (far > 14_000) continue;
-    from.add(source); found.push({ kind: kind[0], word: kind[1], e: to(e, 50), n: to(north, 50), h: to(h, 5) % 360, v: moving ? to(sog, 0.5) : 0, far });
+    const name = nameOf(p.name, source === "barentswatch");
+    from.add(source); found.push({ kind: kind[0], word: kind[1], ...(name ? { name } : {}), e: to(e, 50), n: to(north, 50), h: to(h, 5) % 360, v: moving ? to(sog, 0.5) : 0, far });
   }
   // The nearest first, and the moving ones before those at anchor.
   const boats = found.sort((a, b) => Number(!a.v) - Number(!b.v) || a.far - b.far).slice(0, 40).map(({ far, ...b }) => b);
