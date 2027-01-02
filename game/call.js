@@ -60,7 +60,7 @@ export function startCall({ q, daisy, captain, art, keys, say, button, el, shuff
         const wordy = spoken(l.text), file = voiceFile(l.voice, l.text); let tries = 0
         const speak = () => {
           if (air?.loading(file) && tries++ < 12) return wait(0.25, speak)
-          bubble(l, `“${wordy}”`); const long = Math.max(0.8 + wordy.split(' ').length * 0.3, air?.say(file, r.vol / TOP) ?? 0)
+          bubble(l, wordy); const long = Math.max(0.8 + wordy.split(' ').length * 0.3, air?.say(file, r.vol / TOP) ?? 0)
           wait(long, () => { coming = false; air?.tail(r.vol / TOP); last = null; at++; go() }); show()
         }
         return wait(Math.max(0.5, mine - performance.now() / 1000 + 0.5), speak)
