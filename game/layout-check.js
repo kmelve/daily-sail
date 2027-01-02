@@ -36,6 +36,7 @@ export function look(where = '') {
     if (p.left < stage.left - 1 || p.top < stage.top - 1 || p.right > stage.right + 1 || p.bottom > stage.bottom + 1) bad.push(`${where}: ${a} runs off the screen`)
     for (const b of ids.slice(i + 1)) {
       const q = box[b], x = Math.min(p.right, q.right) - Math.max(p.left, q.left), y = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top)
+      if (a === 'dial' && b === 'gauges' && p.right <= q.right + 1 && p.top >= q.top - 1) continue   // the open instruments hang from the dial
       if (x > 1 && y > 1) bad.push(`${where}: ${a} covers ${b} by ${Math.round(x)} × ${Math.round(y)}`)
     }
   }
@@ -48,7 +49,7 @@ export function look(where = '') {
     if (w.left < h.left - 1 || w.right > h.right + 1 || w.top < h.top - 1 || w.bottom > h.bottom + 1) bad.push(`${where}: “${el.textContent.slice(0, 24)}” is cut off`)
   }
   for (const el of document.querySelectorAll('#readings dt, #readings dd')) { const r = seen(el); if (!r) continue; const w = words(el); if (w.right > r.right + 1) bad.push(`${where}: “${el.textContent.trim()}” is cut off by ${Math.round(w.right - r.right)}`) }
-  for (const b of document.querySelectorAll('#gauge, #tools button, #acts button, #which, #mini')) { const r = seen(b); if (r && (r.width < 44 || r.height < 44)) bad.push(`${where}: ${b.id} is smaller than a thumb, ${Math.round(r.width)} × ${Math.round(r.height)}`) }
+  for (const b of document.querySelectorAll('#dial, #tools button, #acts button, #which, #mini')) { const r = seen(b); if (r && (r.width < 44 || r.height < 44)) bad.push(`${where}: ${b.id} is smaller than a thumb, ${Math.round(r.width)} × ${Math.round(r.height)}`) }
   bad.push(...crooked(where, box))
   return bad
 }

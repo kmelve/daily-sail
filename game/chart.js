@@ -257,7 +257,7 @@ export function createChart(canvas) {
     if (dial) drawDial(g, cx, cy, Math.max(48, Math.min(118, room * 0.92, ...clear)), { ...s, bare: landing }, !landing)
     boatShape(cx, cy, b, pal, clock, mine / 54 * (course.sea && !s.still ? 1 + clamp((b.wave?.y ?? 0) * 0.16, -0.05, 0.05) * clamp(mine / (7.8 * scale) - 1, 0, 1) : 1))
     if (spot) landmark(spot, b, cx, cy, scale, insetTop + 72, h - insetBottom - 22, pal, s.busy)
-    if (spot && dial) north(w - 34, insetTop + 26, -spot.windFrom, pal)
+    if (spot && dial) north(s.corner?.[0] ?? w - 34, (s.corner?.[1] ?? insetTop) + 26, -spot.windFrom, pal)
   }
 
   // Which way the nearest named shore lies when it is off the edge.
