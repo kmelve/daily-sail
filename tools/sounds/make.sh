@@ -11,6 +11,7 @@ cd "$work/blood-sound"; git checkout -q b7840fcd1deeb9f53a4afe86058187c212bd5c28
 for f in seagull_cry distant_foghorn thunder_far; do ./scripts/sounds sfx $f "$work/raw/$f-1.wav" --seed 1; done
 # The rain, with settings of our own.
 cp "$here/rain.blood" examples/sfx/; "$BLOOD_BIN" build sounds_examples.rain.main -o target/rain; ./target/rain "$work/raw"
-put() { ffmpeg -hide_banner -loglevel error -y -i "$work/raw/$1.wav" -ac 1 -ar "$3" -c:a libmp3lame -b:a "$4" -map_metadata -1 -write_xing 0 -id3v2_version 0 "$repo/game/sounds/$2.mp3"; }
+# put <from> <to> <samples a second> <bits a second> [dB louder]
+put() { ffmpeg -hide_banner -loglevel error -y -i "$work/raw/$1.wav" -af "volume=${5:-0}dB" -ac 1 -ar "$3" -c:a libmp3lame -b:a "$4" -map_metadata -1 -write_xing 0 -id3v2_version 0 "$repo/game/sounds/$2.mp3"; }
 put seagull_cry-1 gull 32000 40k; put distant_foghorn-1 foghorn 24000 32k; put thunder_far-1 thunder 24000 32k
-put rain-deck rain-deck 32000 48k; put rain-sea rain-sea 32000 48k
+put rain-deck rain-deck 32000 48k 19; put rain-sea rain-sea 32000 48k 16

@@ -39,11 +39,11 @@ function endless(ctx, b, cut = 0.08, over = 0.5) {
 
 /* How the weather sounds, from what the sky over the water shows (weather.js) and the waves (sea.js). Without weather there's none of it, and the
    day sounds as it always did. breaks: crests that break, 0 to 1. deck and sea: rain on the boat and on the water. far: how high a tone from further
-   off still reaches you, in Hz, because fog takes the high ones first. */
+   off still reaches you, in Hz, because fog takes the high ones first. close: how much louder the water at the hull is, when that's all there is. */
 export function airOf(a, caps = 0) {
-  if (!a) return { breaks: 0, deck: 0, sea: 0, far: 20000 }
+  if (!a) return { breaks: 0, deck: 0, sea: 0, far: 20000, close: 1 }
   const fog = clamp(Math.log2(6400 / Math.max(100, a.sight)) / 4, 0, 1)   // from 4 miles down to a quarter of one
-  return { breaks: clamp(caps / 0.5, 0, 1), deck: a.rain ** 0.6, sea: a.rain ** 1.5, far: 20000 * 0.06 ** fog }
+  return { breaks: clamp(caps / 0.5, 0, 1), deck: a.rain ** 0.6, sea: a.rain ** 1.5, far: 20000 * 0.035 ** fog, close: 1 + 0.9 * fog }
 }
 
 /* What makes the sound, for the live game and for measuring it (tools/sound-check.mjs). */
@@ -57,7 +57,7 @@ export function makeSounds(ctx) {
 
   const windG = gain(0, farF), windF = filter('lowpass', 400, 0.6, windG); loop(air, filter('highpass', 110, 0.5, windF), 1, 0)
   const singG = gain(0, farF), singF = filter('bandpass', 700, 16, singG); loop(air, singF, 1, 1.3)          // the rigging, from about 14 knots
-  const rushG = gain(0, bed), rushF = filter('bandpass', 900, 0.45, rushG); loop(air, rushF, 1.25, 2.1)     // water along the hull
+  const rushG = gain(0, farF), rushF = filter('bandpass', 900, 0.45, rushG); loop(air, rushF, 1.25, 2.1)     // water along the hull
   const lapG = gain(0, bed), lapF = filter('bandpass', 330, 1.4, lapG); loop(air, lapF, 0.5, 3.2)          // a slow boat among small waves
   const capG = gain(0, farF), capF = filter('bandpass', 3200, 0.5, capG); loop(air, capF, 1.6, 0.7)           // crests that break, one after another
   const wet = { deck: gain(0, bed), sea: gain(0, farF) }, falls = {}
@@ -76,13 +76,13 @@ export function makeSounds(ctx) {
       go(bed.gain, 0.62, 0.25)
       // A flutter at the front edge is light and quick. A sail that flogs is loud and deep. The wind makes room for it, so you hear the moment it stops.
       const l = clamp((s.luff - 0.1) / 0.9, 0, 1), push = clamp(0.4 + s.wind / 18, 0.4, 1.3), room = 1 - 0.45 * Math.min(1, l * 5)
+      const a = airOf(s.air, s.caps), crest = Math.max(0, Math.sin(t * 0.83) * Math.sin(t * 0.31 + 1)) + 0.7 * Math.max(0, Math.sin(t * 1.27 + 2) * Math.sin(t * 0.47))
       go(windG.gain, (0.05 + 0.7 * w ** 1.35) * sway * room, 0.3); go(windF.frequency, (230 + 1150 * w) * (0.9 + 0.1 * sway), 0.3)
       go(singG.gain, 0.9 * clamp((s.wind - 14) / 14, 0, 1) ** 1.4 * sway, 0.4); go(singF.frequency, 520 + 420 * w * sway, 0.4)
       go(rushG.gain, 0.6 * v ** 1.6 * (1 + 0.2 * Math.sin(t * 2.3)) * room, 0.25); go(rushF.frequency, 520 + 800 * v, 0.25)
-      go(lapG.gain, (0.12 + 0.5 * clamp(s.chop ?? 0, 0, 1)) * (0.35 + 0.65 * Math.max(0, Math.sin(t * 2.6) * Math.sin(t * 0.9 + 1))), 0.1)
-      const a = airOf(s.air, s.caps), crest = Math.max(0, Math.sin(t * 0.83) * Math.sin(t * 0.31 + 1)) + 0.7 * Math.max(0, Math.sin(t * 1.27 + 2) * Math.sin(t * 0.47))
-      go(capG.gain, 0.5 * a.breaks * (0.18 + crest) * room, 0.35); go(capF.frequency, 2400 + 1300 * crest, 0.35)
-      go(wet.deck.gain, 0.85 * a.deck * room, 1.2); go(wet.sea.gain, 0.8 * a.sea * (0.92 + 0.08 * sway) * room, 1.2); go(farF.frequency, a.far, 1.5)
+      go(lapG.gain, a.close * (0.12 + 0.5 * clamp(s.chop ?? 0, 0, 1)) * (0.35 + 0.65 * Math.max(0, Math.sin(t * 2.6) * Math.sin(t * 0.9 + 1))), 0.1)
+      go(capG.gain, 1.6 * a.breaks * (0.18 + crest) * room, 0.35); go(capF.frequency, 2400 + 1300 * crest, 0.35)
+      go(wet.deck.gain, 1.8 * a.deck * room, 1.2); go(wet.sea.gain, 1.4 * a.sea * (0.92 + 0.08 * sway) * room, 1.2); go(farF.frequency, a.far, 1.5)
       go(flapG.gain, l ? (1.1 + 0.6 * l) * Math.min(1, 0.45 + l * 3) * push * (s.sail ?? 1) : 0, 0.07); go(flapH.frequency, 420 - 370 * l, 0.1); go(flapL.frequency, 2600 - 1100 * l, 0.1)
       go(flaps.playbackRate, clamp(0.72 + s.wind / 32 + 0.18 * (1 - l), 0.7, 1.5), 0.2)
     },

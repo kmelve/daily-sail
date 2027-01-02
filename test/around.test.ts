@@ -30,8 +30,8 @@ test("around: the files are there, small, and no others", () => {
   assert.ok(Object.keys(FILES).reduce((n, f) => n + size(f + ".mp3"), 0) < 160 * 1024);
 });
 test("weather: a fair day sounds as it always did, and each kind of weather only adds its own", () => {
-  const none = airOf(null, 0.5); assert.deepEqual(none, { breaks: 0, deck: 0, sea: 0, far: 20000 }); assert.deepEqual(airOf(FAIR, 0), none);
+  const none = airOf(null, 0.5); assert.deepEqual(none, { breaks: 0, deck: 0, sea: 0, far: 20000, close: 1 }); assert.deepEqual(airOf(FAIR, 0), none);
   assert.ok(airOf(FAIR, 0.1).breaks > 0 && airOf(FAIR, 0.5).breaks === 1 && airOf(FAIR, 0.8).breaks === 1);
   const light = airOf({ ...FAIR, rain: 0.25 }), heavy = airOf({ ...FAIR, rain: 0.9 }); assert.ok(heavy.deck > light.deck && heavy.sea > light.sea * 4); assert.ok(light.deck > light.sea * 2, "light rain is drops on the deck");
-  const far = [CLEAR, 6400, 3200, 1600, 800, 200].map((sight) => airOf({ ...FAIR, sight }).far); for (let i = 2; i < far.length; i++) assert.ok(far[i]! < far[i - 1]!, "thicker fog, fewer high tones"); assert.equal(far[0], 20000); assert.ok(far.at(-1)! > 800);
+  const far = [CLEAR, 6400, 3200, 1600, 800, 200].map((sight) => airOf({ ...FAIR, sight }).far); for (let i = 2; i < far.length; i++) assert.ok(far[i]! < far[i - 1]!, "thicker fog, fewer high tones"); assert.equal(far[0], 20000); assert.ok(far.at(-1)! > 500);
 });
