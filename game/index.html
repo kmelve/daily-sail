@@ -94,12 +94,7 @@
       <div id="real" hidden>
         <dl id="tiles"></dl>
         <p id="source" class="small" role="status"></p>
-        <div id="askWind"><div id="windRow" class="row"><button id="getWind" type="button">Get today’s wind</button><button id="byHand" type="button" class="link">Enter the wind yourself</button></div>
-        <form id="hand" hidden>
-          <label for="handKn">Knots</label><input id="handKn" type="number" inputmode="numeric" min="0" max="60" step="1" required>
-          <label for="handFrom">From</label><select id="handFrom"></select>
-          <button type="submit">Use this</button>
-        </form></div>
+        <div id="askWind"><div id="windRow" class="row"><button id="getWind" type="button">Get today’s wind</button></div></div>
         <fieldset id="lengths">
           <legend>Where to? <span id="farSay" role="status"></span></legend>
           <label><input type="radio" name="far" value="short"><span>Short</span></label>
@@ -107,7 +102,7 @@
           <label><input type="radio" name="far" value="long"><span>Long</span></label>
           <label id="toHarbor" hidden><input type="radio" name="far" value="harbor"><span>Harbor</span></label>
         </fieldset>
-        <p id="dayRow" class="row"><button id="whenGo" type="button" class="link">Sail another day</button><button id="whenNow" type="button" class="link" hidden>Back to right now</button></p>
+        <p id="dayRow" class="row"><button id="whenGo" type="button" class="link">Sail another day</button><button id="whenNow" type="button" class="link" hidden>Back to right now</button><button id="ownGo" type="button" class="link">Set the weather yourself</button><button id="ownNo" type="button" class="link" hidden>Back to the forecast</button></p>
         <div id="wouldYou"><p>Would you go out in this?</p><button id="wouldGo" type="button">Yes</button><button id="wouldStay" type="button">No</button></div>
         <p id="verdict" role="status"></p>
       </div>
@@ -230,7 +225,7 @@
       <p>Much is simplified, and it’s never for navigation. Real ships use the channel off Richmond, and the Long Wharf is a security zone, so keep clear of both on the day.</p>
       <h4>Real, or a forecast</h4>
       <ul>
-        <li><b>Wind:</b> Realistic uses a forecast hour by hour, or wind you enter yourself. In the US it’s from the National Weather Service, with its weather alerts. In the Nordic countries it’s from Yr, and elsewhere from Open-Meteo.</li>
+        <li><b>Wind:</b> Realistic uses a forecast hour by hour, or weather you set yourself. In the US it’s from the National Weather Service, with its weather alerts. In the Nordic countries it’s from Yr, and elsewhere from Open-Meteo.</li>
         <li><b>Tide:</b> within 15 kilometers of a NOAA station it’s NOAA’s prediction, and within 8 kilometers the current is too. Everywhere else both come from a model of the sea. Off Richmond your phone works out the tide from NOAA’s constants, within about 5 minutes of NOAA’s own table for December 28, 2026.</li>
         <li><b>Shores:</b> they’re the real ones, and can be 100 meters or more off. Off Richmond the shore, the ship channel, the training wall and Brooks Island are traced by eye, to about 50 meters.</li>
         <li><b>Sky:</b> the sun, the moon and the bright stars stand where they do at that hour, at the place you sail. After dusk the boats show the lights that the Navigation Rules ask for.</li>
@@ -305,6 +300,20 @@
   <p class="small">The wind of a past day is from <a href="https://open-meteo.com/">Open-Meteo</a>, worked out by weather models from what was measured, so close to a shore the real wind may have been different. Off Richmond we work out the tide and current for any day. Elsewhere they come from a sea model that starts in January 2022.</p>
   </div>
   </div>
+</dialog>
+<dialog id="ownSky" data-frame="page" tabindex="-1" aria-labelledby="ownTitle">
+  <header><strong id="ownTitle">Set the weather yourself</strong><button id="ownClose" type="button"></button></header>
+  <form id="ownForm">
+    <fieldset id="ownKinds"><legend>Weather</legend></fieldset>
+    <p class="small">The wind and the waves that often come with it are filled in. Change them as you like.</p>
+    <div id="ownRest">
+      <p><label for="ownKn">Wind, knots</label><input id="ownKn" type="number" inputmode="numeric" min="0" max="60" step="1" enterkeyhint="done" required></p>
+      <p><label for="ownFrom">From</label><select id="ownFrom"></select></p>
+      <p><label for="ownWave">Waves</label><select id="ownWave"></select></p>
+      <p><label for="ownLight">Light</label><select id="ownLight"></select></p>
+    </div>
+    <div class="row"><button type="submit" class="main">Use this weather</button><button id="ownBack" type="button" class="link" hidden>Back to the forecast</button></div>
+  </form>
 </dialog>
 <dialog id="nameBox" data-frame="form" data-leave="Skip this" tabindex="-1" aria-labelledby="nameTitle">
   <header><strong>Daily sail</strong><button id="nameClose" type="button"></button></header>

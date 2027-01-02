@@ -2,9 +2,10 @@
 import * as T from './tide.js'
 import { compassWord, clearance, blocked, spotFor } from './geo.js'
 import { seeded, clamp } from './sim.js'
-import { seaFor, SEA, heightWord } from './sea.js'
+import { seaFor, seaOf, SEA, heightWord } from './sea.js'
 import { sunAt, SET } from './sky.js'
 import { worldSpot, fetchTo } from './world.js'
+import { weatherOf } from './weather.js'
 
 export const RICHMOND = '337216'      // AccuWeather's number for Richmond, CA
 /** A whole number with its word: 1 knot, 2 knots. With a decimal it's always many: 1.0 knots. */
@@ -24,7 +25,6 @@ export function readForecast(p, now) {
   const alerts = (Array.isArray(p?.alerts) ? p.alerts : []).map((a) => ({ name: String(a?.name ?? '').slice(0, 60), start: ms(a?.startDateTimeEpoch), end: ms(a?.endDateTimeEpoch) })).filter((a) => a.name && a.end).slice(0, 8)
   return { source: 'AccuWeather', at: now, hours, alerts }
 }
-export const byHand = (kn, from, now) => ({ source: 'hand', at: now, hours: [{ t: now, kn, gust: Math.round(kn * 1.25), from }], alerts: null })
 // What is usual there at this time of year, when nothing better is at hand.
 export function usual(now, from) {
   // By the clock and the calendar in Richmond, wherever the phone is.
@@ -32,7 +32,7 @@ export function usual(now, from) {
   const summer = part.month > 4 && part.month < 10, h = part.hour
   return { source: 'usual', at: now, hours: [{ t: now, kn: summer ? (h > 12 && h < 19 ? 14 : 9) : 8, gust: summer ? 17 : 10, from }], alerts: [] }
 }
-export const fresh = (f, now) => !!f && f.source !== 'usual' && f.at <= now + 6e4 && (f.source === 'hand' ? now - f.at < 3 * HOUR : f.hours.at(-1).t > now + HOUR / 2 && now - f.at < 8 * HOUR)
+export const fresh = (f, now) => !!f && f.source !== 'usual' && f.at <= now + 6e4 && f.hours.at(-1).t > now + HOUR / 2 && now - f.at < 8 * HOUR
 // The hours still to come, the current one first.
 export const ahead = (f, now) => f.hours.length === 1 ? [{ ...f.hours[0], t: now }] : f.hours.filter((h) => h.t > now - HOUR / 2)
 
@@ -72,11 +72,13 @@ const WIND = /wind|gale|small craft|storm|thunder|hurricane|tornado|marine|seas|
 export function judge(h, w, alerts, sea = seaFor(h.kn, h.from, setOf(w, h.from)), at = undefined) {
   const on = (alerts ?? []).filter((a) => a.start < h.t + HOUR && a.end > h.t), stop = on.find((a) => WIND.test(a.name))
   if (stop) return { go: false, why: `There’s a ${stop.name.toLowerCase()} out.` }
+  if (weatherOf(h)?.storm > 0.5) return { go: false, why: 'There’s thunder. Stay ashore until half an hour after the last of it: a mast is the tallest thing out there.' }
   if (h.kn > 15) return { go: false, why: `${h.kn} knots is too much for now. Until you have more experience, stay ashore above 15.` }
   if (h.gust > 20) return { go: false, why: `The wind is fine at ${h.kn} knots, but gusts to ${h.gust} aren’t. It’s the gusts that knock you over.` }
   if (h.miles != null && h.miles < 2) return { go: false, why: `You’d see less than ${Math.max(1, Math.ceil(h.miles))} ${h.miles <= 1 ? 'mile' : 'miles'}${at ? '' : ', next to a ship channel'}.` }
-  if (h.dark || isDark(h.t, at?.lat, at?.lon)) return { go: false, why: 'It’s dark at that hour. Leave night sailing for later.' }
+  if (h.dark || isDark(h.sun ?? h.t, at?.lat, at?.lon)) return { go: false, why: 'It’s dark at that hour. Leave night sailing for later.' }
   if (h.kn < 4) return { go: false, why: `${count(h.kn, 'knot')} will hardly move you, and the current would decide where you go.` }
+  if (sea.rough > 2 && h.wave != null) return { go: false, why: 'The wind alone would be fine, but these waves are too much for now. They stop a small boat, and they make people seasick.' }
   if (sea.rough > 2) return { go: false, why: `The wind alone would be fine, but it blows against the current and the waves stand up. Wait for the current to turn.` }
   if (h.kn > 12) return { go: true, why: `Lively, with ${h.kn} knots. Reef before you leave, and turn back if you see whitecaps.` }
   if (sea.against && sea.rough > 1) return { go: true, why: 'Good wind, but it blows against the current, so the waves will be short and steep.' }
@@ -91,7 +93,7 @@ export function makeReal(h, date, there = null) {
   // Nobody has the depth everywhere, so elsewhere the sea counts as 20 metres deep.
   const set = setOf(w, h.from), open = there ? { metres: fetchTo(there.world.rings, there.world.at, h.from), depth: 20 } : null
   return {
-    date, key: 'real', real: true, title: 'Real conditions', goal: 'Every angle you can sail, in this wind and this current.', from: h.from, spot, water: w, hour: h, sea: seaFor(kn, h.from, set, open), there,
+    date, key: 'real', real: true, title: 'Real conditions', goal: 'Every angle you can sail, in this wind and this current.', from: h.from, spot, water: w, hour: h, sea: h.wave == null ? seaFor(kn, h.from, set, open) : seaOf(h.wave, kn), there,
     start: { x: 0, z: 0, h: 60 * flip, stopped: false }, marks: [[10 * flip, 170 + 25 * bend], [160 * flip, 85], [10 * flip, -20]].map(([x, z]) => ({ x, z })),
     wind: { speed: kn, shift: 6, gust: 0.07, a: r() * 6, b: r() * 6, puff: puffs > 2 ? { first: 9 + 5 * r(), every: 17, length: 6, add: puffs } : null },
     shifty: false, blind: false, strong: true, reefed: kn > 13, capped: h.kn > TOP,

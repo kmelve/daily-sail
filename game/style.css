@@ -284,7 +284,7 @@ grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini . dial sheet" 
 /* Who's at the start matters more than what the course is about: on a low screen it comes first, in view without scrolling. */
 @media(max-height:720px){#ready:has(#live:not([hidden])) #idea{display:none}}@media(max-height:560px) and (min-aspect-ratio:1/1){#ready:has(#live:not([hidden])) :is(#tally,#kicker){display:none}}
 @media(min-width:720px),(min-aspect-ratio:1/1){#modes:has(#toRace:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}}
-#hand{display:flex;gap:10px;align-items:center;flex-wrap:wrap}#hand:not([hidden]){margin-top:10px}#hand label{font-weight:600}#askWind:not(:has(>:not([hidden]))){display:none}
+#ownForm{display:grid;gap:20px;max-width:560px}#ownKinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}@media(min-width:640px){#ownKinds{grid-template-columns:repeat(6,minmax(0,1fr))}}#ownKinds legend{font-weight:600;margin-bottom:6px}#ownRest{display:grid;gap:10px}#ownRest p{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:0}#ownRest label{font-weight:600;flex:0 0 6em}#ownRest :is(input,select){flex:1 1 12em;min-width:0;box-sizing:border-box}#askWind:not(:has(>:not([hidden]))){display:none}
 /* THE START SCREEN. A picture on top, one headline, one main button. The rest is under a tap. */
 .unseen{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #drill{display:grid;gap:4px;align-content:start}#kicker{font-size:15px;color:var(--soft);font-weight:600}#idea:empty{display:none}#idea{margin-top:4px}

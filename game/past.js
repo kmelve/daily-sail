@@ -32,6 +32,7 @@ const list = (v, keys) => Array.isArray(v) && v.length > 1 && v.length < 60 && v
 export function cleanSail(s) {
   const h = s?.hour, p = s?.place
   if (!num(s?.id) || !num(s.ms) || !h || ![h.t, h.kn, h.gust, h.from].every(num) || !/^\d{4}-\d\d-\d\d$/.test(s.seed) || !['short', 'medium', 'long'].includes(s.far) || (p && !(num(p.lat) && num(p.lon) && typeof p.name === 'string'))) return null
+  if ([h.wave, h.sun].some((v) => v != null && !num(v))) return null
   const way = Array.isArray(s.track) && s.track.length > 5 && s.track.length % 3 === 0 && s.track.every(num) ? s.track : null
   const level = list(s.level, ['t', 'm']), current = list(s.current, ['t', 'kn', 'to'])
   return { ...s, tideAt: undefined, turns: undefined, currentAt: undefined, track: way, step: num(s.step) && s.step > 0 ? s.step : 0.5, level, current, ...stationsOf(s, level, current) }
@@ -44,5 +45,5 @@ export const withSail = (sails, s, again = null) => again === null ? [s, ...sail
 export const windOf = (s) => ({ source: s.source, at: s.id, hours: [s.hour], alerts: null, level: s.level, current: s.current, ...stationsOf(s, s.level, s.current) })
 export const sailWord = (s, zone, metric = false) => {
   const when = new Date(s.hour.t).toLocaleString('en-US', { timeZone: s.place?.zone ?? zone, month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric' }).replace(/, (?=\d+ [AP]M)/, ' at ')
-  return { name: `${s.place?.name ?? 'Richmond'}, ${when}`, more: `${count(s.hour.kn, 'knot')} from the ${compassWord(s.hour.from)}, ${s.far}, in ${clock(s.ms)}${s.two ? ', both sails' : ''}` }
+  return { name: `${s.place?.name ?? 'Richmond'}, ${when}`, more: `${count(s.hour.kn, 'knot')} from the ${compassWord(s.hour.from)}, ${s.far}, in ${clock(s.ms)}${s.two ? ', both sails' : ''}${s.hour.own ? ', your weather' : ''}` }
 }

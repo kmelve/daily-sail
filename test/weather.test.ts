@@ -33,5 +33,5 @@ test("lightning is far apart, comes from somewhere and is none without a storm",
 });
 test("only Realistic has weather, and not before the first screen is gone", () => {
   const app = readFileSync(new URL("../game/app.js", import.meta.url), "utf8"), line = /const weatherFor = .*/.exec(app)![0];
-  assert.match(line, /!c\?\.real \|\| 'opening' in stage\.dataset \? null/); assert.match(app, /const otherSky = \(\) => null/, "and the live app can't be asked for another");
+  assert.match(line, /!c\?\.real \|\| 'opening' in stage\.dataset \? null/); assert.match(line, /yours \? weatherOf\(c\.hour\)/, "what you set yourself shows at once");
 });
