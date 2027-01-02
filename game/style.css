@@ -128,6 +128,8 @@ grid-template-areas:"runs runs runs" "bar bar bar" "task task task" "mini open d
 #stage:not([data-state=race]) #tip{grid-area:bar!important;justify-self:start;align-self:start;max-width:calc(100% - 118px)}
 #stage:not([data-state=race]) #note{background:var(--panel);color:var(--ink);font-size:var(--t1);text-align:start;padding:6px var(--s3)}
 
+/* On a turned phone a full sheet reaches the top row, so there the note waits until you sail on. */
+@media(max-height:560px) and (min-aspect-ratio:1/1){#stage:is([data-state=paused],[data-state=done]) #tip{display:none}}
 /* The controls stand in the grid themselves, so they line up with the rest. */
 #controls{display:contents}
 #tiller,#ropes,#acts{margin-top:10px;pointer-events:auto;align-self:end}
