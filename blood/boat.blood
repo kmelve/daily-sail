@@ -58,12 +58,15 @@ priv struct Step {
     speed: f32
     t: f64
     run: f32
+    /// How fast she turned there, radians a metre, over to starboard.
+    bend: f32 = 0.0
 }
 
 /// Where she has been, for as long as it shows.
 pub struct Wake {
     priv steps: Vec<Step> = []
-    /// Two triangles from each step to the next: where, then how far off the middle, how far behind the bow, speed and age.
+    /// Two triangles from each step to the next: where, then how far off the middle, how far behind the bow, speed, age and how far
+    /// the strip is stretched there. On the inside of a turn it's squeezed, and below 0 it has folded over.
     pub points: Vec<f32> = []
 }
 
@@ -83,15 +86,24 @@ pub fn Wake.follow(mut w: Wake, h: Hull, t: f64) {
     w.steps.push(Step { x: h.x, z: h.z, way: h.way, speed: h.speed, t, run: 0.0 })
 }
 
-priv fn Wake.pair(mut w: Wake, x: f32, z: f32, way: f32, d: f32, speed: f32, age: f32, side: f32) {
-    let wide = (0.45 * d + 2.2) * side
-    let (s, c) = std.f32.sin_cos(way)
-    w.points.push(x + c * wide)
-    w.points.push(z - s * wide)
+priv const TRAIL_FLOATS: u64 = 7
+
+/// The short way round, in radians.
+priv fn around(a: f32) -> f32 {
+    let (s, c) = std.f32.sin_cos(a)
+    std.f32.atan2(s, c)
+}
+
+priv fn Wake.edge(mut w: Wake, s: Step, t: f64, side: f32) {
+    let wide = (0.45 * s.run + 2.2) * side
+    let (sn, cs) = std.f32.sin_cos(s.way)
+    w.points.push(s.x + cs * wide)
+    w.points.push(s.z - sn * wide)
     w.points.push(wide)
-    w.points.push(d)
-    w.points.push(speed)
-    w.points.push(age)
+    w.points.push(s.run)
+    w.points.push(s.speed)
+    w.points.push((t - s.t).to_f32())
+    w.points.push(1.0 - wide * s.bend)
 }
 
 /// The strip from the bow back along the way she came.
@@ -112,19 +124,23 @@ pub fn Wake.draw(mut w: Wake, h: Hull, t: f64) -> u32 {
         let d = BOW + since + last.run - s.run
         if d > 3.7 { line.push(Step { x: s.x, z: s.z, way: s.way, speed: s.speed, t: s.t, run: d }) }
     }
-    for i in 1..line.len() {
+    let m = line.len()
+    for i in 0..m {
+        let newer = line[if i > 0 { i - 1 } else { 0 }]
+        let older = line[if i + 1 < m { i + 1 } else { i }]
+        line[i].bend = around(newer.way - older.way) / std.f32.max(0.3, older.run - newer.run)
+    }
+    for i in 1..m {
         let a = line[i - 1]
         let b = line[i]
-        let pa = (t - a.t).to_f32()
-        let pb = (t - b.t).to_f32()
-        w.pair(a.x, a.z, a.way, a.run, a.speed, pa, -1.0)
-        w.pair(a.x, a.z, a.way, a.run, a.speed, pa, 1.0)
-        w.pair(b.x, b.z, b.way, b.run, b.speed, pb, -1.0)
-        w.pair(b.x, b.z, b.way, b.run, b.speed, pb, -1.0)
-        w.pair(a.x, a.z, a.way, a.run, a.speed, pa, 1.0)
-        w.pair(b.x, b.z, b.way, b.run, b.speed, pb, 1.0)
+        w.edge(a, t, -1.0)
+        w.edge(a, t, 1.0)
+        w.edge(b, t, -1.0)
+        w.edge(b, t, -1.0)
+        w.edge(a, t, 1.0)
+        w.edge(b, t, 1.0)
     }
-    (w.points.len() / 6).to_u32()
+    (w.points.len() / TRAIL_FLOATS).to_u32()
 }
 
 priv struct Bit {
