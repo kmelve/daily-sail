@@ -102,7 +102,7 @@ let haven = null
 const seed = () => past?.sail?.seed ?? past?.day ?? today, placed = () => there && past ? { ...there, f: past.f } : there
 const realCourse = (i = Math.min(hourAt, hours().length - 1)) => (haven && makeHarbor(hours()[i], seed(), placed(), haven)) || stretch(C.makeReal(hours()[i], seed(), placed()), options.far)
 // The weather you see is the forecast's: for the hour you picked, and from one hour over into the next when it's right now. Everything else, the first screen too, has a fair day.
-const otherSky = () => null   // a preview puts other weather here, to look at (bench/weather.js)
+const otherSky = () => null   // a preview puts other weather here, to look at (bench/try-weather.js)
 const weatherFor = (c) => !c?.real || 'opening' in stage.dataset ? null : otherSky() ? weatherOf(otherSky()) : hourAt || past ? weatherOf(c.hour) : weatherAt(wind0().hours, Date.now())
 function setCourse() {
   const what = who ? modeNow() : 'daily'

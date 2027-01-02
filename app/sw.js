@@ -34,7 +34,7 @@ async function later(cache, f) {
   if (got.ok && await markOf(got.clone()) === LATER[f]) await cache.put(f, got.clone())
   return got
 }
-// A new version waits until no one is sailing, so an open game never gets files from two versions. port.js says when.
+// A new version waits until no one is sailing, so an open game never gets files from two versions. newer.js says when.
 self.addEventListener('message', (e) => { if (e.data === 'take over') self.skipWaiting() })
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((all) => Promise.all(all.filter((k) => k !== VERSION && k !== SHORES).map((k) => caches.delete(k)))).then(() => self.clients.claim()))
