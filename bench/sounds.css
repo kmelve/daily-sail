@@ -27,7 +27,11 @@ fieldset :checked+span{border-color:var(--bone);background:var(--line)}fieldset 
 .pad button span{position:relative}.pad .name{font:700 clamp(30px,4vw,42px)/1 "Barlow Semi Condensed",Barlow,sans-serif;text-transform:uppercase;letter-spacing:-.01em}.pad .what{font-weight:400;font-size:17px;line-height:1.35}
 @media(hover:hover){.pad button:hover{background:#2b0a0d}}pre{background:#130406;border-radius:0 0 4px 4px;padding:14px 18px;overflow-x:auto;font:400 14px/1.6 ui-monospace,Menlo,Consolas,monospace;color:var(--dim)}pre b{font-weight:400;color:#ff6b73}
 #made p{font-size:19px}.ends{display:flex;flex-wrap:wrap;gap:14px 26px;align-items:center;margin:14px 0}
-@media(min-width:900px){h1{font-size:16.2vw;white-space:nowrap}h1 span{display:inline-block}header{padding-top:max(10px,1.5vw);position:relative;z-index:1;gap:0}header p{position:absolute;left:var(--in);top:calc(100% + 5.4vw)}#toy{margin-top:0}#stage{height:max(400px,calc(100svh - 15.6vw - 24px))}.pad:first-child{grid-column:span 2}}
+/* On a phone the storm and its button come before the words. */
+@media(max-width:639px){body{display:flex;flex-direction:column}header,main{display:contents}h1{font-size:28vw;padding:calc(14px + env(safe-area-inset-top)) var(--in) 0}#toy{order:1;margin-top:0}header p{order:2;padding:44px var(--in) 0}#hits{order:3;padding-top:72px}#made{order:4}
+  #stage{height:clamp(250px,calc(100svh - 56vw - 300px),520px)}#state{font-size:22px;bottom:12px}#hands{padding-top:84px;gap:16px}#row{order:-1}#row button{flex:1 1 auto}}
+@media(min-width:640px){:root{--h:min(16.2vw,36svh)}h1{font-size:var(--h);white-space:nowrap}h1 span{display:inline-block}header{padding-top:max(10px,1.5vw);position:relative;z-index:1;gap:0}header p{position:absolute;left:var(--in);top:calc(100% + var(--h)*.33);font-size:clamp(17px,1.9vw,26px)}#toy{margin-top:0}#stage{height:max(250px,calc(100svh - var(--h)*.97 - 24px))}}
+@media(min-width:900px){.pad:first-child{grid-column:span 2}}
 @media(prefers-reduced-motion:reduce){.pad svg{transition:none}button:active,.big:active{transform:none}}
 /* The picture for shared links: the page at 1200 by 630 with ?card. */
 .card header p,.card #hands,.card #hits,.card #made,.card #state,.card #how{display:none}.card header{position:absolute;padding-top:34px;z-index:2}.card h1{font-size:176px}.card #toy{margin:0}.card #stage{height:520px}.card 
