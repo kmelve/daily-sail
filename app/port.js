@@ -407,35 +407,3 @@ renderCrew()
 
 // An app on the Home Screen may ask the phone not to clear what it keeps when space runs low. Nothing pops up.
 if (navigator.standalone) navigator.storage?.persist?.().catch(() => {})
-
-/* Sailing with no signal, and the newest version when there is one.
-   It looks for one when the app opens, when it comes back to the front, each time you're ashore, and when you ask.
-   A new version waits until nothing would be lost: never in a lesson, a small game or while someone types. */
-const sw = navigator.serviceWorker, idle = () => $('stage').dataset.state === 'menu' && !document.querySelector('dialog[open]') && !document.activeElement?.matches('input, select')
-const upSay = (text) => { $('upSay').textContent = text }
-if (sw) {
-  let hadOne = !!sw.controller   // the first one to take over a new visitor brings the version already on screen
-  let reg = null, owed = false, going = false, last = Date.now()
-  const swap = () => {
-    if (going || !idle()) return
-    if (owed) { going = true; location.reload() } else if (reg?.waiting && sw.controller) reg.waiting.postMessage('take over')
-  }
-  const look = () => { last = Date.now(); return reg?.update().catch(() => {}) }
-  sw.addEventListener('controllerchange', () => { if (hadOne) { owed = true; swap() } hadOne = true })
-  sw.register('/sw.js', { updateViaCache: 'none' }).then((r) => {
-    reg = r; swap(); look()
-    r.addEventListener('updatefound', () => { const next = r.installing; next?.addEventListener('statechange', () => { swap(); if (next.state === 'redundant' && $('upSay').textContent) upSay('That didn’t go through. Try again in a minute.') }) })
-  }).catch(() => {})
-  const back = () => { if (!document.hidden) { swap(); look() } }
-  document.addEventListener('visibilitychange', back)
-  addEventListener('pageshow', (e) => { if (e.persisted) back() })
-  addEventListener('ashore', () => { swap(); if (Date.now() - last > 6e4) look() })
-  setInterval(swap, 4000)
-  $('upNow').onclick = async () => {
-    upSay('Looking…')
-    if (navigator.onLine === false) return upSay('No signal right now.')
-    await look()
-    upSay(owed || reg?.installing || reg?.waiting ? 'Found a newer one. Updating…' : 'You have the newest version.')
-    swap()
-  }
-}
