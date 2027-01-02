@@ -262,6 +262,12 @@ export async function walk({ only = '', n = Infinity } = {}) {
     $('freshGo').click(); await at('What’s new', $('news')); await edge('What’s new', $('news')); $('newsClose').click(); if (visible($('fresh'))) bad.add('What’s new: the line stays after it’s read')
     $('newsGo').click(); if (!$('news').open) bad.add('What’s new: the link at the bottom doesn’t open it'); $('news').close()
     $('builtGo').click(); await at('How this was built', $('built')); await edge('How this was built', $('built')); $('builtClose').click(); if ($('built').open) bad.add('How this was built: the cross doesn’t close it')
+    for (const d of $('newsList').querySelectorAll('details')) d.open = true; $('news').showModal(); await at('What’s new, every day open', $('news')); $('news').close()
+    if ($('agentsGo')) {   // only in the app
+      $('agentsGo').click(); if (!visible($('agentsCrew'))) bad.add('Connect your agent: nothing says you need a crew'); await at('Connect your agent', $('agents')); await edge('Connect your agent', $('agents'))
+      for (const d of $('agentsList').querySelectorAll('details')) { d.open = true; await rest(30); await at('Connect your agent: ' + d.querySelector('summary').textContent, $('agents')); if ($('agentsList').querySelectorAll('details[open]').length !== 1) bad.add('Connect your agent: more than one app stands open') }
+      $('agentsClose').click(); if ($('agents').open) bad.add('Connect your agent: the cross doesn’t close it')
+    }
     if (!visible($('tell'))) bad.add('The bottom of the page: no way to copy the technical details')
     const set = $('settings'); $('setGo').click(); await at('Settings', set); await edge('Settings', set)
     for (const b of set.querySelectorAll('input')) { b.click(); await at(`Settings, ${b.id} switched`, set); b.click() }
@@ -334,7 +340,7 @@ export async function walk({ only = '', n = Infinity } = {}) {
       const scan = '<svg class="scan" viewBox="0 0 45 45"><path d="M4 4h37v37h-37z"/></svg>'
       $('inviteNew').innerHTML = `<p>Next to each other? Let them scan this with their camera. Otherwise, send the link.</p>${scan}<button class="main">Copy the link</button><p>https://dailysail.app/crew#join=ABCD-EFGH-JKLM</p><p>It lets one person in, once, within 3 days. The letters, if they need them:</p><strong class="code">ABCD-EFGH-JKLM</strong>`
       $('phoneNew').innerHTML = `${scan}<p>It works once, within 10 minutes, and signs in as ${long}. Keep it to yourself. Without a camera, open Daily sail there and type:</p><strong class="code">ABCD-EFGH</strong>`
-      $('crewClaude').click(); $('claudeNew').querySelector('details').open = true; $('claudeCode').innerHTML = '<p>Type this on that page. It works once, within 10 minutes.</p><strong class="code">ABCD-EFGH</strong>'
+      $('crewClaude').click(); $('claudeCode').innerHTML = '<p>Type this on that page. It works once, within 10 minutes.</p><strong class="code">ABCD-EFGH</strong>'
       $('appsAll').innerHTML = ['Claude', 'An assistant with quite a long name'].map((n) => `<li><span><b>${n}</b><small>This computer, since September 28, 2026</small></span><button>Disconnect</button></li>`).join('')
       await show('In a crew', 'crewIs', { crewTitle: 'You and your crew', nameNew: 'A first name, up to 16 letters.', keySay: 'You have a passkey, so you can get back in on any phone of yours. Open Daily sail there and tap “Use my passkey”.', dataSay: 'That didn’t go through. Try again in a minute.', appsSay: 'We couldn’t check which apps are connected. Open this screen again in a moment.', crewBack: 'Nobody had sailed with this crew for a year, so its log was going to be deleted on September 28, 2028. You’re back, so it stays.' }, ['crewBack', 'keyAdd', 'crewOther'])
       $('crewData').open = false; for (const id of ['inviteNew', 'phoneNew', 'claudeNew', 'appsAll', 'crewAll']) $(id).replaceChildren()

@@ -67,11 +67,12 @@ const crewResult: Kind = {
 export interface Seen { top: string; at: Record<string, number> }
 const seen: Seen = { top: "", at: {} };
 /** What the app's own list shows by now. An entry can stand in it before its day, and nobody hears about it until then. */
-const out = (now = Date.now()) => due(new Date(now).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }));
-/** Notes the entries that came with a new version, or whose day has come. True when there are some that weren't here before. The very first time there's nothing to tell. */
+export const out = (now = Date.now()) => due(new Date(now).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }));
+/** Notes the entries that came with a new version, or whose day has come. True when there are some that weren't here before. The very first time there's nothing to tell.
+    An entry that turns up below the last one we had tells of an earlier day: it's history, and nobody hears it as news. */
 export async function anythingNew(s: Store, now = Date.now(), news = out(now)) {
   if ((await s.read("news", seen)).top === news[0].id) return false;
-  return s.change("news", seen, (d) => { const first = !d.top; if (d.top === news[0].id) return false; d.top = news[0].id; for (const n of news) d.at[n.id] ??= first ? Date.parse(n.on + "T20:00:00Z") : now; return !first; });
+  return s.change("news", seen, (d) => { const first = !d.top; if (d.top === news[0].id) return false; const was = news.findIndex((n) => n.id === d.top); d.top = news[0].id; news.forEach((n, i) => { d.at[n.id] ??= first || (was >= 0 && i > was) ? Date.parse(n.on + "T20:00:00Z") : now; }); return !first; });
 }
 export const gameUpdated = (list = out): Kind => ({
   name: "game.updated", title: "Something new in the game", poll: 3_600_000,
