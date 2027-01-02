@@ -351,9 +351,23 @@ function renderCalls() {
 $('brackName').textContent = Pel.NAME; $('brackWho').textContent = Pel.NAME
 function showWon(won = wonSince(hadThen)) {
   $('won').hidden = !won.length
-  $('won').replaceChildren(...won.map((b) => { const p = el('p'); p.innerHTML = flag(b.flag); p.append(el('span', {}, el('b', { textContent: `New badge: ${b.name}.` }), ` ${b.said}`)); return p }))
+  $('won').replaceChildren(...won.map((b) => { const p = el('button', { type: 'button', onclick: () => openPoints('badgeBox') }); p.innerHTML = flag(b.flag); p.append(el('span', {}, el('b', { textContent: `New badge: ${b.name}.` }), ` ${b.said} `, el('u', { textContent: 'See them all' }))); return p }))
 }
-$('tally').onclick = () => { renderPoints(); renderCalls(); $('points').showModal() }
+function openPoints(at) { renderPoints(); renderCalls(); $('points').showModal(); if (at) $(at).scrollIntoView({ block: 'start', behavior: 'instant' }) }
+$('tally').onclick = () => openPoints(); $('badgesGo').onclick = () => openPoints(); $('lockerAll').onclick = () => openPoints('badgeBox')
+/* Under your log: a flag for every badge, in its colors once you have it, and one to aim for. A press on a flag says what it takes. Only your own. */
+let flagged = ''
+function renderLocker() {
+  const list = entries(), has = Rk.badges(list, who), next = Rk.aim(list, who), pick = Rk.BADGES.find((b) => b.key === flagged)
+  $('lockerTitle').replaceChildren('Badges', ...(has.size ? [' ', el('small', { textContent: `${has.size} of ${Rk.BADGES.length}` })] : []))
+  const row = $('lockerFlags'); if (!row.firstChild) row.append(...Rk.BADGES.map((b) => { const f = el('button', { type: 'button', id: 'flag-' + b.key, onclick: () => { flagged = flagged === b.key ? '' : b.key; renderLocker() } }); f.innerHTML = flag(b.flag); return f }))
+  for (const b of Rk.BADGES) { const f = $('flag-' + b.key), on = has.has(b.key); f.classList.toggle('on', on); f.setAttribute('aria-pressed', String(b === pick)); f.setAttribute('aria-label', `${b.name}, ${on ? 'yours' : 'not yet'}`) }
+  const b = pick ?? next?.badge, tell = (first, ...rest) => $('lockerSay').replaceChildren(el('b', { textContent: first }), ...rest)
+  if (!b) tell('All of them are yours.', ' The flag locker is full.')
+  else if (pick) tell(`${b.name}.`, ` ${has.has(b.key) ? b.said : b.how}${b === next?.badge && next.say ? ` ${next.say}` : ''}`)
+  else if (next.say) tell(`Nearly yours: ${b.name}.`, ` ${b.how} ${next.say}`)
+  else tell(`${has.size ? 'None is close yet. Try' : 'One to aim for:'} ${b.name}.`, ` ${b.how}`)
+}
 $('pointsClose').onclick = () => $('points').close()
 // The end of a sail: the points count up, and the little boat sails on.
 let counting = 0
@@ -390,7 +404,7 @@ function renderLog() {
       return el('label', {}, input, el('span', { textContent: nameOf(p) }))
     }))
   }
-  renderSaving(); renderGames(); renderTally()
+  renderSaving(); renderGames(); renderTally(); renderLocker()
 }
 
 /* One thing off the screen, picked by the date. The kind changes from day to day. */
@@ -676,7 +690,7 @@ function openNews() { caught = catchUp(null, true, news); store.set('news', caug
 $('freshGo').onclick = openNews; $('newsClose').onclick = () => $('news').close(); $('builtClose').onclick = () => $('built').close()
 // Both have an address of their own, to send to somebody. Pressed here, they open in place.
 $('newsGo').onclick = (e) => { e.preventDefault(); openNews() }; $('builtGo').onclick = (e) => { e.preventDefault(); $('built').showModal() }
-function openRead() { const page = /^#(new|built)$/.exec(location.hash)?.[1]; if (!page) return; history.replaceState(null, '', location.pathname + location.search); page === 'new' ? openNews() : $('built').showModal() }
+function openRead() { const page = /^#(new|built|water)$/.exec(location.hash)?.[1]; if (!page) return; history.replaceState(null, '', location.pathname + location.search); if (page === 'new') return openNews(); $('built').showModal(); if (page === 'water') $('waterReal').scrollIntoView({ block: 'start', behavior: 'instant' }) }
 addEventListener('hashchange', () => { if (state === 'menu') openRead() })
 $('more').addEventListener('toggle', () => { if ($('more').open && modeNow() === 'real') { renderReal(); renderScene() } })   // the curve and the map need their width
 /* The opening for somebody who comes back: their name, their days in a row and today's course, with one button that casts off.

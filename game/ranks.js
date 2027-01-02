@@ -50,6 +50,24 @@ export function badges(list, who) {
   }
   return got
 }
+/* How near a badge is, for the ones the log can tell, from 0 to 1, and what it says. The rest depend on the day's wind, the hour or a mishap. */
+const MET = (mine, b) => new Set(mine.filter((e) => b.old(e)).map((e) => b.days ? e.date : e.game)).size
+const NEAR = {
+  called: (mine) => { const s = mine.filter((e) => sail(e) && num(e.tacks) >= 3).sort((a, b) => num(b.called) / b.tacks - num(a.called) / a.tacks)[0]; return s && [num(s.called) / s.tacks, `You’ve called ${num(s.called)} of ${s.tacks} tacks on one.`] },
+  trim: (mine) => { const top = Math.max(0, ...mine.filter(sail).map((e) => num(e.trim))); return [(top - 50) / 40, `Your best is ${Math.round(top)}%.`] },
+  hands: (mine) => { const top = Math.max(0, ...mine.filter((e) => sail(e) && e.two).map((e) => num(e.trim))); return [(top - 35) / 40, `Your best is ${Math.round(top)}%.`] },
+  knots: (mine, b) => { const n = MET(mine, b); return [n / b.days, `${n} of ${b.days} days so far.`] },
+  quiz: (mine, b) => { const n = MET(mine, b); return [n / b.kinds, `${n} of ${b.kinds} games so far.`] },
+  every: (mine) => { const n = new Set(mine.filter((e) => e.kind === 'lesson' && LESSONS.some((l) => l.key === e.lesson)).map((e) => e.lesson)).size; return [n / LESSONS.length, `${n} of ${LESSONS.length} lessons so far.`] },
+}
+const START = ['called', 'quiz', 'trim', 'knots', 'jibe', 'every', 'hands', 'shipshape', 'night', 'drift', 'reef', 'rescue']   // what to aim for while none is near, the easiest first
+/** The badge to aim for: the nearest one that's at least half done, and how far you are. Without one, `say` is empty and it's the easiest you don't have. Null once you have them all. */
+export function aim(list, who) {
+  const has = badges(list, who), left = BADGES.filter((b) => !has.has(b.key)); if (!left.length) return null
+  const mine = list.filter((e) => e && (e.who === who || e.who === 'both' || who === 'both'))
+  const near = left.map((b) => ({ b, at: NEAR[b.key]?.(mine, b) })).filter((n) => n.at && n.at[0] >= 0.5).sort((a, b) => b.at[0] - a.at[0])[0]
+  return near ? { badge: near.b, say: near.at[1] } : { badge: BADGES.find((b) => b.key === START.find((k) => !has.has(k))), say: '' }
+}
 /** Everyone in the log, whoever they are. The names come from the log and never from the code. */
 export const crew = (list) => [...new Set(list.map((e) => e?.who))].filter((w) => w && w !== 'both').sort()
 /** The week you share: five days at the goal each of you picked, sailed by whoever has the time. Alone it's your own. */
