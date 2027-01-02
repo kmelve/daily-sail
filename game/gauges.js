@@ -1,4 +1,4 @@
-// The instruments of a sailboat, in one panel you open from your speed: the wind you feel and the true wind on a dial, and the numbers
+// The instruments of a sailboat, in one panel that opens from the wind dial: the wind you feel and the true wind on a dial, and the numbers
 // beside it. Everything in here is worked out from the boat in sim.js. What the game doesn't know, such as the depth, isn't shown.
 import { apparent, bearingTo, goalOf, norm, overGround } from './sim.js'
 const rad = Math.PI / 180, TAU = Math.PI * 2, turn360 = (a) => ((a % 360) + 360) % 360
@@ -51,11 +51,12 @@ export function createGauges(canvas, list) {
     for (let a = 0; a < 360; a += 10) { const big = a % 30 === 0; g.beginPath(); g.moveTo(Math.sin(a * rad) * (R - 7), -Math.cos(a * rad) * (R - 7)); g.lineTo(Math.sin(a * rad) * (R - (big ? 13 : 10)), -Math.cos(a * rad) * (R - (big ? 13 : 10))); g.strokeStyle = pal.ink; g.globalAlpha = big ? 0.9 : 0.4; g.lineWidth = big ? 1.7 : 1; g.stroke() }
     g.globalAlpha = 1
     g.beginPath(); g.moveTo(0, -21); g.bezierCurveTo(8.5, -9, 8.5, 6, 5.5, 18); g.lineTo(-5.5, 18); g.bezierCurveTo(-8.5, 6, -8.5, -9, 0, -21); g.fillStyle = pal.hull; g.globalAlpha = 0.9; g.fill(); g.globalAlpha = 1
+    const more = k < 0.9 ? 1.4 : 1   // on a small dial the needles are broader, so the letters can still be read
     const needle = (off, letter, solid) => {
-      g.save(); g.rotate(off * rad); g.beginPath(); g.moveTo(0, -23); g.lineTo(6.2, -R + 9); g.lineTo(-6.2, -R + 9); g.closePath()
+      g.save(); g.rotate(off * rad); g.beginPath(); g.moveTo(0, -23); g.lineTo(6.2 * more, -R + 9); g.lineTo(-6.2 * more, -R + 9); g.closePath()
       if (solid) { g.fillStyle = pal.wind; g.fill() } else { g.fillStyle = 'rgb(4 14 24 / .75)'; g.fill() }
       g.strokeStyle = solid ? '#fff' : pal.wind; g.lineWidth = solid ? 1 : 2; g.stroke()
-      g.translate(0, -R + 14.5); g.rotate(-off * rad); g.font = '700 9px "Barlow Semi Condensed",Barlow,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = solid ? '#1c0713' : '#fff'; g.fillText(letter, 0, 0.5); g.restore()
+      g.translate(0, -R + 9 + 5.5 * more); g.rotate(-off * rad); g.font = `700 ${9 * more}px "Barlow Semi Condensed",Barlow,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = solid ? '#1c0713' : '#fff'; g.fillText(letter, 0, 0.5); g.restore()
     }
     // Where the next mark is, at the rim, as on the small dial.
     if (now.mark) { const a = (now.mark.bearing - now.heading) * rad; g.beginPath(); g.arc(Math.sin(a) * R, -Math.cos(a) * R, 3.6, 0, TAU); g.fillStyle = now.mark.person ? '#ff5f57' : pal.mark; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1; g.stroke() }

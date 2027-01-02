@@ -209,27 +209,26 @@ export async function walk({ only = '', n = Infinity } = {}) {
     t.open('parts'); await press('ArrowDown'); must('an arrow for the first part', $('playArt').querySelector('.aim') || $('playKeys').querySelector('.choices')); $('play').close()
     t.tie(t.knots[0], false); const first = $('playCount').textContent; for (let i = 0; i < 90 && $('playCount').textContent === first; i++) await press('ArrowRight'); must('the right arrow along the rope', $('playCount').textContent !== first); $('play').close()
   }
-  // The instruments: a press on your speed opens and closes them, five quick ones never turn the sea, and the first lessons have none.
+  // The instruments: a press on the wind dial opens them where it stands, nothing else moves, and the first lessons have none.
   if (wants('gauges')) {
-    const must = (what, ok) => { places++; if (!ok) bad.add(`Instruments: ${what}`) }, tap = (el) => el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' })), red = () => 'blood' in stage.dataset
-    t.sail('daily'); t.gauges(false); must('they show before you ask', !visible($('gauges')))
-    $('gauge').click(); must('a press on the speed doesn’t open them', visible($('gauges')) && $('gauge').getAttribute('aria-expanded') === 'true'); t.gauges(true); await at('Instruments, open', stage)
+    const must = (what, ok) => { places++; if (!ok) bad.add(`Instruments: ${what}`) }, red = () => 'blood' in stage.dataset, was = red(), shown = () => !$('gauges').hidden
+    const gone = async () => { for (let i = 0; i < 40 && visible($('gauges')); i++) await rest(50); return !shown() && !visible($('gauges')) }   // it folds first
+    const finger = (el) => { el?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })); el?.click() }, where = () => ['dial', 'mini', 'bar', 'tiller', 'acts', 'ropes'].map((id) => { const r = $(id).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round).join() }).join(' ')
+    t.sail('daily'); t.gauges(false); must('they show before you ask', !visible($('gauges'))); const still = (press) => { const before = where(); press(); return where() === before }   // in one go, since a tip may come or go by itself
+    must('something else moved when they opened', still(() => $('dial').click())); await rest(360); must('a press on the dial doesn’t open them', visible($('gauges')) && $('dial').getAttribute('aria-expanded') === 'true'); t.gauges(true); await at('Instruments, open', stage)
     must('a number is missing', [...$('readings').querySelectorAll('b')].length === 6 && [...$('readings').querySelectorAll('b')].every((b) => b.textContent.trim() && !/NaN|undefined/.test(b.textContent)))
-    const was = red(); for (let i = 0; i < 5; i++) tap($('speed')); must('quick presses on the speed turned the sea', red() === was)
-    // A finger's taps, as fast as a thumb goes, where the page really puts them.
-    const finger = (el) => { el?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })); el?.click() }, shown = () => visible($('gauges'))
-    const f = $('facts').getBoundingClientRect(), g = $('gauge').getBoundingClientRect(), y = (f.top + f.bottom) / 2, spot = (x, dy = 0) => document.elementFromPoint(x, y + dy), open0 = shown()
-    for (const [name, a, b] of [['the clock', f.left, g.left], ['the speed', g.left, g.right]]) must(`${name} is ${Math.round(b - a)} by ${Math.round(f.height)}, too small for a thumb`, b - a >= 44 && f.height >= 44)
-    must('the clock’s side isn’t all the clock’s', [6, 0.25, 0.5, 0.75, 0.97].every((k) => [-18, 0, 18].every((dy) => { const el = spot(k === 6 ? f.left + 6 : f.left + (g.left - f.left) * k, dy); return $('facts').contains(el) && !$('gauge').contains(el) })))
-    must('the speed’s side isn’t all the speed’s', [0.05, 0.5, 0.95].every((k) => [-18, 0, 18].every((dy) => $('gauge').contains(spot(g.left + g.width * k, dy)))))
-    for (let i = 0; i < 4; i++) { finger(spot(f.left + (g.left - f.left) * (0.2 + 0.2 * i), i % 2 ? 14 : -14)); await rest(110); must('a quick tap on the clock moved the instruments', shown() === open0) }
-    finger($('speed')); must('a thumb that slips from the clock moved the instruments', shown() === open0); must('a slip onto the speed counted for blood mode', red() === was); must('the clock doesn’t answer a tap', 'jabs' in $('clock').dataset); await rest(1800); must('the clock stays red', !('jabs' in $('clock').dataset))
+    finger($('dial')); await rest(40); finger($('dial')); await rest(360); must('a second press on the way doesn’t turn them round', shown() && visible($('gauges')))
+    must('something else moved when they folded', still(() => finger($('dial')))); must('a finger doesn’t fold them', await gone()); finger($('dial')); await rest(800)
+    $('dial').focus(); $('dial').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); must('Escape on the dial doesn’t fold them', await gone() && t.now() === 'race'); $('dial').click(); await rest(360); document.activeElement?.blur()
+    // The clock and the speed beside it do one thing only, and never move the instruments.
+    const f = $('facts').getBoundingClientRect(), spot = (k, dy) => document.elementFromPoint(f.left + f.width * k, (f.top + f.bottom) / 2 + dy); must('the clock is too small for a thumb', f.width >= 44 && f.height >= 44)
+    must('something lies over the clock', [0.05, 0.3, 0.6, 0.95].every((k) => [-18, 0, 18].every((dy) => $('facts').contains(spot(k, dy)))))
+    finger(spot(0.3, 14)); must('the clock doesn’t answer a tap', 'jabs' in $('clock').dataset); await rest(1800); must('the clock stays red', !('jabs' in $('clock').dataset)); must('a tap on the clock moved the instruments', shown())
     t.drip(); await rest(700); must('the red drop doesn’t show', 'drip' in $('facts').dataset && getComputedStyle($('clock'), '::after').opacity > 0.5); { const drop = $('facts').offsetWidth; delete $('facts').dataset.drip; must('the red drop moves the instruments', $('facts').offsetWidth === drop); $('facts').dataset.drip = '' }   // in the same breath, because the boat sails on and its numbers change width
-    finger($('speed')); must('the speed doesn’t close them for a finger', shown() !== open0); await rest(60); finger($('speed')); must('the speed doesn’t open them again', shown() === open0)
-    for (let i = 0; i < 5; i++) finger($('clock')); must('five on the clock moved the instruments', shown() === open0); for (let i = 0; i < 80 && red() === was; i++) await rest(100); must('five on the clock no longer turn it', red() !== was); await document.fonts.load('80px Oranienbaum'); for (let i = 0; i < 80 && !visible($('omen')); i++) await rest(50); must('the big words don’t come up', visible($('omen'))); await at('Instruments, blood mode', stage)   // while the big words show, in their own letters
+    for (let i = 0; i < 5; i++) finger($('clock')); must('five on the clock moved the instruments', shown()); for (let i = 0; i < 80 && red() === was; i++) await rest(100); must('five on the clock no longer turn it', red() !== was); await document.fonts.load('80px Oranienbaum'); for (let i = 0; i < 80 && !visible($('omen')); i++) await rest(50); must('the big words don’t come up', visible($('omen'))); await at('Instruments, blood mode', stage)   // while the big words show, in their own letters
    ; t.blood(false); for (let i = 0; i < 60 && visible($('omen')); i++) await rest(50)   // the words fade out, and would lie over the next screen
-    t.sail('steer'); must('the first lessons have them', !visible($('gauges'))); $('gauge').click(); must('the first lessons can open them', !visible($('gauges')))
-    t.sail('daily'); must('they don’t stay as you left them', visible($('gauges'))); $('gauge').click(); must('a second press doesn’t close them', !visible($('gauges'))); t.state('menu')
+    t.sail('steer'); must('the first lessons have them', !visible($('gauges'))); $('dial').click(); must('the first lessons can open them', !visible($('gauges')))
+    t.sail('daily'); must('they don’t stay as you left them', visible($('gauges'))); $('dial').click(); must('a second press doesn’t close them', await gone()); t.state('menu')
   }
   // Looking round with one finger while another one steers. Only in 3D, and close to the tiller the water still steers.
   if (wants('look')) {
