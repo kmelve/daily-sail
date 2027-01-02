@@ -54,11 +54,11 @@ export function createGames(api) {
   }
   function learn(item, ok) { const s = skills(); s[id(item)] = ok ? Math.min(6, (s[id(item)] ?? 1) + 1) : 0; api.store('skills', s) }
 
-  function open(key, option, only) {
+  function open(key, option, only, named = key) {
     stop(); stop = () => {}
     game = key; mix = null; if (!box.open) box.showModal()
     title.textContent = GAMES.find((g) => g.key === key).name
-    at = right = 0; missed = []; began = performance.now(); waiting = false
+    at = right = 0; missed = []; began = performance.now(); waiting = false; api.began?.(named)
     clear()
     if (key === 'tie') return tie(option ?? knotOfDay(api.today()))
     if (key === 'parts') {
@@ -78,7 +78,7 @@ export function createGames(api) {
   // What you missed on earlier days, from all the games at once. Seven at most, and the rest waits for the next round.
   function again(ids) {
     const list = ids.map(question).filter(Boolean).slice(0, 7); if (!list.length) return
-    open(list[0].game, null, list[0].item); mix = order = list
+    open(list[0].game, null, list[0].item, 'again'); mix = order = list
     title.textContent = 'One more time'; show()
   }
   const along = (n, of) => $('playWay').style.setProperty('--at', of ? n / of : 1)
@@ -122,7 +122,7 @@ export function createGames(api) {
   function finish(score, of, extra = '', after = null) {
     const was = mix; if (mix) { game = 'again'; mix = null }
     clear(); round[game] = (round[game] ?? 0) + 1
-    const ms = Math.round(performance.now() - began), mate = api.rival(game)
+    const ms = Math.round(performance.now() - began), mate = api.rival(game); api.ended?.(game)
     count.textContent = ''; along(1, 1)
     ask.textContent = score === of ? 'All of them' : `${score} of ${of}`
     const got = api.save(game, score, of, ms), lines = [got > 0 ? `+${got} points.` : '', ...(api.won?.() ?? []), extra]

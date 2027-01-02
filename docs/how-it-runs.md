@@ -92,6 +92,31 @@ Each crew's object sets its own alarm for the next hour one of its phones asked 
 - A preview has databases and a key of its own, so it knows no real phone.
 - If that file is lost, everyone turns the reminder on again. Nothing else is lost.
 
+## What is counted
+
+How often Daily sail is opened, and which sails are started and finished. `app/tally.js` sends one word about it, `server/lib/tally.ts` checks it against a list, and Cloudflare's [Analytics Engine](https://developers.cloudflare.com/analytics/analytics-engine/) keeps it for three months. Nothing says who it was: no cookie goes along, no id, no address, no place, and nothing that ties two of them together. The address is only used to stop a flood of calls, as everywhere else, and isn't written down.
+
+| `blob1` | When | What goes with it |
+| --- | --- | --- |
+| `open` | the page or the app comes into view, once a day for each time it's loaded | `blob4` from the Home Screen, `blob5` phone, tablet or computer, `blob6` whether anything was logged here on an earlier day |
+| `view` | the 3D view is there, or can't be drawn | `blob2`: `blood`, `webgl` or `chart` |
+| `start` | a sail, a lesson or a small game begins | `blob2`: `daily`, `realistic`, `past`, `harbor`, `race`, `dare`, `lesson-…` or `game-…`. `blob3`: whether it's the first since the page was loaded |
+| `finish` | it's done | `blob2`, as above |
+
+It counts openings and sails, not people: somebody who opens it on two devices counts twice. What happens without a signal isn't counted. Neither is a browser that asks not to be tracked (Global Privacy Control or Do Not Track), a script, a preview or a copy on your own computer. A fork counts into its own Cloudflare account.
+
+A day at a glance, in California time, with Cloudflare's [SQL API](https://developers.cloudflare.com/analytics/analytics-engine/sql-api/). `SUM(_sample_interval)` is the count, also when Cloudflare keeps only some of very many lines:
+
+```sql
+SELECT blob1 AS did, blob2 AS what, SUM(_sample_interval) AS times,
+  SUM(IF(blob3 = 'yes', _sample_interval, 0)) AS first_of_a_visit
+FROM daily_sail
+WHERE toDate(timestamp, 'America/Los_Angeles') = toDate(NOW(), 'America/Los_Angeles')
+GROUP BY did, what ORDER BY did, times DESC
+```
+
+`open` is how many times it was opened, and `first_of_a_visit`, added up over `start`, in how many of those somebody began something. For the openings themselves, group by `blob4`, `blob5` or `blob6` where `blob1 = 'open'`.
+
 ## Limits on calls
 
 There are two counts. Cloudflare counts calls a minute from one address, in each of its places (`ratelimits` in `wrangler.jsonc`): 12 that type a code or start something, 240 in all. The crew's object counts each person for ten minutes at a time (`server/lib/limit.ts`), wherever they call from. Over that, the server answers 429 and the game goes on: entries wait on the phone, the last wind stays, and the lessons need no server at all.

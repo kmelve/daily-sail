@@ -443,6 +443,7 @@ const games = createGames({
   },
   won: () => wonSince(hadThen).map((b) => `New badge: ${b.name}. ${b.said}`),
   note: (id, ok) => { if (id.startsWith('quiz:') && !walks) store.set('asked', (ok ? Ask.seen : (s, q) => Ask.missed(Ask.seen(s, q), q))(askedYet(), id.slice(5))); noteAgain(id, ok) }, left: () => dueNow().filter((id) => question(id)),
+  began: (key) => tally('start', 'game-' + key), ended: (key) => tally('finish', 'game-' + key),
   closed: () => { renderGames(); renderMenu() }, hear: (name) => sound.play(name),
 })
 function renderGames() {
@@ -1043,6 +1044,9 @@ function rival() {
   return best ? { name: nameOf(best), ms: lap(best).ms } : null
 }
 let outings = 0   // sails since the page opened
+// For whoever counts (app/tally.js): what was started or finished, and nothing else.
+const tally = (did, what) => dispatchEvent(new CustomEvent('tally', { detail: [did, what] }))
+const sailing = () => live ? 'race' : dared() ? 'dare' : course.lesson ? 'lesson-' + course.key : !course.real ? 'daily' : course.port ? 'harbor' : past ? 'past' : 'realistic'
 function start() {
   if (!who) return
   outings++
@@ -1060,7 +1064,7 @@ function start() {
   if (!course.steps && (live ? live.risk : options.risk !== false)) boat.risk = S.risks(course.date ?? today)
   putBoats(); if (live) putLive()
   splits = live ? [] : dared() ? lapSplits(course, dare.track, dare.step) : parSplits(course, par); gapSaid = ''; gapTill = 0
-  showGauges(); setState('race')
+  showGauges(); setState('race'); tally('start', sailing())
   if (!live) flash(course.start.stopped ? 'In irons' : course.lesson ? course.title : 'Cast off')
 }
 // The gap to the time to beat: at each mark it takes the clock's place for a moment.
@@ -1219,7 +1223,7 @@ lines = createLines({ call: $('call'), act: $('act'), ready: () => state === 'ra
 press('air0', () => answerAir(0)); press('air1', () => answerAir(1))
 
 function finish() {
-  sound.play('done')
+  sound.play('done'); tally('finish', sailing())
   const n = starsNow(), trim = S.trimScore(boat), ms = Math.round(boat.t * 1000)
   hadThen = Rk.badges(entries(), who)
   if (!course.lesson) store.set('finished', store.get('finished', 0) + 1)
@@ -1689,13 +1693,13 @@ async function loadWater(back = false) {
     let made = null
     if (odd && seas.blood()) seas.drop(Runs.CLOSED)
     if (seas.blood() && !odd) try { made = await soon(async () => make(await seas.open())); seas.fine() } catch (e) { console.warn(e); seas.drop(reason(e), !/load|fetch|import/i.test(e?.message)); freshSea() }
-    deck = made ?? await make(null); deckLoading = false; look()
+    deck = made ?? await make(null); deckLoading = false; look(); tally('view', deck.blood ? 'blood' : 'webgl')
     if (back) note('')
     if (back || !flat || state === 'menu') showWater()   // late, and you sail already: still the 3D view, unless you picked the chart
     showSeat(); cast(true); hailWhy()
   } catch (e) {
     console.error(e); deckLoading = false; trying = 0; store.set('tries3d', before)   // it said so itself, so the next visit may try again
-    dropDeck(/WebGL 2/.test(e?.message) ? 'This browser can’t draw the 3D water, so you’re on the chart.' : `The 3D view didn’t start: ${reason(e)} You’re on the chart.`)
+    tally('view', 'chart'); dropDeck(/WebGL 2/.test(e?.message) ? 'This browser can’t draw the 3D water, so you’re on the chart.' : `The 3D view didn’t start: ${reason(e)} You’re on the chart.`)
   }
   setView(); showRuns()
   if (other) { other = false; otherSea() }
@@ -2124,7 +2128,7 @@ setTimeout(checkLayout, 4000)
 addEventListener('resize', () => { if (state === 'done') omen(); clearTimeout(sized); sized = setTimeout(checkLayout, 1200) })
 document.addEventListener('visibilitychange', () => { if (!document.hidden && state === 'menu') { const now = dayNow(); if (now !== today) { refreshDay(now); demo(); renderMenu() } else if (modeNow() === 'real') { setCourse(); demo(); renderMenu() } windNow() } })
 // After three starts in a row that never drew anything it waits for a press.
-if (wants3d()) loadWater(); else hailWhy()
+if (wants3d()) loadWater(); else { hailWhy(); tally('view', 'chart') }
 // ?check on the address: measure this window now, open every view, and write what was found on the page. ?check=open only lets the bench open a game.
 if (asks !== null) window.openGame = (...what) => games.open(...what)
 if (asks !== null && !/open|water|walk|robot/.test(asks)) setTimeout(async () => {
