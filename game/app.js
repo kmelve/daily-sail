@@ -104,6 +104,7 @@ let haven = null
 const seed = () => past?.sail?.seed ?? past?.day ?? today, placed = () => there && past ? { ...there, f: past.f } : there
 const realCourse = (i = Math.min(hourAt, hours().length - 1)) => (haven && makeHarbor(hours()[i], seed(), placed(), haven)) || stretch(C.makeReal(hours()[i], seed(), placed()), options.far)
 // The weather you see is the forecast's: for the hour you picked, and from one hour over into the next when it's right now. Everything else, the first screen too, has a fair day.
+const boatToMeet = () => null   // and another boat to look at (bench/try-boats.js)
 const otherSky = () => null   // a preview puts other weather here, to look at (bench/try-weather.js)
 const weatherFor = (c) => !c?.real || 'opening' in stage.dataset ? null : otherSky() ? weatherOf(otherSky()) : hourAt || past ? weatherOf(c.hour) : weatherAt(wind0().hours, Date.now())
 function setCourse() {
@@ -804,6 +805,7 @@ function putBoats() {
   const on = course.real && !course.port, real = on ? realBoats() : []
   boat.others = boat.others.filter((o) => o === S.swimmer(boat)); boat.traffic = null
   if (on) { boat.traffic = T.makeTraffic(course, course.real ? seed() : today, real); boat.others.push(...boat.traffic.others) }
+  const meet = on && boatToMeet(), one = meet && T.crossing(meet, boat, course); if (one) { boat.traffic.others.push(one); boat.others.push(one) }
   const from = real.length ? around.from.filter((k) => CREDIT[k]) : []
   $('boatFrom').hidden = !real.length
   $('boatFrom').replaceChildren(...(real.length ? [`${real.length} real ${real.length === 1 ? 'boat' : 'boats'}, from `, link('Open Waters AIS', 'https://openwaters.io/ais/'), ...from.flatMap((k) => ['. ', link(...CREDIT[k])]), '. Changed: rounded, and the names tidied up. Not for navigation.'] : []))
@@ -2339,7 +2341,7 @@ if (walks) {
       this.sail('real'); const w = waterAt()
       around = real ? { key: `${w.lat},${w.lon}`, at: Date.now(), origin: course.spot.at, from: Object.keys(CREDIT), boats: Array.isArray(real) ? real : [{ kind: 'liner', word: 'Passenger ship', name: 'Wilhelmina Mammoth W', e: 900, n: 700, h: 90, v: 11 }, { kind: 'fishing', word: 'Fishing boat', e: -700, n: 500, h: 20, v: 6 }] } : { key: '', at: 0, boats: [], from: [], failed: true }
       putBoats(); const me = { kind: 'sloop', x: 0, z: 0, h: 45, v: 5 }, at = (o) => ({ kind: 'sloop', x: 60, z: 60, h: -45, v: 5, ...o }), long = 'Passenger ship behind you. '
-      return [T.duty(me, at({})), T.duty({ ...me, h: -45 }, at({ h: 45, x: -60 })), T.duty(me, at({ kind: 'motor', h: -90 })), T.duty(me, at({ kind: 'ferry' })), T.duty(me, at({ kind: 'liner' })), T.duty(me, at({ kind: 'fishing' })), T.duty(me, at({ kind: 'tug' })), T.duty(me, at({ real: true })), T.duty(me, at({ real: true, job: 'navy' })), T.duty({ ...me, v: 7 }, at({ kind: 'motor', x: 40, z: 40, h: 45, v: 3 })), T.duty(me, at({ x: 60, z: 10, h: 45 })), T.duty(me, at({ x: -60, z: -10, h: 45 }))].map(([, why]) => long + why).concat(T.TOUCH.tacked, T.TOUCH.theirs, T.TOUCH.soft, T.TOUCH.yours(T.duty(me, at({ real: true }))[1]), CIRCLE, 'You had to give way there. Turn early, and so much that they can see it.')
+      return [T.duty(me, at({})), T.duty({ ...me, h: -45 }, at({ h: 45, x: -60 })), T.duty(me, at({ kind: 'motor', h: -90 })), T.duty(me, at({ kind: 'ferry' })), T.duty(me, at({ kind: 'liner' })), T.duty(me, at({ kind: 'fishing' })), T.duty(me, at({ kind: 'tug' })), T.duty(me, at({ real: true })), T.duty(me, at({ real: true, job: 'navy' })), T.duty(me, at({ kind: 'rescue' })), T.duty(me, at({ kind: 'pilot' })), T.duty({ ...me, v: 7 }, at({ kind: 'motor', x: 40, z: 40, h: 45, v: 3 })), T.duty(me, at({ x: 60, z: 10, h: 45 })), T.duty(me, at({ x: -60, z: -10, h: 45 }))].map(([, why]) => long + why).concat(T.TOUCH.tacked, T.TOUCH.theirs, T.TOUCH.soft, T.TOUCH.yours(T.duty(me, at({ real: true }))[1]), CIRCLE, 'You had to give way there. Turn early, and so much that they can see it.')
     },
     /** Two boats held close together on the chart, with so many centimeters of water between them, and none when they touch. kind: any of the fleet, or live for a race. */
     kinds: Object.keys(FLEET),

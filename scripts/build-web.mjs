@@ -217,11 +217,11 @@ writeFileSync(join(out, 'robots.txt'), [
 ].join('\n'))
 if (!preview) writeFileSync(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${home}/</loc></url></urlset>\n`)
 
-// A preview can show any weather, whatever the forecast says, to look at it.
+// A preview can show any weather, whatever the forecast says, and bring any boat close, to look at them.
 if (preview) {
-  cpSync(join(root, 'bench/try-weather.js'), join(out, 'try-weather.js'))
-  writeFileSync(join(out, 'app.js'), swap(readFileSync(join(out, 'app.js'), 'utf8'), 'const otherSky = () => null', 'const otherSky = () => globalThis.skyToTry'))
-  writeFileSync(join(out, 'index.html'), swap(readFileSync(join(out, 'index.html'), 'utf8'), '</body>', '<script type="module" src="try-weather.js"></script>\n</body>'))
+  for (const f of ['try-weather.js', 'try-boats.js']) cpSync(join(root, 'bench', f), join(out, f))
+  writeFileSync(join(out, 'app.js'), swap(swap(readFileSync(join(out, 'app.js'), 'utf8'), 'const otherSky = () => null', 'const otherSky = () => globalThis.skyToTry'), 'const boatToMeet = () => null', 'const boatToMeet = () => globalThis.boatToTry'))
+  writeFileSync(join(out, 'index.html'), swap(readFileSync(join(out, 'index.html'), 'utf8'), '</body>', '<script type="module" src="try-weather.js"></script>\n<script type="module" src="try-boats.js"></script>\n</body>'))
 }
 
 const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p] })

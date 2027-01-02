@@ -58,7 +58,8 @@ export function crossing(t, lat, lon, height = SET) {
 }
 
 /* Navigation lights, from sunset to sunrise (rules 20 to 25). A green or a red light on each side, from straight ahead to a
-   little behind the beam, and a white one astern. An engine adds a white light up the mast, and a ship over 50 metres two. */
+   little behind the beam, and a white one astern. An engine adds a white light up the mast, and a ship over 50 metres two.
+   A pilot boat has white over red instead, and they show all the way round (rule 29). */
 const RED = '#ff3b30', GREEN = '#24e06a', WHITE = '#fff3d6'
 /** The lights a boat shows to someone at a point, as { color, at, strength }. toward: from the boat to that point, both in degrees.
     A real lamp doesn't stop at a line: it fades out over a few degrees at the edge of its arc. */
@@ -70,6 +71,7 @@ export function lightsOf(kind, heading, toward) {
   const ahead = (s) => Math.max(0, Math.min(1, 1 - (-s - 1) / 2)) * edge(s - 112.5)
   put(GREEN, has.green, ahead(side)); put(RED, has.red, ahead(-side))
   for (const m of has.mast ?? []) put(WHITE, m, edge(Math.abs(side) - 112.5))
+  for (const [color, at] of has.round ?? []) put(color === 'red' ? RED : WHITE, at, 1)
   put(WHITE, has.stern, edge(112.5 - Math.abs(side)))
   return out
 }
