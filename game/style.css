@@ -224,7 +224,7 @@ grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini . dial sheet" 
 @media(max-height:380px) and (min-aspect-ratio:1/1){#stage[data-state] #acts button{min-height:48px}#stage[data-state] #acts .line{height:48px}}
 /* The radio sideways: wide and flat, and on the smallest phones what to do now is worth more than what you said. */
 @media(max-height:560px) and (min-aspect-ratio:1/1){#tip:has(#air:not([hidden])){max-width:560px;width:100%}#air{width:100%;max-width:560px;padding:4px var(--s3) 6px;font-size:15px;line-height:1.22}#air div{margin-top:4px}#air button{min-height:44px;padding-block:2px}#airThen{margin-top:2px}}
-@media(max-height:350px) and (min-aspect-ratio:1/1){#air{font-size:14px}#airSays:has(+#airThen:not(:empty)),#air .on:has(~#airThen:not(:empty)){display:none}}
+@media(max-height:350px) and (min-aspect-ratio:1/1){#hud:has(#runs:not([hidden])) :is(#note,#coach){padding-block:4px 5px;font-size:14px;line-height:1.25}#air{font-size:14px}#airSays:has(+#airThen:not(:empty)),#air .on:has(~#airThen:not(:empty)){display:none}}
 /* Sideways on a longer phone the step fits on one line, so it keeps clear of the button beside it. */
 @media(max-height:560px) and (min-aspect-ratio:1/1) and (min-width:800px){#task{margin-inline-end:11em}}
 /* Where height is scarce, what you have to do now comes before the numbers: only the first ones stay, beside the dial. */
