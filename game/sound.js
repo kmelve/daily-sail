@@ -73,16 +73,16 @@ export function makeSounds(ctx) {
       if (!s) return go(bed.gain, 0, 0.09)
       t += dt
       const w = clamp(s.wind / 26, 0, 1.25), v = clamp(Math.abs(s.speed) / 6.5, 0, 1.2), sway = 1 + 0.16 * Math.sin(t * 0.73) + 0.1 * Math.sin(t * 1.91 + 2)
-      go(bed.gain, 0.62, 0.25)
+      const a = airOf(s.air, s.caps), crest = Math.max(0, Math.sin(t * 0.83) * Math.sin(t * 0.31 + 1)) + 0.7 * Math.max(0, Math.sin(t * 1.27 + 2) * Math.sin(t * 0.47))
+      go(bed.gain, 0.62 * (1 - 0.14 * a.breaks) * (1 - 0.12 * a.sea), 0.25)   // the wind makes room for what the weather adds
       // A flutter at the front edge is light and quick. A sail that flogs is loud and deep. The wind makes room for it, so you hear the moment it stops.
       const l = clamp((s.luff - 0.1) / 0.9, 0, 1), push = clamp(0.4 + s.wind / 18, 0.4, 1.3), room = 1 - 0.45 * Math.min(1, l * 5)
-      const a = airOf(s.air, s.caps), crest = Math.max(0, Math.sin(t * 0.83) * Math.sin(t * 0.31 + 1)) + 0.7 * Math.max(0, Math.sin(t * 1.27 + 2) * Math.sin(t * 0.47))
       go(windG.gain, (0.05 + 0.7 * w ** 1.35) * sway * room, 0.3); go(windF.frequency, (230 + 1150 * w) * (0.9 + 0.1 * sway), 0.3)
       go(singG.gain, 0.9 * clamp((s.wind - 14) / 14, 0, 1) ** 1.4 * sway, 0.4); go(singF.frequency, 520 + 420 * w * sway, 0.4)
       go(rushG.gain, 0.6 * v ** 1.6 * (1 + 0.2 * Math.sin(t * 2.3)) * room, 0.25); go(rushF.frequency, 520 + 800 * v, 0.25)
       go(lapG.gain, a.close * (0.12 + 0.5 * clamp(s.chop ?? 0, 0, 1)) * (0.35 + 0.65 * Math.max(0, Math.sin(t * 2.6) * Math.sin(t * 0.9 + 1))), 0.1)
-      go(capG.gain, 1.6 * a.breaks * (0.18 + crest) * room, 0.35); go(capF.frequency, 2400 + 1300 * crest, 0.35)
-      go(wet.deck.gain, 1.8 * a.deck * room, 1.2); go(wet.sea.gain, 1.4 * a.sea * (0.92 + 0.08 * sway) * room, 1.2); go(farF.frequency, a.far, 1.5)
+      go(capG.gain, 1.25 * a.breaks * (0.18 + crest) * room, 0.35); go(capF.frequency, 2400 + 1300 * crest, 0.35)
+      go(wet.deck.gain, 1.3 * a.deck * room, 1.2); go(wet.sea.gain, 0.85 * a.sea * (0.92 + 0.08 * sway) * room, 1.2); go(farF.frequency, a.far, 1.5)
       go(flapG.gain, l ? (1.1 + 0.6 * l) * Math.min(1, 0.45 + l * 3) * push * (s.sail ?? 1) : 0, 0.07); go(flapH.frequency, 420 - 370 * l, 0.1); go(flapL.frequency, 2600 - 1100 * l, 0.1)
       go(flaps.playbackRate, clamp(0.72 + s.wind / 32 + 0.18 * (1 - l), 0.7, 1.5), 0.2)
     },
