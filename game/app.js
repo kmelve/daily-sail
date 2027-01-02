@@ -1130,7 +1130,7 @@ function start() {
   const rivals = (live || course.steps || course.real ? [] : people()).filter((n) => Array.isArray(lap(n)?.track)).sort((a, b) => (a === who) - (b === who) || lap(a).ms - lap(b).ms)
   ghost = course.steps ? null : dared() ? { name: dare.name || 'Your friend', track: dare.track, step: dare.step, dare: true } : rivals[0] ? { name: rivals[0] === 'both' ? 'Last lap' : nameOf(rivals[0]), track: lap(rivals[0]).track } : again() ? { name: 'You, before', track: past.sail.track, step: past.sail.step } : null
   applyOptions(); showInput(); resetCall(); renderAct(); renderTask(); reefSaid = 0
-  coached = ''; coachAt = 0; scold = 0
+  coached = ''; coachAt = 0; scold = 0; worded('coach', '')   // what the coach said on the last sail stays there
   window.getSelection?.()?.removeAllRanges(); fingers.clear(); held = false; steerTo = 0
   if (!course.steps && (live ? live.risk : options.risk !== false)) boat.risk = S.risks(course.date ?? today)
   putBoats(); if (live) putLive()
