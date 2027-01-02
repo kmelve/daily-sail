@@ -15,7 +15,7 @@ const up = [spawn(process.env.CHROME ?? 'google-chrome', ['--headless=new', `--r
 const until = async (what, look, n = 80) => { for (let i = 0; i < n; i++) { const got = await look().catch(() => null); if (got) return got; await wait(250) } throw new Error('Never happened: ' + what) }
 let bad = null
 try {
-  const { webSocketDebuggerUrl } = await until('Chrome starts', () => fetch(`http://127.0.0.1:${TALK}/json/version`).then((r) => r.json()))
+  const { webSocketDebuggerUrl } = await until('Chrome starts', () => fetch(`http://127.0.0.1:${TALK}/json/version`).then((r) => r.json()), 240)   // a minute, because a busy machine takes long to start it
   await until('the server starts', () => fetch(O + '/api/me').then((r) => r.ok), 160)
   const ws = new WebSocket(webSocketDebuggerUrl), waiting = new Map(); let n = 0
   await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no })
