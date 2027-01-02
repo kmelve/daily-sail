@@ -46,15 +46,20 @@ export function createLamps() {
   const data = new Float32Array(MOST * 12), lampAt = new Float32Array(32), lampLight = new Float32Array(24), spillAt = new Float32Array(16), spillLight = new Float32Array(12)
   let n = 0, shore = null, shoreOf = null, near = [], nearAt = null, stars = [], starsOf = null
   const put = (x, y, z, kind, [r, g, b], strength, p = 0, q = 0, s = 0, t = 0) => { if (n < MOST) { data.set([x, y, z, kind, r, g, b, strength, p, q, s, t], n * 12); n++ } }
-  /** Fills the scene's tables for one frame. scene.turned: how far the sea has turned to blood (turning.js). pose: how she lies on the waves (up, bow up, heel). few: a phone that can't keep up gets fewer stars, shore lights and lights on the waves. */
-  return function fill(scene, b, course, few = false, clock = b.t, pose = null, still = false) {
+  /** Fills the scene's tables for one frame. scene.turned: how far the sea has turned to blood (turning.js). lies: asks the view how everything lies on the waves, { own, marks, others }, each [metres up, bow up, over to starboard], because a light goes where its boat or buoy goes. few: a phone that can't keep up gets fewer stars, shore lights and lights on the waves. */
+  return function fill(scene, b, course, few = false, clock = b.t, lies = /** @type {null | (() => any)} */ (null), still = false) {
     const sky = course.sky, turned = scene.turned ?? turning(scene.blood ?? 0), own = turned.night; n = 0
     Object.assign(scene, { sparks: { data, count: 0, fire: own }, lampCount: 0, spill: { spillCount: 0 }, 'lampAt[0]': lampAt, 'lampLight[0]': lampLight })
     const bright = !own && (!sky || sky.height > 4)
     if (bright) return
     // While the sea turns, the electric lights go out before the torches catch, and those near the boat catch first.
     const dark = own ? 1 : sky ? min(1, max(0, (2 - sky.height) / 10)) * turned.lamps : 0, burns = (p, nth = -1) => own ? caught(turned.at, nth, nth < 0 ? hypot(p[0] - b.x, p[2] - b.z) : 0) : 0, on = own || lit(sky), [cx, cz] = scene.camera.pos, eye = scene.camera.height, wet = []
-    const at = (o, y, heel, [px, py, pz]) => { const s = sin(o.h * rad), c = cos(o.h * rad), side = px * cos(heel) + py * sin(heel); return [o.x + side * c + pz * s, y + py * cos(heel) - px * sin(heel), o.z - side * s + pz * c] }
+    // Where a point of a boat or a buoy is, in metres from its own middle: over to one side first, then the bow up, then round to where it faces.
+    const now = on ? lies?.() : null, flat = [0, 0, 0], her = now?.own ?? [0, 0, (b.heel ?? 0) * rad], poses = new Map((b.others ?? []).map((o, i) => [o, now?.others[i] ?? flat])).set(b, her)
+    const at = (o, [px, py, pz], [up, trim, list] = poses.get(o) ?? flat) => {
+      const s = sin((o.h ?? 0) * rad), c = cos((o.h ?? 0) * rad), side = px * cos(list) + py * sin(list), high = py * cos(list) - px * sin(list), long = pz * cos(trim) - high * sin(trim)
+      return [o.x + side * c + long * s, up + high * cos(trim) + pz * sin(trim), o.z - side * s + long * c]
+    }
     // Boats first: if there were ever too many lights, a far window is the one to miss.
     // The air pulls a flame along, seen from where you look. On the boat it's the wind she makes too.
     const yaw = scene.camera.yaw ?? 0, blow = (vx, vz) => max(-1, min(1, (vx * cos(yaw) - vz * sin(yaw)) / 9)), wind = -(course.wind?.speed ?? 8) * 0.514
@@ -67,36 +72,32 @@ export function createLamps() {
       const d2 = (p[0] - cx) ** 2 + (p[2] - cz) ** 2 + (p[1] + eye) ** 2; wet.push({ p, color, power: power * strength * fire * max(1, Math.sqrt(d2) / 30) ** 1.1, e: power * strength / (d2 + 60) })
     }
     if (on) {
-      const show = (o, kind, y, heel) => {
+      const show = (o, kind) => {
         const toward = Math.atan2(cx - o.x, cz - o.z) / rad, is = FLEET[kind], power = is?.far ?? 1
         for (const l of lightsOf(kind, o.h, toward)) {
-          const p = at(o, y, heel, l.at)
+          const p = at(o, l.at)
           lamp(p, COLOR[l.color], l.strength, power, isHuge(kind) ? 0.5 : isBig(kind) ? 0.2 : 0.055, true)
           if (o !== b) flame(p, FIRE[l.color], is?.torch ?? 1, l.strength)
         }
       }
       for (const o of b.others ?? []) {
-        show(o, o.kind, 0, 0)
-        if (own && (o.owes > 0 || o.owes === true)) BLAZE.forEach(([x, y, z, tall]) => flame(at(o, 0, 0, [x, y, z]), EMBERS, tall))
+        show(o, o.kind)
+        if (own && (o.owes > 0 || o.owes === true)) BLAZE.forEach(([x, y, z, tall]) => flame(at(o, [x, y, z]), EMBERS, tall))
       }
-      show(b, 'sloop', 0, (b.heel ?? 0) * rad)
+      show(b, 'sloop')
       // Lit windows, on the nearest boats first and never so many that the stars or the shore go out.
       let left = 90
       const by = (o) => hypot(o.x - cx, o.z - cz), homes = (b.others ?? []).filter((o) => WINDOWS[o.kind]).sort((p, q) => by(p) - by(q))
       for (const o of homes) {
         const side = Math.atan2(cx - o.x, cz - o.z) - o.h * rad, glow = dark * 0.75 * (own ? burns([o.x, 0, o.z]) : 1), huge = isHuge(o.kind)
-        for (const [x, up, z, face] of WINDOWS[o.kind]) if (left > 0 && (abs(face) > 1 ? cos(side) : sin(side)) * face > 0.05) { left--; put(...at(o, 0, 0, [x, up, z]), 0, COLOR.warm, glow, huge ? 0.5 : 0.3, huge ? 0.12 : 0.05, 0.2, 0.5) }
+        for (const [x, up, z, face] of WINDOWS[o.kind]) if (left > 0 && (abs(face) > 1 ? cos(side) : sin(side)) * face > 0.05) { left--; put(...at(o, [x, up, z]), 0, COLOR.warm, glow, huge ? 0.5 : 0.3, huge ? 0.12 : 0.05, 0.2, 0.5) }
       }
       // The mark you sail for flashes yellow once every 2.5 seconds, as special buoys do.
       // Her own torches burn on all sides, because you stand among them.
-      const [up, trim, list] = pose ?? [0, 0, (b.heel ?? 0) * rad], mine = ([x, y, z]) => {
-        const s = sin(b.h * rad), c = cos(b.h * rad), side = x * cos(list) + y * sin(list), high = y * cos(list) - x * sin(list), long = z * cos(trim) - high * sin(trim)
-        return [b.x + side * c + long * s, up + high * cos(trim) + z * sin(trim), b.z - side * s + long * c]
-      }
       // It goes down as she comes round.
-      if (own && b.owes) BLAZE.forEach(([x, y, z, tall], i) => { const p = mine([x, y, z]), k = 1 - 0.75 * min(1, abs(b.owes.sum) / 350); flame(p, EMBERS, tall * k); if (i < 2) wet.push({ p, color: EMBERS, power: 5 * k * flicker(i), e: 0.08 }) })
+      if (own && b.owes) BLAZE.forEach(([x, y, z, tall], i) => { const p = at(b, [x, y, z]), k = 1 - 0.75 * min(1, abs(b.owes.sum) / 350); flame(p, EMBERS, tall * k); if (i < 2) wet.push({ p, color: EMBERS, power: 5 * k * flicker(i), e: 0.08 }) })
       if (own) for (const [nth, l] of lampsOn('sloop').entries()) {
-        const [x, y, z] = l.at, fire = caught(turned.at, nth), p = mine([x + Math.sign(x) * 0.06, y + 0.4, z]), way = (b.v ?? 0) * 0.514
+        const [x, y, z] = l.at, fire = caught(turned.at, nth), p = at(b, [x + Math.sign(x) * 0.06, y + 0.4, z]), way = (b.v ?? 0) * 0.514
         flame(p, FIRE[l.color], FLEET.sloop.torch, 1, blow(-way * sin(b.h * rad), wind - way * cos(b.h * rad)), nth)
         if (fire) wet.push({ p, color: FIRE[l.color], power: 2.6 * fire * flicker(z), e: 0.05 })
         // Embers: they come off the flame, go with the wind and burn out.
@@ -113,7 +114,7 @@ export function createLamps() {
       }
       const m = course.marks[b.next], f = (b.t % 2.5) / 0.5, flash = f < 1 ? min(1, 5 * f, 4 * (1 - f)) : 0
       if (m && m.show !== false) {
-        const p = [m.show?.[0] ?? m.x, 5.3, m.show?.[1] ?? m.z]
+        const p = at({ x: m.show?.[0] ?? m.x, z: m.show?.[1] ?? m.z }, [0, 5.3, 0], now?.marks[scene.marks?.findIndex((o) => o.lit)] ?? flat)
         if (flash > 0) lamp(p, COLOR.buoy, flash, 2.2, 0.12, true)
         // Its torch flares where the lamp flashes.
         if (!Array.isArray(m.show)) flame(p, FIRE.buoy, 3.2, 0.35 + 0.65 * flash)
@@ -124,7 +125,7 @@ export function createLamps() {
         flame(p, FIRE[hue], 2.4, shows ? 1 : 0.35)
       }
       // On her own rails, whoever looks, and the compass in the cockpit.
-      const rails = [...lampsOn('sloop').map((l, nth) => { const fire = own ? caught(turned.at, nth) : 0; return [at(b, 0, (b.heel ?? 0) * rad, [l.at[0], l.at[1] + (own ? 0.9 : 0), l.at[2]]), linear(own ? FIRE[l.color] : COLOR[l.color]), own ? fire * (0.075 + 0.1 * flicker(l.at[2])) : 0.075, own ? 0.42 : 0.12] }), [at(b, 0, (b.heel ?? 0) * rad, [0, 1.12, -0.75]), [1, 0.16, 0.06], 0.02, 0.06]]
+      const rails = [...lampsOn('sloop').map((l, nth) => { const fire = own ? caught(turned.at, nth) : 0; return [at(b, [l.at[0], l.at[1] + (own ? 0.9 : 0), l.at[2]]), linear(own ? FIRE[l.color] : COLOR[l.color]), own ? fire * (0.075 + 0.1 * flicker(l.at[2])) : 0.075, own ? 0.42 : 0.12] }), [at(b, [0, 1.12, -0.75]), [1, 0.16, 0.06], 0.02, 0.06]]
       rails.forEach(([p, c, k, soft], i) => { spillAt.set([...p, soft], i * 4); spillLight.set(c.map((v) => v * k * dark), i * 3) })
       scene.spill = { spillCount: rails.length, 'spillAt[0]': spillAt, 'spillLight[0]': spillLight }
     }
