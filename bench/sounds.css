@@ -34,4 +34,4 @@ fieldset :checked+span{border-color:var(--bone);background:var(--line)}fieldset 
 @media(min-width:900px){.pad:first-child{grid-column:span 2}}
 @media(prefers-reduced-motion:reduce){.pad svg{transition:none}button:active,.big:active{transform:none}}
 /* The picture for shared links: the page at 1200 by 630 with ?card. */
-.card header p,.card #hands,.card #hits,.card #made,.card #state,.card #how{display:none}.card header{position:absolute;padding-top:34px;z-index:2}.card h1{font-size:176px}.card #toy{margin:0}.card #stage{height:520px}.card 
+:root:has(.card){overflow:hidden}.card{overflow:hidden;height:630px}.card :is(header p,#hands,#hits,#made,#state){display:none}.card header{position:absolute;padding-top:30px;z-index:2}.card h1{font-size:196px;white-space:normal}.card h1 span{display:block}.card #stage{height:520px}
