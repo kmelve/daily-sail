@@ -114,9 +114,9 @@ const routes: Record<string, Run> = Object.fromEntries([
   read("/api/wind", "SOME", async (r, env) => json(brief(await outside(env).wind(crewAsking(r, originOf(r)) ? "game" : "open")))),
   // Weather for a place anywhere, and places by name. Sent in the body and not in the address, so a place never lands in a log.
   write("/api/place", "SOME", async (r, env) => {
-    // An app from before January 2027 doesn't say `best`, and knows Open-Meteo's answer only.
+    // An app from before January 2027 doesn't say `best`, and knows Open-Meteo's answer only. One from before January 2 doesn't say `yr`.
     const b = await body(r, 200), at = placeOf(b); if (!at) return bad();
-    const f = b.best === true ? await weatherFor(env, at) : await outside(env).away(at); return f ? json(brief(f)) : json({ error: "busy" }, 429, { "retry-after": "1800" });
+    const f = b.best === true ? await weatherFor(env, at, b.yr === true) : await outside(env).away(at); return f ? json(brief(f)) : json({ error: "busy" }, 429, { "retry-after": "1800" });
   }),
   // The same for a day that has been.
   write("/api/day", "SOME", async (r, env) => {
