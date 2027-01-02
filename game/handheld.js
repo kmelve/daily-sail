@@ -26,7 +26,7 @@ export const why = (hands, r) => hands === 'squelch' && r.sq >= DEAF ? 'Too far.
 /** What the display says it's doing. */
 export const doing = (r, coming) => !isOn(r) ? '' : r.sending ? 'SENDING' : coming ? 'RECEIVING' : hisses(r) ? 'NOISE' : 'QUIET'
 
-const X = { vol: 92, sq: 167 }
+const X = { vol: 92, sq: 168 }
 /** The radio, in a drawing 300 wide. The buttons lie on top of it: see call.js. */
 export const body = () => `<svg viewBox="0 0 300 278" aria-hidden="true"><path d="M222 46V-190q0-9 9-9h6q9 0 9 9V46Z" fill="#0c2030"/><path d="M216 46V18q0-5 5-5h26q5 0 5 5V46Z" fill="#17344a"/>
 ${Object.entries(X).map(([k, x]) => `<path d="M${x - 30} 46V12q0-6 6-6h48q6 0 6 6V46Z" fill="#0c2030"/><path d="M${x - 21} 15V40M${x - 13} 15V40M${x + 13} 15V40M${x + 21} 15V40" stroke="#3b657f" stroke-width="3"/><circle cx="${x}" cy="27" r="11" fill="#17344a"/><path data-knob="${k}" d="M${x} 27V17" stroke="#ff8a4a" stroke-width="4" stroke-linecap="round" style="transform-origin:${x}px 27px"/>`).join('')}

@@ -17,7 +17,7 @@ export function startCall({ q, daisy, captain, art, keys, say, button, el, shuff
   const ptt = put(key(el('span', { textContent: 'Hold to talk' }), 'ptt', null), 0, 101, 60, 150)
   const lcd = put(el('div', { className: 'lcd' }), 76, 73, 200, 92)
   const knobs = Object.fromEntries(Object.entries(KNOBS).map(([k, name], i) => {
-    const b = put(el('div', { className: 'knob', tabIndex: 0, role: 'slider', ariaLabel: name, ariaValueMin: 0, ariaValueMax: TOP }), 55 + i * 75, -4, 74, 72); b.append(el('i', { textContent: '−' }), el('b', { textContent: name }), el('i', { textContent: '+' })); b.querySelectorAll('i').forEach((n) => { n.ariaHidden = 'true' })
+    const b = put(el('div', { className: 'knob', tabIndex: 0, role: 'slider', ariaLabel: name, ariaValueMin: 0, ariaValueMax: TOP }), 57 + i * 76, -4, 70, 72); b.append(el('i', { textContent: '−' }), el('b', { textContent: name }), el('i', { textContent: '+' })); b.querySelectorAll('i').forEach((n) => { n.ariaHidden = 'true' })
     // Drag it up or to the right, or tap the side you want. From the keyboard: the arrows.
     let from = null
     b.onpointerdown = (e) => { from = { x: e.clientX, y: e.clientY, v: r[k], moved: false }; b.setPointerCapture?.(e.pointerId) }
