@@ -1,4 +1,4 @@
-// One address for Claude and other apps that speak MCP: three tools that read, two things to listen to (lib/listen.ts), and nothing
+// One address for Claude and other apps that speak MCP: four tools that read, two things to listen to (lib/listen.ts), and nothing
 // that writes. No model runs here. Each connection belongs to one person, and reads that person's crew and no other (lib/whose.ts).
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { ABOUT } from "./lib/card";
@@ -9,10 +9,11 @@ import { EVENTS, No, type Asker } from "./lib/listen";
 import { reader, SCOPE } from "./lib/oauth";
 import type { Line } from "./lib/race";
 import log from "./tools/sailing_log";
+import news from "./tools/sailing_news";
 import stats from "./tools/sailing_stats";
 import wind from "./tools/sailing_wind";
 
-const SAYS = "A private sailing practice log, shared by one crew. Start with sailing_stats for streaks, races and lessons. Use sailing_log for single days. sailing_wind gives the wind for a town by the sea, and is not for navigation. If you can listen to events, crew.result comes when somebody in the crew finishes a sail, and game.updated when the game gets something new. " + WORDS;
+const SAYS = "A private sailing practice log, shared by one crew. Start with sailing_stats for streaks, races and lessons. Use sailing_log for single days. sailing_wind gives the wind for a town by the sea, and is not for navigation. sailing_news says what's new in the game. If you can listen to events, crew.result comes when somebody in the crew finishes a sail, and game.updated when the game gets something new. If you can't, and somebody asks to be told, check now and then instead: sailing_log and sailing_news both take `after`. Say that you check, and how often. " + WORDS;
 const said = (text: string, isError = false) => ({ content: [{ type: "text" as const, text }], ...(isError ? { isError } : {}) });
 const say = (id: unknown, body: object, status = 200) => Response.json({ jsonrpc: "2.0", id: id ?? null, ...body }, { status, headers: { "cache-control": "no-store" } });
 const refuse = (id: unknown, e: unknown) => { if (e instanceof No) return say(id, { error: { code: e.code, message: e.message, ...(e.data ? { data: e.data } : {}) } }); console.error(e); return say(id, { error: { code: -32603, message: "Internal error" } }); };
@@ -45,7 +46,7 @@ export async function mcp(r: Request, h: Here): Promise<Response> {
   const handler = createMcpHandler(() => {
     // ChatGPT looks for `events` beside the tools, everyone else under the extension's name.
     const server = new McpServer(ABOUT, { instructions: SAYS, capabilities: { tools: { listChanged: false }, events: {} } as object, extensions: [{ id: EVENTS, setup() {} }] });
-    for (const t of [stats, log, wind]) server.registerTool(t.name, { title: t.title, description: t.description, inputSchema: t.input, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: t.world } },
+    for (const t of [stats, log, wind, news]) server.registerTool(t.name, { title: t.title, description: t.description, inputSchema: t.input, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: t.world } },
       async (asked: Record<string, unknown>) => { try { return said(JSON.stringify(await t.run(asked, is.me, h))); } catch (e) { return said((e as Error).message, true); } });
     return server;
   }, { responseMode: "auto", onerror: () => {} });
