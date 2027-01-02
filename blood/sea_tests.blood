@@ -54,3 +54,26 @@ test "the fast way to half size numbers is the slow way" {
         assert got == want || got + 1 == want
     }
 }
+
+test "on the inside of a tight turn the wake has no room, and on the outside it has" {
+    let w = Wake {}
+    let h = Hull { x: 0.0, z: 0.0, way: 0.0, heel: 0.0, speed: 3.0 }
+    // To starboard, in a circle of 5 metres.
+    for i in 0..60u64 {
+        h.way = 0.1 * i.to_f32()
+        h.x = 5.0 - 5.0 * std.f32.cos(h.way)
+        h.z = 5.0 * std.f32.sin(h.way)
+        w.follow(h, 0.17 * i.to_f64())
+    }
+    let n = w.draw(h, 10.1).to_u64()
+    let inside: u64 = 0
+    for i in 0..n {
+        let off = w.points[i * 7 + 2]
+        let back = w.points[i * 7 + 3]
+        let room = w.points[i * 7 + 6]
+        if back < 6.0 || back > 24.0 { continue }
+        if off > 5.5 { inside += 1; assert room < 0.0 }
+        if off < 0.0 { assert room > 1.0 }
+    }
+    assert inside > 20
+}
