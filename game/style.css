@@ -59,7 +59,7 @@ grid-template-areas:"runs runs runs" "bar bar bar" "task task task" "mini open d
 #stage[data-state=race] #hud,#open{color-scheme:dark}#stage[data-night] #chart{color-scheme:dark}
 #stage[data-state=race] #hud{color:var(--text)}
 /* The panel style. Every instrument has it. */
-#stage[data-state=race] #bar,#runs,#task,#tiller,#sheet,#which,#acts button,#coach,#note,#dial,#mini,#gauges{background:var(--glass);border:1px solid var(--edge);-webkit-backdrop-filter:blur(14px) saturate(1.25);backdrop-filter:blur(14px) saturate(1.25)}
+#stage[data-state=race] #bar,#runs,#task,#tiller,#sheet,#which,#acts button,#coach,#note,#means,#dial,#mini,#gauges{background:var(--glass);border:1px solid var(--edge);-webkit-backdrop-filter:blur(14px) saturate(1.25);backdrop-filter:blur(14px) saturate(1.25)}
 #stage:not([data-state=race]) :is(#runs,#facts,#task,#gauges,#mini,#dial,#coach,#controls,#flash,#pause,#look),#stage:not([data-state=race]) #tools{display:none}
 
 #bar{grid-area:bar;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--s2);min-height:50px;border-radius:var(--r2)}
@@ -114,8 +114,11 @@ grid-template-areas:"runs runs runs" "bar bar bar" "task task task" "mini open d
 /* What the real boats are, over them in the 3D view. Never over the controls or the words you sail by. */
 #tags{position:absolute;inset:0;overflow:hidden;pointer-events:none;color-scheme:dark}#tags span{position:absolute;left:0;top:0;padding:3px 9px 4px;border-radius:9px;background:var(--glass);border:1px solid var(--edge);color:var(--text);font-size:14px;font-weight:600;line-height:1.2;white-space:nowrap;text-align:center}#tags small{display:block;font-size:13px;font-weight:500}#tags span::after{content:"";position:absolute;left:50%;top:100%;height:10px;border-left:1px solid var(--text);opacity:.6}#tags [hidden],#stage:not([data-state=race][data-view=water]) #tags{display:none}
 #boatList{list-style:none;margin:0;padding:0;display:grid;gap:4px}#boatList[hidden]{display:none}#boatList b{font-weight:600}
-#coach,#note{border-radius:var(--r2);padding:7px var(--s4) var(--s2);font-weight:500;font-size:16px;line-height:1.3;text-align:center;text-wrap:balance;color:var(--text);transition:opacity .4s}
-#coach:empty,#note:empty,#note:not(:empty)+#coach{display:none}#coach.gone{opacity:0}
+#coach,#note,#means{border-radius:var(--r2);padding:7px var(--s4) var(--s2);font-weight:500;font-size:16px;line-height:1.3;text-align:center;text-wrap:balance;color:var(--text);transition:opacity .4s}
+#means[hidden],#tip:has(#means:not([hidden]))>:not(#means),#coach:empty,#note:empty,#note:not(:empty)+#coach{display:none}#coach.gone{opacity:0}
+/* A sailing word to look up. What it means stands where the tip was, and the boat waits until you go on. */
+.word{display:inline;position:relative;min-height:0;min-width:0;padding:0;border:0;border-radius:3px;background:none;font:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;text-align:inherit;cursor:help;pointer-events:auto;text-decoration:underline dotted;text-decoration-thickness:1.5px;text-underline-offset:3px}.word::after{content:"";position:absolute;inset:-5px}.word[aria-expanded=true]{text-decoration-style:solid}
+#means{pointer-events:auto;cursor:pointer}#means small{display:block;margin-top:2px;font-size:var(--t1);font-weight:500;color:var(--dim)}
 /* A made-up boat on the radio, in the place of the tip. Its answers take a finger, and the rest of the water still steers. */
 #air{width:min(100%,460px);margin-inline:auto;padding:var(--s2) var(--s3) var(--s3);border-radius:var(--r2);background:var(--glass);border:1px solid var(--edge);color:var(--text);font-size:16px;line-height:1.3}#air[hidden],#air div[hidden]{display:none}
 #air .on{display:flex;justify-content:space-between;gap:var(--s2);font-size:13px}#air .on span{opacity:.85}#airSays{font-weight:500;text-wrap:pretty}#air div{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);margin-top:var(--s2)}
@@ -215,6 +218,7 @@ grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini . dial sheet" 
 #stage:not([data-shows~=call],[data-shows~=reef],[data-shows~=jib],[data-shows~=again]) #tip{grid-row-end:-1}
 #ropes{align-self:stretch;margin-top:var(--s2)}#tiller{margin-top:var(--s1);grid-template-rows:minmax(80px,1fr) auto;padding-block:var(--s1)}.swing{height:88px}
 }
+@media(max-height:560px) and (min-aspect-ratio:1/1) and (max-width:640px){#hud:has(#means:not([hidden])) #gauges{display:none}}
 @media(max-height:320px) and (min-aspect-ratio:1/1){#stage{--dialsize:56px;--rope:136px}#stage #tiller .hint,#stage[data-first] #acts small{display:none}#stage[data-first] #acts span{grid-row:1/-1;align-self:center}}
 /* A low phone on its side keeps its height for the words. */
 @media(max-height:380px) and (min-aspect-ratio:1/1){#stage[data-state] #acts button{min-height:48px}#stage[data-state] #acts .line{height:48px}}
@@ -227,10 +231,12 @@ grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini . dial sheet" 
 @media(max-height:560px) and (min-aspect-ratio:1/1){#stage[data-task=now] #readings div:nth-child(n+4){display:none}}
 @media(max-height:650px) and (max-aspect-ratio:1/1){#hud:has(#task:not([hidden])) #readings div:nth-child(n+3){display:none}}
 /* Small phones, upright. */
-@media(max-height:600px) and (max-aspect-ratio:1/1){#stage{--dialsize:68px;--ctl:112px;--rope:160px}#task{font-size:16px;padding-block:7px 10px}#coach,#note{font-size:var(--t2)}#stage[data-first] #acts small{display:none}#stage[data-first] #acts span{grid-row:1/-1;align-self:center}
+@media(max-height:600px) and (max-aspect-ratio:1/1){#stage{--dialsize:68px;--ctl:112px;--rope:160px}#task{font-size:16px;padding-block:7px 10px}#coach,#note,#means{font-size:var(--t2)}#stage[data-first] #acts small{display:none}#stage[data-first] #acts span{grid-row:1/-1;align-self:center}
 #readings{gap:3px var(--s2);padding-block:6px}#readings dt{white-space:nowrap}#readings b{font-size:17px}}
 /* On a small phone a boat that calls you on the radio takes the room of the instruments until you've answered. */
 @media(max-height:740px) and (max-aspect-ratio:1/1),(max-height:560px) and (min-aspect-ratio:1/1){#hud:has(#air:not([hidden])) #gauges{display:none}}
+/* What a word means takes the room of the instruments while you read it. */
+@media(max-height:650px) and (max-aspect-ratio:1/1){#hud:has(#means:not([hidden])) #gauges{display:none}}
 @media(prefers-reduced-transparency:reduce){#stage{--glass:rgb(8 26 41/.95)}}
 /* Increase Contrast on the phone: solid panels, clear edges, and no gray words. */
 @media(prefers-contrast:more){:root{--soft:var(--ink);--landsoft:var(--landink);--rule:var(--landink)}#stage{--glass:rgb(4 16 26/.97);--edge:rgb(255 255 255/.7);--dim:var(--text)}}
