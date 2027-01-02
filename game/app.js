@@ -18,7 +18,7 @@ import { between, CIRCLE, owe } from './contact.js'
 import { stretch, lengthOf, milesOf, better } from './routes.js'
 import { cleanHarbor, openHarbor, makeHarbor, pilot, SAY, helpFor, takeHelp } from './harbor.js'
 import { createSound } from './sound.js'
-import { createAround, nearLand, wanted } from './around.js'
+import { createAround, nearLand, wanted as maybe } from './around.js'
 import { createSeas } from './seas.js'
 import { DARK, TAKES } from './turning.js'
 import * as Runs from './runs.js'
@@ -1995,7 +1995,7 @@ const ABOARD = ['snap', 'crack', 'line', 'boom']   // the sail, the sheet and th
 function hearFar(dt) {
   if ((landAt -= dt) <= 0) { landAt = 2; land = nearLand(course, boat) }
   const h = course.real ? course.hour : null, from = { near: land, day: (stageCourse.sky?.height ?? 90) > -4, miles: h?.miles, words: h?.words, blood: red || bled }, name = far.step(dt, from)
-  sound.need([...wanted(from), ...ABOARD])
+  sound.need([...maybe(from), ...ABOARD])
   if (name && sound.far(name) && FAR_SAYS[name] && !farTold.includes(name)) { farTold += name; boat.note = FAR_SAYS[name]; scold = boat.t + 6; coached = '' }
 }
 function hear(dt) {
