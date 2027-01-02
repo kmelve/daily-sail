@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { PADS } from "../bench/pads.js";
+import { PADS } from "../storm/pads.js";
 import { FILES } from "../game/around.js";
 
 const plain = (t: string) => t.replace(/[\s;]+/g, "");

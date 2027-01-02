@@ -13,13 +13,15 @@ cpSync(at('web'), out, { recursive: true })
 // The race's live line, named in full: older Safaris don't count it as 'self'. And at the second address, a look whether the first one answers (app/move.js).
 const lines = preview ? `wss://*.${beside} https://*.${beside}` : [live, old].map((o) => o.replace('https', 'wss')).join(' ') + ' ' + live
 headers['content-security-policy'] = headers['content-security-policy'].replace("connect-src 'self'", `connect-src 'self' ${lines}`)
+// One file of each script, for the pages that stand beside the game. esbuild comes with tsx.
+const bundle = (from, name) => createRequire(realpathSync(at('node_modules/tsx/package.json')))('esbuild').buildSync({ entryPoints: [at(`${from}/${name}.js`)], outfile: `${out}/${name}.js`, bundle: true, format: 'esm', platform: 'browser', minify: true, allowOverwrite: true, logLevel: 'error' })
+// /sounds brings its own copy of the game's sounds, since a phone that has sailed here may still have the ones from before.
+bundle('storm', 'sounds'); for (const f of ['sounds.css', 'sounds-card.jpg']) cpSync(at('storm/' + f), `${out}/${f}`)
+writeFileSync(out + '/sounds.html', readFileSync(at('storm/sounds.html'), 'utf8').replaceAll('{home}', home))   // a shared link shows its picture only by its whole address
 if (preview) {
   // The test bench shows the app in frames of any size, so a preview may be framed by itself, and by its own other addresses (bench/two.html).
   cpSync(at('bench'), out, { recursive: true })
-  // /listen connects to this preview with the official MCP client, in the browser. /sounds brings its own copy of the game's sounds, since a phone
-  // that has sailed here may still have the ones from before. esbuild comes with tsx.
-  for (const name of ['listen', 'sounds', 'compare']) createRequire(realpathSync(at('node_modules/tsx/package.json')))('esbuild').buildSync({ entryPoints: [at(`bench/${name}.js`)], outfile: `${out}/${name}.js`, bundle: true, format: 'esm', platform: 'browser', minify: true, allowOverwrite: true, logLevel: 'error' })
-  writeFileSync(out + '/sounds.html', readFileSync(at('bench/sounds.html'), 'utf8').replaceAll('{home}', home))   // a shared link shows its picture only by its whole address
+  for (const name of ['listen', 'compare']) bundle('bench', name)   // /listen connects to this preview with the official MCP client, in the browser
   headers['content-security-policy'] = headers['content-security-policy'].replace("frame-ancestors 'none'", `frame-ancestors 'self' https://*.${beside}`).replace("default-src 'self'", `default-src 'self'; frame-src 'self' https://*.${beside}`)
 }
 writeFileSync(out + '/_headers', '/*\n' + Object.entries(headers).map(([k, v]) => `  ${k}: ${v}\n`).join('')

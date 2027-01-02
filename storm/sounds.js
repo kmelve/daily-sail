@@ -1,4 +1,4 @@
-// The page about the sounds (bench/sounds.html): a storm to pull up with one hand, and every sound by itself. Quiet until someone presses.
+// The page about the sounds (storm/sounds.html): a storm to pull up with one hand, and every sound by itself. Quiet until someone presses.
 import { makeSounds } from '../game/sound.js'
 import { FILES } from '../game/around.js'
 import { FAIR } from '../game/weather.js'

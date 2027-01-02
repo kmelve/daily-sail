@@ -59,6 +59,7 @@ Then ask: “How is my sailing going this week?”
 - `server/`: the server: the log, the wind, sign-in, the reminder, and what Claude and other apps read and hear. `door.ts` is where every call comes in, and `aboard.ts` is one crew's own part. See [Where it’s kept](docs/how-it-runs.md#where-its-kept).
 - `wrangler.jsonc`: how it runs on Cloudflare. `APP_ORIGIN` there is the one place that holds the app's address, and `scripts/address.mjs` reads it for the build.
 - `scripts/build.mjs`: the whole build. Cloudflare runs it, and so can you.
+- `storm/`: [Blood storm](https://dailysail.app/sounds), the page about the sounds that are written in Blood.
 - `bench/`: a page that shows the app in frames of any size and runs the layout check, and `/two`, which lets two phones race each other. Only previews have it.
 - `test/`: the tests. They cover the log, two phones saving at once, sign-in, opening with no signal, the daily reminder, and the sound.
 - `tools/`: a walk through every screen in Chrome, a robot that sails every lesson, two simulated phones, the sound as numbers, and pictures of the 3D view.
