@@ -79,5 +79,5 @@ test("everyone shares one answer for a place, and there's a limit on new ones", 
 });
 test("places by name", async () => {
   const asked: string[] = [], get = answers(asked); assert.deepEqual(await find("  Bilbao ", { get }), [{ name: "Bilbao", where: "Basque Country, Spain", country: "ES", lat: 43.263, lon: -2.925 }]);
-  await find("bilbao", { get }); assert.equal(asked.length, 1); assert.equal(await find("x", { get }), null); assert.equal(await find("y".repeat(61), { get }), null); assert.equal(await find({ a: 1 }, { get }), null);
+  await find("bilbao", { get }); assert.equal(asked.length, 1); assert.ok(Number(new URL(asked[0]!).searchParams.get("count")) >= 20, "the Newport somebody means can be far down the list"); assert.equal(await find("x", { get }), null); assert.equal(await find("y".repeat(61), { get }), null); assert.equal(await find({ a: 1 }, { get }), null);
 });

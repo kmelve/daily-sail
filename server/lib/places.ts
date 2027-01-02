@@ -65,6 +65,8 @@ export const away = (s: Store, at: { lat: number; lon: number }, { get = fetch, 
   if (!f) throw new Error("No wind in the answer."); return f;
 }, pause);
 
+/** How many we ask for. A phone shows the first few; an agent hears of them all, because the one somebody means can be far down: Newport, Rhode Island, isn't among the first six. */
+const NAMESAKES = 30;
 /** Places with a name like this. The answers stay in the server's memory and in Cloudflare's cache (ask.ts) for a day at most, with nothing about who asked. */
 const known = new Map<string, Place[]>(); let hour = 0, names = 0;
 export async function find(words: unknown, { get = fetch, now = Date.now() }: { get?: Fetch; now?: number } = {}): Promise<Place[] | null> {
@@ -72,7 +74,7 @@ export async function find(words: unknown, { get = fetch, now = Date.now() }: { 
   if (q.length < 2 || q.length > 60) return null;
   const had = known.get(q); if (had) return had;
   const h = Math.floor(now / HOUR); if (h !== hour) { hour = h; names = 0; } if (++names > NEW_NAMES) throw new Error("Too many names this hour.");
-  const got = await json(get, `https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&name=${encodeURIComponent(q)}`), text = (v: unknown) => String(v ?? "").slice(0, 60);
+  const got = await json(get, `https://geocoding-api.open-meteo.com/v1/search?count=${NAMESAKES}&language=en&name=${encodeURIComponent(q)}`), text = (v: unknown) => String(v ?? "").slice(0, 60);
   const list = (Array.isArray(got?.results) ? got.results : []).flatMap((r: any): Place[] => {
     const lat = n(r?.latitude), lon = n(r?.longitude); if (lat === null || lon === null || !r?.name) return [];
     return [{ name: text(r.name), where: [r.admin1, r.country].filter((v, i, a) => v && v !== r.name && a.indexOf(v) === i).map(text).join(", "), country: text(r.country_code).slice(0, 2), lat: Math.round(lat * 1000) / 1000, lon: Math.round(lon * 1000) / 1000 }];

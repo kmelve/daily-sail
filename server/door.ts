@@ -123,7 +123,7 @@ const routes: Record<string, Run> = Object.fromEntries([
     const b = await body(r, 200), at = placeOf(b), day = dayOf(b?.day); if (!at || !day) return bad();
     const f = await outside(env).day(at, day); return f ? json(f) : json({ error: "busy" }, 429, { "retry-after": "1800" });
   }),
-  write("/api/find", "SOME", async (r, env) => { const name = (await body(r, 400))?.name, list = typeof name === "string" && name.length < 200 ? await outside(env).find(name) : null; return list ? json({ places: list }) : bad(); }),
+  write("/api/find", "SOME", async (r, env) => { const name = (await body(r, 400))?.name, list = typeof name === "string" && name.length < 200 ? await outside(env).find(name) : null; return list ? json({ places: list.slice(0, 6) }) : bad(); }),
   // Real boats near a rounded place. Only the game itself gets them, and nothing about them is kept longer than a few minutes.
   write("/api/boats", "SOME", async (r, env) => {
     const b = await body(r, 200), at = placeOf(b); if (!at) return bad();
