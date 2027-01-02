@@ -13,18 +13,18 @@ const PORT = 3717, TALK = 9334, O = `http://localhost:${PORT}`, wait = (ms) => n
 const app = serve(PORT, { NEW_CREWS: 'open' })
 const up = [spawn(process.env.CHROME ?? 'google-chrome', ['--headless=new', `--remote-debugging-port=${TALK}`, `--user-data-dir=${dir()}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' })]
 const until = async (what, look, n = 80) => { for (let i = 0; i < n; i++) { const got = await look().catch(() => null); if (got) return got; await wait(250) } throw new Error('Never happened: ' + what) }
-let bad = null; const phones = []
+let bad = null; const phones = [], names = new Map(), trouble = []
 try {
   const { webSocketDebuggerUrl } = await until('Chrome starts', () => fetch(`http://127.0.0.1:${TALK}/json/version`).then((r) => r.json()))
   await until('the server starts', () => fetch(O + '/api/me').then((r) => r.ok), 160)
   const ws = new WebSocket(webSocketDebuggerUrl), waiting = new Map(); let n = 0
   await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no })
   const ask = (method, params = {}, sessionId) => new Promise((ok, no) => { waiting.set(++n, [ok, no]); ws.send(JSON.stringify({ id: n, method, params, ...(sessionId ? { sessionId } : {}) })) })
-  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.method === 'Page.javascriptDialogOpening') ask('Page.handleJavaScriptDialog', { accept: true }, m.sessionId); const w = waiting.get(m.id); waiting.delete(m.id); w?.[m.error ? 1 : 0](m.error ? new Error(m.error.message) : m.result) }
+  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.method === 'Runtime.exceptionThrown' || m.method === 'Log.entryAdded' && m.params.entry.level === 'error') { const x = m.params.exceptionDetails ?? m.params.entry; trouble.push([names.get(m.sessionId), x.exception?.description ?? x.text, x.url].join(' | ')) } if (m.method === 'Page.javascriptDialogOpening') ask('Page.handleJavaScriptDialog', { accept: true }, m.sessionId); const w = waiting.get(m.id); waiting.delete(m.id); w?.[m.error ? 1 : 0](m.error ? new Error(m.error.message) : m.result) }
 
   async function phone(name, path = '/') {
     const { browserContextId } = await ask('Target.createBrowserContext'), { targetId } = await ask('Target.createTarget', { url: 'about:blank', browserContextId, width: 402, height: 874 }), { sessionId } = await ask('Target.attachToTarget', { targetId, flatten: true })
-    const tell = (method, params) => ask(method, params, sessionId); await tell('Page.enable'); await tell('WebAuthn.enable')
+    const tell = (method, params) => ask(method, params, sessionId); names.set(sessionId, name); await tell('Runtime.enable'); await tell('Log.enable'); await tell('Page.enable'); await tell('WebAuthn.enable')
     const { authenticatorId } = await tell('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } })
     const js = async (expression) => { const r = await tell('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true, userGesture: true }); if (r.exceptionDetails) throw new Error(`${name}: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`); return r.result.value }
     const p = { js, tell, authenticatorId, says: (what, look) => until(`${name}: ${what}`, () => js(look)), tap: (id) => js(`document.getElementById(${JSON.stringify(id)}).click()`), put: (id, v) => js(`document.getElementById(${JSON.stringify(id)}).value = ${JSON.stringify(v)}`), text: (id) => js(`document.getElementById(${JSON.stringify(id)}).innerText`),
@@ -95,5 +95,5 @@ try {
   // What the phone it happened on knows by then: who it is, what waits there, and each of its calls with when, how long and the answer.
   bad = e; for (const [name, p] of phones) if (e.message.includes(name + ':')) console.error(name, await p.js(`(() => { const k = (n) => (JSON.parse(localStorage.getItem('daily-sail-' + n) ?? '[]') ?? []).map?.(([id]) => id) ?? null; return JSON.stringify({ at: location.href, ready: document.readyState, since: Math.round(performance.now()), me: window.dailySail?.me, crew: localStorage.getItem('daily-sail-crew'), title: document.getElementById('crewTitle')?.textContent, saving: document.getElementById('saving')?.textContent, log: k('log'), queue: k('queue'), shared: k('shared'), worker: navigator.serviceWorker.controller?.state ?? null, calls: performance.getEntriesByType('resource').filter((r) => /\\/api\\/|sw\\.js/.test(r.name)).map((r) => [new URL(r.name).pathname, Math.round(r.startTime), Math.round(r.duration), r.responseStatus]) }, null, 1) })()`).catch(String))
 } finally { for (const p of up) p.kill(); app.stop() }
-if (bad) { console.error(bad, '\n' + app.said().split('\n').filter((l) => /\/api\/|rror/.test(l)).slice(-60).join('\n')); process.exit(1) }
+if (bad) { console.error(trouble.slice(-20).join('\n')); console.error(bad, '\n' + app.said().split('\n').filter((l) => /\/api\/|rror/.test(l)).slice(-60).join('\n')); process.exit(1) }
 console.log('Five phones, one crew: all of it works.'); process.exit(0)
