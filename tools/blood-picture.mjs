@@ -39,6 +39,7 @@ async function harbor(key) {
 }
 const c = E.HARBOR ? await harbor(E.HARBOR) : E.LESSON ? L.makeLesson(E.LESSON, P.spotFor) : C.makeReal({ t: Date.UTC(2026, 11, 28, 20) + (+(E.HOUR || 0)) * 36e5, kn, gust: kn, from }, '2026-12-28')
 if (E.QUIET) c.quiet = true   // no marks
+if (E.SKY) { const [words, rain, miles] = E.SKY.split(','); c.weather = (await g('weather.js')).weatherOf({ words, rain: rain ? +rain : null, miles: miles ? +miles : null }) }   // SKY=Rain,80,3: the forecast's words, the chance and the miles you see
 if (E.HOUR) c.sky = (await g('sky.js')).skyFor(Date.UTC(2026, 11, 28, 20) + +E.HOUR * 36e5, { lat: 37.9, lon: -122.36 }, from)
 const b = S.newBoat(c), a = E.HARBOR ? await import('../bench/harbor-robot.js').then((m) => { const r = m.robot(c, S); return (b, c, dt) => r(b, dt) }) : S.autopilot(); let clock = 100
 const view = { insetTop: +(E.TOP || 160), insetBottom: +(E.BOT || 210), insetLeft: +(E.LEFT || 0) }
@@ -57,7 +58,7 @@ for (let i = 0; i < n; i++) {
   if (b.done) S.settle(b, 1 / 30); else if (!E.SPOT) S.step(b, c, a(b, c, 1 / 30), 1 / 30)
   clock += 1 / 30
   if (E.BOATS) b.others = fleet(b); if (E.OWES === '1') b.owes = { sum: 0, at: 0 }
-  if (i >= n - tail) { const end = i === n - 1; d.lines = end ? CH * devicePixelRatio * share : 60; d.draw({ boat: b, course: c, clock, dt: 1 / 30, ghost: E.RIVAL ? rival(b) : null, ...view }); if (i % 10 === 0) await device.queue.onSubmittedWorkDone() }
+  if (i >= n - tail) { const end = i === n - 1; d.lines = end ? CH * devicePixelRatio * share : 60; d.draw({ boat: b, course: c, weather: c.weather, clock, dt: 1 / 30, ghost: E.RIVAL ? rival(b) : null, ...view }); if (i % 10 === 0) await device.queue.onSubmittedWorkDone() }
 }
 async function shot() {
   const w = last.width, h = last.height, row = Math.ceil(w * 4 / 256) * 256, copy = device.createBuffer({ size: row * h, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }), encoder = device.createCommandEncoder()
@@ -74,7 +75,7 @@ if (E.MOVIE) {
   const long = Math.round(E.MOVIE * 30), melt = 18, all = long + 60 + melt, way = b.h, pics = [], small = []
   for (let i = 0; i < all; i++) {
     S.step(b, c, a(b, c, 1 / 30), 1 / 30); b.h = way; clock += 1 / 30; if (E.BOATS) b.others = fleet(b)   // one course, so the shore stays where it is
-    d.lines = CH * devicePixelRatio * share; d.draw({ boat: b, course: c, clock, dt: 1 / 30, ghost: E.RIVAL ? rival(b) : null, ...view })
+    d.lines = CH * devicePixelRatio * share; d.draw({ boat: b, course: c, weather: c.weather, clock, dt: 1 / 30, ghost: E.RIVAL ? rival(b) : null, ...view })
     const px = await shot(); pics.push(px)
     const s = []; for (let y = 0; y < h * 0.45; y += 3) for (let x = 0; x < w; x += 3) s.push(px[(y * w + x) * 4]); small.push(s)   // against the sky you see best how she leans
   }

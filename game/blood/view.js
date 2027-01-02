@@ -11,7 +11,7 @@ const FORMATS = { rgba8unorm: 1, bgra8unorm: 3 }
 // Which mesh is which.
 const M = { hull: 0, sails: 1, land: 2, lit: 3, buoy: 4, sloop: 5, racer: 7, person: 9, motor: 10, fishing: 11, tug: 12, ferry: 13, ship: 14, tanker: 15, liner: 16, coaster: 17 }
 const half = (kind) => FLEET[kind] ? FLEET[kind].long * 0.38 : 0.6   // metres from the middle to where the waves lift each end
-const THINGS = 48, SPARKS = 460, PARAMS = 30
+const THINGS = 48, SPARKS = 460, PARAMS = 36
 
 // Eleven numbers a point: where, which way it faces, its paint, and how thick a wire is. Wires come last, because they are see-through.
 function packed({ verts, radii, indices }) {
@@ -71,7 +71,7 @@ export async function createSea(device, { code, looks, format, few = false }) {
     },
     /** Records one picture into encoder, onto page (a view of a texture). size: how fine to draw the sea; the page may be larger. */
     draw(encoder, page, t, scene, { width, height, crisp = 0.25 }) {
-      const { camera, sim, rig } = scene, [x, z, way, v] = scene.voyageAt(t), put = []
+      const { camera, sim, rig, air = {} } = scene, [x, z, way, v] = scene.voyageAt(t), put = []
       const thing = (slot, x, z, way, kind, half = 1) => {
         if (extra[slot]) { mesh(slot, packed(extra[slot]())); delete extra[slot] }
         if (put.length < THINGS * 6) put.push(slot, x, z, way, kind, half)
@@ -96,6 +96,7 @@ export async function createSea(device, { code, looks, format, few = false }) {
         // The night's light is the day's, as many stops weaker as nalu's view has it.
         night ? 2.6 * 2 ** (sim.exposure + 4.2) : 1, night, sim.haze ?? 0.1,
         x, z, way, (scene.heel ?? 0) * rad, v, scene.aboard ? 1 : 0, 1, scene.blood ?? 0, crisp, scene.lampCount ?? 0, night && !scene.glint ? 0 : scene.shine ?? 1, scene.bled ?? 0, scene.dim ?? 1,
+        air.veil ?? 0, air.murk ?? 0, air.rain ?? 0, air.snow ?? 0, air.flash ?? 0, air.flashAt ?? 0,
       ])
       floats(at.things, put.length).set(put)
       const lit = scene.lampCount ?? 0, many = Math.min(SPARKS, scene.sparks?.count ?? 0)
