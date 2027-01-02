@@ -1,9 +1,9 @@
 // The whole build, here and on Cloudflare: the game's files in dist/, and for a branch that isn't main a preview.
 import { spawnSync } from 'node:child_process'
-import { cpSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
-import { beside, live, old, preview } from './address.mjs'
+import { beside, home, live, old, preview } from './address.mjs'
 import { HEADERS } from './headers.mjs'
 const at = (p) => fileURLToPath(new URL('../' + p, import.meta.url))
 if (spawnSync(process.execPath, [at('scripts/build-web.mjs')], { cwd: at(''), stdio: 'inherit' }).status) process.exit(1)
@@ -18,7 +18,8 @@ if (preview) {
   cpSync(at('bench'), out, { recursive: true })
   // /listen connects to this preview with the official MCP client, in the browser. /sounds brings its own copy of the game's sounds, since a phone
   // that has sailed here may still have the ones from before. esbuild comes with tsx.
-  for (const name of ['listen', 'sounds']) createRequire(realpathSync(at('node_modules/tsx/package.json')))('esbuild').buildSync({ entryPoints: [at(`bench/${name}.js`)], outfile: `${out}/${name}.js`, bundle: true, format: 'esm', platform: 'browser', minify: true, allowOverwrite: true, logLevel: 'error' })
+  for (const name of ['listen', 'sounds', 'compare']) createRequire(realpathSync(at('node_modules/tsx/package.json')))('esbuild').buildSync({ entryPoints: [at(`bench/${name}.js`)], outfile: `${out}/${name}.js`, bundle: true, format: 'esm', platform: 'browser', minify: true, allowOverwrite: true, logLevel: 'error' })
+  writeFileSync(out + '/sounds.html', readFileSync(at('bench/sounds.html'), 'utf8').replaceAll('{home}', home))   // a shared link shows its picture only by its whole address
   headers['content-security-policy'] = headers['content-security-policy'].replace("frame-ancestors 'none'", `frame-ancestors 'self' https://*.${beside}`).replace("default-src 'self'", `default-src 'self'; frame-src 'self' https://*.${beside}`)
 }
 writeFileSync(out + '/_headers', '/*\n' + Object.entries(headers).map(([k, v]) => `  ${k}: ${v}\n`).join('')
