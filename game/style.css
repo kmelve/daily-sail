@@ -211,7 +211,7 @@ grid-template-areas:"runs runs runs runs runs runs" "bar bar bar bar bar bar" ".
 grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini gauges dial sheet" ". open open sheet" "tiller tip tip sheet" "tiller acts acts sheet"}
 /* Sideways, height is scarce and the bar is mostly empty, so the task stands in it. */
 #task{grid-area:bar;align-self:center;margin:0 9.1em 0 13.1em;padding:4px 0 6px;font-size:var(--t2);line-height:1.25;background:none;border:0;border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none}#taskBar{height:3px;border-radius:2px}
-#bar{min-height:46px}#gauge{padding:0 15px 0 var(--s2)}#gauge::after{right:3px}#facts{column-gap:var(--s2)}#rose,#readings dt::before{display:none!important}#stage[data-state=race][data-view=water] #gauges:not([hidden])~#dial{display:block}#gauges{grid-template-columns:minmax(0,1fr);justify-self:start;align-self:start;width:100%;max-width:400px;padding:6px var(--s2) 6px var(--s3)}#readings{grid-template-columns:repeat(3,minmax(min-content,auto));justify-content:space-between;align-items:end;gap:3px var(--s2)}#readings b{font-size:17px}#open{grid-area:tip}#flash,#flash.count{padding:0;font-size:26px;line-height:34px;white-space:nowrap}#hud:has(#flash.on) #tip,#stage:has(#omen[data-on]) #tip{visibility:hidden}
+#bar{min-height:46px}#gauge{padding:0 15px 0 var(--s2)}#gauge::after{right:3px}#facts{column-gap:var(--s2)}#rose,#readings dt::before{display:none!important}#stage[data-state=race][data-view=water] #gauges:not([hidden])~#dial{display:block}#gauges{grid-template-columns:minmax(0,1fr);justify-self:start;align-self:start;width:100%;max-width:400px;padding:6px var(--s2) 6px var(--s3)}#readings{grid-template-columns:repeat(3,minmax(0,auto));justify-content:space-between;gap:3px var(--s2)}#readings dt{white-space:nowrap}#readings b{font-size:17px}#open{grid-area:tip}#flash,#flash.count{padding:0;font-size:26px;line-height:34px;white-space:nowrap}#hud:has(#flash.on) #tip,#stage:has(#omen[data-on]) #tip{visibility:hidden}
 #stage[data-first] #tiller,#stage:not([data-shows~=sheet]) #tiller{grid-area:tiller}#stage[data-first] #acts,#stage:not([data-shows~=sheet])[data-first] #acts{grid-area:acts}
 /* Sideways the tips and the buttons share a center, and without the mainsheet they get its room. */
 #tip{justify-self:center;max-width:440px}#stage:not([data-shows~=sheet]) :is(#tip,#acts){grid-column:2/-1}#stage:not([data-shows~=sheet]) #dial{grid-column:3/-1}
@@ -229,13 +229,14 @@ grid-template-areas:"runs runs runs runs" "bar bar bar bar" "mini gauges dial sh
 @media(max-height:350px) and (min-aspect-ratio:1/1){#air{font-size:14px}#airSays:has(+#airThen:not(:empty)),#air .on:has(~#airThen:not(:empty)){display:none}}
 /* Sideways on a longer phone the step fits on one line, so it keeps clear of the button beside it. */
 @media(max-height:560px) and (min-aspect-ratio:1/1) and (min-width:800px){#task{margin-inline-end:11em}}
-/* Sideways on a longer phone the instruments lie in one flat row beside the bay map, so the boat has the middle to herself. */
-@media(max-height:560px) and (min-aspect-ratio:1/1) and (min-width:720px){#gauges{width:auto;max-width:none;justify-self:stretch;margin-inline-start:calc(var(--dialsize) + var(--s2) - 160px)}#stage #readings{grid-template-columns:repeat(6,auto);gap:3px var(--s2)}}
+/* Sideways the instruments start right beside the bay map, so larger letters have room too. On a longer phone they lie in one flat row, and the boat has the middle to herself. */
+@media(max-height:560px) and (min-aspect-ratio:1/1) and (min-width:641px){#gauges{width:auto;max-width:none;justify-self:stretch;margin-inline-start:calc(var(--dialsize) + var(--s2) - 160px)}}
+@media(max-height:560px) and (min-aspect-ratio:1/1) and (min-width:720px){#stage #readings{grid-template-columns:repeat(6,auto);gap:3px var(--s2)}}
 /* Sideways, somebody in the water, or a circle to sail, comes before the numbers. */
 @media(max-height:560px) and (min-aspect-ratio:1/1){#stage[data-task=now] #gauges{display:none}}
 /* Small phones, upright. */
 @media(max-height:600px) and (max-aspect-ratio:1/1){#stage{--dialsize:68px;--ctl:112px;--rope:160px}#task{font-size:16px;padding-block:7px 10px}#coach,#note,#means{font-size:var(--t2)}#stage[data-first] #acts small{display:none}#stage[data-first] #acts span{grid-row:1/-1;align-self:center}
-#rose,#readings dt::before{display:none!important}#gauges{grid-template-columns:minmax(0,1fr);padding:6px var(--s2) 6px var(--s3)}#readings{grid-template-columns:repeat(3,minmax(min-content,auto));justify-content:space-between;align-items:end;gap:3px var(--s2)}#readings b{font-size:17px}
+#rose,#readings dt::before{display:none!important}#gauges{grid-template-columns:minmax(0,1fr);padding:6px var(--s2) 6px var(--s3)}#readings{grid-template-columns:repeat(3,minmax(0,auto));justify-content:space-between;gap:3px var(--s2)}#readings dt{white-space:nowrap}#readings b{font-size:17px}
 #hud:has(#gauges:not([hidden])){--dialsize:36px}#stage[data-state=race] #hud #gauges:not([hidden])~:is(#mini,#dial){display:none}}
 /* On a small phone a boat that calls you on the radio takes the room of the instruments until you've answered. */
 @media(max-height:740px) and (max-aspect-ratio:1/1),(max-height:560px) and (min-aspect-ratio:1/1){#hud:has(#air:not([hidden])) #gauges{display:none}}
@@ -364,7 +365,7 @@ main{padding:14px max(16px,5vw,var(--sr)) 40px max(16px,5vw,var(--sl));max-width
 @media(min-width:900px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:clamp(40px,6vw,88px)}#fresh,#small,#rest{grid-column:1/-1}}
 /* What's new: one quiet line, and two pages to read. */
 #fresh{margin:0 0 -22px}#fresh[hidden]{display:none}#freshGo{min-height:44px;text-align:start;text-decoration:none;font-weight:400}#freshGo b{margin-inline-end:6px}#freshGo span{text-decoration:underline;text-underline-offset:4px}
-#newsList{gap:26px}#newsList section{display:grid;gap:14px}#newsList h3{margin:0;color:var(--soft)}#newsList p{margin:0;max-width:60ch}#newsList b{display:block}
+#newsList{gap:0}#newsList :is(section,details>div){display:grid;gap:14px;padding-bottom:22px}#newsList details{border-top:1px solid var(--hair,currentColor)}#newsList summary{min-height:56px}#newsList h3{margin:0;color:var(--soft)}#newsList p{margin:0;max-width:60ch}#newsList b{display:block}
 #built .rest{gap:26px}#builtWhy{margin:0;display:grid;gap:6px}#builtWhy p{margin:0;font:700 22px/1.25 "Barlow Semi Condensed",Barlow,sans-serif;text-wrap:balance}#builtWhy cite{font-style:normal;color:var(--soft)}#builtWhy+p{font-size:18px}#built section{display:grid;gap:10px;max-width:64ch}#built :is(h3,p){margin:0}#builtFrom ul{margin:0;padding:0;list-style:none;display:grid;gap:14px}#builtFrom a{overflow-wrap:anywhere}
 section h2{margin-bottom:10px}#log h3{font-size:20px;margin-bottom:4px}
 ol,ul{list-style:none;margin:0;padding:0}
