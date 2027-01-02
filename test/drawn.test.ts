@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { step, newBoat, holdJib, KEEP, makeCourse, autopilot, reefWord } from "../game/sim.js";
+import { step, newBoat, holdJib, idealBoom, KEEP, makeCourse, autopilot, reefWord } from "../game/sim.js";
 import { makeLesson, LESSONS } from "../game/lessons.js";
 import { makeReal } from "../game/conditions.js";
 import { spotFor } from "../game/geo.js";
@@ -89,4 +89,18 @@ test("a reef in light wind isn't needed, and it says so, costs speed, takes some
   assert.equal(reefWord(reefed).now, "undo"); for (let i = 0; i < 200; i++) { reefed.h = 100; step(reefed, course, { tiller: 0, sheet: 1 }, 1 / 30); }
   assert.equal(reefWord({ ...reefed, drive: 0 }).now, "out"); reefed.reef = false; for (let i = 0; i < 1200; i++) { reefed.h = 100; step(reefed, course, { tiller: 0, sheet: 0.5 }, 1 / 30); }
   assert.equal(reefed.reefing, 0); assert.ok(Math.abs(reefed.v - full.v) < 0.4, `${reefed.v} and ${full.v}`);
+});
+
+test("the jib goes with the mainsail at every angle, the same from above and in 3D, and never jumps", () => {
+  for (const two of [false, true]) for (const side of [-1, 1]) {
+    let last: number[] | null = null;
+    for (let a = 44; a <= 180; a += 0.5) {
+      const boom = side * idealBoom(a), b: any = { ...settle(newBoat(lesson("run"))), a, side, boom, jibBoom: two ? boom : undefined, two, jibLuff: 0, luff: 0, lines: null }, rig = rigOf(b, 7) as any;
+      lines.length = 0; above(b, lesson("run")); const turned = lines.filter((l) => l.startsWith("rotate")).map((l) => +l.split(" ")[1]!), want = -rig.jib * Math.PI / 180;
+      assert.ok(turned.some((r) => Math.abs(r - want) < 0.006), `${a}°: the chart has the jib somewhere else than 3D`);
+      assert.ok(Math.sign(rig.jib) === side && Math.abs(rig.jib) < Math.abs(boom) + 9, `${a}°: on the other side than the mainsail`);
+      const clew = [Math.sin(rig.jib * Math.PI / 180), Math.cos(rig.jib * Math.PI / 180), rig.collapsed]; if (last) assert.ok(clew.every((v, i) => Math.abs(v - last![i]!) < 0.05), `${a}°: it jumps`); last = clew;
+    }
+    assert.equal(last![2], 1, "with the wind behind you it hangs limp");
+  }
 });
