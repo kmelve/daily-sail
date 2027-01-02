@@ -19,6 +19,7 @@ import type { Away, Place } from "./places";
 import type { Room } from "./race";
 import type { Phone } from "./reminders";
 import type { Store } from "./store";
+import type { Dataset } from "./tally";
 import type { Water } from "./tides";
 import type { Forecast, UsWind } from "./wind";
 
@@ -60,7 +61,7 @@ export interface AppAsks { keys(): Promise<Keys>; hand(crew: string): Promise<Lu
 export interface Luggage { files: Record<string, unknown>; count: Carried }
 
 interface Objects<T> { getByName(name: string, how?: { locationHint: string }): T }
-export interface Env extends Counters { APP: Objects<AppAsks>; CREW: Objects<CrewAsks>; DESK: Objects<DeskAsks>; OUTSIDE: Objects<OutsideAsks>; ASSETS: { fetch(r: Request): Promise<Response> } }
+export interface Env extends Counters { APP: Objects<AppAsks>; CREW: Objects<CrewAsks>; DESK: Objects<DeskAsks>; OUTSIDE: Objects<OutsideAsks>; ASSETS: { fetch(r: Request): Promise<Response> }; /** Where the counts go. A preview has none. */ TALLY?: Dataset }
 
 const DESKS = 16, first = (hash: string) => hash[0];
 /** The place of this one is picked once, when it's first used: the west coast of North America. A crew's is near whoever starts it. */

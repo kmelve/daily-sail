@@ -10,7 +10,7 @@ const site = join(root, 'game'), icons = join(root, 'icon')
 rmSync(out, { recursive: true, force: true }); mkdirSync(out)
 cpSync(site, out, { recursive: true })
 cpSync(join(src, 'fonts'), join(out, 'fonts'), { recursive: true })
-for (const f of ['bring.js', 'move.js', 'port.js', 'qr.js', 'remind.js', 'wire.js']) cpSync(join(src, f), join(out, f))
+for (const f of ['bring.js', 'move.js', 'port.js', 'qr.js', 'remind.js', 'tally.js', 'wire.js']) cpSync(join(src, f), join(out, f))
 cpSync(join(icons, 'icon-512.png'), join(out, 'icon-512.png'))
 cpSync(join(src, 'share'), join(out, 'share'), { recursive: true })   // what a message shows with a link: tools/blood-picture.mjs drew them
 // Other apps want the picture's whole address: `home`. A branch has its own (see address.mjs).
@@ -119,7 +119,7 @@ html = swap(html, '<dialog id="book"', `<dialog id="moveBox" data-frame="page" t
     <section id="apps"><h3>Claude and other apps</h3><p>An app you connect can read your crew’s log and names. Some can also tell you when somebody finishes a sail. None can change anything.</p>
       <ul id="appsAll"></ul><p id="appsSay" role="status"></p><button id="crewClaude" type="button">Connect an app</button><div id="claudeNew" role="status"></div></section>
     <details id="crewData"><summary>Your data</summary>
-      <p>Kept on the server: the crew’s first names, what each of you logged, the public half of your passkeys, the address your phone gets reminders at, if they’re on, which apps you connected, and the address an app hears at, if it gave one. Only your crew can see the names and the log. No email, no password, no location and nothing about how you use the app.</p>
+      <p>Kept on the server: the crew’s first names, what each of you logged, the public half of your passkeys, the address your phone gets reminders at, if they’re on, which apps you connected, and the address an app hears at, if it gave one. Only your crew can see the names and the log. No email, no password and no location. What we count has no names in it.</p>
       <p id="crewIdle">A crew that nobody opens for a year is deleted, after a warning here and two more months. One with a single person and an empty log goes after a week.</p>
       <div class="row"><button id="crewCopy" type="button">Save a copy of my log</button><button id="crewLeave" type="button">Sign out of this phone</button><button id="crewForget" type="button">Delete me and my log</button></div>
       <p id="dataSay" role="status"></p>
@@ -155,8 +155,9 @@ const made = new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles
 html = swap(html, '      <button id="setGo" type="button">', '      <button id="crewToo" type="button">Your crew</button>\n      <button id="setGo" type="button">')
 html = swap(html, '  <div id="fine">\n', `  <div id="fine">
     <p id="version" data-made="${[made, process.env.WORKERS_CI_COMMIT_SHA?.slice(0, 7)].filter(Boolean).join(', ')}">Version from ${made}. <button id="upNow" type="button" class="link">Check for a newer one</button> <span id="upSay" role="status"></span></p>
+    <p id="counts">We count how often Daily sail is opened, and which sails are started and finished. No cookies, no names, and nothing that says it was you.</p>
 `)
-html = swap(html, '<script type="module" src="app.js"></script>', '<script type="module" src="bring.js"></script>\n<script type="module" src="move.js"></script>\n<script type="module" src="port.js"></script>\n<script type="module" src="app.js"></script>\n<script type="module" src="remind.js"></script>')
+html = swap(html, '<script type="module" src="app.js"></script>', '<script type="module" src="bring.js"></script>\n<script type="module" src="move.js"></script>\n<script type="module" src="port.js"></script>\n<script type="module" src="tally.js"></script>\n<script type="module" src="app.js"></script>\n<script type="module" src="remind.js"></script>')
 writeFileSync(join(out, 'index.html'), html)
 for (const kind of ['race', 'crew']) writeFileSync(join(out, kind + '.html'), swap(swap(html, shows(LINKS.index), shows(LINKS[kind])), `<link rel="canonical" href="${home}/">`, '<meta name="robots" content="noindex">'))   // the same game, with another card, and not for search engines
 
