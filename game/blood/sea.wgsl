@@ -18,12 +18,13 @@ struct Frame {
   tint: vec4f,      // the night's color, and how strong the sky is
   grid: vec4f,      // the fan of water ahead: from which side, how wide, how many across and how many out
   swim: vec4f,      // where the clouds have drifted, how sharp to draw the picture, and lights on the water
-  tide: vec4f,      // how many metres from the hull the blood has come, while the sea turns
+  tide: vec4f,      // how many metres from the hull the blood has come, while the sea turns. Then the weather: gray cloud, how much light a metre of air takes, and rain
+  storm: vec4f,     // snow, a flash far off and the way to it, and the sun's light once gray cloud has spread it
 }
 struct Thing {
   at: vec4f,        // where and which way
   pose: vec4f,      // up, bow up, over, and 1 for the boat you sail
-  kind: vec4f,      // 1: mirrored in the water
+  kind: vec4f,      // 1: mirrored in the water. And 1 for a buoy you sail for
 }
 @group(0) @binding(0) var<uniform> F: Frame;
 @group(0) @binding(1) var smooth_: sampler;       // repeats
@@ -63,6 +64,18 @@ struct Full { @builtin(position) pos: vec4f, @location(0) uv: vec2f }
 @vertex fn beyond(@builtin(vertex_index) i: u32) -> Full {
   let uv = vec2f(f32((i << 1u) & 2u), f32(i & 2u));
   return Full(vec4f(uv * 2.0 - 1.0, 1.0, 1.0), uv * 2.0 - 1.0);
+}
+
+/// What the air takes on the way, for fog and rain. Nothing on a clear day, where the haze below is all there is.
+fn lost(dist: f32, far: f32, murk: f32) -> f32 { return 1.0 - exp(-dist * (1.0 / far + murk)); }
+/// How much of the sky gets through the fog that lies on the water, by how high you look.
+fn through_fog(up: f32) -> f32 { return exp(-F.tide.z * 260.0 / max(up, 0.02)); }
+/// Three numbers that look like chance, 0 to 1, always the same for the same place.
+fn dice(a: vec3i) -> vec3f {
+  var v = vec3u(a) * 1664525u + 1013904223u;
+  v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> vec3u(16u);
+  v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+  return vec3f(v & vec3u(0xffffu)) / 65535.0;
 }
 
 // ---------------------------------------------------------------- the sky
@@ -154,7 +167,7 @@ fn clouds(sky: vec3f, d: vec3f, looks: i32) -> vec3f {
     }
   }
   // Far off they fade into the haze.
-  let fade = exp(-first / 17000.0);
+  let fade = exp(-first / 17000.0) * through_fog(d.y);
   return mix(sky, sky * open + glow, fade);
 }
 
@@ -176,6 +189,10 @@ fn envUV(d: vec3f) -> vec2f {
     let ember = vec3f(0.026, 0.0034, 0.0036) + vec3f(0.95, 0.062, 0.026) * low * (0.55 + 0.45 * exp(-22.0 * d.y)) * (0.42 + 0.9 * pow(moon, 5.0)) + vec3f(0.9, 0.11, 0.03) * pow(moon, 40.0);
     raw = mix(raw, ember, F.mood.x);
   }
+  // Gray cloud has one light all over, a little more of it straight up. Fog hides even that, and is as bright as what's over it.
+  let gray = (0.55 * dot(raw, vec3f(0.21, 0.72, 0.07)) + F.storm.w * F.tint.w) * vec3f(0.93, 0.98, 1.06) * mix(vec3f(1.0), F.tint.rgb, F.wake.w);
+  raw = mix(raw, gray * (0.72 + 0.42 * d.y), F.tide.y);
+  raw = mix(gray * 0.86, raw, through_fog(d.y));
   return vec4f(raw, 1.0);
 }
 @group(0) @binding(14) var airs: texture_2d<f32>;
@@ -204,11 +221,29 @@ fn skyIn(d: vec3f, lod: f32) -> vec3f {
   let disc = smoothstep(0.999955, 0.999975, mu) * 900.0 + 5.0 * exp(-(1.0 - mu) * 1900.0) + 0.55 * exp(-(1.0 - mu) * 120.0);
   c += F.light.rgb * disc * 0.09 * day;
   c = clouds(c, d, 8);
+  if (F.storm.y > 0.0) {
+    // Lightning far off: one place on the horizon glows behind the cloud, and never the whole sky.
+    let way = atan2(d.x, d.z) - F.storm.z; let side = atan2(sin(way), cos(way)) / 0.20;
+    c += vec3f(0.78, 0.84, 1.0) * F.storm.y * exp(-side * side) * exp(-max(d.y, 0.0) / 0.085) * 0.34 / F.light.w * mix(0.4, 1.0, through_fog(0.1));
+  }
   return vec4f(min(c, vec3f(48.0)), 1.0);
 }
 
 // ---------------------------------------------------------------- the water
 
+/// The rings that drops make, as slopes of the water, and how much white a drop throws up as it lands: two grids with a drop in some of
+/// the squares, over and over. fine: metres of water in one point of the picture, so a ring is never thinner than that.
+fn plops(p: vec2f, wet: f32, fine: f32) -> vec3f {
+  var out = vec3f(0.0); let line = max(0.014, 0.9 * fine);
+  for (var i = 0; i < 2; i++) {
+    let cell = select(0.34, 0.47, i == 1); let q = turn(f32(i) * 0.7, p) / cell; let id = floor(q);
+    let when = F.eye.w * 1.25 + dice(vec3i(vec2i(id), i)).x; let t = fract(when);
+    let h = dice(vec3i(vec2i(id) + 4096, i32(floor(when)) + 64 * i)); if (h.z > wet) { continue; }
+    let to = (q - id - 0.34 - 0.32 * h.xy) * cell; let r = length(to); let e = (r - 0.115 * t) / line; let crest = exp(-e * e) * (1.0 - t) * 0.014 / line;
+    out += vec3f(turn(-f32(i) * 0.7, to / max(r, 0.001)) * e * crest * 0.9, crest * 0.12 + exp(-sq(r / max(0.022, 1.1 * fine))) * fall(0.0, 0.16, t) * min(1.0, 0.03 / fine));
+  }
+  return out;
+}
 struct Look { height: vec3f, foam: f32, slope: vec2f, squeeze: f32, rough: f32 }
 
 /// How far a copy of the sea that's turned and moved takes over, so that no patch is seen twice. Not near the boat: what
@@ -332,6 +367,12 @@ fn stain(p: vec3f, l: vec2f) -> vec2f {
   if (inMap) { s += vec2f(wx, wz) / (2.0 * cell); lace = w0.r; }
 
   s /= max(0.45, 1.0 - 0.8 * clamp(squeeze, -0.8, 0.7));
+  let wet = F.tide.w; var splash = 0.0;
+  if (wet > 0.0) {
+    // Drops: rings near by, and farther off only a duller surface.
+    if (dist < 42.0) { let drop = plops(v.p.xz, wet, dist * 1.3 * F.size.w / F.up.w) * fall(10.0, 42.0, dist); s += drop.xy; splash = drop.z; }
+    rough += 0.010 * wet * smoothstep(4.0, 30.0, dist);
+  }
   // Far off you only see the sides of the waves that face you.
   let flat_ = clamp(view.y, 0.0, 1.0);
   let side = normalize(view.xz + vec2f(1e-5));
@@ -390,8 +431,10 @@ fn stain(p: vec3f, l: vec2f) -> vec2f {
   let foamy = paint * (day * 0.9 + sunny * (0.22 + 0.62 * max(dot(n, sun), 0.0)) * 0.42 * mix(0.45, 1.0, shade));
   color = mix(color, foamy, white * 0.92);
 
+  color += day * 0.55 * splash;
+
   // Haze toward the horizon.
-  let hazy = 1.0 - exp(-dist / mix(26000.0, 7000.0, F.mood.z));
+  let hazy = lost(dist, mix(26000.0, 7000.0, F.mood.z), F.tide.z);
   color = mix(color, skyIn(normalize(vec3f(-view.x, 0.012, -view.z)), 1.5), hazy);
   let spilt = stain(v.p, l);
   if (F.tide.x > 0.0) {
@@ -469,10 +512,10 @@ fn paintIt(v: Solid, front: bool) -> vec4f {
     n = normalize(n + far * 0.9 * vec3f(ground2.r - 0.5, 0.0, ground2.g - 0.5) * 1.6);
     let day0 = skyIn(vec3f(0.0, 1.0, 0.0), 6.0);
     var lit = g * (day0 * (0.62 + 0.38 * n.y) * 1.1 + sunny * 0.32 * max(dot(n, sun), 0.0));
-    let hazy = 1.0 - exp(-off / mix(mix(21000.0, 30000.0, smoothstep(4.0, 160.0, v.at.y)), 6000.0, F.mood.z));
-    lit = mix(lit, skyIn(normalize(vec3f(-view.x, 0.03, -view.z)), 2.0) * vec3f(0.80, 0.86, 0.93), hazy);
+    let hazy = lost(off, mix(mix(21000.0, 30000.0, smoothstep(4.0, 160.0, v.at.y)), 6000.0, F.mood.z), F.tide.z);
+    lit = mix(lit, skyIn(normalize(vec3f(-view.x, 0.03, -view.z)), 2.0) * mix(vec3f(0.80, 0.86, 0.93), vec3f(1.0), smoothstep(0.0, 0.0008, F.tide.z)), hazy);
     // At night the land is darker than the sky behind it.
-    return vec4f(lit * mix(1.0, 0.42, F.wake.w), 1.0);
+    return vec4f(lit * mix(1.0, 0.42, F.wake.w * (1.0 - smoothstep(0.5, 1.0, hazy) * smoothstep(0.0, 0.0008, F.tide.z))), 1.0);
   }
   n = normalize(n + vec3f(0.0, 0.0, bump));
   let nl = dot(n, sun); let nv = max(dot(n, view), 0.02);
@@ -502,7 +545,7 @@ fn paintIt(v: Solid, front: bool) -> vec4f {
       c += red * (base * (1.0 - metal) + 0.05) * lamps[u32(i) * 2u + 1u].rgb * (0.16 + 0.84 * (max(facing, 0.0) + thin * max(-facing, 0.0))) / (d2 + 1.6) * 0.085 / F.light.w * hidden;
     }
   }
-  let hazy = 1.0 - exp(-dist / mix(24000.0, 7000.0, F.mood.z));
+  let hazy = lost(dist, mix(24000.0, 7000.0, F.mood.z), F.tide.z * mix(1.0, 0.35, T.kind.y));
   c = mix(c, skyIn(normalize(vec3f(-view.x, 0.02, -view.z)), 2.0), hazy);
   return vec4f(min(c, vec3f(30.0)), v.cover);
 }
@@ -565,12 +608,14 @@ struct Spark { @builtin(position) pos: vec4f, @location(0) q: vec2f, @location(1
   let a = drops[j * 3u]; var o: Spark; o.hue = drops[j * 3u + 1u]; o.more = drops[j * 3u + 2u]; o.kind = i32(a.w + 0.5);
   let focal = F.up.w * 270.0; let corner = vec2f(f32(i & 1u), f32(i >> 1u)) * 2.0 - 1.0;
   let high = o.kind == 1 || o.kind == 2;
+  if (high) { let seen = (1.0 - F.tide.y) * through_fog(a.y); o.hue = vec4f(o.hue.rgb * seen, o.hue.a * seen); }   // the stars and the moon
+  if (o.kind == 3) { o.hue.a *= exp(-distance(a.xz, F.eye.xz) * F.tide.z); }
   var p = select(a.xyz, F.eye.xyz + a.xyz * 1000.0, high);
   if (o.kind == 3) { let k = F.eye.y / (F.eye.y + a.y); p = vec3f(mix(F.eye.x, a.x, k), 0.0, mix(F.eye.z, a.z, k)); }
   o.pos = project(p); let d = max(0.3, distance(p, F.eye.xyz)); let w = o.pos.w;
   if (w < 0.3 || o.hue.a <= 0.0) { o.pos = vec4f(2.0, 2.0, 2.0, 1.0); o.reach = 1.0; return o; }
   if (o.kind == 0) {
-    var light = o.more.y * 900.0 / (d * d) * exp(-d / 7000.0);
+    var light = o.more.y * 900.0 / (d * d) * exp(-d * (1.0 / 7000.0 + 0.6 * F.tide.z));
     if (d > 300.0) { light *= 1.0 + 0.22 * sin(F.eye.w * 7.3 + o.more.w * 17.0) * sin(F.eye.w * 4.1 + o.more.w * 5.0); }
     let s = 5.6 * pow(light, 0.18); o.hue.a *= min(1.0, 1.7 * pow(light, 0.13));
     o.more = vec4f(clamp(o.more.x / d * focal, 0.45, 1.9) * min(1.0, 0.55 + 0.4 * pow(light, 0.2)), s, o.more.z, 0.0);
@@ -644,6 +689,31 @@ fn tone(c: vec3f) -> vec3f {
   let y = film(c * F.light.w * 1.55);
   return select(1.055 * pow(y, vec3f(1.0 / 2.4)) - 0.055, y * 12.92, y < vec3f(0.0031308));
 }
+/// Rain or snow in the air between you and the picture: three rounds of it, near and far. It falls the way the wind takes it, and
+/// stays where it is when you look around.
+fn falling(uv: vec2f) -> vec3f {
+  let rain = F.tide.w; let snow = F.storm.x; if (rain + snow <= 0.0) { return vec3f(0.0); }
+  let d = rayAt(vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0)); let flat_ = length(d.xz); if (flat_ < 0.62) { return vec3f(0.0); }
+  let around = atan2(d.x, d.z); let high = d.y / flat_; let wind = F.tiles.w * 0.514; let point = F.size.w * 2.0 / F.up.w / flat_;
+  var sum = 0.0; let flakes = snow > rain;
+  for (var i = 0; i < 3; i++) {
+    let r = 2.6 * pow(2.3, f32(i)); let wide = select(0.06, 0.20, flakes) * (1.0 + 0.55 * f32(i)); let many = floor(2.0 * PI * r / wide);
+    let fast = select(7.5, 1.3, flakes); let y = high * r; let sway = select(0.0, 0.10 * sin(F.eye.w * 0.9 + y * 1.7), flakes);
+    let u = (around / (2.0 * PI) + 0.5) * many + (min(wind / fast, 2.2) * sin(around) * y + sway) * many / (2.0 * PI * r); let col = floor(u);
+    let h = dice(vec3i(i32(col), i, 7)); let long = select(0.62, 0.20, flakes);
+    let w = (y + F.eye.w * fast * (0.85 + 0.3 * h.x)) / long + 31.0 * h.y; let g = dice(vec3i(i32(col), i32(floor(w)), i + 11));
+    if (g.x > select(0.20 + 0.60 * rain, 0.25 + 0.6 * snow, flakes)) { continue; }
+    let px = point * r;
+    if (flakes) {
+      var at = (vec2f(fract(u), fract(w)) - 0.25 - 0.5 * g.yz) * vec2f(wide, long); at.x -= min(wind / fast, 2.2) * sin(around) * at.y; let size = max(0.0065 + 0.005 * g.y, 1.1 * px);
+      sum += (1.0 - smoothstep(0.45 * size, size, length(at))) * 0.5;
+    } else {
+      let half = max(0.0017, 0.75 * px); let x = abs(fract(u) - 0.25 - 0.5 * g.y) * wide; let k = fract(w);
+      sum += (1.0 - smoothstep(0.35 * half, half, x)) * smoothstep(0.0, 0.2, k) * fall(0.25, 0.5, k) * (0.24 - 0.05 * f32(i)) * min(1.0, 0.0022 / half + 0.35);
+    }
+  }
+  return vec3f(0.86, 0.93, 1.0) * sum * mix(0.42, 0.13, F.wake.w) * smoothstep(0.62, 0.9, flat_);
+}
 @fragment fn show(v: Full) -> @location(0) vec4f {
   let e = 1.0 / vec2f(textureDimensions(from_));
   let m = textureSampleLevel(from_, edge_, v.uv, 0.0).rgb;
@@ -651,7 +721,8 @@ fn tone(c: vec3f) -> vec3f {
   let c = textureSampleLevel(from_, edge_, v.uv + vec2f(e.x, 0.0), 0.0).rgb; let d = textureSampleLevel(from_, edge_, v.uv - vec2f(e.x, 0.0), 0.0).rgb;
   let sharp = clamp(m + F.swim.z * (m - 0.25 * (a + b + c + d)), min(m, min(min(a, b), min(c, d))), max(m, max(max(a, b), max(c, d))));
   let q = v.uv - 0.5; let corner = 1.0 - 0.30 * dot(q, q);
-  var o = tone(sharp * corner + textureSampleLevel(glow, edge_, v.uv, 0.0).rgb * 0.16 / F.light.w);
+  let air_ = falling(v.uv);
+  var o = tone(sharp * corner + textureSampleLevel(glow, edge_, v.uv, 0.0).rgb * 0.16 / F.light.w + air_ / F.light.w);
   o += (fract(52.9829189 * fract(dot(v.pos.xy, vec2f(0.06711056, 0.00583715)))) - 0.5) / 255.0;
   return vec4f(o, 1.0);
 }
