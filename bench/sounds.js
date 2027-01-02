@@ -49,7 +49,7 @@ $('stage').onpointerdown = (e) => { const el = $('stage'), from = e.clientX, was
   el.onpointerup = el.onpointercancel = () => { el.onpointermove = el.onpointerup = el.onpointercancel = null; if (on) wake() } }
 $('share').onclick = async () => {
   const kn = Math.round(knots()), url = `${location.origin}/sounds#${kn}-${sky}`, text = { fair: `${kn} knots of wind`, rain: `${kn} knots and rain`, fog: `${kn} knots in fog`, thunder: `A thunderstorm in ${kn} knots` }[sky] + ', and the sound of it is written in Blood.'
-  try { if (navigator.share) return await navigator.share({ text, url }); await navigator.clipboard.writeText(`${text} ${url}`); $('share').textContent = 'Link copied'; setTimeout(() => { $('share').textContent = 'Share this weather' }, 2500) } catch { /* they closed it */ }
+  try { if (navigator.share) return await navigator.share({ text, url }); await navigator.clipboard.writeText(`${text} ${url}`); $('share').textContent = 'Link copied'; setTimeout(() => { $('share').textContent = 'Share it' }, 2500) } catch { /* they closed it */ }
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { stop(); ctx?.suspend() } })
 new IntersectionObserver(([e]) => { if (!e.isIntersecting && on) stop() }, { threshold: 0.05 }).observe($('toy'))
