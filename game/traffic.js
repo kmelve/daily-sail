@@ -25,9 +25,17 @@ const BIG = {
   fishing: 'A fishing boat with its net out comes before a sailboat. Keep clear, and pass well behind the net.',
   tug: 'A tugboat may have something on a long line behind it. Keep clear, and never pass between the two.',
 }
+/* What to know near some of them. Navy: 33 CFR 165.2025 and 165.2030, for US ships over 100 feet. Blue light: 33 CFR 88.05, and slowing down for it is
+   California Harbors and Navigation Code 652.5. Pilots: rule 29. A rescue boat's red and yellow light: 33 CFR 88.07. */
+export const NEAR = {
+  navy: 'In the US you stay 100 yards off a navy ship, and go slowly within 500.',
+  patrol: 'When its blue light flashes it’s at work. Slow down and give it room.',
+  rescue: 'It may be helping somebody. Slow down and give it room.',
+  pilot: 'It goes right up to ships. At night it shows white over red.',
+}
 /** Who gives way: 'you', 'them' or 'both', and the rule in a few words. me is your boat, under sail. */
 export function duty(me, o) {
-  if (o.real) return ['you', 'That’s where a real boat is, and it can’t see you here. Keep clear of it.']
+  if (o.real) return ['you', NEAR[o.job] ? `It’s real, and it can’t see you here. ${NEAR[o.job]}` : 'That’s where a real boat is, and it can’t see you here. Keep clear of it.']
   if (isBig(o.kind)) return ['you', BIG[o.kind] ?? `A ${FLEET[o.kind].word.toLowerCase()} can’t turn or stop for you. Keep well clear, and pass behind it.`]
   const mine = { ...asRule(me, o, 'me'), sail: true }, theirs = asRule(o, me, 'them'), [i] = givesWay(mine, theirs)
   const tack = (h) => norm(-h) > 0 ? 'starboard' : 'port', over = (from, to) => from.fast && Math.abs(norm(Math.atan2(from.x - to.x, from.y - to.y) / rad - to.h - 180)) < 67.5 && Math.abs(norm(from.h - to.h)) < 60
@@ -76,7 +84,7 @@ export function makeTraffic(course, date, real = []) {
 /** Real boats from the server, metres east and north of the rounded place, laid into this course. Nothing on land, and nothing on top of your start. */
 export function layIn(list, course, origin) {
   const { spot } = course
-  return list.filter((o) => FLEET[o.kind]).map((o) => { const [x, z] = spot.turn([origin[0] + o.e, origin[1] + o.n]); return { kind: o.kind, word: o.word, ...(o.name ? { name: o.name } : {}), x, z, h: norm(o.h - course.from), v: o.v, real: true, straight: true } })
+  return list.filter((o) => FLEET[o.kind]).map((o) => { const [x, z] = spot.turn([origin[0] + o.e, origin[1] + o.n]); return { kind: o.kind, word: o.word, ...(o.job ? { job: o.job } : {}), ...(o.name ? { name: o.name } : {}), x, z, h: norm(o.h - course.from), v: o.v, real: true, straight: true } })
     .filter((o) => Math.hypot(o.x, o.z) < 6000 && Math.hypot(o.x, o.z) > 150).map((o) => afloat(o, spot)).filter(Boolean)
 }
 /** Where all of a boat is on the water. Positions are rounded to 50 metres and the shore is drawn from a chart, so a ship at its berth can come
