@@ -4,6 +4,7 @@
 import type { Env, OutsideAsks } from "./here";
 import type { Away } from "./places";
 import { maybeUs } from "./wind";
+import { maybeNordic, nordicZone } from "./yr";
 
 interface Shelf { match(r: Request): Promise<Response | undefined>; put(r: Request, a: Response): Promise<void> }
 const shelf = () => (globalThis as { caches?: { default?: Shelf } }).caches?.default;
@@ -19,6 +20,7 @@ export function outside(env: Env): OutsideAsks {
   return {
     wind: (use) => kept(`wind/${use}`, 5 * MINUTE, () => of("weather").wind(use)),
     us: async (at) => maybeUs(at) ? kept(`us/${spot(at)}`, 10 * MINUTE, () => of("weather").us(at)) : null,
+    nordic: async (at) => maybeNordic(at) ? kept(`nordic/${spot(at)}`, 5 * MINUTE, () => of("yr").nordic(at)) : null,
     water: (at) => kept(`water/${spot(at)}`, HOUR, () => of("noaa").water(at)),
     away: (at) => kept(`away/${spot(at)}`, 10 * MINUTE, () => of("open-meteo").away(at)),
     day: (at, day) => kept(`day/${spot(at)}/${day}`, HOUR, () => of("open-meteo").day(at, day)),
@@ -29,12 +31,13 @@ export function outside(env: Env): OutsideAsks {
   };
 }
 
-/** The weather and the water for a place, each from the source that knows it best there: the US Weather Service where it has a forecast, NOAA where it
- *  has a station near enough, and Open-Meteo for the rest. Null when the limits for this hour are used up and there's nothing recent. */
-export async function weatherFor(env: Env, at: { lat: number; lon: number }): Promise<Away | null> {
-  const from = outside(env), quiet = <T>(p: Promise<T>) => p.catch((e) => { console.warn(String(e)); return null; }), [us, sea] = await Promise.all([quiet(from.us(at)), quiet(from.water(at))]);
-  const rest = us && sea?.level && sea.current ? null : await (us ? quiet(from.away(at)) : from.away(at)), wind = us ?? rest; if (!wind) return null;
-  const { source, hours, alerts, zone } = wind; return {
+/** The weather and the water for a place, each from the source that knows it best there: the US Weather Service where it has a forecast, MET Norway
+ *  (Yr) in the Nordic countries, NOAA where it has a station near enough, and Open-Meteo for the rest. Null when the limits for this hour are used up and
+ *  there's nothing recent. An app from before January 2, 2027 doesn't know Yr's answer, and says so by not saying `yr`. */
+export async function weatherFor(env: Env, at: { lat: number; lon: number }, yr = true): Promise<Away | null> {
+  const from = outside(env), quiet = <T>(p: Promise<T>) => p.catch((e) => { console.warn(String(e)); return null; }), [us, nordic, sea] = await Promise.all([quiet(from.us(at)), yr ? quiet(from.nordic(at)) : null, quiet(from.water(at))]), own = us ?? nordic;
+  const rest = own && sea?.level && sea.current ? null : await (own ? quiet(from.away(at)) : from.away(at)), wind = own ?? rest; if (!wind) return null;
+  const { source, hours, alerts } = wind, zone = "zone" in wind ? wind.zone : rest?.zone ?? nordicZone(at); return {
     source, at: wind.at, hours, alerts, zone, level: sea?.level ?? rest?.level ?? null, current: sea?.current ?? rest?.current ?? null,
     ...(sea?.level ? { tideAt: sea.tideAt, turns: sea.turns } : {}), ...(sea?.current ? { currentAt: sea.currentAt } : {}),
   };

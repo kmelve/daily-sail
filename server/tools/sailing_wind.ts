@@ -4,7 +4,7 @@ import type { Place } from "../lib/places";
 import { tool } from "../lib/tool";
 import { AHEAD, type Hour } from "../lib/wind";
 
-const HOME = "Richmond, California, USA", FROM = { NWS: "National Weather Service, weather.gov", "Open-Meteo": "Open-Meteo, open-meteo.com" }, HOUR = 3_600_000;
+const HOME = "Richmond, California, USA", FROM = { NWS: "National Weather Service, weather.gov", Yr: "Yr, from MET Norway, yr.no", "Open-Meteo": "Open-Meteo, open-meteo.com" }, HOUR = 3_600_000;
 const full = (p: Place) => [p.name, p.where].filter(Boolean).join(", "), same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 /** The other towns that go by the name of the one we took, each in full. */
 export const others = (list: Place[]) => [...new Set(list.slice(1).filter((p) => same(p.name, list[0]!.name)).map(full))].filter((n) => n !== full(list[0]!));
@@ -15,7 +15,7 @@ export const ahead = (list: Hour[], zone: string, most: number, now: number) => 
 export default tool({
   name: "sailing_wind",
   title: "Wind for sailing",
-  description: `Wind for a town by the sea, hour by hour from now: knots, gusts and direction, for the next 24 hours, or up to ${AHEAD} with \`hours\`. Every time is on the clock of the place, and \`now\` is the time there. When somebody asks about this afternoon and it's over there, say so, and offer tomorrow's. Many towns share a name. \`place\` in the answer says which one this is, and \`otherPlaces\` names the others. Check that it's the one they mean. If not, or if you can't tell, ask them, or call again with the region, such as Newport, Rhode Island. In the US the wind comes from the National Weather Service, with any weather alerts for the town and the water beside it, and elsewhere from Open-Meteo, which has no alerts. Without a place it's Richmond, California, where the game's lessons and daily course are. Alerts are null when nobody could look for them: that isn't the same as none. For practice, not for navigation.`,
+  description: `Wind for a town by the sea, hour by hour from now: knots, gusts and direction, for the next 24 hours, or up to ${AHEAD} with \`hours\`. Every time is on the clock of the place, and \`now\` is the time there. When somebody asks about this afternoon and it's over there, say so, and offer tomorrow's. Many towns share a name. \`place\` in the answer says which one this is, and \`otherPlaces\` names the others. Check that it's the one they mean. If not, or if you can't tell, ask them, or call again with the region, such as Newport, Rhode Island. In the US the wind comes from the National Weather Service, with any weather alerts for the town and the water beside it, in Norway, Sweden, Denmark, Finland and Iceland from Yr, and elsewhere from Open-Meteo. Those two have no alerts. Without a place it's Richmond, California, where the game's lessons and daily course are. Alerts are null when nobody could look for them: that isn't the same as none. For practice, not for navigation.`,
   world: true,
   input: z.object({
     place: z.string().min(2).max(60).optional().describe("A town by the sea, with its region if you know it, such as Newport, Rhode Island, or Bergen"),

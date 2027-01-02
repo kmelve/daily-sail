@@ -2,7 +2,8 @@
 // there's a limit on how many new ones are asked for in an hour. Each answer has a file of its own. Nothing about who asks is kept.
 import type { Store } from "./store";
 
-export interface Shared { at: number }
+/** `until`: whoever gave the answer may say how long it holds. Then that counts, and not `fresh`. */
+export interface Shared { at: number; until?: number }
 export interface Kind {
   /** Where the files go, and the list of them. */
   folder: string; list: string;
@@ -11,10 +12,10 @@ export interface Kind {
 }
 interface Kept { hour?: number; asked?: number; list?: { key: string; tried: number }[] }
 const HOUR = 3_600_000, MINUTE = 60_000;
-/** null when this hour's limit is used up and there's nothing recent to give. */
-export async function share<T extends Shared>(s: Store, kind: Kind, key: string, now: number, ask: () => Promise<T>, pause = 500): Promise<T | null> {
+/** null when this hour's limit is used up and there's nothing recent to give. `ask` gets the answer from before, if there is one. */
+export async function share<T extends Shared>(s: Store, kind: Kind, key: string, now: number, ask: (had: T | null) => Promise<T>, pause = 500): Promise<T | null> {
   const file = `${kind.folder}/${key}`, look = () => s.read<T | null>(file, null), good = (f: T | null, age: number) => (f && now - f.at < age && f.at <= now + MINUTE ? f : null);
-  const kept = await look(), fresh = good(kept, kind.fresh); if (fresh) return fresh;
+  const holds = (f: T | null) => (f?.until ? (now < f.until && f.at <= now + MINUTE ? f : null) : good(f, kind.fresh)), kept = await look(), fresh = holds(kept); if (fresh) return fresh;
   const old = good(kept, kind.old), gone: string[] = [], mine = await s.change(kind.list, {} as Kept, (d) => {
     const hour = Math.floor(now / HOUR), list = (d.list ??= []), p = list.find((q) => q.key === key); gone.length = 0;
     if (d.hour !== hour) { d.hour = hour; d.asked = 0; }
@@ -28,6 +29,6 @@ export async function share<T extends Shared>(s: Store, kind: Kind, key: string,
   });
   for (const k of new Set(gone)) await s.remove(`${kind.folder}/${k}`);
   if (mine === "full") return old;
-  if (mine === "wait") { for (let i = 0; !old && i < 8; i++) { const f = good(await look(), kind.fresh); if (f) return f; await new Promise((r) => setTimeout(r, pause)); } if (old) return old; throw new Error("No answer for this place right now."); }
-  try { const f = await ask(); await s.write(file, f); return f; } catch (e) { if (old) return old; throw e; }
+  if (mine === "wait") { for (let i = 0; !old && i < 8; i++) { const f = holds(await look()); if (f) return f; await new Promise((r) => setTimeout(r, pause)); } if (old) return old; throw new Error("No answer for this place right now."); }
+  try { const f = await ask(kept); await s.write(file, f); return f; } catch (e) { if (old) return old; throw e; }
 }
