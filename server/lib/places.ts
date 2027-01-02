@@ -11,15 +11,20 @@ export interface Away {
   source: "Open-Meteo" | "NWS" | "Yr"; at: number; hours: Hour[]; alerts: Forecast["alerts"]; zone: string;
   /** Meters above mean sea level, or above the chart's zero when NOAA worked it out at a station, and the current in knots with where it goes to. Null where nobody knows. */
   level: { t: number; m: number }[] | null; current: { t: number; kn: number; to: number }[] | null;
+  /** The waves by the hour, in the open water of the sea model: those the wind makes there, and the swell from far away with the side it comes from. Metres and seconds. */
+  waves?: Wave[] | null;
   /** NOAA's station for each, and its own times of high and low water. Left out when it's from the sea model. */
   tideAt?: Gauge; currentAt?: Gauge; turns?: { t: number; m: number; kind: "high" | "low" }[];
 }
+export interface Wave { t: number; wind: number; beat: number; swell: number; long: number; from: number }
 export interface Place { name: string; where: string; country: string; lat: number; lon: number }
 type Fetch = typeof fetch;
 const HOUR = 3_600_000;
-/** In an hour, for everyone together. Open-Meteo allows 10,000 calls a day: each place takes two, a day that has been too (days.ts), and a name one. */
-export const NEW_PLACES = 120, NEW_NAMES = 90;
+/** In an hour, for everyone together. Open-Meteo allows 10,000 calls a day: each place takes two, a day that has been too (days.ts), a name one, and
+ *  the sea alone one. That has a list of its own: where somebody else knows the wind, asking for the waves must not use up what another place needs for its wind. */
+export const NEW_PLACES = 90, NEW_SEAS = 60, NEW_NAMES = 90;
 const PLACES: Kind = { folder: "place", list: "places", fresh: 45 * 60_000, old: 6 * HOUR, kept: 800, hour: NEW_PLACES };
+const SEAS: Kind = { folder: "sea", list: "seas", fresh: 45 * 60_000, old: 6 * HOUR, kept: 800, hour: NEW_SEAS };
 const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 /** Only a place that's already rounded gets in, so a phone can't send more than it should by mistake. */
@@ -38,12 +43,20 @@ export function hoursOf(wind: any, at: { lat: number; lon: number }, first: numb
   });
   return hours;
 }
-/** The level and the current by the hour, null where the sea model has nothing. */
-export function waterOf(sea: any, from = 0, to = Infinity): Pick<Away, "level" | "current"> {
+/** What the sea model is asked for, here and for a day that has been (days.ts). */
+export const OF_THE_SEA = "sea_level_height_msl,ocean_current_velocity,ocean_current_direction,wind_wave_height,wind_wave_period,swell_wave_height,swell_wave_period,swell_wave_direction";
+/** The level, the current and the waves by the hour, null where the sea model has nothing. */
+export function waterOf(sea: any, from = 0, to = Infinity): Pick<Away, "level" | "current" | "waves"> {
   const m = sea?.hourly ?? {}, times: unknown[] = Array.isArray(m.time) ? m.time : [], within = (p: { t: number }) => p.t >= from && p.t <= to;
   const level = times.flatMap((s, i) => { const v = n(m.sea_level_height_msl?.[i]); return v === null ? [] : [{ t: (n(s) ?? 0) * 1000, m: Math.round(v * 100) / 100 }]; }).filter(within);
   const current = times.flatMap((s, i) => { const v = n(m.ocean_current_velocity?.[i]), to = n(m.ocean_current_direction?.[i]); return v === null || to === null ? [] : [{ t: (n(s) ?? 0) * 1000, kn: Math.round(v / 1.852 * 100) / 100, to: Math.round(to) % 360 }]; }).filter(within);
-  return { level: level.length > 12 ? level : null, current: current.length > 12 ? current : null };
+  const two = (v: number) => Math.round(v * 100) / 100, high = (v: unknown, most: number) => { const x = n(v); return x === null || x < 0 || x > most ? 0 : two(x); };
+  const waves = times.flatMap((s, i): Wave[] => {
+    const wind = high(m.wind_wave_height?.[i], 20), swell = high(m.swell_wave_height?.[i], 20), from = n(m.swell_wave_direction?.[i]);
+    if (n(m.wind_wave_height?.[i]) === null && n(m.swell_wave_height?.[i]) === null) return [];
+    return [{ t: (n(s) ?? 0) * 1000, wind, beat: high(m.wind_wave_period?.[i], 30), swell: from === null ? 0 : swell, long: high(m.swell_wave_period?.[i], 30), from: ((Math.round(from ?? 0) % 360) + 360) % 360 }];
+  }).filter(within);
+  return { level: level.length > 12 ? level : null, current: current.length > 12 ? current : null, waves: waves.length > 12 ? waves : null };
 }
 export const zoneOf = (wind: any): string => typeof wind?.timezone === "string" && /^[A-Za-z0-9_+\-/]{1,60}$/.test(wind.timezone) ? wind.timezone : "UTC";
 export function fromOpenMeteo(wind: any, sea: any, at: { lat: number; lon: number }, now: number): Away | null {
@@ -56,11 +69,17 @@ async function json(get: Fetch, url: string): Promise<any> {
   if (!r.ok) throw new Error(`${new URL(url).host} answered ${r.status}`);
   return r.json();
 }
+const seaNow = (get: Fetch, at: { lat: number; lon: number }) => json(get, `https://marine-api.open-meteo.com/v1/marine?latitude=${at.lat}&longitude=${at.lon}&timeformat=unixtime&timezone=auto&hourly=${OF_THE_SEA}&past_hours=4&forecast_hours=30&cell_selection=sea`);
+/** The sea alone, for a place whose wind comes from somebody else. */
+export type Sea = { at: number; zone: string } & Pick<Away, "level" | "current" | "waves">;
+export const seaAt = (s: Store, at: { lat: number; lon: number }, { get = fetch, now = Date.now(), pause = 500 }: { get?: Fetch; now?: number; pause?: number } = {}) => share<Sea>(s, SEAS, `${at.lat},${at.lon}`, now, async () => {
+  const sea = await seaNow(get, at); return { at: now, zone: zoneOf(sea), ...waterOf(sea) };
+}, pause);
 /** null when the limit for this hour is used up and there's nothing recent to give. */
 export const away = (s: Store, at: { lat: number; lon: number }, { get = fetch, now = Date.now(), pause = 500 }: { get?: Fetch; now?: number; pause?: number } = {}) => share<Away>(s, PLACES, `${at.lat},${at.lon}`, now, async () => {
   const where = `latitude=${at.lat}&longitude=${at.lon}&timeformat=unixtime&timezone=auto`, [wind, sea] = await Promise.all([
     json(get, `https://api.open-meteo.com/v1/forecast?${where}&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,visibility,precipitation_probability,weather_code&wind_speed_unit=kn&past_hours=1&forecast_hours=${AHEAD + 2}`),
-    json(get, `https://marine-api.open-meteo.com/v1/marine?${where}&hourly=sea_level_height_msl,ocean_current_velocity,ocean_current_direction&past_hours=4&forecast_hours=30&cell_selection=sea`).catch(() => null),
+    seaNow(get, at).catch(() => null),
   ]), f = fromOpenMeteo(wind, sea, at, now);
   if (!f) throw new Error("No wind in the answer."); return f;
 }, pause);

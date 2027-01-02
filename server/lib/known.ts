@@ -14,7 +14,7 @@ const some = (one: Check, most: number): Check => (v) => Array.isArray(v) ? v.sl
 const lesson = keys(LESSONS as never), ideas = new Set(IDEAS.map((i) => i.id)), asked: Check = (v) => typeof v === "string" && v.length < 60 && (v.startsWith("lesson:") ? lesson(v.slice(7)) : question(v)) ? v : undefined;
 const lap = { ms: num, par: num, pennants: num, trim: num, two: yes }, idea = { idea: (v: unknown) => typeof v === "string" && ideas.has(v) ? v : undefined };
 const FIELDS: Record<string, Record<string, Check>> = {
-  lap: { ...lap, tacks: num, called: num }, real: { ...lap, kn: num, from: num, flow: num, miles: num, far: keys(LENGTHS as never) },
+  lap: { ...lap, tacks: num, called: num }, real: { ...lap, kn: num, from: num, flow: num, miles: num, own: yes, far: keys(LENGTHS as never) },
   lesson: { lesson, ms: num }, game: { game: (v) => typeof v === "string" && ["tie", "parts", "spot", "rules", "quiz", "radio"].includes(v) ? v : undefined, score: num, of: num, ms: num },
   goal: { points: num }, feat: { did: some(keys(BADGES as never), 40) }, again: { miss: some(asked, 40), ok: some(asked, 40) },
   ...Object.fromEntries(Object.keys(KINDS).map((k) => [k, idea])),

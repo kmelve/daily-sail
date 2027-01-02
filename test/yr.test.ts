@@ -49,8 +49,8 @@ test("yr: many places at once go out one after the other", async () => {
 });
 test("yr: its wind with the sea model's water, and the model's wind when Yr is down or the app is old", async () => {
   const hours = [{ t: NOW, kn: 9, gust: 12, from: 200, miles: null, rain: null, words: "", dark: false }], model = { source: "Open-Meteo", at: NOW, hours, alerts: null, zone: "Europe/Oslo", level: [{ t: NOW, m: 1 }], current: null }, own = { source: "Yr", at: NOW, hours: [{ ...hours[0], kn: 14 }], alerts: null };
-  const ask = (o: { nordic?: unknown; away?: unknown }, at = BERGEN, yr = true) => { const one = (k: "nordic" | "away") => async () => { if (o[k] === "down") throw new Error("down"); return o[k] ?? null; }; return weatherFor({ OUTSIDE: { getByName: () => ({ us: async () => null, water: async () => null, nordic: one("nordic"), away: one("away") }) } } as never, at, yr) as Promise<any>; };
-  let f = await ask({ nordic: own, away: model }); assert.deepEqual([f.source, f.hours[0].kn, f.zone, f.level[0].m], ["Yr", 14, "Europe/Oslo", 1]);
-  f = await ask({ nordic: own, away: "down" }, { lat: 60.2, lon: 24.9 }); assert.deepEqual([f.source, f.zone, f.level], ["Yr", "Europe/Helsinki", null], "the wind still comes, by the right clock");
+  const ask = (o: { nordic?: unknown; away?: unknown; sea?: unknown }, at = BERGEN, yr = true) => { const one = (k: "nordic" | "away" | "sea") => async () => { if (o[k] === "down") throw new Error("down"); return o[k] ?? null; }; return weatherFor({ OUTSIDE: { getByName: () => ({ us: async () => null, water: async () => null, nordic: one("nordic"), away: one("away"), sea: one("sea") }) } } as never, at, yr) as Promise<any>; };
+  let f = await ask({ nordic: own, sea: model }); assert.deepEqual([f.source, f.hours[0].kn, f.zone, f.level[0].m], ["Yr", 14, "Europe/Oslo", 1]);
+  f = await ask({ nordic: own, sea: "down" }, { lat: 60.2, lon: 24.9 }); assert.deepEqual([f.source, f.zone, f.level], ["Yr", "Europe/Helsinki", null], "the wind still comes, by the right clock");
   f = await ask({ nordic: "down", away: model }); assert.equal(f.source, "Open-Meteo"); f = await ask({ nordic: own, away: model }, BERGEN, false); assert.equal(f.source, "Open-Meteo", "an app from before gets what it knows");
 });

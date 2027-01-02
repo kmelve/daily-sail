@@ -37,11 +37,25 @@ export function meetCurrent({ H, T }, along) {
 // open: how far the water goes and how deep it is, for a place that isn't Richmond.
 export function seaFor(kn, from, set = [0, 0], open = null) {
   const wave = meetCurrent(open ? grow(kn + set[1], open.metres, open.depth) : grow(kn + set[1], fetchFrom(from)), -set[1] * KN)
-  const steep = wave.H / wave.L, against = set[1] > 0.4 && wave.H > 0.08
+  return seaLike(wave, kn, kn + set[1], set[1] > 0.4 && wave.H > 0.08)
+}
+/** Waves of a height and a beat that somebody measured or worked out. */
+export function seaLikeThis(H, T, kn) {
+  const k = Math.max((TAU / T) ** 2 / G, 0), L = Math.max(TAU / k, H / 0.07)
+  return seaLike({ H, L, k: TAU / L, T: TAU / Math.sqrt(G * TAU / L) }, kn, kn, false)
+}
+/** Waves of a height you set yourself. The harder it blows, the steeper they are. */
+export function seaOf(H, kn) {
+  const L = H / clamp(0.026 + 0.0015 * kn, 0.03, 0.065), k = TAU / L
+  return seaLike({ H, L, k, T: TAU / Math.sqrt(G * k) }, kn, kn, false)
+}
+// over: the wind as the moving water meets it.
+function seaLike(wave, kn, over, against) {
+  const steep = wave.H / wave.L
   const feel = wave.H / 0.3048 * Math.sqrt(steep / 0.045)      // steep waves feel bigger than they are
   const rough = [0.3, 0.75, 1.5, 2.4].filter((v) => feel >= v).length
   return {
-    ...wave, steep, against, rough, caps: wave.H < 0.09 ? 0 : clamp((kn + set[1] - 12) / 22, 0, 0.5) + clamp((steep - 0.062) / 0.06, 0, 0.3) * clamp((kn - 5) / 6, 0, 1),
+    ...wave, steep, against, rough, caps: wave.H < 0.09 ? 0 : clamp((over - 12) / 22, 0, 0.5) + clamp((steep - 0.062) / 0.06, 0, 0.3) * clamp((kn - 5) / 6, 0, 1) + clamp((wave.H - 1) / 5, 0, 0.28) * clamp((kn - 12) / 8, 0, 1),
     loss: 0.16 * (wave.H / 0.45) ** 1.3 * Math.sqrt(steep / 0.05) * Math.exp(-((Math.log(wave.L / 7) / 1.1) ** 2)),
     parts: parts(wave),
   }
@@ -55,6 +69,18 @@ function parts({ H, k }) {
   const total = Math.sqrt(MIX.reduce((s, m) => s + m[2] ** 2, 0)), a = H / 4 * Math.SQRT2 / total
   return MIX.map(([l, turn, size], i) => ({ kx: k * l * Math.sin(turn), kz: -k * l * Math.cos(turn), w: Math.sqrt(G * k * l), a: a * size, p: 1.7 + i * 2.399 }))
 }
+/* Swell: long waves from wind that blew far away, days ago. It comes from its own side and hardly notices the wind here.
+   Four waves of nearly the same length, so that it rises and falls in sets. */
+const SETS = [[1, 0, 1], [0.93, 0.1, 0.8], [1.08, -0.08, 0.8], [0.87, -0.16, 0.5]]
+/** H: height in metres, T: seconds from crest to crest, way: the side it comes from, in degrees to the right of the wind. */
+export function swellOf(H, T, way) {
+  const k = (TAU / T) ** 2 / G, a = H / 4 * Math.SQRT2 / Math.sqrt(SETS.reduce((s, m) => s + m[2] ** 2, 0))
+  return { H, T, way, L: TAU / k, parts: SETS.map(([l, turn, size], i) => ({ kx: -k * l * Math.sin(way * rad + turn), kz: -k * l * Math.cos(way * rad + turn), w: Math.sqrt(G * k * l), a: a * size, p: 0.9 + i * 2.1 })) }
+}
+/** How high the water stands with both, the way a sailor would put it: a little less than one on top of the other. */
+export const heightOf = (sea) => Math.hypot(sea.H, sea.swell?.H ?? 0)
+/** Where the swell alone carries the water at a moment, metres up. */
+export const swellAt = (swell, x, z, t) => swell ? swell.parts.reduce((y, m) => y + m.a * Math.cos(m.kx * x + m.kz * z - m.w * t + m.p), 0) : 0
 // Height of the water and how it slopes, at a place and time that move with the water.
 export function waveAt(sea, x, z, t) {
   let y = 0, sx = 0, sz = 0

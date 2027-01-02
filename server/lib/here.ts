@@ -15,7 +15,7 @@ import type { Counters } from "./limit";
 import type { Ears } from "./listen";
 import type { claimsFor } from "./crew";
 import type { Yes } from "./oauth";
-import type { Away, Place } from "./places";
+import type { Away, Place, Sea } from "./places";
 import type { Room } from "./race";
 import type { Phone } from "./reminders";
 import type { Store } from "./store";
@@ -56,7 +56,7 @@ export interface OutsideAsks {
   nordic(at: Spot): Promise<NordicWind | null>;
   /** Tide and current from NOAA's nearest stations. */
   water(at: Spot): Promise<Water | null>;
-  wind(use: "game" | "claude" | "open"): Promise<Forecast>; away(at: Spot): Promise<Away | null>; day(at: Spot, day: string): Promise<Away | null>; find(name: string): Promise<Place[] | null>;
+  wind(use: "game" | "claude" | "open"): Promise<Forecast>; away(at: Spot): Promise<Away | null>; sea(at: Spot): Promise<Sea | null>; day(at: Spot, day: string): Promise<Away | null>; find(name: string): Promise<Place[] | null>;
   boats(at: Spot): Promise<Around | null>; harbors(at: Spot): Promise<Named[] | null>; harbor(at: Spot): Promise<Harbor | null>;
 }
 export interface AppAsks { keys(): Promise<Keys>; hand(crew: string): Promise<Luggage | null>; drop(crew: string): Promise<void>; tick(): Promise<void> }

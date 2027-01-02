@@ -23,6 +23,7 @@ export function outside(env: Env): OutsideAsks {
     nordic: async (at) => maybeNordic(at) ? kept(`nordic/${spot(at)}`, 5 * MINUTE, () => of("yr").nordic(at)) : null,
     water: (at) => kept(`water/${spot(at)}`, HOUR, () => of("noaa").water(at)),
     away: (at) => kept(`away/${spot(at)}`, 10 * MINUTE, () => of("open-meteo").away(at)),
+    sea: (at) => kept(`sea/${spot(at)}`, 10 * MINUTE, () => of("open-meteo").sea(at)),
     day: (at, day) => kept(`day/${spot(at)}/${day}`, HOUR, () => of("open-meteo").day(at, day)),
     find: (name) => kept(`names/${encodeURIComponent(name.trim().toLowerCase())}`, DAY, () => of("open-meteo").find(name)),
     boats: (at) => kept(`boats/${spot(at)}`, 30, () => of("open-waters").boats(at)),
@@ -36,9 +37,10 @@ export function outside(env: Env): OutsideAsks {
  *  there's nothing recent. An app from before January 2, 2027 doesn't know Yr's answer, and says so by not saying `yr`. */
 export async function weatherFor(env: Env, at: { lat: number; lon: number }, yr = true): Promise<Away | null> {
   const from = outside(env), quiet = <T>(p: Promise<T>) => p.catch((e) => { console.warn(String(e)); return null; }), [us, nordic, sea] = await Promise.all([quiet(from.us(at)), yr ? quiet(from.nordic(at)) : null, quiet(from.water(at))]), own = us ?? nordic;
-  const rest = own && sea?.level && sea.current ? null : await (own ? quiet(from.away(at)) : from.away(at)), wind = own ?? rest; if (!wind) return null;
+  // The sea model is asked every time, because nobody else knows the waves. Where the wind is known, only that.
+  const all = own ? null : await from.away(at), rest = own ? await quiet(from.sea(at)) : all, wind = own ?? all; if (!wind) return null;
   const { source, hours, alerts } = wind, zone = "zone" in wind ? wind.zone : rest?.zone ?? nordicZone(at); return {
-    source, at: wind.at, hours, alerts, zone, level: sea?.level ?? rest?.level ?? null, current: sea?.current ?? rest?.current ?? null,
+    source, at: wind.at, hours, alerts, zone, level: sea?.level ?? rest?.level ?? null, current: sea?.current ?? rest?.current ?? null, waves: rest?.waves ?? null,
     ...(sea?.level ? { tideAt: sea.tideAt, turns: sea.turns } : {}), ...(sea?.current ? { currentAt: sea.currentAt } : {}),
   };
 }

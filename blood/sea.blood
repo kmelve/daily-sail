@@ -36,6 +36,8 @@ pub struct Band {
 pub struct Sea {
     pub bands: Vec<Band>
     pub wind: Wind
+    /// Long waves from far away, as the page sends them: view.blood has what each number is.
+    pub swell: [f32; 16]
     priv re: Vec<f32>
     priv im: Vec<f32>
     priv re2: Vec<f32>
@@ -79,7 +81,7 @@ pub fn Sea.new(wind: Wind) -> Sea {
         slope16.push(Vec.filled(n * 2 + 8, 0))
     }
     let s = Sea {
-        bands: [], wind, re: zeros(NN), im: zeros(NN), re2: zeros(NN), im2: zeros(NN), hre: zeros(NN), him: zeros(NN), high: zeros(NN), side: zeros(NN), squeeze: zeros(NN), cosine: move cosine, sine: move sine,
+        bands: [], wind, swell: [0.0; 16], re: zeros(NN), im: zeros(NN), re2: zeros(NN), im2: zeros(NN), hre: zeros(NN), him: zeros(NN), high: zeros(NN), side: zeros(NN), squeeze: zeros(NN), cosine: move cosine, sine: move sine,
         moved: move moved, slope: move slope, moved16: move moved16, slope16: move slope16
     }
     s.set(wind)
@@ -437,7 +439,14 @@ priv fn half(x: f32) -> u16 {
 /// How high the water stands at a place, from the two longer bands. The surface also moves sideways, so it looks twice.
 pub fn Sea.level(s: Sea, x: f32, z: f32) -> f32 {
     let first = s.at(x, z)
-    s.at(x - first[0], z - first[2])[1]
+    s.at(x - first[0], z - first[2])[1] + s.long(x, z)
+}
+
+/// How high the swell alone carries the water there.
+pub fn Sea.long(s: Sea, x: f32, z: f32) -> f32 {
+    let y: f32 = 0.0
+    for i in 0..4u64 { y += s.swell[i * 4 + 2] * std.f32.cos(s.swell[i * 4] * x + s.swell[i * 4 + 1] * z + s.swell[i * 4 + 3]) }
+    y
 }
 
 priv fn Sea.at(s: Sea, x: f32, z: f32) -> [f32; 3] {

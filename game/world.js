@@ -84,18 +84,25 @@ export function findWater(rings, span = SPAN) {
   }
   return null
 }
-/** Open water in a direction, metres. Past the edge of the map the sea goes on, as far as waves need. */
-export function fetchTo(rings, [x, y], bearing) {
-  const one = (deg) => {
-    const dx = Math.sin(deg * rad), dy = Math.cos(deg * rad); let near = Infinity
-    for (const p of rings) for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
-      const ax = p[j][0] - x, ay = p[j][1] - y, bx = p[i][0] - p[j][0], by = p[i][1] - p[j][1], det = dx * by - dy * bx
-      if (!det) continue
-      const t = (ax * by - ay * bx) / det, u = (ax * dy - ay * dx) / det
-      if (t > 0 && u >= 0 && u <= 1 && t < near) near = t
-    }
-    return near === Infinity ? 60000 : near
+// How far it is to land in one direction, metres. Infinity where the map has none.
+function landOn(rings, [x, y], deg) {
+  const dx = Math.sin(deg * rad), dy = Math.cos(deg * rad); let near = Infinity
+  for (const p of rings) for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const ax = p[j][0] - x, ay = p[j][1] - y, bx = p[i][0] - p[j][0], by = p[i][1] - p[j][1], det = dx * by - dy * bx
+    if (!det) continue
+    const t = (ax * by - ay * bx) / det, u = (ax * dy - ay * dx) / det
+    if (t > 0 && u >= 0 && u <= 1 && t < near) near = t
   }
+  return near
+}
+/** How much of the sea's swell finds its way in from a side, 0 to 1. Waves bend a little round a headland, so the sides next to it count too. */
+export function openTo(rings, at, bearing) {
+  let sum = 0, all = 0; for (let a = -40; a <= 40; a += 8) { const w = Math.cos(a * rad * 2) ** 2; all += w; if (landOn(rings, at, bearing + a) === Infinity) sum += w }
+  return Math.sqrt(sum / all)
+}
+/** Open water in a direction, metres. Past the edge of the map the sea goes on, as far as waves need. */
+export function fetchTo(rings, at, bearing) {
+  const one = (deg) => Math.min(60000, landOn(rings, at, deg))
   let sum = 0, all = 0; for (let a = -40; a <= 40; a += 10) { const w = Math.cos(a * rad); sum += one(bearing + a) * w * w; all += w }
   return Math.max(150, sum / all)
 }

@@ -1,10 +1,10 @@
 // A real harbor to sail into: its shore, breakwaters and docks from OpenStreetMap (server/lib/harbors.ts), a way in from open
 // water, and a berth where today's wind lets you land. All worked out on the phone. Never for navigation: there are no depths.
-import { landRound, shoresOf, inside, boxed, worldSpot, fetchTo, SPAN } from './world.js'
+import { landRound, shoresOf, inside, boxed, worldSpot, fetchTo, openTo, SPAN } from './world.js'
 import { yard, gapTo, HALF, short, REACH, WALK } from './dock.js'
 import { makeReal, setOf } from './conditions.js'
 import { PACE, windSpeed } from './sim.js'
-import { seaFor } from './sea.js'
+import { seaFor, seaOf, swellOf } from './sea.js'
 import { blocked } from './geo.js'
 const CELL = 6, NEAR = 4000, DEG = 111195, rad = Math.PI / 180
 const norm = (d) => ((((d + 180) % 360) + 360) % 360) - 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v))
@@ -177,9 +177,11 @@ export function makeHarbor(h, date, there, port) {
   // A fair time: every leg at the speed this wind gives, slower where it's narrow, and a minute for the landing.
   let time = 55, was = { x: 0, z: 0 }
   for (const m of marks) { const d = Math.hypot(m.x - was.x, m.z - was.z), a = Math.abs(Math.atan2(m.x - was.x, m.z - was.z) / rad), beat = a < 45; time += d * (beat ? 1.45 : 1) / (0.514444 * PACE * Math.min(m.r < 14 ? 3.6 : 9, 0.85 * windSpeed(beat ? 48 : a, course.wind.speed))); was = m }
-  const open = { metres: fetchTo(port.rings, port.at, h.from), depth: 20 }
+  // Waves you set yourself stand out on open water. In here they're as much lower as the wind's own would be.
+  const open = { metres: fetchTo(port.rings, port.at, h.from), depth: 20 }, kn = course.wind.speed, inside = seaFor(kn, h.from, set, open), swell = course.sea.swell, left = swell ? swell.H * openTo(port.rings, port.at, swell.from) : 0
+  const sea = { ...h.wave == null ? inside : seaOf(h.wave * Math.min(1, inside.H / makeReal({ ...h, wave: null }, date, there).sea.H), kn), ...(left > 0.1 ? { swell: { ...swellOf(left, swell.T, swell.way), from: swell.from, out: swell.out } } : {}) }
   return Object.assign(course, {
-    title: port.name, goal: `Into ${port.name}, and alongside.`, spot, port, harbor: true, marks, deep, again: again(port, berth, flat, deep, marks), berth: { ...end, dock: t(berth.dock), h: norm(berth.h - h.from), a: berth.a, beat: berth.beat, tight: berth.tight, par: Math.ceil(time / 5) * 5 }, sea: seaFor(course.wind.speed, h.from, set, open),
+    title: port.name, goal: `Into ${port.name}, and alongside.`, spot, port, harbor: true, marks, deep, again: again(port, berth, flat, deep, marks), berth: { ...end, dock: t(berth.dock), h: norm(berth.h - h.from), a: berth.a, beat: berth.beat, tight: berth.tight, par: Math.ceil(time / 5) * 5 }, sea,
     labels: marks.map((_, i) => i === marks.length - 1 ? 'Your berth' : i === marks.length - 2 ? 'Turn here' : i === narrow ? 'Entrance' : String(i + 1)),
     start: { x: 0, z: 0, h: Math.abs(norm(bearing)) < 50 ? (bearing < 0 ? -52 : 52) : bearing, stopped: false }, yard: yard(spot.walls.filter((w) => w.kind !== 'light')),
     current: (x, z) => { const [e, n] = spot.back(x, z), k = g.cell(e, n), f = k < 0 ? 200 : g.far[k], s = blocked(spot, x, z) ? 0 : clamp(f / 300, 0.12, 1); return [set[0] * s, set[1] * s] },
