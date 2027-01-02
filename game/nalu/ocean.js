@@ -684,7 +684,7 @@ void main(){
       Object.assign(params, history(t, primary, params.voyageAt, params.waveEpoch))
       stage?.('Hull waves')
       Object.assign(params, waves(params.wakeGrid, params.fineGrid))
-      if (p.aboard) ride(params.poseBuffer)
+      if (p.aboard || p.sparks?.count) ride(params.poseBuffer)   // her lights hang on it too
     }
     // Waves reach no higher than this, so from further up it does not matter where they stand.
     const low = !inspect && params.height < 14
