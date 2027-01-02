@@ -92,7 +92,7 @@ test("wind: units, spans, daylight, one source at a time", async () => {
   assert.equal(isDark(Date.parse("2026-12-28T20:00:00Z")), false); assert.equal(isDark(Date.parse("2026-12-29T04:00:00Z")), true);
   assert.equal(isDark(Date.parse("2026-12-29T00:45:00Z")), false, "sunset is about 16:58 in Richmond"); assert.equal(isDark(Date.parse("2026-12-29T01:20:00Z")), true);
   const grid = { properties: { windSpeed: { uom: "wmoUnit:km_h-1", values: v(18.52) }, windGust: { uom: "wmoUnit:km_h-1", values: v(27.78) }, windDirection: { values: v(270) }, visibility: { values: v(16093.44) }, probabilityOfPrecipitation: { values: v(5) } } };
-  const f = fromNws(grid, null, now)!; assert.deepEqual([f.hours[0].kn, f.hours[0].gust, f.hours[0].from, f.hours[0].miles, f.hours.length], [10, 15, 270, 10, 13]);
+  const f = fromNws(grid, null, now)!; assert.deepEqual([f.hours[0].kn, f.hours[0].gust, f.hours[0].from, f.hours[0].miles, f.hours.length], [10, 15, 270, 10, 24], "as far as this answer goes");
   assert.equal(f.alerts, null, "no answer about warnings isn't the same as no warnings"); assert.deepEqual(fromNws(grid, { features: [] }, now)!.alerts, []);
   const asked: string[] = [];
   const get = (async (u: string) => { asked.push(new URL(u).host); return Response.json(/\/points\//.test(u) ? { properties: { forecastGridData: "https://api.weather.gov/gridpoints/MTR/85,110" } } : /accuweather/.test(u) ? [{ EpochDateTime: now / 1000, IsDaylight: true, IconPhrase: "Sunny", Wind: { Speed: { Value: 11.5 }, Direction: { Degrees: 250 } }, WindGust: { Speed: { Value: 17.3 } } }] : /alerts/.test(u) ? { features: [] } : grid); }) as typeof fetch;

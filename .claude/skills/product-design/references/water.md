@@ -39,6 +39,10 @@ Whatever a crew does with a line looks and moves like one. `game/lines.js` draws
 
 ## Mistakes have consequences
 
+- A step says in plain words what to do and where the wind should be, and then gives the sailor's word for it: “until it comes from a little ahead of your side. That's a close reach.” The first lesson that needs a word explains it. The line above a daily course does the same, and stays short enough for the smallest phone. `test/words.test.ts` reads the first five lessons and every day's line as somebody who has never sailed.
+- Every sailing word in a step or a tip has a dotted line under it, and a tap says what it means, in one line in the tip's place (`game/words.js`). The boat waits meanwhile, except in a live race, and whatever you touch next sails on. A new word in a lesson goes in that list.
+- A step that asks for an angle to the wind shows it as a band on the dial, on the side you're on: open with a broken edge while you're outside, filled with a tick when the bow is in it. The tip says which way to push, towards the boom or away from it, says so when you turn the wrong way, and never praises the sail while the angle is wrong (`aim()` in `lessons.js`).
+- The jib goes with the mainsail. With the wind nearly behind you it hangs in and limp, because the mainsail takes its wind, and the run says that's normal. The chart and both 3D views take the angle and the limpness from `sim.js`, so they can't differ.
 - A lesson talks only about what's on the screen. Where the crew has the sail, they haul in for a jibe, and no message or pelican blames you for it.
 - Only in Daily course and Realistic, and only while "Mistakes have consequences" is on. Lessons stay gentle. `risks()`, `unready()` and `trouble()` in `sim.js` hold all of it.
 - Always a sign first, in words, sound and color. Turning without a call lights up "Ready about?" while there's still time. The first missed call is a warning. Heel puts the rail in the water, with foam and noise, at least 3 seconds before the rudder lets go.
