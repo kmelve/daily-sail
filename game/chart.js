@@ -6,7 +6,7 @@ import { lit } from './sky.js'
 import { kindOf, isBig, isHuge, outline } from './fleet.js'
 import { keeps } from './contact.js'
 import { tagOf } from './traffic.js'
-import { ROUND, PACE, REEF, bearingTo, clamp, goalOf, overGround, jibAngle, jibAback, unseen } from './sim.js'
+import { ROUND, PACE, REEF, bearingTo, clamp, norm, goalOf, overGround, blanketed, jibAngle, jibAback, unseen } from './sim.js'
 const rad = Math.PI / 180, TAU = Math.PI * 2
 const LEAST = { motor: 66, fishing: 76, tug: 86, ferry: 104 }   // points on the chart
 const ACROSS = 5200, IN = 10   // how far you can zoom: no more meters across than the shore is drawn for, and no closer than the docks are
@@ -422,13 +422,14 @@ export function createChart(canvas) {
     // Cockpit, then the tiller, then the sails on top.
     g.strokeStyle = pal.ink; g.lineWidth = 1; g.strokeRect(-4, 6, 8, 13)
     g.lineWidth = 2.4; g.beginPath(); g.moveTo(0, 24); g.lineTo(11 * Math.sin((b.tiller ?? 0) * 0.6), 24 - 11 * Math.cos((b.tiller ?? 0) * 0.6)); g.stroke()
-    const sail = (x0, y0, angle, length, belly, k, luff = b.luff) => {
-      // Slack cloth shakes from the front edge back.
+    const sail = (x0, y0, angle, length, belly, k, luff = b.luff, limp = 0) => {
+      // Slack cloth shakes from the front edge back. Without wind it hangs in slow folds.
       g.save(); g.translate(x0, y0); g.rotate(-angle * rad)
       g.beginPath(); g.moveTo(0, 0)
       for (let i = 1; i <= 14; i++) {
         const u = i / 14, shake = luff * 5 * Math.exp(-u * (3.6 - 3 * luff)) * Math.sin(16 * u - 20 * clock + k)
-        g.lineTo(b.side * belly * (1 - 0.8 * luff) * Math.sin(Math.PI * u) + shake, length * u)
+        const folds = limp * 2.5 * Math.sin(2 * Math.PI * u - 2.2 * clock + k) * Math.sin(Math.PI * u) ** 0.5
+        g.lineTo(b.side * belly * (1 - 0.8 * luff) * (1 - 0.9 * limp) * Math.sin(Math.PI * u) + shake * (1 - limp) + folds, length * u)
       }
       g.strokeStyle = pal.dark ? '#0b1a26' : pal.ink; g.lineWidth = 5.4; g.stroke()
       g.strokeStyle = pal.sail; g.lineWidth = 3; g.stroke()
@@ -448,7 +449,7 @@ export function createChart(canvas) {
     if (down < 0.95) sail(0, -8, b.boom + b.side * 7 * r, 30 * (1 - REEF * 1.3 * r) * (1 - down), 5 * (1 - 0.4 * r) * (1 - down), 0)
     const jibLong = 21 * (1 - 0.94 * (b.furled ?? 0))
     if (jibAback(b)) sail(0, -29, jibAngle(b), 21, -4, 2, 0)
-    else sail(0, -29, b.a > 165 && b.jib !== 'held' ? b.boom * 0.3 : jibAngle(b), jibLong, 4, 2, b.two ? b.jibLuff : b.luff)
+    else sail(0, -29, jibAngle(b), jibLong, 4, 2, b.two ? b.jibLuff : b.luff, blanketed(b))
     g.restore()
   }
   return {
@@ -458,6 +459,21 @@ export function createChart(canvas) {
   }
 }
 
+/* The angle a step asks for, as a band on the ring, on the side you're on. Open with two end lines while you're outside, and filled with a
+   tick once the bow is in it, so it doesn't take the color to tell. */
+function wanted(g, r, k, { boat: b, course, pal }, small) {
+  const angle = course.steps?.[b.stage]?.angle; if (!angle) return
+  const from = b.wind.from * rad, s = Math.sign(norm(b.h - b.wind.from)) || 1, mid = from + s * (angle[0] + angle[1]) / 2 * rad, half = (angle[1] - angle[0]) / 2 * rad, up = -Math.PI / 2, deep = 15 * k, there = b.a >= angle[0] && b.a <= angle[1]
+  const band = () => { g.beginPath(); g.arc(0, 0, r, up + mid - half, up + mid + half); g.arc(0, 0, r - deep, up + mid + half, up + mid - half, true); g.closePath() }
+  g.save(); g.lineJoin = 'round'; g.fillStyle = g.strokeStyle = pal.good; band(); g.globalAlpha = there ? 0.92 : 0.2; g.fill(); g.globalAlpha = 1
+  g.lineWidth = 2 * k; g.setLineDash(there ? [] : [4 * k, 3 * k]); g.stroke(); g.setLineDash([])
+  if (there) {
+    // On the big dial the tick stands inside the ring, clear of the mark for your bow. On the small one the boat is there, so it goes on the band.
+    const at = small ? r - deep / 2 : r - deep - 11, x = Math.sin(mid) * at, y = -Math.cos(mid) * at; g.lineCap = 'round'; g.lineWidth = 2.6 * k; if (small) g.strokeStyle = '#06231a'
+    g.beginPath(); g.moveTo(x - 4.5 * k, y); g.lineTo(x - 1.5 * k, y + 3.5 * k); g.lineTo(x + 4.5 * k, y - 3.5 * k); g.stroke()
+  }
+  g.restore()
+}
 // The clock face: wind at 12, the no-sail zone, where you point and where the mark is.
 export function drawDial(g, x, y, r, { boat: b, course, pal, bare }, labels) {
   const from = b.wind.from * rad, up = -Math.PI / 2
@@ -472,6 +488,7 @@ export function drawDial(g, x, y, r, { boat: b, course, pal, bare }, labels) {
     g.beginPath(); g.moveTo(Math.sin(a) * r, -Math.cos(a) * r); g.lineTo(Math.sin(a) * (r - long), -Math.cos(a) * (r - long)); g.stroke()
   }
   g.globalAlpha = 1
+  if (!bare) wanted(g, r, 1, { boat: b, course, pal })
   // Wind arrow, flying in from outside the ring.
   g.save(); g.rotate(from); g.fillStyle = pal.wind
   g.beginPath(); g.moveTo(0, -r + 13); g.lineTo(8, -r - 5); g.lineTo(2.4, -r - 5); g.lineTo(2.4, -r - 17); g.lineTo(-2.4, -r - 17); g.lineTo(-2.4, -r - 5); g.lineTo(-8, -r - 5); g.closePath(); g.fill()
@@ -510,6 +527,7 @@ export function createDial(canvas) {
       g.beginPath(); g.moveTo(Math.sin(a) * R, -Math.cos(a) * R); g.lineTo(Math.sin(a) * (R - (big ? 6 : 3.5) * k), -Math.cos(a) * (R - (big ? 6 : 3.5) * k)); g.stroke()
     }
     g.globalAlpha = 1
+    wanted(g, R, 0.95 * k, s, true)
     // The wind blows in from the edge.
     g.save(); g.rotate(from); g.fillStyle = pal.wind; g.beginPath(); g.moveTo(0, -R + 17 * k); g.lineTo(6.5 * k, -R + 1); g.lineTo(0, -R + 5 * k); g.lineTo(-6.5 * k, -R + 1); g.closePath(); g.fill(); g.restore()
     const mark = goalOf(b, s.course)
