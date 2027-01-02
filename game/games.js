@@ -371,7 +371,7 @@ export function createGames(api) {
     }
     const label = (key, i) => key === 'parts' ? `${i.key}${i.name ? ' to name' : ''}` : key === 'spot' ? i.see ?? i.need ?? 'pair' : key === 'rules' ? i.kind + i.n : key === 'radio' ? i.id : i[0]
     return {
-      open: (key, option) => open(key, option), again, radio: RADIO.map((l) => l.key), tie: (key, memory) => { open('tie', key); tie(key, memory) },
+      open: (key, option) => open(key, option), again, step: (wrong) => !!call?.move(wrong), slow: () => { quick = false }, radio: RADIO.map((l) => l.key), tie: (key, memory) => { open('tie', key); tie(key, memory) },
       games: () => Object.entries(items).flatMap(([key, list]) => list.map((item) => ({ key, item, id: nameOf(key, item), name: label(key, item), go: () => open(key, null, item) }))),
       /** Taps one part when another is asked for, and says what was lit up and what should have been. Null for the other questions. */
       miss(item) {
