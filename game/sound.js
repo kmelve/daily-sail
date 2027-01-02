@@ -68,7 +68,7 @@ export function makeSounds(ctx) {
       go(lapG.gain, (0.12 + 0.5 * clamp(s.chop ?? 0, 0, 1)) * (0.35 + 0.65 * Math.max(0, Math.sin(t * 2.6) * Math.sin(t * 0.9 + 1))), 0.1)
       go(flapG.gain, l ? (1.1 + 0.6 * l) * Math.min(1, 0.45 + l * 3) * push * (s.sail ?? 1) : 0, 0.07); go(flapH.frequency, 420 - 370 * l, 0.1); go(flapL.frequency, 2600 - 1100 * l, 0.1)
       go(flaps.playbackRate, clamp(0.72 + s.wind / 32 + 0.18 * (1 - l), 0.7, 1.5), 0.2)
-      go(snapG.gain, l ? 1 : 0, l ? 0.01 : 0.025)   // a snap that still rings stops with the rest
+      go(snapG.gain, l ? 1 : 0, l ? 0.01 : 0.012)   // a snap that still rings stops with the rest
     },
     /* One of the files, already decoded. The wind stays over it, as it would. */
     lay(buffer, loud = 1, at = ctx.currentTime + 0.01, rate = 1, to = all) { const s = ctx.createBufferSource(); s.buffer = buffer; s.playbackRate.value = rate; s.connect(gain(loud, to)); s.start(at) },
