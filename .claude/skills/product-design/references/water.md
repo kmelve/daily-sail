@@ -63,7 +63,8 @@ Whatever a crew does with a line looks and moves like one. `game/lines.js` draws
 
 ## Sound
 
-- `game/sound.js` makes the wind, the water, the sail and the signals from noise and tones, so they need no files. The sail hit by hit, the rope, the boom, and what you hear only now and then (`game/around.js`: a gull, a foghorn, thunder) are in small files made in Blood by `tools/sounds/make.sh`. A file takes the place of the sound made here, and the two never play together. They load after the sail has begun, and the game is whole without them. Each needs a reason in the boat or the forecast, and one that means something also says so on the screen.
+- `game/sound.js` makes the wind, the water, the sail and the signals from noise and tones, so they need no files. The rain, and what you hear only now and then (`game/around.js`: a gull, a foghorn, thunder), are in small files made in Blood by `tools/sounds/make.sh`. They load after the sail has begun, and the game is whole without them. Each needs a reason in the boat or the forecast, and one that means something also says so on the screen.
+- In Realistic you hear the weather you see, from the same `game/weather.js`: rain on the deck and the water, crests that break as `caps` in `sea.js` has them, fog that takes the high tones of everything further off, thunder far away. It changes slowly and is never louder than a windy fair day. Lessons, the daily course and races have a fair day.
 - The sound teaches. Wind follows the wind over the deck, water follows the boat's speed, and the sail flutters at the front edge, flogs when it's far out, and goes quiet the moment it's trimmed. Nothing may ring on after that. The winch clicks while you haul in.
 - Sound never tells anything alone. What it signals also stands on the screen.
 - It starts after a tap, plays only while you sail or answer, and sleeps under Pause, in the background and ashore. One switch, in Settings, is remembered.
