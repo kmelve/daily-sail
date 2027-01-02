@@ -4,7 +4,7 @@
 h1,h2,h3,p,fieldset,pre{margin:0}p{text-wrap:pretty;max-width:56ch}a{color:inherit;text-underline-offset:4px;text-decoration-color:var(--blood);text-decoration-thickness:2px}
 h1,h2,h3,.big,#state{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif;font-weight:700}h1,h2{text-transform:uppercase;letter-spacing:-.02em;line-height:.86}
 h1{font-size:clamp(100px,33vw,300px);color:var(--blood);margin-left:-.04em}h1 span{display:block;position:relative;z-index:1}#word{width:max-content}
-#word i{position:absolute;top:83%;width:.055em;height:.9em;border-radius:0 0 .05em .05em;background:var(--blood);transform-origin:top;transform:scaleY(calc(var(--long)*(.6 + var(--loud,0))))}
+#word i{position:absolute;top:83%;width:.055em;height:.3em;border-radius:0 0 .05em .05em;background:var(--blood);transform-origin:top;transform:scaleY(calc(var(--long)*(.7 + .5*var(--loud,0))))}
 h2{font-size:clamp(40px,8vw,88px)}
 header{padding:calc(20px + env(safe-area-inset-top)) var(--in) 0;display:grid;gap:clamp(40px,7vw,90px)}header p{font-size:clamp(19px,2.2vw,26px);line-height:1.35;max-width:34ch}
 button,.big,input,select{font:inherit}button,.big{min-height:52px;padding:10px 22px;border-radius:4px;border:2px solid var(--bone);background:none;color:var(--bone);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;font-weight:600}
@@ -27,7 +27,7 @@ fieldset :checked+span{border-color:var(--bone);background:var(--line)}fieldset 
 .pad button span{position:relative}.pad .name{font:700 clamp(30px,4vw,42px)/1 "Barlow Semi Condensed",Barlow,sans-serif;text-transform:uppercase;letter-spacing:-.01em}.pad .what{font-weight:400;font-size:17px;line-height:1.35}
 @media(hover:hover){.pad button:hover{background:#2b0a0d}}pre{background:#130406;border-radius:0 0 4px 4px;padding:14px 18px;overflow-x:auto;font:400 14px/1.6 ui-monospace,Menlo,Consolas,monospace;color:var(--dim)}pre b{font-weight:400;color:#ff6b73}
 #made p{font-size:19px}.ends{display:flex;flex-wrap:wrap;gap:14px 26px;align-items:center;margin:14px 0}
-@media(min-width:900px){h1{font-size:16.2vw;white-space:nowrap}h1 span{display:inline-block}header{padding-top:max(10px,1.5vw);position:relative;z-index:1;gap:0}header p{position:absolute;left:var(--in);top:calc(100% + 1.5vw)}#toy{margin-top:0}#stage{height:max(400px,calc(100svh - 15.6vw - 24px))}.pad:first-child{grid-column:span 2}}
+@media(min-width:900px){h1{font-size:16.2vw;white-space:nowrap}h1 span{display:inline-block}header{padding-top:max(10px,1.5vw);position:relative;z-index:1;gap:0}header p{position:absolute;left:var(--in);top:calc(100% + 5.4vw)}#toy{margin-top:0}#stage{height:max(400px,calc(100svh - 15.6vw - 24px))}.pad:first-child{grid-column:span 2}}
 @media(prefers-reduced-motion:reduce){.pad svg{transition:none}button:active,.big:active{transform:none}}
 /* The picture for shared links: the page at 1200 by 630 with ?card. */
 .card header p,.card #hands,.card #hits,.card #made,.card #state,.card #how{display:none}.card header{position:absolute;padding-top:34px;z-index:2}.card h1{font-size:176px}.card #toy{margin:0}.card #stage{height:520px}.card 

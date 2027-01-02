@@ -11,7 +11,7 @@ document.body.classList.toggle('card', card)
 const SKIES = { fair: FAIR, rain: { ...FAIR, rain: 0.75 }, fog: { ...FAIR, sight: 500 }, thunder: { ...FAIR, rain: 1, storm: 1 } }, wind = $('wind')
 let sky = 'fair', on = false; const air = { ...FAIR }
 const asked = /^#(\d+)-(\w+)$/.exec(location.hash); if (asked && SKIES[asked[2]]) { wind.value = asked[1]; sky = asked[2] } else if (card) { wind.value = 34; sky = 'rain' }
-document.querySelector(`[value=${sky}]`).checked = true
+document.querySelector(`[value=${sky}]`).checked = true; Object.assign(air, SKIES[sky])
 const knots = () => +wind.value, caps = (kn) => clamp((kn - 12) / 22, 0, 0.5)
 const WINDS = [[4, 'Hardly a breath.'], [8, 'Small waves. A lazy day.'], [13, 'A good breeze. The boat comes alive.'], [18, 'The crests begin to break.'], [24, 'White water everywhere. Time to reef.'], [31, 'Spray in your face. Few sail for fun now.'], [38, 'A gale. You should be in the harbor.'], [99, 'A storm. Hold on.']]
 const says = { fair: '', rain: ' Rain on the deck.', fog: ' You can’t see the bow. Listen.', thunder: ' Count from the flash to the thunder.' }
@@ -77,7 +77,7 @@ PADS.forEach(({ name, what, file, loud, code }, n) => {
 })
 
 // The blood under the word
-for (const [left, long] of [[3.5, 0.5], [22.5, 0.9], [51, 0.35], [70.5, 0.7], [84, 0.45]]) { const i = document.createElement('i'); i.style.cssText = `left:${left}%;--long:${long}`; $('word').append(i) }
+for (const [left, long] of [[3.5, 0.6], [22.5, 1], [51, 0.4], [70.5, 0.8], [84, 0.5]]) { const i = document.createElement('i'); i.style.cssText = `left:${left}%;--long:${long}`; $('word').append(i) }
 
 // A small boat on a sea of blood. What you hear runs out from the boat as waves, and the sea drips off the page.
 const canvas = $('sea'), g = canvas.getContext('2d'), HANG = 170, past = new Float32Array(400), spray = [], rain = Array.from({ length: 130 }, () => [Math.random(), Math.random(), 0.5 + Math.random()])
@@ -98,8 +98,8 @@ function draw(t, dt) {
   g.clearRect(0, 0, wide, high)
   if (flash > 0.02) { const l = g.createLinearGradient(0, 0, 0, floor); l.addColorStop(0, `rgba(246,200,196,${0.5 * flash})`); l.addColorStop(1, `rgba(120,10,20,${0.35 * flash})`); g.fillStyle = l; g.fillRect(0, 0, wide, floor) }
   // The boat
-  const gust = calm ? 0 : Math.sin(t * 0.9) * 0.4 + Math.sin(t * 2.3) * 0.2, slope = (at(bx + long * 0.6) - at(bx - long * 0.6)) / (long * 1.2); ride = mix(ride, (at(bx - 20) + at(bx + 20) + at(bx)) / 3, ease(9)); tilt = mix(tilt, slope * 0.6, ease(6)); heel = mix(heel, 0.04 + 0.42 * big + 0.05 * gust * big, ease(3))
-  g.save(); g.translate(bx, ride + tall * 0.02); g.rotate(tilt + heel)
+  const gust = calm ? 0 : Math.sin(t * 0.9) * 0.4 + Math.sin(t * 2.3) * 0.2, slope = (at(bx + long * 0.6) - at(bx - long * 0.6)) / (long * 1.2); ride = mix(ride || water, (at(bx - long * 0.5) + at(bx + long * 0.5) + at(bx)) / 3, ease(9)); tilt = mix(tilt, slope * 0.6, ease(6)); heel = mix(heel, 0.03 + 0.3 * big + 0.06 * gust * big, ease(3))
+  g.save(); g.translate(bx, ride - tall * 0.005); g.rotate(tilt + heel)
   const mast = -long * 0.1, foot = -tall * 0.13, reef = blow > 24 ? 0.8 : 1, top = mix(foot, -tall, reef), cloth = long * 0.88 * mix(1, reef, 0.5)
   g.strokeStyle = BONE; g.lineWidth = Math.max(2.5, tall * 0.009); g.beginPath(); g.moveTo(mast, 6); g.lineTo(mast, -tall - 6); g.stroke()
   const leech = (v) => { const shake = calm ? 0 : big * tall * 0.006 * Math.sin(t * 21 - v * 9); return [mast + cloth * (1 - v) ** 0.84 + long * 0.05 * Math.sin(Math.PI * v) + shake, mix(foot, top, v)] }
