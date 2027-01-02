@@ -4,7 +4,7 @@
 /* A drawing of the screen, to talk about. Nothing works yet. ?s=390x844 shows it in a frame of that size. */
 body.frames{background:#8a9aa5;display:grid;place-content:center;min-height:100vh;margin:0}body.frames iframe{border:0;border-radius:34px;background:#fff}
 #play .f-art:has(.radio){display:block;position:relative;min-height:0;overflow:hidden;border-radius:18px;isolation:isolate}
-.ship{position:absolute;z-index:-1;display:block}
+#play .ship{position:absolute;inset:auto;height:auto;z-index:-1;display:block}#play .f-keys::after{display:none!important}.air{z-index:1}
 .scene{overflow:visible;position:absolute;inset:0;width:100%;height:100%;z-index:-1}
 .air{position:absolute;display:flex;flex-direction:column;gap:8px;list-style:none;margin:0;padding:0;font-size:16px;line-height:1.3}
 .air li{padding:8px 12px;border-radius:14px;max-width:88%;background:var(--panel);color:var(--ink);border:1.5px solid var(--ink);align-self:start;border-bottom-left-radius:3px}
@@ -25,11 +25,11 @@ body.frames{background:#8a9aa5;display:grid;place-content:center;min-height:100v
 /* Narrow: what's said on top, the radio under it, and its lower end goes behind what you can say. */
 @media(max-aspect-ratio:1/1){
 #play[open]{grid-template:"head" auto "ask" auto "art" minmax(0,1fr) "keys" auto/minmax(0,1fr);padding-inline:0}#play>:is(header,.f-ask){padding-inline:16px}#play .f-ask{font-size:21px;margin:2px 0 8px;padding-inline:16px}
-#play .f-art:has(.radio){border-radius:0}.air{inset:12px 14px auto}.ship{right:-8%;width:74%;bottom:calc(min(100vw - 20px,400px)*.78)}.radio{left:max(10px,50% - 200px);right:max(10px,50% - 200px);bottom:calc(min(100vw - 20px,400px)*-.02);height:calc(min(100vw - 20px,400px)*.905)}
+#play .f-art:has(.radio){border-radius:0}.air{inset:12px 14px auto}#play .ship{right:-4%;width:66%;bottom:calc(min(100vw - 20px,400px)*.8)}.radio{left:max(10px,50% - 200px);right:max(10px,50% - 200px);bottom:0;height:calc(min(100vw - 20px,400px)*.925)}
 #play .f-keys{background:var(--panel);padding:12px 16px 0;z-index:1}#play .f-say{display:none}}
 @media(min-aspect-ratio:1/1){
 #play[open]{--tall:min(100dvh - 104px,720px);grid-template:"head head" auto "art ." minmax(0,1fr) "art ask" auto "art keys" auto "art ." minmax(0,1fr)/minmax(0,1.5fr) minmax(0,1fr);row-gap:0;--gap:clamp(20px,3.4vw,48px)}
 #play .f-art:has(.radio){height:var(--tall);align-self:center}#play .f-ask{align-self:end;margin:0 0 20px}#play .f-say{display:none}#play .f-keys{align-content:start}
-.radio{left:5%;width:min(50%,calc(var(--tall)*.56));bottom:0;height:calc(var(--tall)*.74)}.air{right:4%;top:5%;width:39%}.air li{max-width:100%}.ship{right:3%;width:40%;top:calc(var(--tall)*.45)}.scene{top:calc(var(--tall)*.14)}}
+.radio{left:5%;width:min(50%,calc(var(--tall)*.56));bottom:0;height:calc(var(--tall)*.74)}.air{right:4%;top:5%;width:39%}.air li{max-width:100%}#play .ship{right:3%;width:38%;top:calc(var(--tall)*.45)}.scene{top:calc(var(--tall)*.14)}}
 </style>
 <body><script type="module" src="radio-stills.js"></script></html>
