@@ -4,6 +4,7 @@
 export const NEWS = [
   { id: 'each-day', on: '2027-01-04', what: 'A daily course that changes', say: 'The wind now runs from light air to fresh, and most days have a twist: puffs, a current, shifts or a longer lap. Everybody gets the same one.' },
   { id: 'own-weather', on: '2027-01-02', what: 'Weather you set yourself', say: 'In Realistic you can pick the sky, the wind, the waves and the light. Sail in a thunderstorm off Bergen, or in fog at sunset, and go back to the forecast with one tap.' },
+  { id: 'service-boats', on: '2027-01-02', what: 'Pilots, patrols, rescue and navy', say: 'The real boats around you in Realistic now include these too. Come close to one, and you hear what to do near it on the water.' },
   { id: 'boat-names', on: '2027-01-02', what: 'The other boats have names', say: 'In Realistic you now see what the boats around you are called. Where the tag says “Real”, it’s the name of a boat that’s out there right now.' },
   { id: 'sky', on: '2027-01-01', what: 'The sky of the forecast', say: 'In Realistic, the 3D view has the weather of the hour you sail in: clouds, rain, snow, thunder or fog.' },
   { id: 'radio-hand', on: '2027-01-01', what: 'A boat radio in your hand', say: '“On the radio” now has one. Turn the knobs, pick the channel, hold the button to talk, and let go to hear who answers.' },
