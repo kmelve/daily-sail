@@ -222,8 +222,8 @@ const files = walk(out).map((p) => relative(out, p)).filter((f) => !/(\.md|\.txt
 const hash = createHash('sha256'); for (const f of files) hash.update(f).update(readFileSync(join(out, f)))
 const version = 'daily-sail-' + hash.digest('hex').slice(0, 12)
 const marks = (which) => JSON.stringify(Object.fromEntries(which.map((f) => [f === 'index.html' ? '/' : '/' + f, createHash('sha256').update(readFileSync(join(out, f))).digest('hex').slice(0, 12)])))
-// The view for WebGPU is downloaded by the phones that draw with it, and stays on them from then on.
-const later = files.filter((f) => f.startsWith('blood/')), first = files.filter((f) => !later.includes(f))
+// The view for WebGPU is downloaded by the phones that draw with it, and the sounds by those that play them. They stay on them from then on.
+const later = files.filter((f) => /^(blood|sounds)\//.test(f)), first = files.filter((f) => !later.includes(f))
 writeFileSync(join(out, 'sw.js'), readFileSync(join(src, 'sw.js'), 'utf8').replace('__VERSION__', version).replace('__FILES__', marks(first)).replace('__LATER__', marks(later)))
 const size = (which) => Math.round(which.reduce((n, f) => n + statSync(join(out, f)).size, 0) / 1024) + ' KB'
-console.log(version, first.length, 'files,', size(first), 'and for WebGPU', size(later))
+console.log(version, first.length, 'files,', size(first), 'and', size(later), 'for WebGPU and the sounds')
