@@ -29,7 +29,7 @@ Nobody needs a sign-in to sail: the log stays on the phone. A crew is for sharin
 
 ## Claude and other apps
 
-`/mcp` speaks MCP, the newest protocol (2026-07-28) and the ones before it. It has three tools that read, and two events.
+`/mcp` speaks MCP, the newest protocol (2026-07-28) and the ones before it. It has four tools that read (`sailing_stats`, `sailing_log`, `sailing_wind` and `sailing_news`), and two events. People find the steps for their app at `/#agents`, which `app/agents.js` holds.
 
 **Connecting.** Add `https://dailysail.app/mcp` in the app. It opens a page of ours, `/oauth/authorize`, where somebody in a crew says yes with one tap if they're signed in there, else with their passkey, else with a code from “Connect an app”. Any app may ask (`server/lib/clients.ts`). The page names it by the address the answer goes to, because an app can call itself anything. That address is on the open internet or on the same device, and matches what the app registered to the letter. Each yes is a connection of its own, eight at most for a person (`server/lib/links.ts`). It stands in the crew screen, and “Disconnect” ends it at once. So does leaving the crew.
 
@@ -56,7 +56,9 @@ claude mcp add --transport http daily-sail https://dailysail.app/mcp
 CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1 claude
 ```
 
-Type `/mcp` to sign in, and ask: “Tell me when somebody in my crew finishes a sail, or when the game gets something new.”
+Type `/mcp` to sign in, and ask: “Subscribe to crew.result and game.updated.” Claude Code asks for your yes, and listens until you close it.
+
+An app that can't listen, or a Claude Code started without that setting, checks now and then instead. `sailing_log` and `sailing_news` are made for that: each answer has a `latest`, and with that as `after` the next answer holds only what's new. Their descriptions say how often is enough: every 15 minutes for the log, once a day for the news.
 
 ## The live race
 
@@ -91,6 +93,31 @@ Each crew's object sets its own alarm for the next hour one of its phones asked 
 - The phones' push addresses are in a file of their own in the crew's database. The MCP tools don't open it, and the server never writes an address in its logs.
 - A preview has databases and a key of its own, so it knows no real phone.
 - If that file is lost, everyone turns the reminder on again. Nothing else is lost.
+
+## What is counted
+
+How often Daily sail is opened, and which sails are started and finished. `app/tally.js` sends one word about it, `server/lib/tally.ts` checks it against a list, and Cloudflare's [Analytics Engine](https://developers.cloudflare.com/analytics/analytics-engine/) keeps it for three months. Nothing says who it was: no cookie goes along, no id, no address, no place, and nothing that ties two of them together. The address is only used to stop a flood of calls, as everywhere else, and isn't written down.
+
+| `blob1` | When | What goes with it |
+| --- | --- | --- |
+| `open` | the page or the app comes into view, once a day for each time it's loaded | `blob4` from the Home Screen, `blob5` phone, tablet or computer, `blob6` whether anything was logged here on an earlier day |
+| `view` | the 3D view is there, or can't be drawn | `blob2`: `blood`, `webgl` or `chart` |
+| `start` | a sail, a lesson or a small game begins | `blob2`: `daily`, `realistic`, `past`, `harbor`, `race`, `dare`, `lesson-…` or `game-…`. `blob3`: whether it's the first since the page was loaded |
+| `finish` | it's done | `blob2`, as above |
+
+It counts openings and sails, not people: somebody who opens it on two devices counts twice. What happens without a signal isn't counted. Neither is a browser that asks not to be tracked (Global Privacy Control or Do Not Track), a script, a preview or a copy on your own computer. A fork counts into its own Cloudflare account.
+
+A day at a glance, in California time, with Cloudflare's [SQL API](https://developers.cloudflare.com/analytics/analytics-engine/sql-api/). `SUM(_sample_interval)` is the count, also when Cloudflare keeps only some of very many lines:
+
+```sql
+SELECT blob1 AS did, blob2 AS what, SUM(_sample_interval) AS times,
+  SUM(IF(blob3 = 'yes', _sample_interval, 0)) AS first_of_a_visit
+FROM daily_sail
+WHERE formatDateTime(timestamp, '%Y-%m-%d', 'America/Los_Angeles') = formatDateTime(NOW(), '%Y-%m-%d', 'America/Los_Angeles')
+GROUP BY did, what ORDER BY did, times DESC
+```
+
+`open` is how many times it was opened, and `first_of_a_visit`, added up over `start`, in how many of those somebody began something. For the openings themselves, group by `blob4`, `blob5` or `blob6` where `blob1 = 'open'`.
 
 ## Limits on calls
 
