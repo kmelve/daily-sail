@@ -124,8 +124,8 @@ export const LESSONS = [
     ] },
 
   { key: 'groove', group: 1, title: 'Upwind in the groove', shows: ALL, needs: ['tack'],
-    idea: 'Close-hauled, the sheet stays in and you steer to the sail. Too close and it flutters. Too far and you give away height.',
-    how: 'Head up until the front edge just shivers, then turn away a hair.', marks: [[20, 235]], head: 58, learned: 'You found the groove',
+    idea: 'To sail as close to the wind as you can is called close-hauled. The sail stays pulled in, and you steer by it. Too close to the wind and it flutters. Too far off and you lose ground.',
+    how: 'Turn towards the wind until the front edge just shivers, then turn away a hair. That’s the groove.', marks: [[20, 235]], head: 58, learned: 'You found the groove',
     aboard: 'The telltales on the jib show it best. Steer so both stream back.',
     steps: [
       sail('As close to the wind as the sail stays quiet: close-hauled. Hold it for 8 seconds.', 43, 53, 8),
@@ -135,8 +135,8 @@ export const LESSONS = [
     ] },
 
   { key: 'run', group: 1, title: 'Sail downwind', shows: ['sheet'], needs: ['points'],
-    idea: 'On a run the boat feels calm, but the sail is right out and a small slip can swing the boom across.',
-    how: 'Bear away until the jib goes limp behind the mainsail, then head up a touch. Never let the wind get round behind the sail.', head: 120, learned: 'You can run safely',
+    idea: 'With the wind almost straight behind you, you’re on a run. The boat feels calm, but the sail is right out and a small slip can swing the boom across.',
+    how: 'Turn away from the wind until the jib, the small sail in front, goes limp behind the mainsail. Then turn back a touch. Never let the wind get round behind the sail.', head: 120, learned: 'You can run safely',
     aboard: 'If the back edge of the mainsail starts to curl, head up at once.',
     steps: [
       sail('First a broad reach: the wind from behind your side, and the sheet well out.', 125, 155, 4),
@@ -145,7 +145,7 @@ export const LESSONS = [
     ] },
 
   { key: 'jibe', group: 1, title: 'Jibe under control', shows: ['sheet'], needs: ['run'],
-    idea: 'A jibe turns the stern through the wind. The boom crosses fast, so you bring it in first.',
+    idea: 'A jibe turns the stern, the back of the boat, through the wind. The boom crosses fast, so you bring it in first.',
     how: 'Haul in. Say “Prepare to jibe”, then “Jibe-ho” as you turn slowly. Let the sheet run out on the new side.', head: 130, learned: 'You can jibe',
     aboard: 'In strong wind, tack round instead. It takes longer and nobody gets hurt.',
     steps: [
@@ -163,7 +163,7 @@ export const LESSONS = [
     steps: [round(0, 'Sail round the marks. Watch the front edge of the sail.'), round(1, 'New angle, new trim.'), round(2, 'And home.')] },
 
   { key: 'both', group: 1, title: 'Trim two sails', shows: ['call', 'sheet', 'both'], needs: ['tack'],
-    idea: 'The jib has its own sheet. Its wind flows on to the mainsail, so the two work together, and each one turns the boat its own way.',
+    idea: 'The jib, the smaller sail in front, has its own sheet. Its wind flows on to the mainsail, so the two work together, and each one turns the boat its own way.',
     how: 'Tap “Main” or “Jib” above the sheet to pick the sail. Trim the jib first, then the mainsail.', head: 82, learned: 'You can trim two sails',
     aboard: 'The jib has a sheet on each side. In a tack one is let go and the other hauled in. To trim both here every day, turn it on in Settings.',
     steps: [
@@ -190,7 +190,7 @@ export const LESSONS = [
 
   { key: 'rules', group: 2, title: 'Who gives way', shows: ALL, needs: ['tack'],
     idea: 'When two boats meet, one gives way early and clearly, and the other holds its course.',
-    how: 'Port tack gives way to starboard. On the same tack, the windward boat gives way. Overtaking, you keep clear.', head: 80, learned: 'You know who gives way',
+    how: 'With the wind from your left you’re on port tack, and you give way to a boat that has it from the right. With the wind on the same side, the boat nearer to where it comes from gives way. Overtaking, you keep clear.', head: 80, learned: 'You know who gives way',
     aboard: 'If the other boat doesn’t move, get out of the way whatever the rule says.',
     steps: [
       { say: 'You’re on port tack, they’re on starboard. Give way: turn early and pass behind.', start: (b) => meet(b, { h: 78 }, { h: -62, v: 4.6 }), ...clearOf('Too close. You’re on port tack, so turn early and make it obvious.'), tip: () => 'Turn so you pass behind their stern.' },

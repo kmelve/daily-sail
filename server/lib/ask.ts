@@ -22,7 +22,7 @@ export function outside(env: Env): OutsideAsks {
     water: (at) => kept(`water/${spot(at)}`, HOUR, () => of("noaa").water(at)),
     away: (at) => kept(`away/${spot(at)}`, 10 * MINUTE, () => of("open-meteo").away(at)),
     day: (at, day) => kept(`day/${spot(at)}/${day}`, HOUR, () => of("open-meteo").day(at, day)),
-    find: (name) => kept(`find/${encodeURIComponent(name.trim().toLowerCase())}`, DAY, () => of("open-meteo").find(name)),
+    find: (name) => kept(`names/${encodeURIComponent(name.trim().toLowerCase())}`, DAY, () => of("open-meteo").find(name)),
     boats: (at) => kept(`boats/${spot(at)}`, 30, () => of("open-waters").boats(at)),
     harbors: (at) => kept(`harbors/${spot(at)}`, DAY, () => of("overpass").harbors(at)),
     harbor: (at) => kept(`harbor/${spot(at)}`, DAY, () => of("overpass").harbor(at)),
